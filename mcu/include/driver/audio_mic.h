@@ -1,0 +1,108 @@
+/* Voice Signal Preprocess
+ * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * ALL RIGHTS RESERVED!
+ *
+ * audio_mic.h: MCU Audio MIC Driver HAL
+ *
+ */
+
+#ifndef __AUDIO_MIC_H__
+#define __AUDIO_MIC_H__
+
+#include <autoconf.h>
+#include <types.h>
+
+//=================================================================================================
+// Initialize and Done
+
+typedef int (*AUDIO_IN_RECORDER_CB)(int frame_index, void *priv);
+typedef int (*AUDIO_IN_AVAD_CB)(uint8_t state, void *priv);
+
+typedef struct {
+    short       *buffer_addr;
+    unsigned int buffer_size;
+    unsigned int frame_size;
+    unsigned int channel_size;
+    unsigned int mic_channel_num;
+    unsigned int ref_channel_num;
+    unsigned int sample_rate;
+    AUDIO_IN_RECORDER_CB record_callback;
+    AUDIO_IN_AVAD_CB avad_callback;
+    void *priv;
+} AUDIO_IN_CONFIG;
+
+int AudioInBoardInit(void); /* Called by AudioIn Init */
+int AudioInInit(const AUDIO_IN_CONFIG *config, int enable_avad);
+
+int AudioInBoardDone(void);
+void AudioInDone(void);
+
+//-------------------------------------------------------------------------------------------------
+// AUDIO_IN_ITL_USING & AUDIO_IN_ITU_USING
+typedef enum {
+#ifdef CONFIG_GX8010NRE
+    AUDIO_IN_READ_ITPARAM_0,
+    AUDIO_IN_READ_ITPARAM_1,
+    AUDIO_IN_READ_ITPARAM_2,
+    AUDIO_IN_READ_ITPARAM_3,
+    AUDIO_IN_READ_ITPARAM_4,
+    AUDIO_IN_READ_ITPARAM_5,
+    AUDIO_IN_READ_ITPARAM_6,
+    AUDIO_IN_READ_ITPARAM_7,
+    AUDIO_IN_READ_ITPARAM_ECHO_0,
+    AUDIO_IN_READ_ITPARAM_ECHO_1,
+#else
+    AUDIO_IN_READ_ITPARAM_0_1,
+    AUDIO_IN_READ_ITPARAM_2_3,
+    AUDIO_IN_READ_ITPARAM_4_5,
+    AUDIO_IN_READ_ITPARAM_6_7
+#endif
+} AUDIO_IN_READ_ITPARAM_SEL;
+
+typedef enum {
+    AUDIO_IN_READ_ITPARAM_ITL,
+    AUDIO_IN_READ_ITPARAM_ITU
+} AUDIO_IN_READ_ITPARAM_TYPE;
+
+typedef enum {
+    AUDIO_IN_POWER_MODE_STANDBY,    // turn off all
+    AUDIO_IN_POWER_MODE_ACTIVE,     // turn on all
+    AUDIO_IN_POWER_MODE_AVAD        // turn off all except AVAD
+} AUDIO_IN_POWER_MODE;
+
+int AudioInSetPowerMode(AUDIO_IN_POWER_MODE power_mode);
+
+uint32_t AudioInGetAvadParamUsing(AUDIO_IN_READ_ITPARAM_SEL sel, AUDIO_IN_READ_ITPARAM_TYPE type);
+int AudioInSetAvadParam(void);
+
+uint8_t AudioInGetAvadState(void);
+
+//-------------------------------------------------------------------------------------------------
+
+int AudioInSetMicEnable(unsigned int mask);
+unsigned int AudioInGetMicEnable(void);
+
+/**
+ * Get gain of PGA
+ * @return  gain value(in dB)
+ */
+unsigned char AudioInGetMicGain(void);
+
+/**
+ * Set gain of PGA
+ * @param[in]   mic_gain    gain value(in dB)
+ * @return      0:success, other:failure
+ */
+int AudioInSetMicGain(unsigned char mic_gain);
+
+int AudioInGetMicOverflow(void);
+
+//=================================================================================================
+
+#ifdef CONFIG_MCU_ENABLE_DEBUG
+void AudioInDumpRegs(int detail);
+#else
+#define AudioInDumpRegs(x) while(0)
+#endif
+
+#endif  /* __AUDIO_MIC_H__ */

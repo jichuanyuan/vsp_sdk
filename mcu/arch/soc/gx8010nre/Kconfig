@@ -1,0 +1,25 @@
+# Voice Signal Preprocess
+# Copyright (C) 2001-2018 NationalChip Co., Ltd
+# ALL RIGHTS RESERVED!
+#
+# Kconfig: NRE Default Settings
+#
+
+if GX8010NRE
+
+config SOC_MODEL
+    default "gx8010"
+
+config MCU_ARCH
+    default "csky"
+
+config MCU_TYPE
+    default "ck802"
+
+config MCU_LINK_SCRIPT
+    default "arch/soc/gx8010nre/link.ld"
+
+config SOC_SRAM_SIZE_KB
+    default 1536
+
+endif # GX8010NRE

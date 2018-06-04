@@ -1,0 +1,56 @@
+There are some x86/x64 utilities in tools:
+
+ledgen: LED Ring Frame Generator
+    编译方法：
+    # sudo apt-get install libpng-dev
+    # g++ ledgen.cc -o ledgen -lstdc++ -lpng
+
+boot: 下载工具
+
+bootx: 新的Flash下载工具
+    注意：
+    新版bootx不需要-r指定波特率
+    bootx目录下所有.boot默认为12M配置
+    boot.dev 默认通讯不过usb转串口芯片,其他板级boot文件默认过usb转串口芯片
+
+uactest: 一个用于测试UAC声卡输出效果的测试脚本
+    运行在PC电脑上，当收到字符a，便录制指定长度的音频，送到思必驰ASR服务，进行识别，并将结果整理成HTML文件。
+    安装方法:
+    # 下载及安装 websocket_client-0.46.0.tar.gz（https://pypi.python.org/pypi/websocket-client）
+        python setup.py install
+    # sudo apt install python-pyaudio
+    # sudo apt install ffmpeg
+    # 配置PulseAudio，让电脑同时从USB输出音频
+        编辑 /etc/pulse/default.pa，在### Load audio drivers statically节中
+            加入load-module module-combine-sink sink_name=combined
+        然后重启系统后，在音频设置栏里将默认的输出设置为混合输出
+    # 如果电脑原本带有声卡，注意需要将默认输入切换到GX8010 USB Dongle
+
+modemgen: 将指定的字符串进行双通道fsk调制后，生成音频文件(audio.wav)
+    运行方法:
+    # 安装python2.7
+    # 安装依赖包
+         sudo pip install NumPy
+         sudo pip install SciPy
+         sudo pip install Matplotlib
+    # 运行程序：./encode 待编码字符串 掩盖音文件
+         缺省编码字符串为: "NC_5F_CENTER_5G:hellohello"，
+         缺省掩盖音文件为: mask.wav
+         编码字符支持中文
+         eg:
+            ./encode (均为缺省值)
+            ./encode "ABCDEFGHIJKLMNOPQRSTUVWXYZ" (掩盖音文件为缺省值)
+            ./encode "ABCDEFGHIJKLMNOPQRSTUVWXYZ" mask.wav (均为用户指定)
+    注意: 若用户指定掩盖音频，需要修改其采样率为48Khz，可使用sox工具，命令为
+            sox ori.wav -r 48000  des.wav
+          由于调制频率在15KHz上下，故叠加的掩盖音会被滤波，以免干扰目标频段.
+          如果掩盖音高频较多，可能会产生失真.
+
+uac_serial_led: 在UAC模式里，主机通过串口控制LED环的程序
+    运行方法:
+    # 安装依赖:
+        pip install pyserial
+    # 确认使用uac模式的板子通过usb连接主机后，有新的usb串口设备生成。如：/dev/ttyUSB1
+    # python2.7 uac_serial_led.py -c /dev/ttyUSB1
+    # 颜色的显示顺序是：红、绿、蓝、彩色和关闭。颜色切换间隔时间2s
+

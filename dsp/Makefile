@@ -1,0 +1,219 @@
+#
+# Voice Signal Preprocess
+# Copyright (C) 2001-2018 Nationalchip Co., Ltd
+# ALL RIGHTS RESERVED!
+#
+# Makefile: VSP DSP Makefile
+#
+#=================================================================================#
+# Toolchain Configurations
+
+include ../.config
+
+AR              = xt-ar
+CC              = xt-xcc
+CPP             = xt-xc++
+OBJDUMP         = xt-objdump --disassemble
+READELF         = xt-readelf -a
+DUMPELF         = xt-dumpelf
+STRIP           = xt-strip
+GENLDSCRIPTS    = xt-genldscripts
+
+RM              = rm -f
+SHELL           = /bin/bash
+
+#=================================================================================#
+# Flags Configurations
+
+XTENSA          = $(CONFIG_DSP_TOOLCHAIN_PATH)
+
+XTENSA_CORE     = $(CONFIG_DSP_CORE_CONFIG)
+XTENSA_SYSTEM   = $(XTENSA)/XtDevTools/install/builds/RG-2017.8-linux/$(XTENSA_CORE)/config
+
+LSP_PATH        = arch/$(CONFIG_DSP_ARCH)/$(CONFIG_DSP_TYPE)/$(CONFIG_DSP_LSP)
+LSP_FLAGS       = -mlsp=./output/lsp
+
+CORE_FLAGS      = --xtensa-system=$(XTENSA_SYSTEM) --xtensa-core=$(XTENSA_CORE)
+LDFLAGS         = $(CORE_FLAGS) $(LSP_FLAGS) -lstdc++ -lreftb -Wl,-gc-sections
+CFLAGS          = $(CORE_FLAGS) -std=gnu99 -Wall -ffunction-sections -mlongcalls -mcoproc
+CPPFLAGS        = $(CORE_FLAGS) -std=gnu++98 -Wall -ffunction-sections -fexceptions -mlongcalls -mcoproc
+
+# Schema Flags
+ifeq ($(CONFIG_DSP_BUILD_SCHEMA_DEBUG), y)
+    CFLAGS     += -g
+    CPPFLAGS   += -g
+endif
+ifeq ($(CONFIG_DSP_BUILD_SCHEMA_RELEASE), y)
+    CFLAGS     += -O2
+    CPPFLAGS   += -O2
+endif
+ifeq ($(CONFIG_DSP_BUILD_SCHEMA_OPTIMIZED), y)
+    CFLAGS     += -O3 -LNO:simd
+    CPPFLAGS   += -O3 -LNO:simd
+endif
+
+# Extra Flags
+ifneq ($(CONFIG_DSP_EXTRA_COMPILE_FLAGS), "")
+    CFLAGS     += $(CONFIG_DSP_EXTRA_COMPILE_FLAGS)
+    CPPFLAGS   += $(CONFIG_DSP_EXTRA_COMPILE_FLAGS)
+endif
+
+INCLUDE_DIR     = ../include
+INCLUDE_DIR    += include
+INCLUDE_DIR    += arch/$(CONFIG_DSP_ARCH)/$(CONFIG_DSP_TYPE)/include
+
+LIBS            = -lhifi4-vfpu -lm
+LIB_DIR         = lib/$(CONFIG_DSP_CORE_CONFIG) lib
+
+#---------------------------------------------------------------------------------#
+# Source List
+-include base/Makefile
+-include vsp/Makefile
+
+-include gxma/Makefile
+-include example/Makefile
+
+#---------------------------------------------------------------------------------#
+
+INCLUDE_FLAGS   = $(addprefix -I , $(INCLUDE_DIR))
+CFLAGS         += $(INCLUDE_FLAGS)
+CPPFLAGS       += $(INCLUDE_FLAGS)
+
+LIB_FLAGS       = $(addprefix -L , $(LIB_DIR))
+LDFLAGS        += $(LIBS) $(LIB_FLAGS)
+
+DUMPELF_FLAGS   = --width=64 --little-endian --default=0x0000000000000000
+
+#---------------------------------------------------------------------------------#
+# Flags for generating LSP
+#
+DSP_SRAM_SIZE   = $$(( $(CONFIG_DSP_SRAM_SIZE_KB) * 1024 ))
+DSP_SRAM_BASE   = $$(( $(CONFIG_SOC_SRAM_SIZE_KB) * 1024 - $(DSP_SRAM_SIZE) ))
+DSP_SRAM_END    = $$(( $(DSP_SRAM_BASE) + $(DSP_SRAM_SIZE) - 1 ))
+
+LSP_CPP_FLAGS   = $(CFLAGS) -E -x assembler-with-cpp -P
+
+LSP_CPP_FLAGS  += -DCONFIG_DSP_SRAM_BASE=$(shell printf "0x%x" $(DSP_SRAM_BASE))
+LSP_CPP_FLAGS  += -DCONFIG_DSP_SRAM_SIZE=$(shell printf "0x%x" $(DSP_SRAM_SIZE))
+LSP_CPP_FLAGS  += -DCONFIG_DSP_SRAM_END=$(shell printf "0x%x" $(DSP_SRAM_END))
+
+#=================================================================================#
+
+#lib_objs        = $(base_objs)
+all_objs        = $(vsp_objs) $(base_objs) $(proc_objs)
+all_deps        = $(subst .o,.d,$(all_objs))
+
+#=================================================================================#
+# Build Rules
+
+.PHONY: clean export help
+
+all: build
+
+build: prepare output/libalgorithm.a output/dsp.elf output/dsp.dump.txt output/dsp.info.txt export
+
+prepare:
+	@echo "[Preparing vsp/dsp ...]"
+	@mkdir -p output/lsp
+	@cp $(LSP_PATH)/* ./output/lsp -rf
+	@$(CC) $(LSP_CPP_FLAGS) -o output/lsp/memmap.xmm output/lsp/memmap.xmm.h
+	@$(GENLDSCRIPTS) $(CORE_FLAGS) -b ./output/lsp
+
+output/dsp.elf: $(all_objs) output/lsp/memmap.xmm
+	@echo "[$(CC) Linking $@]"
+	@$(CC) -o $@ $(all_objs) output/libalgorithm.a $(LDFLAGS) -Wl,-Map -Wl,$@.map 
+	@size $@
+
+ifeq ($(VSP_PROCESS_IMPLEMENTED), true)
+output/libalgorithm.a: $(proc_objs)
+	@xt-ar -r $@ $^
+endif
+
+output/dsp.dump.txt: output/dsp.elf
+	@$(OBJDUMP) $(CORE_FLAGS) -S $^ > $@
+
+output/dsp.info.txt: output/dsp.elf
+	@$(READELF) $^ > $@
+
+output/dsp_ptcm.h: output/dsp.elf
+	@echo "[$(DUMPELF) Dumping $@]"
+	@$(DUMPELF) --base=$(CONFIG_DSP_PTCM_BASE) --size=$(CONFIG_DSP_PTCM_SIZE) $(DUMPELF_FLAGS) --full $^ > $@.txt
+	@scripts/bit2c.pl -h $@.txt $@ dsp_ptcm > /dev/null
+
+output/dsp_dtcm.h: output/dsp.elf
+	@echo "[$(DUMPELF) Dumping $@]"
+	@$(DUMPELF) --base=$(CONFIG_DSP_DTCM_BASE) --size=$(CONFIG_DSP_DTCM_SIZE) $(DUMPELF_FLAGS) --full $^ > $@.txt
+	@scripts/bit2c.pl -h $@.txt $@ dsp_dtcm > /dev/null
+
+output/dsp_sram.h: output/dsp.elf
+	@echo "[$(DUMPELF) Dumping $@]"
+	@$(DUMPELF) --base=$(DSP_SRAM_BASE) --size=$(DSP_SRAM_SIZE) $(DUMPELF_FLAGS) --sparse  $^ > $@.txt
+	@scripts/bit2c.pl -h $@.txt $@ dsp_sram > /dev/null
+
+export: output/dsp_ptcm.h output/dsp_dtcm.h output/dsp_sram.h output/dsp.elf
+	@echo "[Exporting $^]"
+	@cp -f $^ ../output
+
+#---------------------------------------------------------------------------------#
+# Include dependance
+
+ifeq ($(MAKECMDGOALS), clean)
+    NOT_INCLUDE_DEP = true
+endif
+ifeq ($(MAKECMDGOALS), help)
+    NOT_INCLUDE_DEP = true
+endif
+ifneq ($(NOT_INCLUDE_DEP), true)
+    -include $(all_deps)
+endif
+
+#---------------------------------------------------------------------------------#
+# Common Build Rules
+
+%.d:%.cpp
+	@echo [$(CPP) creating $@]
+	@$(CPP) $(CPPFLAGS) -M $< > $@.$$$$;\
+		sed 's,\(.*\)\.o[ :]*,$(shell dirname $@)/\1.o $@ : ,g' <$@.$$$$ > $@;\
+		$(RM) $@.$$$$
+
+%.d:%.cc
+	@echo [$(CPP) creating $@]
+	@$(CPP) $(CPPFLAGS) -M $< > $@.$$$$;\
+		sed 's,\(.*\)\.o[ :]*,$(shell dirname $@)/\1.o $@ : ,g' <$@.$$$$ > $@;\
+		$(RM) $@.$$$$
+
+%.d:%.c
+	@echo [$(CC) creating $@]
+	@$(CC) $(CFLAGS) -M $< > $@.$$$$;\
+		sed 's,\(.*\)\.o[ :]*,$(shell dirname $@)/\1.o $@ : ,g' <$@.$$$$ > $@;\
+		$(RM) $@.$$$$
+
+%.o:%.cpp
+	@echo [$(CPP) compiling $@]
+	@$(CPP) $(CPPFLAGS) -c $< -o $@
+
+%.o:%.cc
+	@echo [$(CPP) compiling $@]
+	@$(CPP) $(CPPFLAGS) -c $< -o $@
+
+%.o:%.c
+	@echo [$(CC) compiling $@]
+	@$(CC) $(CFLAGS) -c $< -o $@
+
+clean:
+	@$(RM) $(all_objs) $(all_deps)
+	@$(RM) -r output
+	@echo "[clean done]"
+
+help:
+	@echo 'Makefile for Voice Signal Preprocess'
+	@echo 'Copyright (C) 2001-2018 Nationalchip Co., Ltd'
+	@echo 'ALL RIGHTS RESERVED!'
+	@echo
+	@echo 'Usage: make [TARGET]'
+	@echo 'TARGETS:'  
+	@echo '  all       compile and create elf files(.elf)'
+	@echo '  export    export output to ../output'
+	@echo '  clean     clean all objects and the executable file.'  
+	@echo '  help      print this message.'  
+	@echo

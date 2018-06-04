@@ -1,0 +1,125 @@
+# Voice Signal Preprocess
+# Copyright (C) 2001-2018 NationalChip Co., Ltd
+# ALL RIGHTS RESERVED!
+# Kconfig: MCU related setting
+#
+
+source "mcu/arch/Kconfig"
+source "mcu/board/Kconfig"
+
+#---------------------------------------------------------------------------------#
+
+menu "MCU settings"
+
+config MCU_ENABLE_UART_PRINTF
+    bool "Enable UART printf"
+    default y
+
+config MCU_ENABLE_DEBUG
+    depends on MCU_ENABLE_UART_PRINTF
+    bool "Enable Debug Log"
+    default n
+
+choice
+    prompt "Build Schema"
+    default MCU_BUILD_SCHEMA_RELEASE
+
+    config MCU_BUILD_SCHEMA_DEBUG
+        bool "Debug (-O0 -g)"
+
+    config MCU_BUILD_SCHEMA_RELEASE
+        bool "Release (-O2)"
+
+    config MCU_BUILD_SCHEMA_OPTIMIZED_SPEED
+        bool "Optimized for Speed (-O3)"
+
+    config MCU_BUILD_SCHEMA_OPTIMIZED_SIZE
+        bool "Optimized for Size (-Os)"
+endchoice
+
+config MCU_ENABLE_JTAG_DEBUG
+    bool "Enbale JTAG debug"
+    depends on MCU_BUILD_SCHEMA_DEBUG
+    default n
+    help
+      Don't dump binary.
+
+config MCU_BOOT_ENABLE_BOARD_INIT
+    bool "Enable Board Init in Boot Stage"
+    default y
+    help
+      If you want to disable Board Init in boot stage, say N.
+
+#MCU_ENABLE_BOOT_FROM_SPI_FLASH
+config MCU_ENABLE_BOOT_FROM_SPI_FLASH
+    bool "Enable Boot from SPI Flash (NOR and NAND)"
+    default y
+    help
+      If you want to boot from SPI Flash, say Y.
+
+config MCU_ENABLE_BOOT_SECOND_MAIN_STAGE
+    bool "Enable Boot Second main stage"
+    default n
+    help
+      If you want to boot second main stagem, say Y.
+
+config MCU_ENABLE_BOOT_SECOND_MAIN_STAGE_FROM
+    hex "Second Main Stage Position"
+    depends on MCU_ENABLE_BOOT_SECOND_MAIN_STAGE
+    default 0x100000
+    help
+      Input the position of Second Stage Here.
+
+#MCU_SPL_LOAD_UBOOT_STAGE1
+config MCU_ENABLE_BOOT_LOAD_UBOOT_STAGE1
+    bool "Boot Load U-Boot Stage 1 from FLASH"
+    depends on MCU_ENABLE_BOOT_FROM_SPI_FLASH
+    default y
+
+#MCU_SPL_LOAD_UBOOT_FROM
+config MCU_ENABLE_BOOT_LOAD_UBOOT_FROM
+    hex "U-Boot Stage1 Position on Flash"
+    depends on MCU_ENABLE_BOOT_LOAD_UBOOT_STAGE1
+    default 0x100000
+
+#config MCU_SPL_LOAD_DSP_FIRMWARE
+#    bool "Boot Load DSP Firmware"
+#    depends on MCU_ENABLE_BOOT_FROM_SPI_FLASH
+#    default n
+
+#config MCU_SPL_LOAD_DSP_FROM
+#    hex "DSP Firmware Position on Flash"
+#    depends on MCU_SPL_LOAD_DSP_FIRMWARE
+#    default 0x100000
+
+config MCU_ENABLE_BOOT_FROM_RAM
+    bool "Enable Boot from RAM(DDR)"
+    default y
+    help
+      If you want to support
+
+config MCU_ENABLE_SCPU_LOADER
+    bool "Vsp mcu enable scpu loader"
+    default y
+
+config MCU_SCPU_OFFSET
+    hex "scpu start address" if MCU_ENABLE_SCPU_LOADER
+    default 0x200000
+
+#------------------------------------#
+# Some hidden options
+config MCU_UDC_ENABLE_UAC2
+    bool
+    default n
+
+config MCU_UDC_ENABLE_HID
+    bool
+    default n
+
+config MCU_UDC_ENABLE_GS
+    bool
+    default n
+
+endmenu # MCU settings
+
+#---------------------------------------------------------------------------------#

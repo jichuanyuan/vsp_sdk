@@ -1,0 +1,478 @@
+# Voice Signal Preprocess
+# Copyright (C) 2001-2018 NationalChip Co., Ltd
+# ALL RIGHTS RESERVED!
+#
+# Kconfig: Top Level Kconfig
+#
+#---------------------------------------------------------------------------------#
+
+mainmenu "NationalChip Voice Signal Process Configuration"
+
+choice
+    prompt "Chipset selects:"
+    default GX8010NRE
+
+    config GX8010NRE
+        bool "GX8010|GX8008"
+
+endchoice
+
+# Processors related settings
+source "mcu/Kconfig"
+source "dsp/Kconfig"
+source "cpu/Kconfig"
+
+#---------------------------------------------------------------------------------#
+
+menu "Microphone Array settings"
+
+config MIC_ARRAY_MIC_NUM
+    int "Microphone Number"
+    range 1 BOARD_MIC_NUM
+    default BOARD_MIC_NUM
+    help
+      This options is just for Advanced Developper,
+      so don't change it if you really know what you do!
+
+if MIC_ARRAY_MIC_NUM != 1
+choice
+    prompt "Microphone array type select: "
+
+if (MIC_ARRAY_MIC_NUM != 2) && (MIC_ARRAY_MIC_NUM != 1)
+    config MIC_ARRAY_TYPE_CIRCULAR
+        bool "Circular"
+endif
+
+    config MIC_ARRAY_TYPE_LINEAR
+        bool "Linear"
+
+endchoice # "Microphone array type select: "
+
+endif # MIC_ARRAY_MIC_NUM != 1
+
+config MIC_ARRAY_MIC_CENTER
+    bool "Has Center Microphone"
+    depends on MIC_ARRAY_TYPE_CIRCULAR && MIC_ARRAY_MIC_NUM != 3
+    default y
+
+endmenu
+
+#---------------------------------------------------------------------------------#
+
+if BOARD_LED_NUM != 0
+
+menu "LED Ring Player settings"
+
+config VSP_LED_RING_PLAYER_ENABLE
+    bool "Enable LED Ring Player"
+    default y
+
+    if VSP_LED_RING_PLAYER_ENABLE
+
+    config VSP_LED_NUM
+        int "Led Number"
+        range 1 BOARD_LED_NUM
+        default BOARD_LED_NUM
+        help
+          The actual used LED number
+
+    config VSP_LED_QUEUE_LENGTH
+        int "Led Queue Length"
+        range 3 255
+        default 10
+        help
+          The LED queue length.
+
+    config VSP_LED_REFRESH_FREQUENCE
+        int "Led Refresh Frequence"
+        range 0 255
+        default 60
+        help
+          The LED refresh frequence.
+
+    endif # VSP_LED_RING_PLAYER_ENABLE
+
+endmenu # "LED Ring settings"
+
+endif # BOARD_LED_NUM != 0
+
+#---------------------------------------------------------------------------------#
+
+menu "Algorithm settings"
+
+config VSP_ENABLE_AGC
+    bool "Enable AGC [Automatic Gain Control]"
+    default n
+
+config VSP_ENABLE_AEC
+    bool "Enable AEC [Acoustic Echo Cancellation]"
+    default y
+
+config VSP_ENABLE_DENOISE
+    bool "Enable Denoise"
+    default n
+
+config VSP_ENABLE_DEREVERB
+    bool "Enable Dereverb"
+    default n
+
+config VSP_ENABLE_VAD
+    bool "Enable VAD [Voice Activity Detection]"
+    default n
+
+config VSP_VAD_LATENCY
+    int "VAD Lantency (unit of Context)"
+    depends on VSP_ENABLE_VAD
+    default 5
+
+config VSP_VAD_TIMEOUT
+    int "VAD Timeout (unit of Context)"
+    depends on VSP_ENABLE_VAD
+    default 10
+
+config VSP_ENABLE_DOA
+   bool "Enable DOA [Direction of Arrival]"
+   default n
+
+config VSP_ENABLE_BEAMFORMING
+    bool "Enable Beam-Forming"
+    default n
+
+config VSP_ENABLE_FEATURES
+    bool "Enable Features Extraction"
+    default n
+
+config VSP_FEATURES_DIM
+    int "Features Dimension"
+    depends on VSP_ENABLE_FEATURES
+    default 40
+
+choice
+    prompt "Enable KWS [Keyword Spotting]"
+    optional
+    default VSP_ENABLE_KWS_DSP
+
+    config VSP_ENABLE_KWS_SNPU
+        bool "by NPU"
+        select VSP_ENABLE_VAD
+        select VSP_ENABLE_FEATURES
+
+    config VSP_ENABLE_KWS_DSP
+        bool "by DSP"
+
+endchoice
+
+config VSP_KWS_MODEL_INPUT_DIM
+    int "KWS Input Feature Dimension (NPU Float)"
+    depends on VSP_ENABLE_KWS_SNPU
+    default 984
+
+config VSP_KWS_MODEL_STATE_SIZE
+    int "KWS LSTM State Size (NPU Float)"
+    depends on VSP_ENABLE_KWS_SNPU
+    default 1440
+
+config VSP_KWS_MODEL_OUTPUT_DIM
+    int "KWS LSTM Output Dimension (NPU Float)"
+    depends on VSP_ENABLE_KWS_SNPU
+    default 56
+
+config VSP_ENABLE_MODEM
+    bool "Enable Voice Modem"
+
+config VSP_ENABLE_INTERLACE
+    bool "Enable Interlace"
+    depends on VSP_OUT_INTERLACED
+    default n
+
+endmenu
+
+#---------------------------------------------------------------------------------#
+
+menu "VSP settings"
+
+choice
+    prompt "Sample Rate selects:"
+    default VSP_SAMPLE_RATE_16K
+
+    config VSP_SAMPLE_RATE_8K
+        bool "8KHz"
+
+    config VSP_SAMPLE_RATE_16K
+        bool "16KHz"
+
+endchoice
+
+choice
+    prompt "Frame Length selects:"
+    default VSP_FRAME_LENGTH_10MS
+
+    config VSP_FRAME_LENGTH_10MS
+        bool "10ms"
+    config VSP_FRAME_LENGTH_16MS
+        bool "16ms"
+
+endchoice
+
+config VSP_FRAME_NUM_PER_CONTEXT
+    int "Frame Number in a Context"
+    range 1 10
+    default 3
+    help
+      The value much depends on the requirements of neural network or other algorithm modules.
+      When frames of a context are collected, these frames will be deliver to DSP and NPU to process.
+        so the context is basic unit of process.
+      For example, if a KWS neural network requires 3 frames data of LogFbanks in an iteration,
+        you should set the num as multiples of 3.
+
+config VSP_REF_NUM
+    int "Reference Channel Number"
+    range 1 2
+    default 2
+
+config VSP_OUT_NUM
+    int "Output Channel Number"
+    range 0 128
+    default 1
+
+config VSP_OUT_INTERLACED
+    bool "Interlaced Output Channels"
+    depends on VSP_OUT_NUM != 0 && VSP_OUT_NUM != 1
+    default y
+
+config VSP_CONTEXT_GAP
+    int "Context Gap"
+    range 1 10
+    default 5
+
+config VSP_CONTEXT_EXTRA_SIZE
+    int "Extra Field Buffer Size (Bytes)"
+    range 0 65535
+    default 0
+    help
+      Will be round to 4 Bytes alignment.
+
+#---------------------------------------------------------------------------------#
+
+config VSP_HAS_BOOT_MODE
+    bool "Has BOOT workmode"
+    default y
+
+    config VSP_BOOT_MODE_PLAY_MUSIC
+        bool "Play Boot Music"
+        default y
+        depends on VSP_HAS_BOOT_MODE
+
+    config VSP_BOOT_MODE_CHECK_BATTERY
+        bool "Check Battery Voltage"
+        default n
+        depends on VSP_HAS_BOOT_MODE && BOARD_HAS_PMU
+
+config VSP_HAS_STANDBY_MODE
+    bool "Has STANDBY workmode"
+    default n
+    help
+      If you need standby workmode, say Y here!
+
+    #-----------------------------------------#
+if VSP_HAS_STANDBY_MODE
+
+    config VSP_STANDBY_MODE_ENABLE_WAKEUP_KEYWORD
+        bool "Enable Wakeup by Keyword"
+        depends on VSP_ENABLE_KWS_DSP || VSP_ENABLE_KWS_SNPU
+        default n
+
+    config VSP_STANDBY_MODE_ENABLE_WAKEUP_RTC
+        bool "Enable Wakeup by RTC"
+        default n
+
+        config VSP_STANDBY_MODE_ENABLE_WAKEUP_BUTTON
+        depends on BOARD_HAS_WAKEUP_BUTTON_GPIO
+        bool "Enable Wakeup by Button"
+        default n
+
+    config VSP_STANDBY_MODE_ENABLE_WAKEUP_WIFI
+        depends on BOARD_HAS_WAKEUP_WIFI_GPIO
+        bool "Enable Wakeup by Wi-Fi Module"
+        default n
+
+    config VSP_STANDBY_MODE_ENABLE_WAKEUP_CHARGER
+        depends on BOARD_HAS_WAKEUP_CHARGE_GPIO
+        bool "Enable Wakeup by Charger"
+        default n
+
+endif
+    #-----------------------------------------#
+
+config VSP_HAS_ACTIVE_MODE
+    bool "Has ACTIVE workmode"
+    default y
+
+config VSP_HAS_MODEM_MODE
+    bool "Has MODEM workmode"
+    default n
+    select VSP_ENABLE_MODEM
+    help
+      If you need transfer info by audio modem, say Y here!
+
+config VSP_HAS_UAC_MODE
+    bool "Has UAC workmode"
+    default n
+    select MCU_UDC_ENABLE_UAC2
+    select MCU_UDC_ENABLE_HID
+    help
+      If you need UAC workmode, say Y here!
+
+    #-----------------------------------------#
+    menu "UAC Mode settings"
+        depends on VSP_HAS_UAC_MODE
+
+    config VSP_UAC_MANUFACTURER_NAME
+        string "Manufacturer Name"
+        default "NationalChip"
+        help
+          Manufacturer Name which displayed on USB device
+
+    config VSP_UAC_PRODUCT_NAME
+        string "Product Name"
+        default "GX8010 USB Dongle"
+        help
+          Product Name which displayed on USB device
+
+    config VSP_UAC_SERIAL_NUMBER
+        string "Serial Number"
+        default "88156088"
+        help
+          Serial Number
+
+    choice
+        prompt "UAC Mode works on:"
+        default VSP_UAC_WORKS_ON_SRAM
+
+    config VSP_UAC_WORKS_ON_SRAM
+        bool "SRAM"
+
+    config VSP_UAC_WORKS_ON_DDR
+        bool "DDR (without Linux, static buffer)"
+
+    config VSP_UAC_WORKS_ON_LINUX
+        bool "DDR (with Linux, dynamic buffer)"
+
+    endchoice
+
+    config VSP_UAC_LOAD_DSP_FROM
+        hex "DSP Firmware Position on Flash"
+        depends on VSP_UAC_WORKS_ON_SRAM || VSP_UAC_WORKS_ON_DDR
+        default 0x100000
+
+    config VSP_UAC_DDR_START_ADDR
+        hex "DDR Start Address"
+        default 0x15000000
+        depends on VSP_UAC_WORKS_ON_DDR
+        help
+          Static DDR Start Address used by UAC
+
+    config VSP_UAC_CONTEXT_OFFSET_BETWEEN_MIC_AND_REF
+        int "Context Offset between MIC and REF"
+        default 1
+        help
+          Set the Offset between MIC and Ref in the Context
+
+    config VSP_UAC_MODE_ENABLE_IRR
+        bool "Wakeup GPIO mode is IRR"
+        default n
+        depends on BOARD_HAS_IRR
+
+    config VSP_UAC_MODE_ENABLE_MUTE_BTN
+        bool "Enable Mute Button"
+        default y
+        depends on BOARD_HAS_MUTE_BTN
+
+    config VSP_UAC_MODE_ENABLE_LED_PLAYER
+        bool "Enable LED Ring Player (Controlled by Host)"
+        depends on VSP_LED_RING_PLAYER_ENABLE
+        default n
+        select MCU_UDC_ENABLE_GS
+
+    endmenu
+    #-----------------------------------------#
+
+config VSP_HAS_BYPASS_MODE
+    bool "Has BYPASS workmode"
+    default y
+
+config VSP_HAS_CODEC_MODE
+    bool "Has CODEC workmode"
+    default y
+
+    config VSP_CODEC_LOAD_DSP_FROM
+        hex "DSP Firmware Position on Flash"
+        depends on VSP_HAS_CODEC_MODE
+        default 0x100000
+
+config VSP_HAS_TEST_MODE
+    bool "Has TEST workmode"
+    default n
+
+choice
+    prompt "Initial Workmode selects:"
+
+config VSP_INIT_WORKMODE_BOOT
+    bool "BOOT"
+    depends on VSP_HAS_BOOT_MODE
+
+config VSP_INIT_WORKMODE_UAC
+    bool "UAC"
+    depends on VSP_HAS_UAC_MODE
+
+config VSP_INIT_WORKMODE_CODEC
+    bool "CODEC"
+    depends on VSP_HAS_CODEC_MODE
+
+endchoice
+
+#---------------------------------------------------------------------------------#
+
+menu "SRAM Buffer settings"
+depends on VSP_HAS_STANDBY_MODE || VSP_UAC_WORKS_ON_SRAM || VSP_HAS_CODEC_MODE
+
+config VSP_SRAM_FRAME_NUM_PER_CHANNEL
+    int "Frame Number in a Channel"
+    range 4 100
+    default 24
+    help
+      The value much depends on the audio in device, which requires channel buffer should be multiples of 128.
+      the value should be greater than (VSP_CONTEXT_NUM_IN_SRAM * VSP_CONTEXT_NUM_IN_SRAM)
+
+config VSP_SRAM_CONTEXT_NUM
+    int "Context Number"
+    range VSP_CONTEXT_GAP 10
+    default 8
+
+endmenu
+
+menu "DDR Buffer settings"
+
+config VSP_DDR_FRAME_NUM_PER_CHANNEL
+    int "Frame Number in a Channel"
+    range 4 1000
+    default 120
+    help
+      The value much depends on the audio in device, which requires channel buffer should be multiples of 128.
+      the value should be greater than (VSP_CONTEXT_NUM_IN_SRAM * VSP_CONTEXT_NUM_IN_SRAM)
+
+config VSP_DDR_CONTEXT_NUM
+    int "Context Number"
+    range VSP_CONTEXT_GAP 100
+    default 30
+
+config VSP_DDR_TEMP_BUFFER_SIZE
+    int "Temporary Buffer size (in unit of 4K Bytes)"
+    range 0 65535
+    default 0
+    help
+      The value is in unit of 4K Bytes, so for 1MBytes, set 256.
+
+endmenu # "DDR Buffer settings"
+
+endmenu # "VSP settings"

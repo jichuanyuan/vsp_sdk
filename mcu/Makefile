@@ -1,0 +1,261 @@
+#
+# Voice Signal Preprocess
+# Copyright (C) 1991-2017 Nationalchip Co., Ltd
+#
+# Makefile: MCU Top Makefile
+#
+#=================================================================================#
+# Toolchain Configurations
+
+include ../.config
+
+ifeq ($(CONFIG_MCU_ARCH), "csky")
+    CROSS_COMPILE   = csky-abiv2-elf-
+else
+    $(error Unspport MCU_ARCH)
+endif
+
+AR              = $(CROSS_COMPILE)ar
+AS              = $(CROSS_COMPILE)as
+CC              = $(CROSS_COMPILE)gcc
+LD              = $(CROSS_COMPILE)ld
+OBJCOPY         = $(CROSS_COMPILE)objcopy
+OBJDUMP         = $(CROSS_COMPILE)objdump
+NM              = $(CROSS_COMPILE)nm
+STRIP           = $(CROSS_COMPILE)strip
+READELF         = $(CROSS_COMPILE)readelf -a
+
+SHELL           = /bin/bash
+
+#=================================================================================#
+# Flags Configurations
+#---------------------------------------------------------------------------------#
+#       Optimization options (add to CCFLAGS ):
+#       -O0 -g  = Level 0       no optimization, debug info is enabled
+#       -O1     = Level 1       (incompatible with -g option (gebug info))
+#       -O2     = Level 2       (incompatible with -g option)
+#       -O3     = Level 3       (incompatible with -g option)
+#---------------------------------------------------------------------------------#
+# The pre-processor and compiler options.
+
+ifeq ($(CONFIG_MCU_TYPE), "ck802")
+    CCFLAGS     = -ffunction-sections\
+                  -mcpu=ck802 -Wpointer-arith -Wundef -Wall -Wundef \
+                  -Wstrict-prototypes -pipe -fno-builtin -std=gnu99
+
+    ASFLAGS     = -mcpu=ck802 -Wa,--defsym=ck802=1 -EL
+else
+    $(error Unspport MCU_TYPE)
+endif
+
+# Schema Flags
+ifeq ($(CONFIG_MCU_BUILD_SCHEMA_DEBUG), y)
+    CCFLAGS    += -O0 -g
+endif
+ifeq ($(CONFIG_MCU_BUILD_SCHEMA_RELEASE), y)
+    CCFLAGS    += -O2
+endif
+ifeq ($(CONFIG_MCU_BUILD_SCHEMA_OPTIMIZED_SPEED), y)
+    CCFLAGS    += -O3
+endif
+ifeq ($(CONFIG_MCU_BUILD_SCHEMA_OPTIMIZED_SIZE), y)
+    CCFLAGS    += -Os
+endif
+
+# The options used in linking as well as in any direct use of ld.
+LDFLAGS         = -nostdlib -EL --gc-sections
+
+# The options used in archive as well as in any direct use of ar.
+ARFLAGS         = -rcs
+
+#---------------------------------------------------------------------------------#
+
+INCLUDE_DIR     = ../include
+INCLUDE_DIR    += arch/soc/$(CONFIG_SOC_MODEL)/include
+INCLUDE_DIR    += board/$(CONFIG_BOARD_VENDOR)/$(CONFIG_BOARD_MODEL)/include
+INCLUDE_DIR    += include
+INCLUDE_DIR    += base/include
+ifeq ($(CONFIG_MCU_LINK_DSP_FIRMWARE), y)
+INCLUDE_DIR    += ../output
+endif
+
+LIBS            = -lgcc
+LIB_DIR         = lib $(shell $(CC) -print-file-name=ck802)
+
+# The directories in which header files reside.
+# If not specified, only the current directory will be serached.
+INCLUDE_FLAGS   = $(addprefix -I , $(INCLUDE_DIR))
+LIB_FLAGS       = $(addprefix -L , $(LIB_DIR))
+
+#---------------------------------------------------------------------------------#
+
+ASFLAGS        += $(INCLUDE_FLAGS)
+CCFLAGS        += $(INCLUDE_FLAGS)
+LDFLAGS        += $(LIB_FLAGS) $(LIBS)
+
+#=================================================================================#
+# Source List
+
+include arch/Makefile
+include boot/Makefile
+include base/Makefile
+include drivers/Makefile
+include board/Makefile
+include vsp/Makefile
+
+lib_objs        = $(dev_objs) $(base_objs) $(boot_objs)
+
+all_objs        = $(lib_objs) $(vsp_objs) $(snpu_objs) $(otp_objs)
+all_deps        = $(subst .o,.d,$(all_objs))
+
+#=================================================================================#
+# Build Rules
+
+.PHONY: clean export help
+
+all: build
+
+build: prepare lib/libsnpu.a lib/libotp.a output/libmcu.a output/mcu.elf output/mcu.info.txt output/mcu.dump.txt
+
+ifneq ($(CONFIG_MCU_ENABLE_JTAG_DEBUG), y)
+build: output/mcu.bin
+endif
+
+build: export
+
+prepare:
+	@echo [Preparing vsp/mcu ...]
+	@mkdir -p output
+	@$(CC) $(CCFLAGS) -E -x assembler-with-cpp -P -o output/mcu.ld arch/soc/$(CONFIG_SOC_MODEL)/link.ld
+
+ifdef snpu_objs
+lib/libsnpu.a: $(snpu_objs)
+	@echo [$(AR) archiving $@]
+	@$(AR) $(ARFLAGS) $@ $^
+endif
+
+ifdef otp_objs
+lib/libotp.a: $(otp_objs)
+	@echo [$(AR) archiving $@]
+	@$(AR) $(ARFLAGS) $@ $^
+endif
+
+output/libmcu.a: $(lib_objs)
+	@echo [$(AR) archiving $@]
+	@$(AR) $(ARFLAGS) $@ $^
+
+output/mcu.elf : output/mcu.ld $(all_objs) lib/libsnpu.a lib/libotp.a
+	@echo [$(LD) linking $@]
+	@$(LD) -o $@ -T $^ $(LDFLAGS)
+	@size $@
+
+#---------------------------------------------------------------------------------#
+BOOTLOADER_MAGIC_NAND='BB55BB55'
+BOOTLOADER_MAGIC_NOR='AA55AA55'
+GX8010NRE_STAGE1_SIZE=0x8000
+BOOTLOADER_MAGIC=$(BOOTLOADER_MAGIC_NOR)
+ifeq ($(CONFIG_MCU_SPL_SPINAND_SUPPORT), y)
+BOOTLOADER_MAGIC='BB55BB55'
+endif
+# 生成经过CRC校验的bin文件
+# $1 name (spi_nor/spi_nand/boot......)
+# $2 boot_head
+# $3 stage1备份的数量，spi_nand备份4份
+# $4 目标文件的名称
+define CREATE_MCU
+	@gcc scripts/loader_write.c -o loader_write
+	@mkdir -p output/$1
+	@sed '1i$2' output/TEMP_FILE1 > output/TEMP_FILE2
+	@xxd -r -c4 -p output/TEMP_FILE2 > tmp.bin
+	@./loader_write tmp.bin output/$1/$4 $(GX8010NRE_STAGE1_SIZE) $3
+	@rm -rf tmp.bin loader_write
+endef
+
+output/mcu.bin: output/mcu.elf
+	@echo [$(OBJCOPY) dump $@]
+	@$(OBJCOPY) -O binary --remove-section=.dummy_for_stage1_text_place_hold --remove-section=.dummy_for_stage2_text_place_hold $< $@
+	@xxd -c4 -p $@ > output/TEMP_FILE1
+ifeq ($(CONFIG_GX8010NRE), y)
+	@$(call CREATE_MCU,"spi_nor",$(BOOTLOADER_MAGIC_NOR),1,"mcu_nor.bin")
+	@$(call CREATE_MCU,"spi_nand",$(BOOTLOADER_MAGIC_NAND),4,"mcu_nand.bin")
+	@$(call CREATE_MCU,"main",$(BOOTLOADER_MAGIC_NOR),0,"mcu_main.bin")
+	@rm -rf output/TEMP_FILE* $@
+else
+	@sed -e '1i$(BOOTLOADER_MAGIC)' output/TEMP_FILE1 > output/TEMP_FILE2
+	@xxd -r -c4 -p output/TEMP_FILE2 > $@
+	@rm output/TEMP_FILE1 output/TEMP_FILE2
+ifeq ($(CONFIG_MCU_SPL_SPINAND_SUPPORT), y)
+	@gcc scripts/loader_write.c -o loader_write
+	@mv $@ ./tmp.bin
+	@./loader_write tmp.bin $@ 0x2000 5
+	@rm tmp.bin loader_write
+endif
+endif	#end sof ifeq ($(CONFIG_GX8010NRE), y)
+
+output/mcu.dump.txt: output/mcu.elf
+	@echo [$(OBJDUMP) disassemble $^]
+	@$(OBJDUMP) -Sa $^ > $@
+
+output/mcu.info.txt: output/mcu.elf
+	@echo [$(READELF) dump sections $^]
+	@$(READELF) $^ > $@
+
+ifeq ($(CONFIG_MCU_ENABLE_JTAG_DEBUG), y)
+export: output/mcu.elf
+else ifeq ($(CONFIG_GX8010NRE), y)
+export: output/mcu.elf output/spi_nor/mcu_nor.bin output/spi_nand/mcu_nand.bin output/main/mcu_main.bin
+else
+export: output/mcu.elf output/mcu.bin
+endif
+	@echo "[Exporting $^]"
+	@cp -f $^ ../output
+
+checkbin:
+	@echo
+	@-ls -l output/* | awk '{ print $$9 ":\t" $$5 }'
+
+#---------------------------------------------------------------------------------#
+# Include dependance
+
+ifeq ($(MAKECMDGOALS), clean)
+    NOT_INCLUDE_DEP = true
+endif
+ifeq ($(MAKECMDGOALS), help)
+    NOT_INCLUDE_DEP = true
+endif
+ifneq ($(NOT_INCLUDE_DEP), true)
+    -include $(all_deps)
+endif
+
+#---------------------------------------------------------------------------------#
+# Common Build Rules
+
+%.d:%.c
+	@echo [$(CC) creating $@]
+	@$(CC) $(CCFLAGS) -M $< > $@.$$$$;\
+	sed 's,\(.*\)\.o[ :]*,$(shell dirname $@)/\1.o $@ : ,g' <$@.$$$$ > $@;\
+	$(RM) $@.$$$$
+
+%.o:%.c
+	@echo [$(CC) compiling $@]
+	@$(CC) $(CCFLAGS) -c $< -o $@
+
+%.o:%.S
+	@echo [$(CC) assembling $@]
+	@$(CC) $(ASFLAGS) -c $< -o $@
+
+clean:
+	@rm -f $(all_objs) $(all_deps) $(snpu_objs)
+	@rm -rf output
+	@echo [Clean all]
+
+help:
+	@echo 'Generic Makefile for C/C++ Programs (GNU/linux makefile) version 0.1'
+	@echo 'Copyright (C) 1991-2017 NationalChip Co., Ltd'
+	@echo
+	@echo 'Usage: make [TARGET]'
+	@echo 'TARGETS:'
+	@echo '  all       compile and create elf files(.elf)'
+	@echo '  clean     clean all objects and the executable file.'
+	@echo '  help      print this message.'
+	@echo

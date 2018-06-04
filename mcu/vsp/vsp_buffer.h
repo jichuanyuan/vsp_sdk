@@ -1,0 +1,150 @@
+/* Voice Signal Preprocess
+ * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * ALL RIGHTS RESERVED!
+ *
+ * vsp_buffer.h: VSP Buffer and Context Management
+ *
+ */
+
+#ifndef __VSP_BUFFER_H__
+#define __VSP_BUFFER_H__
+
+#include <autoconf.h>
+
+#include <vsp_context.h>
+
+#include <driver/audio_mic.h>
+#include <driver/audio_ref.h>
+#include <driver/snpu.h>
+
+//=================================================================================================
+
+#ifdef CONFIG_VSP_SAMPLE_RATE_8K
+#define VSP_SAMPLE_RATE     8000
+#endif
+#ifdef CONFIG_VSP_SAMPLE_RATE_16K
+#define VSP_SAMPLE_RATE     16000
+#endif
+#ifndef VSP_SAMPLE_RATE
+#error "Unknown Sample Rate"
+#endif
+
+//-------------------------------------------------------------------------------------------------
+
+#ifdef CONFIG_VSP_FRAME_LENGTH_10MS
+#define VSP_FRAME_LENGTH    10
+#endif
+#ifdef CONFIG_VSP_FRAME_LENGTH_16MS
+#define VSP_FRAME_LENGTH    16
+#endif
+#ifndef VSP_FRAME_LENGTH
+#error "Unknown Frame Length"
+#endif
+
+//-------------------------------------------------------------------------------------------------
+// size of a channel and a frame
+#define VSP_FRAME_SIZE          (VSP_SAMPLE_RATE * VSP_FRAME_LENGTH / 1000)
+
+//=================================================================================================
+
+typedef struct {
+    unsigned int        mic_num;                // channel number
+    unsigned int        ref_num;                // channel number
+    unsigned int        out_num;                // channel number
+    unsigned int        frame_length;           // millisecond
+    unsigned int        frame_num;              // frame number per channel
+    unsigned int        sample_rate;            // sample rate;
+    unsigned int        log_buffer_size;        // log buffer size;
+    unsigned int        context_size;           // context size;
+    unsigned int        context_num;            // context number;
+    unsigned int        tmp_buffer_size;        // buffer size;
+    unsigned int        ext_buffer_size;        // buffer size;
+} VSP_BUFFER_SPEC;
+
+typedef struct {
+    VSP_CONTEXT context;
+#if CONFIG_VSP_OUT_NUM > 0
+    short out_buffer[VSP_FRAME_SIZE * CONFIG_VSP_OUT_NUM * CONFIG_VSP_FRAME_NUM_PER_CONTEXT];
+#endif
+#ifdef CONFIG_VSP_ENABLE_FEATURES
+    float features[CONFIG_VSP_FEATURES_DIM * CONFIG_VSP_FRAME_NUM_PER_CONTEXT];
+#endif
+#ifdef CONFIG_VSP_ENABLE_KWS_SNPU
+    SNPU_FLOAT kws_input[CONFIG_VSP_KWS_MODEL_INPUT_DIM];
+    SNPU_FLOAT kws_state[CONFIG_VSP_KWS_MODEL_STATE_SIZE];
+    SNPU_FLOAT kws_output[CONFIG_VSP_KWS_MODEL_OUTPUT_DIM];
+#endif
+#if CONFIG_VSP_CONTEXT_EXTRA_SIZE > 0
+    unsigned int extra[((CONFIG_VSP_CONTEXT_EXTRA_SIZE + 3) / 4)];
+#endif
+} __attribute__ ((aligned (8))) VSP_CONTEXT_BUFFER;
+
+typedef struct {
+    short              *mic_buffer;
+    short              *ref_buffer;
+    VSP_CONTEXT_BUFFER *ctx_buffer;
+    char               *log_buffer;
+    VSP_CONTEXT_HEADER *ctx_header;
+    void               *tmp_buffer;
+    unsigned int        total_size;
+} VSP_BUFFER_CONFIG;
+
+//=================================================================================================
+#if defined(CONFIG_VSP_HAS_STANDBY_MODE) || defined(CONFIG_VSP_UAC_WORKS_ON_SRAM) || defined(CONFIG_VSP_HAS_CODEC_MODE)
+
+const VSP_BUFFER_SPEC *VspGetSRAMBufferSpec(void);
+
+// Initialize the buffer info
+void VspInitSRAMBuffer(void);
+
+// Get a buffer configuration for Audio In settings
+void VspGetSRAMAudioInConfig(AUDIO_IN_CONFIG *config);
+
+// Get a context with its related buffer
+int VspGetSRAMContext(unsigned int index, VSP_CONTEXT **pp_context, unsigned int *size);
+
+#endif
+
+//-------------------------------------------------------------------------------------------------
+
+#ifdef CONFIG_VSP_UAC_WORKS_ON_SRAM
+
+int VspGetSRAMAudioRefConfig(AUDIO_REF_CONFIG *config);
+
+short * VspGetSRAMOutPutAddr(void);     // output buffer first pointer, get first context, and return 
+unsigned int VspGetSRAMMicBufferLength(void);   // mic buffer length
+unsigned int VspGetSRAMBufferLength(void);  // sizeof context buffer
+
+#endif
+
+//=================================================================================================
+
+// Get DDR Buffer Info
+const VSP_BUFFER_SPEC *VspGetDDRBufferSpec(void);
+
+// Initialize the buffer info in DDR
+int VspInitDDRBuffer(const VSP_BUFFER_CONFIG *config);
+int VspInitStaticDDRBuffer(unsigned int start_addr);
+
+// Get buffer configuration for Audio In / Ref Settings
+int VspGetDDRAudioInConfig(AUDIO_IN_CONFIG *config);
+int VspGetDDRAudioRefConfig(AUDIO_REF_CONFIG *config);
+
+// Get a context with its related buffer
+int VspGetDDRContext(unsigned int index, VSP_CONTEXT **pp_context, unsigned int *size);
+
+//-------------------------------------------------------------------------------------------------
+
+short * VspGetDDROutPutAddr(void);     // output buffer first pointer, get first context, and return
+unsigned int VspGetDDRMicBufferLength(void);   // mic buffer length
+unsigned int VspGetDDRBufferLength(void);  // sizeof context buffer
+
+//=================================================================================================
+
+#ifdef CONFIG_MCU_ENABLE_DEBUG
+void VspDumpContext(VSP_CONTEXT *context);
+#else
+#define VspDumpContext(c) while(0)
+#endif
+
+#endif /* __VSP_BUFFER_H__ */

@@ -1,0 +1,87 @@
+/* Voice Signal Preprocess
+ * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * ALL RIGHTS RESERVED
+ *
+ * boot.c: VSP Boot Main Function
+ *
+ */
+
+#include <autoconf.h>
+#include <base_addr.h>
+#include <board_config.h>
+#include <common.h>
+#include <cpu_regs.h>
+#include <misc_regs.h>
+
+#include "boot_spi.h"
+
+#define SPI_FLASH_READ_CMD       0x3
+#define SPIFLASH_MAGIC_NUM       0XAA55AA55
+#define Tranverse32(x)  ((0x00ff & (x   >> 24)) | ((0xff0000 & (x)) >> 8 )    |\
+((0xff00 & (x)) << 8 )  | ((0x0000ff & (x)) << 24))
+
+typedef struct{
+    uint8_t  cmd_len;
+    uint8_t  cmd[5];
+    uint32_t xfer_len;
+    uint8_t  *tx;
+    uint8_t  *rx;
+} xfer_cmd_t;
+
+static int spl_cmd(xfer_cmd_t *xfer)
+{
+    spl_xfer(xfer->cmd, NULL, xfer->cmd_len, \
+             xfer->xfer_len ? SPI_XFER_BEGIN : SPI_XFER_BEGIN | SPI_XFER_END);
+
+    return  xfer->cmd_len + ( xfer->xfer_len ? spl_xfer(xfer->tx, \
+                                                        xfer->rx, xfer->xfer_len, SPI_XFER_END) : 0 );
+}
+
+static void s_flash_read(char *buf, unsigned int addr, unsigned int len)
+{
+    uint32_t temp;
+    xfer_cmd_t cmd = {
+        .cmd_len   = 4,
+        .cmd       = { SPI_FLASH_READ_CMD, 0,0,0,0 },
+        .xfer_len  = 4,
+        .tx        = NULL,
+        .rx        = (uint8_t*)&temp,
+    };
+
+    spl_cmd(&cmd);
+
+    temp = Tranverse32(temp);
+
+    if (temp != SPIFLASH_MAGIC_NUM) {
+        cmd.cmd_len = 5,
+        cmd.cmd[1]  = 0xff & (addr >> 24);
+        cmd.cmd[2]  = 0xff & (addr >> 16);
+        cmd.cmd[3]  = 0xff & (addr >> 8 );
+        cmd.cmd[4]  = 0xff & (addr >> 0 );
+    }else{
+        cmd.cmd[1]  = 0xff & (addr >> 16);
+        cmd.cmd[2]  = 0xff & (addr >> 8 );
+        cmd.cmd[3]  = 0xff & (addr >> 0 );
+    }
+
+    cmd.xfer_len    = len;
+    cmd.tx          = NULL;
+    cmd.rx          = (uint8_t*)buf;
+    spl_cmd(&cmd);
+}
+
+/* NOR SPL functions */
+int spl_nor_load_image(void)
+{
+    spl_spi_init(1, 0, 85000000, 0x800);
+
+    s_flash_read((char*)CONFIG_STAGE2_DRAM_BASE, \
+                 CONFIG_STAGE1_DRAM_SIZE, CONFIG_STAGE2_DRAM_SIZE);
+    
+#ifdef CONFIG_MCU_ENABLE_BOOT_LOAD_UBOOT_STAGE1
+    /* load uboot stage1 */
+    s_flash_read((void*)CONFIG_UBOOT_STAGE1_RAM_BASE,
+                 CONFIG_UBOOT_STAGE1_OFFSET, CONFIG_UBOOT_STAGE1_SIZE);
+#endif
+    return 0;
+}

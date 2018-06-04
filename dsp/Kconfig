@@ -1,0 +1,124 @@
+# Voice Signal Preprocess
+# Copyright (C) 2001-2018 NationalChip Co., Ltd
+# ALL RIGHTS RESERVED!
+#
+# Kconfig: DSP Kconfig
+#---------------------------------------------------------------------------------#
+
+menu "DSP settings"
+
+source "dsp/arch/Kconfig"
+
+config DSP_TOOLCHAIN_PATH
+    string "Xtensa Toolchain Path"
+    default "~/xtensa"
+    help
+      The Xtensa Toolchain installation Path.
+
+config DSP_CORE_CONFIG
+    string "Xtensa Core Configuration"
+    default "GXHifi4_170719A_G1708" if GX8010NRE
+    help
+      The Xtensa Core configuration.
+
+config DSP_SRAM_SIZE_KB
+    int "SRAM size kept for DSP(KB)"
+    default 512
+    range 100 SOC_SRAM_SIZE_KB
+
+choice
+    prompt "DSP Work Frequence:"
+    default DSP_FREQUENCE_400M if GX8010NRE
+
+    config DSP_FREQUENCE_400M
+        bool "400MHz"
+        depends on GX8010NRE
+
+    config DSP_FREQUENCE_516M
+        bool "516MHz"
+        depends on GX8010NRE
+
+endchoice
+
+choice
+    prompt "Build Schema"
+    default DSP_BUILD_SCHEMA_RELEASE
+
+    config DSP_BUILD_SCHEMA_DEBUG
+        bool "Debug (-g)"
+
+    config DSP_BUILD_SCHEMA_RELEASE
+        bool "Release (-O2)"
+
+    config DSP_BUILD_SCHEMA_OPTIMIZED
+        bool "Optimized (-O3 -LNO:simd)"
+
+    config DSP_BUILD_SCHEMA_CUSTOMIZED
+        bool "Customized (Only Extra Flags)"
+
+endchoice
+
+config DSP_EXTRA_COMPILE_FLAGS
+    string "Extra Compile FLAGS"
+    default ""
+
+config DSP_ENABLE_EXCEPTION_HANDLER
+    bool "Enable Exception Handler"
+    default n
+    help
+      If you say Y here, exception handlers will be installed.
+      VSP algorithm library should implement the VspHandleException(exception) function.
+
+config DSP_ENABLE_PROCESS_CYCLE_STATISTIC
+    bool "Enable Process Cycle Statistic"
+    default n
+    help
+      If you say Y here, some functions will be enabled to get Process Cycle Count.
+
+config DSP_ENABLE_PRINTF
+    bool "Enable printf(...) on DSP"
+    default n
+    help
+      Support printf(...) to DSP UART port
+
+if DSP_ENABLE_PRINTF
+choice
+    prompt "printf method select: "
+    default DSP_ENABLE_UART_PRINTF
+
+    config DSP_ENABLE_UART_PRINTF
+        bool "UART"
+
+    config DSP_ENABLE_HOST_PRINTF
+        bool "HOST"
+
+endchoice
+
+config DSP_PRINT_PUBLIC_ID
+    bool "Print PUBLIC ID while booting"
+    default y
+    help
+      Print PUBLIC ID while DSP startup
+
+config DSP_PRINT_DSP_KEY
+    bool "Print DSP KEY while booting"
+    default n
+    help
+      Print Private DSP KEY while DSP startup.
+      Only for debug, don't turn on it in Product!
+
+endif
+
+#config DSP_ENABLE_DDR_SEGMENT
+#    bool "Enable run DSP in DDR"
+#    default n
+
+#config DSP_TEXT_DDR_START
+#    hex "DSP text start address on DDR"
+#    depends on DSP_ENABLE_RUN_ON_DDR
+
+#config DSP_TEXT_DDR_END
+#    hex "DSP text end address on DDR"
+#    depends on DSP_ENABLE_RUN_ON_DDR
+
+endmenu

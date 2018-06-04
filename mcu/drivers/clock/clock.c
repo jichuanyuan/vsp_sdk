@@ -1,0 +1,68 @@
+/* Voice Signal Preprocess
+ * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * ALL RIGHTS RESERVED
+ *
+ * MCU's clock management
+ */
+
+#include <stdio.h>
+#include <common.h>
+
+#include <driver/clock.h>
+#include <driver/irq.h>
+
+#define   CONFIG_BASE           0xa030a000
+#define   CLK_CONFIG_GATE_1     0x18
+#define   CLK_CONFIG_GATE_2     0x68
+#define   MCU_CLK_GATE          0x19c
+#define   SRAM_CLK_GATE         0x25c
+
+#define MCU_UART_GATE          (1 << 5)
+#define MCU_APB2_GATE          (1 << 4)
+#define MCU_CORE_SDC_GATE      (1 << 3)
+#define MCU_SDC_GATE           (1 << 3)
+#define MCU_AHB_GATE           (1 << 2)
+#define MCU_CORE_GATE          (1 << 1)
+
+#define MCU_IDLE_CLK_GATE (MCU_UART_GATE | MCU_APB2_GATE | MCU_CORE_SDC_GATE | MCU_SDC_GATE | MCU_AHB_GATE | MCU_CORE_GATE)
+
+void ClockInit(void)
+{
+#ifdef CONFIG_GX8010NRE
+    *(volatile unsigned int *)(CONFIG_BASE + SRAM_CLK_GATE) = 0x01;
+    *(volatile unsigned int *)(CONFIG_BASE + MCU_CLK_GATE) = MCU_IDLE_CLK_GATE;
+    ClockDisable(CLOCK_MODULES);
+#endif
+}
+
+void ClockEnable(CLOCK_TYPE clock_type)
+{
+#ifdef CONFIG_GX8010NRE
+    *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_GATE_1) &= ~clock_type;
+#endif
+}
+
+void ClockDisable(CLOCK_TYPE clock_type)
+{
+#ifdef CONFIG_GX8010NRE
+    *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_GATE_1) |= clock_type;
+#endif
+}
+
+static int _ClockWakeupHandler(int status, void *pdata)
+{
+    return 0;
+}
+
+WAKEUP_SOURCE ClockSleep(WAKEUP_SOURCE wakeup_source)
+{
+    unsigned int old_clock_gate = *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_GATE_1);
+    ClockDisable(CLOCK_MODULES);
+    if (wakeup_source & WAKEUP_SOURCE_AVAD)
+        ClockEnable(CLOCK_AUDIO_IN);
+    
+    gx_request_wake(wakeup_source, _ClockWakeupHandler, NULL);
+
+    *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_GATE_1) = old_clock_gate;
+    return wakeup_source;
+}

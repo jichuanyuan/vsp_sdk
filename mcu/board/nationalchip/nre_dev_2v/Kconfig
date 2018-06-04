@@ -1,0 +1,62 @@
+
+#---------------------------------------------------------------------------------#
+
+if BOARD_GX8008_NRE_DEV_V2_0
+
+config BOARD_MODEL
+    default "nre_dev_2v"
+
+config BOARD_VENDOR
+    default "nationalchip"
+
+config SYS_CONFIG_NAME
+    default "nre_dev_2v"
+
+#-------------------------------------------------#
+
+choice
+    prompt "Microphone board selects: "
+
+config BOARD_NRE_DEV_2V_DMIC_6
+    bool "DMIC 6 Channels"
+
+config BOARD_NRE_DEV_2V_AMIC_6
+    bool "AMIC 6 Channels"
+
+endchoice
+
+#-------------------------------------------------#
+# MIC Number Setting
+
+if BOARD_NRE_DEV_2V_DMIC_6
+config BOARD_MIC_NUM
+    default 6
+endif
+
+if BOARD_NRE_DEV_2V_AMIC_6
+config BOARD_MIC_NUM
+    default 6
+endif
+
+#-------------------------------------------------#
+# LED Number Setting
+
+if BOARD_NRE_DEV_2V_DMIC_6
+config BOARD_LED_NUM
+    default 0
+endif
+
+if BOARD_NRE_DEV_2V_AMIC_6
+config BOARD_LED_NUM
+    default 0
+endif
+
+#-------------------------------------------------#
+# Has PMU
+
+config BOARD_HAS_PMU
+    default n
+
+endif
+
+#---------------------------------------------------------------------------------#

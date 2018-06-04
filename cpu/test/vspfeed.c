@@ -1,0 +1,274 @@
+/* Voice Signal Preprocess
+ * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * ALL RIGHTS RESERVED!
+ *
+ * vspfeed.c: Feed a wav file to VSP, include microphone and reference data.
+ *
+ */
+
+#include <ctype.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <getopt.h>
+#include <dirent.h>
+#include <string.h>
+
+#include <sys/types.h>
+#include <sys/stat.h>
+#include <sys/ioctl.h>
+#include <sys/time.h>
+
+#include <vsp_ioctl.h>
+
+#define VSP_DEV_PATH "/dev/"VSP_DEVICE_NAME
+
+typedef struct
+{
+    unsigned int riff_id;
+    unsigned int riff_size;
+    unsigned int riff_format;
+} RIFF_HEADER;
+
+typedef struct
+{
+    unsigned int    format_id;
+    unsigned int    format_size;
+    unsigned short  format_tag;
+    unsigned short  channels;
+    unsigned int    sample_rate;
+    unsigned int    bytes_rate;
+    unsigned short  block_align;
+    unsigned short  bits;
+} WAVE_FORMAT;
+
+typedef struct
+{
+    unsigned int data_tag;
+    unsigned int data_size;
+} WAVE_DATA_INFO;
+
+typedef struct
+{
+    RIFF_HEADER riff_header;
+    WAVE_FORMAT wave_format;
+    WAVE_DATA_INFO wave_data_info;
+} WAVE_HEADER;
+
+// http://soundfile.sapp.org/doc/WaveFormat/
+
+#define SAMPLE_BITS 16
+
+static FILE * _ReadWaveHeader(const char *path,
+                                WAVE_HEADER *wave_header)
+{
+    FILE* file = fopen(path, "rb");
+    if (file == NULL)
+        return NULL;
+
+    if (fread((void *)wave_header, sizeof(WAVE_HEADER), 1, file) != 1) {
+        fprintf(stderr, "Failed to get wav header\n");
+        fclose(file);
+        return NULL;
+    }
+    return file;
+}
+
+//=================================================================================================
+
+// Default options
+char option_input_path[1024] = "input.wav";
+int option_return_on_error = 0;
+int option_silence = 0;
+
+//-------------------------------------------------------------------------------------------------
+
+static const char *option_string = "svh?";
+
+int main(int argc, char **argv)
+{
+    int result;
+    
+    // Get option value from command line
+    int opt;
+    while((opt = getopt(argc, argv, option_string)) != -1)
+    {
+        switch(opt)
+        {
+            case 's':
+                option_silence = 1;
+                break;
+            case 'v':   /* Version */
+                printf("vspfeed version: 1.0.0\n");
+                return 0;
+            case 'h':   /* Help */
+                printf("vspfeed [-r][-s] <output file>\n");
+                return 0;
+            case '?':
+                if (isprint (optopt))
+                    fprintf(stderr, "Unknown option `-%c'.\n", optopt);
+                else
+                    fprintf(stderr, "Unknown option character `\\x%x'.\n", optopt);
+                return 1;
+            default:
+                abort();
+        }
+    }
+    // Get Input file path
+    if (optind < argc) {
+        strncpy(option_input_path, argv[optind], 1024);
+    }
+    
+    // Open Device
+    int vsp_fd = open(VSP_DEV_PATH, O_RDONLY);
+    if (vsp_fd < 0) {
+        fprintf(stderr, "Failed to open VSP device!\n");
+        return vsp_fd;
+    }
+    
+    // Get Context size
+    VSP_IOC_INFO info;
+    result = ioctl(vsp_fd, VSP_IOC_GET_INFO, &info);
+    if (result) {
+        fprintf(stderr, "Failed to get VSP device info!\n");
+        return result;
+    }
+    
+    unsigned int channel_num = info.mic_num + info.ref_num;
+    unsigned int frame_size = info.frame_length * info.sample_rate / 1000;
+    unsigned int channel_size = frame_size * info.frame_num;
+    unsigned int buffer_size = channel_num * channel_size * sizeof(short);
+    short *context_buffer = malloc(buffer_size);
+    if (!context_buffer) {
+        fprintf(stderr, "Failed to allocate %d bytes for context buffer!\n", buffer_size);
+        return -1;
+    }
+    memset(context_buffer, 0, buffer_size);
+
+    // Read Wav Header
+    WAVE_HEADER wave_header;
+    FILE *input_file = _ReadWaveHeader(option_input_path, &wave_header);
+    if (input_file == NULL) {
+        fprintf(stderr, "Failed to open input file:%s!\n", option_input_path);
+        return -1;
+    }
+
+    if (wave_header.wave_format.sample_rate != info.sample_rate) {
+        fprintf(stderr, "Unsupport Sample Rate: %d!\n", wave_header.wave_format.sample_rate);
+        return -1;
+    }
+
+    if (wave_header.wave_format.bits != SAMPLE_BITS) {
+        fprintf(stderr, "Unsupport Sample Bit: %d!\n", wave_header.wave_format.bits);
+        return -1;
+    }
+
+    int sample_num = wave_header.wave_data_info.data_size * 8 / SAMPLE_BITS / wave_header.wave_format.channels;
+    int context_num = sample_num / channel_size;
+    int duration = context_num * channel_size * 1000 / wave_header.wave_format.sample_rate;
+    
+    printf("==========================================================\n");
+    printf(" Message Version:               %x\n", info.msg_version);
+    printf(" Kernel's IOC Version:          %x\n", info.ioc_version);
+    printf(" Our IOC Version:               %x\n", VSP_IOC_VERSION);
+    printf(" Sample Rate:                   %d (Hz)\n", info.sample_rate);
+    printf(" MIC Channel Number:            %d (channels)\n", info.mic_num);
+    printf(" REF Channel Number:            %d (channels)\n", info.ref_num);
+    printf(" OUT Channel Number:            %d (channels)\n", info.out_num);
+    printf(" OUT Interlaced:                %d\n", info.out_interlaced);
+    printf(" Audio Frame Length:            %d (ms)\n", info.frame_length);
+    printf(" Audio Frame Num in Context:    %d (frames)\n", info.frame_num);
+    printf(" Features Dimension:            %d (dims)\n", info.features_dim);
+    printf(" Extra Buffer Size:             %d (bytes)\n", info.ext_buffer_size);
+    printf(" LED Number:                    %d\n", info.led_num);
+    printf("==========================================================\n");
+    printf(" Input File Path:               %s\n", option_input_path);
+    printf(" Channel Num:                   %d (channels)\n", wave_header.wave_format.channels);
+    printf(" Context Num:                   %d (contexts)\n", context_num);
+    printf(" Feed Duration:                 %d (ms)\n", duration);
+    printf("==========================================================\n");
+    
+    // Switch to Test Mode
+    VSP_IOC_MODE_TYPE work_mode = VSP_IOC_MODE_TEST;
+    result = ioctl(vsp_fd, VSP_IOC_SWITCH_MODE, work_mode);
+    if (result) {
+        fprintf(stderr, "Failed to switch MCU to Test Mode:%d!\n", work_mode);
+        return -1;
+    }
+    
+    // Prepare Context
+    VSP_IOC_CONTEXT context;
+    memset(&context, 0, sizeof(context));
+    for (int i = 0; i < info.mic_num; i++) {
+        context.mic_buffer[i].addr = context_buffer + i * channel_size;
+        context.mic_buffer[i].size = channel_size * sizeof(short);
+    }
+    for (int i = 0; i < info.ref_num; i++) {
+        context.ref_buffer[i].addr = context_buffer + (info.mic_num + i) * channel_size;
+        context.ref_buffer[i].size = channel_size * sizeof(short);
+    }
+
+    // Start
+    printf(" Start\n");
+    struct timeval start_time;
+    gettimeofday(&start_time, NULL);
+
+    for (int i = 0; i < context_num; i++) {
+        while(1) {
+            struct timeval current_time;
+            gettimeofday(&current_time, NULL);
+            double actual_duration = (current_time.tv_sec - start_time.tv_sec) + (current_time.tv_usec - start_time.tv_usec) / 1000000.0;
+            if (actual_duration > (i * info.frame_length * info.frame_num / 1000.0))
+                break;
+            else
+                usleep(1000);
+        }
+
+        // Read a context data from file
+        for (int j = 0; j < channel_size; j++) {
+            // The channel num of wav file may not be same with vsp configuration
+            // so read out data first!
+            short samples[wave_header.wave_format.channels];
+            if (fread(samples, sizeof(short), wave_header.wave_format.channels, input_file) != wave_header.wave_format.channels) {
+                fprintf(stderr, "Failed to read data @ context %d, sample %d!\n", i, j);
+                close(vsp_fd);
+                fclose(input_file);
+                return -1;
+            }
+
+            for (int k = 0; k < wave_header.wave_format.channels && k < channel_num; k++)
+                *(context_buffer + channel_size * k + j) = samples[k];
+
+        }
+
+        // Send data to vsp
+        do {
+            result = ioctl(vsp_fd, VSP_IOC_PUT_CONTEXT, &context);
+            if (result && option_return_on_error) {
+                fprintf(stderr, "Failed to put context %d!\n", i);
+                close(vsp_fd);
+                fclose(input_file);
+                return -1;
+            }
+            usleep(info.frame_length * info.frame_num * 1000);
+        } while(result);
+
+        printf(" % 8d / %d contexts were fed!\n", i, context_num);
+    }
+
+    // End
+    struct timeval end_time;
+    gettimeofday(&end_time, NULL);
+    double planned_duration = duration / 1000.0f;
+    double actual_duration = (end_time.tv_sec - start_time.tv_sec) + (end_time.tv_usec - start_time.tv_usec) / 1000000.0;
+    printf("Planned Duration:   %f (seconds)\n", planned_duration);
+    printf("Actual Duration:    %f (seconds)\n", actual_duration);
+    printf("Clock Jitter:       %f %%\n", (actual_duration - planned_duration) * 100 / planned_duration);
+    printf("Finished!\n");
+
+    close(vsp_fd);
+    fclose(input_file);
+
+    return 0;
+}

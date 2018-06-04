@@ -1,0 +1,246 @@
+/* Voice Signal Preprocess
+ * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * All Rights Reserved!
+ *
+ * vsp_main.c: MCU main routine
+ *
+ */
+
+#include <autoconf.h>
+
+#include <stdio.h>
+#include <string.h>
+
+#include <base_addr.h>
+
+#include <driver/uart.h>
+#include <driver/irq.h>
+#include <driver/delay.h>
+#include <driver/timer.h>
+#include <driver/dsp.h>
+#include <driver/cpu.h>
+#include <driver/misc.h>
+#include <driver/pmu.h>
+#include <driver/clock.h>
+#include <driver/rtc.h>
+#include <driver/otp.h>
+
+#include <vsp_message.h>
+
+#include "vsp_mode.h"
+#include "vsp_buffer.h"
+
+#ifdef CONFIG_MCU_ENABLE_SCPU_LOADER
+#include "vsp_scpu_loader.h"
+#endif
+
+#define LOG_TAG "[MAIN]"
+
+//=================================================================================================
+
+void _SystemInit(void)
+{
+    BoardInit();
+    ClockInit();
+    UartInit();
+
+    printf("Voice Signal Preprocess\n");
+    printf("Copyright (C) 2001-2018 NationalChip Co., Ltd\n");
+    printf("ALL RIGHTS RESERVED!\n");
+    printf("Hello MCU! [%0X][%s]\n", VSP_MESSAGE_VERSION, CONFIG_BOARD_MODEL);
+
+    OtpInit(OTP_MODE_READONLY);
+    unsigned char chip_name[OTP_CHIP_NAME_LENGTH + 1] = "GX8010/GX8008";
+    OtpGetChipName(chip_name, OTP_CHIP_NAME_LENGTH);
+    printf("CHIP NAME: %s\n", chip_name);
+
+    unsigned long long public_id = 0;
+    OtpGetPublicID(&public_id);
+    printf("PUBLIC ID: %016llx\n", public_id);
+
+    gx_irq_init();
+    DelayInit();
+    TimerInit(10);
+    //RtcInit();
+    CacheInit();
+}
+
+//-------------------------------------------------------------------------------------------------
+
+void _SystemDone(void)
+{
+#ifdef CONFIG_MCU_LINK_DSP_FIRMWARE
+    DspDone();
+#endif
+    CacheDone();
+    TimerDone();
+
+    BoardDone();
+#ifdef CONFIG_MCU_ENABLE_SCPU_LOADER
+    VspWaitArmPoweroff();
+#endif
+    gx_disable_all_interrupt();
+}
+
+//=================================================================================================
+
+static void _VspProcessHelloRequest(volatile VSP_MSG_CPU_MCU *request)
+{
+    VSP_MSG_MCU_CPU response;
+
+    response.header.type = VMT_MC_MCU_INFO;
+    response.header.size = sizeof(VMB_MC_MCU_INFO) / sizeof(unsigned int);
+    response.header.magic = request->header.magic;
+    response.header.param = 0;
+
+    response.mcu_info.message_version = VSP_MESSAGE_VERSION;
+
+    if (request->hello.message_version == VSP_MESSAGE_VERSION) {
+        const VSP_BUFFER_SPEC *ddr_buffer_spec = VspGetDDRBufferSpec();
+
+        response.mcu_info.mic_num = ddr_buffer_spec->mic_num;
+        response.mcu_info.ref_num = ddr_buffer_spec->ref_num;
+        response.mcu_info.out_num = ddr_buffer_spec->out_num;
+#ifdef CONFIG_VSP_OUT_INTERLACED
+        response.mcu_info.out_interlaced = 1;
+#else
+        response.mcu_info.out_interlaced = 0;
+#endif
+        response.mcu_info.frame_length = ddr_buffer_spec->frame_length;
+        response.mcu_info.frame_num = ddr_buffer_spec->frame_num;
+        response.mcu_info.sample_rate = ddr_buffer_spec->sample_rate;
+        response.mcu_info.log_buffer_size = ddr_buffer_spec->log_buffer_size;
+        response.mcu_info.context_size = ddr_buffer_spec->context_size;
+        response.mcu_info.context_num = ddr_buffer_spec->context_num;
+        response.mcu_info.frame_num_per_context = CONFIG_VSP_FRAME_NUM_PER_CONTEXT;
+        response.mcu_info.ext_buffer_size = ddr_buffer_spec->ext_buffer_size;
+#ifdef CONFIG_VSP_ENABLE_FEATURES
+        response.mcu_info.features_dim = CONFIG_VSP_FEATURES_DIM;
+#else
+        response.mcu_info.features_dim = 0;
+#endif
+#ifdef CONFIG_VSP_LED_NUM
+        response.mcu_info.led_number = CONFIG_VSP_LED_NUM;
+        response.mcu_info.led_queue_length = CONFIG_VSP_LED_QUEUE_LENGTH;
+#else
+        response.mcu_info.led_number = 0;
+        response.mcu_info.led_queue_length = 0;
+#endif
+        response.mcu_info.tmp_buffer_size = CONFIG_VSP_DDR_TEMP_BUFFER_SIZE;
+
+    }
+
+    CpuPostVspMessage((const unsigned int *)&response, response.header.size + 1);
+    printf(LOG_TAG"Send MCU Info\n");
+}
+
+//-------------------------------------------------------------------------------------------------
+
+static void _VspProcessSwitchModeRequest(volatile VSP_MSG_CPU_MCU *request)
+{
+    VSP_MSG_MCU_CPU response;
+
+    response.header.type = VMT_MC_SWITCH_MODE_DONE;
+    response.header.size = 0;
+    response.header.magic = request->header.magic;
+    response.header.param = VspSwitchMode(request->header.param);
+
+    CpuPostVspMessage((const unsigned int *)&response, response.header.size + 1);
+    printf(LOG_TAG"Switch Mode to %d\n", response.header.param);
+}
+
+//-------------------------------------------------------------------------------------------------
+
+static void _VspProcessBatteryVoltageRequest(volatile VSP_MSG_CPU_MCU *request)
+{
+    unsigned short voltage = 0;
+    VSP_MSG_MCU_CPU response;
+
+#ifdef CONFIG_BOARD_HAS_PMU
+    PmuReadVoltage(&voltage);
+#endif
+
+    response.header.type = VMT_MC_GET_BATTERY_INFO_DONE;
+    response.header.size = sizeof(VMB_MC_GET_BATTERY_INFO_DONE) / sizeof(unsigned int);;
+    response.header.magic = 0;
+    response.header.param = 0;
+    response.header.magic = request->header.magic;
+    response.get_battery_info_done.voltage = voltage;
+
+    CpuPostVspMessage((const unsigned int *)&response, response.header.size + 1);
+    printf(LOG_TAG"Send Battery Voltage to Cpu\n");
+}
+
+//-------------------------------------------------------------------------------------------------
+
+void _CpuVspCallback(volatile unsigned int *body, void *priv)
+{
+    volatile VSP_MSG_CPU_MCU *request = (volatile VSP_MSG_CPU_MCU *)body;
+    if (VspModeTaskProcess(request)) {
+        switch (request->header.type)
+        {
+            case VMT_CM_HELLO:
+                _VspProcessHelloRequest(request);
+                break;
+
+            case VMT_CM_SWITCH_MODE:
+                _VspProcessSwitchModeRequest(request);
+                break;
+
+            case VMT_CM_GET_BATTERY_INFO:
+                _VspProcessBatteryVoltageRequest(request);
+                break;
+
+            case VMT_CM_PM_REQUEST:
+                printf(LOG_TAG"PM Request Fallback -> Reboot CPU!\n");
+                CpuReboot();
+                break;
+
+            default:
+                break;
+        }
+    }
+}
+
+//=================================================================================================
+
+int main(int argc, char **argv)
+{
+    /* clear BSS section */
+    extern int _start_bss_ , _end_bss_;
+    memset(&_start_bss_, 0, (uint32_t)&_end_bss_ - (uint32_t)&_start_bss_);
+
+    _SystemInit();
+    CpuSetVspCallback(_CpuVspCallback, NULL);
+#if defined(CONFIG_VSP_INIT_WORKMODE_BOOT)
+    VspInitMode(VSP_MODE_BOOT);
+#elif defined(CONFIG_VSP_INIT_WORKMODE_UAC)
+    VspInitMode(VSP_MODE_UAC);
+#elif defined(CONFIG_VSP_INIT_WORKMODE_CODEC)
+    VspInitMode(VSP_MODE_CODEC);
+#else
+#error Unknown Initialize Mode
+#endif
+
+    while(VspModeTick()) {
+//      Debug Example:
+//        CpuDumpRegs(0);
+//        DspDumpRegs(1);
+//        AudioInDumpRegs(1);
+//        AUDIO_OUT_DUMP_FLAGS flags;
+//        flags.value = 0;
+//        flags.pcm_w = 1;
+//        flags.generic = 1;
+//        flags.detail = 1;
+//        AudioOutDumpRegs(flags);
+    }
+
+    _SystemDone();
+
+#if defined(CONFIG_MCU_ENABLE_SCPU_LOADER)
+    VspLoadScpu();
+#endif
+    while (1);
+
+    return 0;
+}

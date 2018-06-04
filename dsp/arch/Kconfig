@@ -1,0 +1,40 @@
+# Voice Signal Preprocess
+# Copyright (C) 2001-2018 NationalChip Co., Ltd
+#
+# Kconfig: DSP arch
+#
+#---------------------------------------------------------------------------------#
+
+if GX8010NRE
+
+config DSP_ARCH
+    string
+    default "xtensa"
+
+config DSP_TYPE
+    string
+    default "hifi4"
+
+config DSP_LSP
+    string
+    default "min-rt"
+
+config DSP_PTCM_BASE
+    hex
+    default 0x00900000
+
+config DSP_PTCM_SIZE
+    int
+    default 65536
+
+config DSP_DTCM_BASE
+    hex
+    default 0x00910000
+
+config DSP_DTCM_SIZE
+    int
+    default 65536
+
+endif
+
+#---------------------------------------------------------------------------------#

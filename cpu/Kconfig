@@ -1,0 +1,46 @@
+# Voice Signal Preprocess
+# Copyright (C) 2001-2018 NationalChip Co., Ltd
+#
+# Kconfig: CPU Kconfig
+#
+#---------------------------------------------------------------------------------#
+
+menu "CPU settings"
+
+config CPU_ARCH
+    string
+    default "arm" if GX8010NRE
+    help
+      This option should contain the architecture name to build the
+      appropriate arch/cpu/<CONFIG_MCU_ARCH> directory.
+      All the architectures should specify this option correctly.
+
+config CPU_KERNEL_PATH
+    string "Kernel Path"
+    default "../../kernel"
+    help
+      We need a kernel tree path to build the vsp.ko
+
+config CPU_DRV_LINK_DSP_FIRMWARE
+    bool "Link with DSP firmware into Driver"
+    default y
+    help
+      Link DSP firmware into Linux Kernel Driver.
+
+choice
+    prompt "Continuous Memory Allocation Mode selects:"
+    default CPU_DRV_CMA_BY_GET_FREE_PAGES
+
+    config CPU_DRV_CMA_BY_GET_FREE_PAGES
+        bool "__get_free_pages()"
+
+    config CPU_DRV_CMA_BY_DMA_ALLOC_COHERENT
+        bool "dma_alloc_coherent()"
+
+endchoice
+
+config CPU_DRV_ENABLE_ALSA
+    bool "Enable ALSA Driver"
+    default n
+
+endmenu

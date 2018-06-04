@@ -1,0 +1,73 @@
+/* Voice Signal Preprocess
+ * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * ALL RIGHTS RESERVED!
+ *
+ * audio_out.h: MCU AudioOut Driver HAL
+ *
+ */
+
+#ifndef __AUDIO_OUT_H__
+#define __AUDIO_OUT_H__
+
+#include <autoconf.h>
+#include <types.h>
+
+//-------------------------------------------------------------------------------------------------
+
+typedef enum {
+    AUDIO_OUT_SMAPLE_RATE_48000 = 0x00,
+    AUDIO_OUT_SAMPLE_RATE_44100 = 0x01,
+    AUDIO_OUT_SAMPLE_RATE_32000 = 0x02,
+    AUDIO_OUT_SAMPLE_RATE_24000 = 0x03,
+    AUDIO_OUT_SAMPLE_RATE_22050 = 0x04,
+    AUDIO_OUT_SAMPLE_RATE_16000 = 0x05,
+    AUDIO_OUT_SAMPLE_RATE_11025 = 0x06,
+    AUDIO_OUT_SAMPLE_RATE_8000  = 0x07,
+} AUDIO_OUT_SAMPLE_RATE;
+
+typedef enum {
+    AUDIO_OUT_CHANNEL_MONO      = 0x00,
+    AUDIO_OUT_CHANNEL_STEREO    = 0x01,
+} AUDIO_OUT_CHANNEL_TYPE;
+
+// buffer should be align 8
+// size should be times of 1024
+int AudioOutInit(const AUDIO_OUT_SAMPLE_RATE sample_rate,
+                 const AUDIO_OUT_CHANNEL_TYPE channel_type,
+                 const short *buffer,
+                 const uint32_t size);
+int AudioOutPlayBuffer(const short *frame, const uint32_t size);
+int AudioOutGetRemainBufferSize(void);
+unsigned int AudioOutGetSdcAddr(void);
+int AudioOutDone(void);
+
+int AudioOutSetVolume(unsigned int volume);
+int AudioOutSetMute(unsigned int mute);
+
+int AudioOutSetupDAC(void);
+int AudioOutBoardInit(void);
+
+//=================================================================================================
+
+typedef union {
+    unsigned int value;
+    struct {
+        unsigned generic:1;
+        unsigned i2s:1;
+        unsigned spdif:1;
+        unsigned pcm_w:1;
+        unsigned r1:1;
+        unsigned r2:1;
+        unsigned r3:1;
+        unsigned detail:1;
+    };
+} AUDIO_OUT_DUMP_FLAGS;
+
+#ifdef CONFIG_MCU_ENABLE_DEBUG
+void AudioOutDumpRegs(AUDIO_OUT_DUMP_FLAGS flags);
+#else
+#define AudioOutDumpRegs(x) while(0)
+#endif
+
+#endif /* __AUDIO_OUT_H__ */
+

@@ -1,0 +1,41 @@
+
+#---------------------------------------------------------------------------------#
+
+if BOARD_GX8008_NRE_UAC_V1_0
+
+config BOARD_MODEL
+    default "nre_uac_1v"
+
+config BOARD_VENDOR
+    default "nationalchip"
+
+config SYS_CONFIG_NAME
+    default "nre_uac_1v"
+
+#-------------------------------------------------#
+# MIC Number Setting
+
+config BOARD_MIC_NUM
+    default 2
+
+#-------------------------------------------------#
+# LED Number Setting
+
+config BOARD_LED_NUM
+    default 0
+
+#-------------------------------------------------#
+# Has PMU
+
+config BOARD_HAS_PMU
+    default n
+
+#-------------------------------------------------#
+# Has Mute Button
+
+config BOARD_HAS_MUTE_BTN
+    default y
+
+endif
+
+#---------------------------------------------------------------------------------#

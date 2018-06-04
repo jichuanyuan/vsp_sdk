@@ -1,0 +1,152 @@
+/* Voice Signal Preprocess
+ * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * ALL RIGHTS RESERVED!
+ *
+ * vsp_ioctl.h: VSP I/O Control command between user space application and device driver
+ *
+ */
+
+#ifndef __VSP_IOCTL_H__
+#define __VSP_IOCTL_H__
+
+#define VSP_DEVICE_NAME     "vsp"
+#define VSP_IRQ_NAME        "vsp"
+#define VSP_CLASS_NAME      "gxvsp"
+
+#define VSP_IOC_VERSION     0x20180511
+
+//=================================================================================================
+// For VSP_IOC_SWITCH_MODE
+
+typedef enum {
+    VSP_IOC_MODE_IDLE,
+    VSP_IOC_MODE_BOOT,
+    VSP_IOC_MODE_STANDBY,
+    VSP_IOC_MODE_ACTIVE,
+    VSP_IOC_MODE_MODEM,
+    VSP_IOC_MODE_BYPASS,
+    VSP_IOC_MODE_TEST,
+    VSP_IOC_MODE_UAC,           // For Test
+    VSP_IOC_MODE_FACTORY,
+    VSP_IOC_MODE_PLC,
+} VSP_IOC_MODE_TYPE;
+
+//-------------------------------------------------------------------------------------------------
+// For VSP_IOC_LOAD_DSP and VSP_IOC_LOAD_MCU
+
+typedef struct {
+    void        *buffer;
+    unsigned int size;
+} VSP_IOC_FIRMWARE;
+
+//-------------------------------------------------------------------------------------------------
+// For VSP_IOC_GET_INFO
+
+typedef struct {
+    /* Version related */
+    unsigned int    msg_version;
+    unsigned int    ioc_version;
+    /* Audio related */
+    unsigned int    sample_rate;
+    unsigned int    mic_num;
+    unsigned int    ref_num;
+    unsigned int    out_num;
+    unsigned int    out_interlaced;
+    unsigned int    frame_length;
+    unsigned int    frame_num;              /* per context */
+    /* Result related */
+    unsigned int    features_dim;           /* per frame */
+    unsigned int    ext_buffer_size;
+    /* Led related */
+    unsigned int    led_num;
+} VSP_IOC_INFO;
+
+//-------------------------------------------------------------------------------------------------
+// For VSP_IOC_GET_CONTEXT and VSP_IOC_PUT_CONTEXT
+
+typedef struct {
+    void           *addr;
+    unsigned int    size;
+} VSP_IOC_BUFFER;
+
+typedef struct {
+    unsigned        mic_mask:16;            /* output */
+    unsigned        ref_mask:16;            /* output */
+    unsigned int    frame_index;            /* output */
+    unsigned int    ctx_index;              /* output */
+    unsigned        vad;                    /* output */
+    unsigned int    kws;                    /* output */
+    unsigned int    direction;              /* 0 - 360 degree */
+    VSP_IOC_BUFFER  features;
+    VSP_IOC_BUFFER  out_buffer;             /* only 1 channel */
+    VSP_IOC_BUFFER  mic_buffer[8];          /* max 8 channel */
+    VSP_IOC_BUFFER  ref_buffer[2];          /* max 2 channel */
+    VSP_IOC_BUFFER  ext_buffer;
+} VSP_IOC_CONTEXT;
+
+//-------------------------------------------------------------------------------------------------
+// For VSP_IOC_PUT_LED_FRAME
+
+typedef union {
+    unsigned int value;
+    struct {
+        unsigned r:8;
+        unsigned g:8;
+        unsigned b:8;
+        unsigned a:8;
+    }bits;
+} VSP_IOC_PIXEL;
+
+typedef struct {
+    unsigned short  transition;             /* transition time, in ms, should <= duration */
+    unsigned short  duration;               /* duration time, in ms */
+    VSP_IOC_BUFFER  pixels;                 /* list of pixels */
+} VSP_IOC_LED_FRAME;
+
+//-------------------------------------------------------------------------------------------------
+// For VSP_IOC_GET_WAKEUP_REASON
+// The Enum is clone of VSP_CPU_WAKE_UP_REASON
+
+typedef enum {
+    VSP_IOC_WAKEUP_REASON_COLD = 0,
+    VSP_IOC_WAKEUP_REASON_BUTTON,           /* User press button */
+    VSP_IOC_WAKEUP_REASON_KEYWORD,          /* User Speak a keyword */
+    VSP_IOC_WAKEUP_REASON_WIFI,             /* WiFi Module */
+    VSP_IOC_WAKEUP_REASON_RTC,              /* RTC */
+    VSP_IOC_WAKEUP_REASON_CHARGER,          /* Wall plug */
+} VSP_IOC_WAKE_UP_REASON;
+
+//-------------------------------------------------------------------------------------------------
+// For VSP_IOC_SET_PARAM
+
+typedef struct {
+    void        *addr;
+    unsigned int size;
+} VSP_IOC_PARAM;
+
+//=================================================================================================
+// For VSP
+#define VSP_IOC_SWITCH_MODE         (0x0101)    /* VSP_IOC_MODE_TYPE */
+#define VSP_IOC_LOAD_DSP            (0x0102)    /* VSP_IOC_FIRMWARE */
+#define VSP_IOC_LOAD_MCU            (0x0103)    /* VSP_IOC_FIRMWARE */
+#define VSP_IOC_START_STREAM        (0x0104)
+#define VSP_IOC_STOP_STREAM         (0x0105)
+#define VSP_IOC_GET_INFO            (0x0106)    /* VSP_IOC_INFO */
+#define VSP_IOC_SET_TIMEOUT         (0x0107)    /* integer, millisecond */
+#define VSP_IOC_GET_CONTEXT         (0x0108)    /* VSP_IOC_CONTEXT */
+#define VSP_IOC_PUT_CONTEXT         (0x0109)    /* VSP_IOC_CONTEXT */
+#define VSP_IOC_SET_PARAM           (0x010A)    /* VSP_IOC_PARAM */
+#define VSP_IOC_EXIT_VSP            (0x010B)    /* VSP_IOC_EXIT_VSP */
+
+// For LED
+#define VSP_IOC_PUT_LED_FRAME       (0x0201)    /* VSP_IOC_LED_FRAME */
+#define VSP_IOC_FLUSH_LED_QUEUE     (0x0202)
+
+// For Standby
+#define VSP_IOC_GET_WAKEUP_REASON   (0x0301)    /* VSP_IOC_WAKE_UP_REASON */
+#define VSP_IOC_SET_WAKEUP_MASK     (0x0302)    /* unsigned int */
+
+// For PMU
+#define VSP_IOC_GET_BATTERY_VOLTAGE (0x0403)    /* unsigned, 0 - 1024 */
+
+#endif  /* __VSP_IOCTL_H__ */

@@ -1,0 +1,257 @@
+/* Voice Signal Preprocess
+ * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * ALL RIGHTS RESERVED
+ *
+ * audio_out.c: MCU AudioOut HAL
+ *
+ */
+
+#include <autoconf.h>
+
+#include <base_addr.h>
+#include <audio_out_regs.h>
+#include <misc_regs.h>
+
+#include <driver/audio_ref.h>
+#include <driver/audio_out.h>
+#include <driver/irq.h>
+#include <driver/delay.h>
+#include <driver/clock.h>
+
+//=================================================================================================
+
+int AudioRefInit(const AUDIO_REF_CONFIG *config)
+{
+    volatile AUDIO_OUT_REGS *regs = (volatile AUDIO_OUT_REGS *)(MCU_REG_BASE_AOUT);
+
+    // Disable PCM Write
+    regs->audio_play_ctrl.bits.pcm_w_en = 0;
+    if (regs->audio_play_ctrl.bits.work_soft_rstn) {
+        regs->audio_play_ctrl.bits.work_soft_rstn = 0;
+    }
+
+    // Channel Setting
+    if (config->channel_num == 1) {
+        regs->audio_play_ctrl.bits.pcm_w_ch_sel = 0;
+        regs->audio_play_ctrl.bits.pcm_w_mono_en = 1;
+        regs->audio_play_channel_sel.bits.write_channel_0_sel = 0;
+        regs->audio_play_channel_sel.bits.write_channel_1_sel = 1;
+    }
+    else {
+        regs->audio_play_ctrl.bits.pcm_w_ch_sel = 1;
+        regs->audio_play_ctrl.bits.pcm_w_mono_en = 0;
+        regs->audio_play_channel_sel.bits.write_channel_0_sel = 0;
+        regs->audio_play_channel_sel.bits.write_channel_1_sel = 1;
+    }
+
+    regs->audio_play_ctrl.bits.pcm_w_endian = AUDIO_REF_PCM_ENDIAN_LITTLE;
+    regs->audio_play_ctrl.bits.pcm_w_source_sel = AUDIO_REF_SOURCE_INTERNAL;
+
+    if (config->sample_rate == 8000)
+        regs->audio_play_ctrl.bits.pcm_w_fs_sel = AUDIO_REF_SAMPLE_RATE_08KHZ;
+    else if (config->sample_rate == 16000)
+        regs->audio_play_ctrl.bits.pcm_w_fs_sel = AUDIO_REF_SAMPLE_RATE_16KHZ;
+    else
+        regs->audio_play_ctrl.bits.pcm_w_fs_sel = AUDIO_REF_SAMPLE_RATE_48KHZ;
+
+    //regs->audio_play_pcm_w_num.value = config->frame_size / 128 * 64;
+    regs->audio_play_pcm_w_buffer_saddr.value = (uint32_t)(config->buffer_addr);
+    regs->audio_play_pcm_w_buffer_size.value = config->channel_size;
+    regs->audio_play_ctrl.bits.pcm_w_en = 1;
+    regs->audio_play_int.bits.reg_info_fresh = 1;
+
+    return 0;
+}
+
+//-------------------------------------------------------------------------------------------------
+
+void AudioRefDone(void)
+{
+    volatile AUDIO_OUT_REGS *regs = (volatile AUDIO_OUT_REGS *)(MCU_REG_BASE_AOUT);
+    regs->audio_play_ctrl.bits.pcm_w_en = 0;
+}
+
+//=================================================================================================
+
+int AudioOutInit(const AUDIO_OUT_SAMPLE_RATE sample_rate,
+                 const AUDIO_OUT_CHANNEL_TYPE channel_type,
+                 const short *buffer,
+                 const uint32_t size)
+{
+    ClockEnable(CLOCK_AUDIO_PLAY);
+    volatile AUDIO_OUT_REGS *regs = (volatile AUDIO_OUT_REGS *)(MCU_REG_BASE_AOUT);
+
+    // Setup Play Controller
+    regs->audio_play_ctrl.bits.i2s_mute = 0;
+    regs->audio_play_ctrl.bits.spdif_mute = 0;
+    regs->audio_play_ctrl.bits.data_stop = 0;
+    regs->audio_play_ctrl.bits.spdif_play_mode = 2;
+    regs->audio_play_ctrl.bits.silent_end = 1;
+
+    regs->audio_play_i2s_dacinfo.bits.play_channel_0_sel = 0;
+    if (channel_type == AUDIO_OUT_CHANNEL_MONO)
+        regs->audio_play_i2s_dacinfo.bits.play_channel_1_sel = 0;
+    else
+        regs->audio_play_i2s_dacinfo.bits.play_channel_1_sel = 1;
+
+    regs->audio_play_i2s_dacinfo.bits.mclk_sel = 0;
+    regs->audio_play_i2s_dacinfo.bits.length_mode = 2;
+    regs->audio_play_i2s_dacinfo.bits.data_format = 0;
+    // AudioOutSetupDAC();
+
+    regs->audio_play_int.bits.cpu_reopen_aup  = 1;
+    regs->audio_play_ctrl.bits.work_soft_rstn = 0;
+
+    if (channel_type == AUDIO_OUT_CHANNEL_MONO) {
+        regs->audio_play_channel_sel.bits.r1_channel_0_sel = 0;
+        regs->audio_play_channel_sel.bits.r1_channel_1_sel = 0;
+    }
+    else {
+        regs->audio_play_channel_sel.bits.r1_channel_0_sel = 1;
+        regs->audio_play_channel_sel.bits.r1_channel_1_sel = 0;
+    }
+
+    // Setup Channel[0]
+    regs->audio_play_route[0].indata.bits.src_sel = 0;
+    regs->audio_play_route[0].indata.bits.pcm_bit_size = 0x4;
+    regs->audio_play_route[0].indata.bits.pcm_store_mode = 1;
+    regs->audio_play_route[0].indata.bits.pcm_endian = 0x0;
+    regs->audio_play_route[0].indata.bits.channel_sel = channel_type;
+    regs->audio_play_route[0].indata.bits.fs_mode = (AUDIO_PLAY_SAMPLE_RATE)sample_rate;
+    regs->audio_play_route[0].vol_ctrl.bits.vol_level = 0x80;
+
+    regs->audio_play_route[0].buffer_start_addr.value = (unsigned int)buffer;
+    regs->audio_play_route[0].buffer_size.value = size;
+
+    regs->audio_play_ctrl.bits.r1_work_en = 1;
+    regs->audio_play_ctrl.bits.r1_mix_en = 1;
+
+#ifdef CONFIG_GX8010NRE
+    regs->audio_play_ctrl.bits.i2s_data_stop = 0;
+#endif
+
+    AudioOutBoardInit();
+
+    return 0;
+}
+
+int AudioOutPlayBuffer(const short *frame, const uint32_t size)
+{
+    volatile AUDIO_OUT_REGS *regs = (volatile AUDIO_OUT_REGS *)(MCU_REG_BASE_AOUT);
+
+    regs->audio_play_route[0].new_frame_start_addr.value = (unsigned int)frame;
+    regs->audio_play_route[0].new_frame_end_addr.value = (unsigned int)frame + size - 1;
+    regs->audio_play_route[0].new_frame_pcm_len.value = size / sizeof(short);
+    regs->audio_play_route[0].set_newframe_ctrl.value = 2;
+
+    return 0;
+}
+
+int AudioOutGetRemainBufferSize(void)
+{
+    volatile AUDIO_OUT_REGS *regs = (volatile AUDIO_OUT_REGS *)(MCU_REG_BASE_AOUT);
+    int remain_buffer_size = regs->audio_play_route[0].playing_frame_end_addr.value - regs->audio_play_route[0].buffer_sdc_addr.value + 1;
+    if (regs->audio_play_route[0].new_frame_start_addr.value != regs->audio_play_route[0].playing_frame_start_addr.value)
+        remain_buffer_size += regs->audio_play_route[0].new_frame_pcm_len.value * sizeof(short);
+    else
+        remain_buffer_size = regs->audio_play_route[0].playing_frame_end_addr.value - regs->audio_play_route[0].buffer_sdc_addr.value + 1;
+    return remain_buffer_size;
+}
+
+unsigned int AudioOutGetSdcAddr(void)
+{
+    volatile AUDIO_OUT_REGS *regs = (volatile AUDIO_OUT_REGS *)(MCU_REG_BASE_AOUT);
+    return regs->audio_play_route[0].buffer_sdc_addr.value;
+}
+
+int AudioOutStop(void)
+{
+    volatile AUDIO_OUT_REGS *regs = (volatile AUDIO_OUT_REGS *)(MCU_REG_BASE_AOUT);
+
+    regs->audio_play_ctrl.bits.i2s_data_stop = 1;
+
+    if (!regs->audio_play_ctrl.bits.work_soft_rstn) {
+        // audio out is working
+        regs->audio_play_int.bits.cpu_stop_aup_req = 1;
+        while (!regs->audio_play_int.bits.axi_state_idle);
+        regs->audio_play_ctrl.bits.work_soft_rstn = 1;
+    }
+
+    regs->audio_play_route[0].new_frame_start_addr.value = 0x00;
+    regs->audio_play_route[0].new_frame_end_addr.value   = 0x00;
+
+    regs->audio_play_int.bits.cpu_reopen_aup  = 1;
+    regs->audio_play_ctrl.bits.work_soft_rstn = 0;
+    regs->audio_play_ctrl.bits.i2s_data_stop  = 0;
+
+    return 0;
+}
+
+int AudioOutDone()
+{
+    volatile AUDIO_OUT_REGS *regs = (volatile AUDIO_OUT_REGS *)(MCU_REG_BASE_AOUT);
+
+    if (!regs->audio_play_ctrl.bits.work_soft_rstn) {
+        // audio out is working
+        regs->audio_play_int.bits.cpu_stop_aup_req = 1;
+        while (!regs->audio_play_int.bits.axi_state_idle);
+        regs->audio_play_ctrl.bits.work_soft_rstn = 1;
+    }
+    ClockDisable(CLOCK_AUDIO_PLAY | CLOCK_AUDIO_DAC);
+    return 0;
+}
+
+int AudioOutSetVolume(unsigned int volume)
+{
+    volatile AUDIO_OUT_REGS *regs = (volatile AUDIO_OUT_REGS *)(MCU_REG_BASE_AOUT);
+    regs->audio_play_route[0].vol_ctrl.bits.vol_level = volume;
+    return 0;
+}
+
+int AudioOutSetMute(unsigned int mute)
+{
+    volatile AUDIO_OUT_REGS *regs = (volatile AUDIO_OUT_REGS *)(MCU_REG_BASE_AOUT);
+    regs->audio_play_ctrl.bits.r1_mix_en = mute ? 0 : 1;
+    return 0;
+}
+
+int AudioOutSetupDAC(void)
+{
+    ClockEnable(CLOCK_AUDIO_DAC);
+
+    volatile AUDIO_CODEC_CONTROL *acc_reg = (volatile AUDIO_CODEC_CONTROL *)(MISC_REG_AUDIO_CODEC_CONTROL);
+
+    // Reset
+    acc_reg->audio_dac_rstn = 1;
+    acc_reg->audio_dac_sfrclk = 1; acc_reg->audio_dac_sfrclk = 0;   // software clock
+    acc_reg->audio_dac_sfrclk = 1; acc_reg->audio_dac_sfrclk = 0;
+
+    // MClk
+    acc_reg->value = ((0<<12)|(0xa8<<4)|(1<<2)|(1<<0));
+    acc_reg->audio_dac_sfrclk = 1; acc_reg->audio_dac_sfrclk = 0;
+
+    // Read
+    acc_reg->value = ((0<<12)|(1<<3)|(1<<0));
+    acc_reg->audio_dac_sfrclk = 1; acc_reg->audio_dac_sfrclk = 0;
+
+    volatile AUDIO_CODEC_DATA    *acd_reg = (volatile AUDIO_CODEC_DATA *)(MISC_REG_AUDIO_CODEC_DATA);
+    unsigned int acd_value = acd_reg->value & 0xfffffffe;
+
+    // Left Channel
+    acc_reg->value = ((0<<12)|((0x0|acd_value)<<4)|(1<<2)|(1<<0));
+    acc_reg->audio_dac_sfrclk = 1; acc_reg->audio_dac_sfrclk = 0;
+    acc_reg->value = ((3<<12)|(0x76<<4)|(1<<2)|(1<<0));
+    acc_reg->audio_dac_sfrclk = 1; acc_reg->audio_dac_sfrclk = 0;
+
+    // Right Channel
+    acc_reg->value = ((0<<12)|((0x1|acd_value)<<4)|(1<<2)|(1<<0));
+    acc_reg->audio_dac_sfrclk = 1; acc_reg->audio_dac_sfrclk = 0;
+    acc_reg->value = ((3<<12)|(0x76<<4)|(1<<2)|(1<<0));
+    acc_reg->audio_dac_sfrclk = 1; acc_reg->audio_dac_sfrclk = 0;
+
+    // Start ?
+    acc_reg->value = ((2<<12)|(0x38<<4)|(1<<2)|(1<<0));
+    acc_reg->audio_dac_sfrclk = 1; acc_reg->audio_dac_sfrclk = 0;
+
+    return 0;
+}

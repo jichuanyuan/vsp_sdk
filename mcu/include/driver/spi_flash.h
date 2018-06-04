@@ -1,0 +1,19 @@
+/* Voice Signal Preprocess
+ * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * ALL RIGHTS RESERVED!
+ *
+ * spi_flash.h: SPI Flash API
+ *
+ */
+
+#ifndef __SPI_FLASH_H__
+#define __SPI_FLASH_H__
+
+int SpiFlashInit(void);
+int SpiFlashRead(unsigned int addr, unsigned char *data, unsigned int len);
+int SpiFlashWrite(unsigned int addr, unsigned char *data, unsigned int len);
+int SpiFlashLock(void);
+int SpiFlashUnlock(void);
+int SpiFlashDone(void);
+
+#endif  /* __SPI_FLASH_H__ */

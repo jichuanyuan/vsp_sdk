@@ -1,0 +1,62 @@
+
+#---------------------------------------------------------------------------------#
+
+if BOARD_GX8010_NRE_DEV_V1_0
+
+config BOARD_MODEL
+    default "nre_dev_1v"
+
+config BOARD_VENDOR
+    default "nationalchip"
+
+config SYS_CONFIG_NAME
+    default "nre_dev_1v"
+
+#-------------------------------------------------#
+
+choice
+    prompt "Microphone board selects: "
+
+config BOARD_GX8010_NRE_DEV_V1_0_DMIC_8
+    bool "DMIC 8 Channel"
+
+config BOARD_GX8010_NRE_DEV_V1_0_AMIC_8
+    bool "AMIC 8 Channel"
+
+endchoice
+
+#-------------------------------------------------#
+# MIC Number Setting
+
+if BOARD_GX8010_NRE_DEV_V1_0_DMIC_8
+config BOARD_MIC_NUM
+    default 8
+endif
+
+if BOARD_GX8010_NRE_DEV_V1_0_AMIC_8
+config BOARD_MIC_NUM
+    default 8
+endif
+
+#-------------------------------------------------#
+# LED Number Setting
+
+if BOARD_GX8010_NRE_DEV_V1_0_DMIC_8
+config BOARD_LED_NUM
+    default 0
+endif
+
+if BOARD_GX8010_NRE_DEV_V1_0_AMIC_8
+config BOARD_LED_NUM
+    default 0
+endif
+
+#-------------------------------------------------#
+# Has PMU
+
+config BOARD_HAS_PMU
+    default n
+
+endif
+
+#---------------------------------------------------------------------------------#

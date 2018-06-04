@@ -1,0 +1,65 @@
+
+#---------------------------------------------------------------------------------#
+
+if BOARD_GX8010_NRE_MKT_V1_0
+
+config BOARD_MODEL
+    default "nre_mkt_1v"
+
+config BOARD_VENDOR
+    default "nationalchip"
+
+config SYS_CONFIG_NAME
+    default "nre_mkt_1v"
+
+#-------------------------------------------------#
+
+choice
+    prompt "Microphone board selects: "
+
+config BOARD_NRE_MKT_DMIC_6_LED_12_8_BUTTON_2
+    bool "DMIC 6 Channels with 12+8 LEDs and 2 Buttons"
+
+endchoice
+
+#-------------------------------------------------#
+# MIC Number Setting
+
+if BOARD_NRE_MKT_DMIC_6_LED_12_8_BUTTON_2
+config BOARD_MIC_NUM
+    default 6
+endif
+
+#-------------------------------------------------#
+# LED Number Setting
+
+if BOARD_NRE_MKT_DMIC_6_LED_12_8_BUTTON_2
+config BOARD_LED_NUM
+    default 20
+endif
+
+#-------------------------------------------------#
+# Has PMU
+
+config BOARD_HAS_PMU
+    default y
+
+endif
+#-------------------------------------------------#
+# Button Gpio Port Setting
+config BOARD_HAS_WAKEUP_BUTTON_GPIO
+    bool
+    default n
+
+config BOARD_HAS_WAKEUP_WIFI_GPIO
+    bool
+    default n
+
+config BOARD_HAS_WAKEUP_CHARGE_GPIO
+    bool
+    default n
+
+#-------------------------------------------------#
+
+
+#---------------------------------------------------------------------------------#

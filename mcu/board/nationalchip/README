@@ -1,0 +1,14 @@
+
+# NRE
+
+nre_dev_1v: GX8010 DEV/TEST Board
+nre_ssd_1v: GX8010 SSD Board
+nre_rkd_1v: GX8010 Mini Board (~SSD)
+nre_rkd_2v: GX8010 Nano Board (~UAC)
+
+nre_ssd_2v: GX8012 SSD Board
+
+nre_dev_2v: GX8008 DEV/TEST Board
+nre_uac_1v: GX8008 UAC 2 MIC Board
+nre_uac_2v: GX8008 UAC 4 MIC Board
+nre_evb_1v: GX8008 EValuate Board
