@@ -19,7 +19,7 @@
 
 static struct flash_dev *fdev = NULL;
 
-int SpiFlashInit(void)
+int SpiFlashInit(void *dma_buffer, int dma_bufsize)
 {
     spi_init();
     spi_probe();

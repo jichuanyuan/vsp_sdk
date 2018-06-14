@@ -23,8 +23,14 @@ struct f_uac2_opts {
 	int				refcnt;
 };
 
+
+typedef int (*UAC2_SOF_TIMER_CALLBACK)(void);
+
 struct uac_internal_callbacks {
 	UAC2_CALLBACKS callback_ops;
+	UAC2_SOF_TIMER_CALLBACK sof_timer_callback;
+	u32 sof_timer_interval;
+	volatile u32 sof_incr;
 	void *private_data;
     unsigned int state;
 };

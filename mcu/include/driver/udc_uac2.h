@@ -43,6 +43,8 @@ typedef int (*UAC2_VOLUME_CALLBACK)(unsigned int volume, void *private_data);
 typedef int (*UAC2_MUTE_CALLBACK)(unsigned int mute, void *private_data);
 typedef int (*UAC2_ERROR_CALLBACK)(void);
 typedef int (*UAC2_NOTIFY_CALLBACK)(unsigned int/*UAC2_STATE*/ state);
+typedef unsigned int (*UAC2_AOUTGETSDCADDR_CALLBACK)(void);
+
 
 typedef struct {
     // UAC2_DATA_CALLBACK audio_in_data_callback;
@@ -53,6 +55,7 @@ typedef struct {
     UAC2_MUTE_CALLBACK audio_out_mute_callback;
     UAC2_ERROR_CALLBACK error_callback;
     UAC2_NOTIFY_CALLBACK notify_callback;
+    UAC2_AOUTGETSDCADDR_CALLBACK audio_out_get_sdc_addr_callback;
 } UAC2_CALLBACKS;
 
 int Uac2Init(const UAC2_CHANNEL_CONFIG *audio_in_config,

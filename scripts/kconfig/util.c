@@ -38,10 +38,14 @@ int file_write_dep(const char *name)
 	struct expr *e;
 	struct file *file;
 	FILE *out;
+	int i;
 
 	if (!name)
 		name = ".kconfig.d";
-	out = fopen("..config.tmp", "w");
+	char *config_tmp_name = strdup("..config.tmp.XXXXXX");
+	if ((i = mkstemp(config_tmp_name)) == -1)
+		return 1;
+	out = fdopen(i, "w");
 	if (!out)
 		return 1;
 	fprintf(out, "deps_config := \\\n");
@@ -72,7 +76,7 @@ int file_write_dep(const char *name)
 
 	fprintf(out, "\n$(deps_config): ;\n");
 	fclose(out);
-	rename("..config.tmp", name);
+	rename(config_tmp_name, name);
 	return 0;
 }
 
@@ -85,6 +89,16 @@ struct gstr str_new(void)
 	gs.len = 64;
 	gs.max_width = 0;
 	strcpy(gs.s, "\0");
+	return gs;
+}
+
+/* Allocate and assign growable string */
+struct gstr str_assign(const char *s)
+{
+	struct gstr gs;
+	gs.s = strdup(s);
+	gs.len = strlen(s) + 1;
+	gs.max_width = 0;
 	return gs;
 }
 

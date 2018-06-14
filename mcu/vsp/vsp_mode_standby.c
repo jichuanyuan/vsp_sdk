@@ -22,7 +22,6 @@
 #include <driver/snpu.h>
 #include <driver/clock.h>
 
-#include "vsp_kws_model.h"
 #include "vsp_mode.h"
 #include "vsp_buffer.h"
 

@@ -22,6 +22,8 @@
 #include "lkc.h"
 #include "lxdialog/dialog.h"
 
+int kconfig_warnings = 0;
+
 static const char mconf_readme[] = N_(
 "Overview\n"
 "--------\n"
@@ -279,7 +281,6 @@ static int child_count;
 static int single_menu_mode;
 static int show_all_options;
 static int save_and_exit;
-static int silent;
 
 static void conf(struct menu *menu, struct menu *active_menu);
 static void conf_choice(struct menu *menu);
@@ -778,12 +779,10 @@ static void conf_message_callback(const char *fmt, va_list ap)
 	char buf[PATH_MAX+1];
 
 	vsnprintf(buf, sizeof(buf), fmt, ap);
-	if (save_and_exit) {
-		if (!silent)
-			printf("%s", buf);
-	} else {
+	if (save_and_exit)
+		printf("%s", buf);
+	else
 		show_textbox(NULL, buf, 6, 60);
-	}
 }
 
 static void show_help(struct menu *menu)
@@ -955,6 +954,7 @@ static void conf_save(void)
 static int handle_exit(void)
 {
 	int res;
+	char *env;
 
 	save_and_exit = 1;
 	reset_subtitle();
@@ -962,12 +962,19 @@ static int handle_exit(void)
 	if (conf_get_changed())
 		res = dialog_yesno(NULL,
 				   _("Do you wish to save your new configuration?\n"
-				     "(Press <ESC><ESC> to continue kernel configuration.)"),
+				     "(Press <ESC><ESC> to continue configuration.)"),
 				   6, 60);
 	else
 		res = -1;
 
 	end_dialog(saved_x, saved_y);
+
+	env = getenv("KCONFIG_STRICT");
+	if (env && *env && kconfig_warnings) {
+		fprintf(stderr, _("\n*** ERROR: %d warnings encountered, and "
+			"warnings are errors.\n\n"), kconfig_warnings);
+		res = 2;
+	}
 
 	switch (res) {
 	case 0:
@@ -980,18 +987,16 @@ static int handle_exit(void)
 		}
 		/* fall through */
 	case -1:
-		if (!silent)
-			printf(_("\n\n"
-				 "*** End of the configuration.\n"
-				 "*** Execute 'make' to start the build or try 'make help'."
-				 "\n\n"));
+		printf(_("\n\n"
+			 "*** End of the configuration.\n"
+			 "*** Execute 'make' to start the build or try 'make help'."
+			 "\n\n"));
 		res = 0;
 		break;
 	default:
-		if (!silent)
-			fprintf(stderr, _("\n\n"
-					  "Your configuration changes were NOT saved."
-					  "\n\n"));
+		fprintf(stderr, _("\n\n"
+				  "Your configuration changes were NOT saved."
+				  "\n\n"));
 		if (res != KEY_ESC)
 			res = 0;
 	}
@@ -1015,12 +1020,6 @@ int main(int ac, char **av)
 
 	signal(SIGINT, sig_handler);
 
-	if (ac > 1 && strcmp(av[1], "-s") == 0) {
-		silent = 1;
-		/* Silence conf_read() until the real callback is set up */
-		conf_set_message_callback(NULL);
-		av++;
-	}
 	conf_parse(av[1]);
 	conf_read(NULL);
 

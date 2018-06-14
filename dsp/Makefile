@@ -62,18 +62,21 @@ INCLUDE_DIR     = ../include
 INCLUDE_DIR    += include
 INCLUDE_DIR    += arch/$(CONFIG_DSP_ARCH)/$(CONFIG_DSP_TYPE)/include
 
-LIBS            = -lhifi4-vfpu -lm
-LIB_DIR         = lib/$(CONFIG_DSP_CORE_CONFIG) lib
-
 #---------------------------------------------------------------------------------#
+ifneq ($(CONFIG_VSP_VPA_BINARY), y)
+
 # Source List
--include base/Makefile
--include vsp/Makefile
+include base/Makefile
+include vsp/Makefile
 
--include gxma/Makefile
--include example/Makefile
+endif
+
+include vpa/*/Makefile
 
 #---------------------------------------------------------------------------------#
+
+LIBS           += -lhifi4-vfpu -lm
+LIB_DIR        += lib/$(CONFIG_DSP_CORE_CONFIG) lib
 
 INCLUDE_FLAGS   = $(addprefix -I , $(INCLUDE_DIR))
 CFLAGS         += $(INCLUDE_FLAGS)
@@ -110,7 +113,11 @@ all_deps        = $(subst .o,.d,$(all_objs))
 
 all: build
 
-build: prepare output/libalgorithm.a output/dsp.elf output/dsp.dump.txt output/dsp.info.txt export
+ifneq ($(CONFIG_VSP_VPA_BINARY), y)
+build: prepare output/dsp.elf output/dsp.dump.txt output/dsp.info.txt export
+else
+build: export_bin
+endif
 
 prepare:
 	@echo "[Preparing vsp/dsp ...]"
@@ -121,13 +128,8 @@ prepare:
 
 output/dsp.elf: $(all_objs) output/lsp/memmap.xmm
 	@echo "[$(CC) Linking $@]"
-	@$(CC) -o $@ $(all_objs) output/libalgorithm.a $(LDFLAGS) -Wl,-Map -Wl,$@.map 
+	@$(CC) -o $@ $(all_objs) $(LDFLAGS) -Wl,-Map -Wl,$@.map 
 	@size $@
-
-ifeq ($(VSP_PROCESS_IMPLEMENTED), true)
-output/libalgorithm.a: $(proc_objs)
-	@xt-ar -r $@ $^
-endif
 
 output/dsp.dump.txt: output/dsp.elf
 	@$(OBJDUMP) $(CORE_FLAGS) -S $^ > $@
@@ -138,21 +140,26 @@ output/dsp.info.txt: output/dsp.elf
 output/dsp_ptcm.h: output/dsp.elf
 	@echo "[$(DUMPELF) Dumping $@]"
 	@$(DUMPELF) --base=$(CONFIG_DSP_PTCM_BASE) --size=$(CONFIG_DSP_PTCM_SIZE) $(DUMPELF_FLAGS) --full $^ > $@.txt
-	@scripts/bit2c.pl -h $@.txt $@ dsp_ptcm > /dev/null
+	@sed -e '1iconst long long dsp_ptcm[] = {' -e 's/^/0x/' -e 's/$$/,/' -e '$$a};' -e '/@/d' $@.txt > $@
 
 output/dsp_dtcm.h: output/dsp.elf
 	@echo "[$(DUMPELF) Dumping $@]"
 	@$(DUMPELF) --base=$(CONFIG_DSP_DTCM_BASE) --size=$(CONFIG_DSP_DTCM_SIZE) $(DUMPELF_FLAGS) --full $^ > $@.txt
-	@scripts/bit2c.pl -h $@.txt $@ dsp_dtcm > /dev/null
+	@sed -e '1iconst long long dsp_dtcm[] = {' -e 's/^/0x/' -e 's/$$/,/' -e '$$a};' -e '/@/d' $@.txt > $@
 
 output/dsp_sram.h: output/dsp.elf
 	@echo "[$(DUMPELF) Dumping $@]"
 	@$(DUMPELF) --base=$(DSP_SRAM_BASE) --size=$(DSP_SRAM_SIZE) $(DUMPELF_FLAGS) --sparse  $^ > $@.txt
-	@scripts/bit2c.pl -h $@.txt $@ dsp_sram > /dev/null
+	@sed -e '1iconst long long dsp_sram[] = {' -e 's/^/0x/' -e 's/$$/,/' -e '$$a};' -e '/@/d' $@.txt > $@
 
 export: output/dsp_ptcm.h output/dsp_dtcm.h output/dsp_sram.h output/dsp.elf
 	@echo "[Exporting $^]"
 	@cp -f $^ ../output
+
+export_bin:
+	@echo "[Exporting Binary]"
+	@cp -f $(bin_file) ../output
+	@touch ../output/dsp.elf
 
 #---------------------------------------------------------------------------------#
 # Include dependance

@@ -16,11 +16,6 @@
 
 #include "lkc.h"
 
-struct conf_printer {
-	void (*print_symbol)(FILE *, struct symbol *, const char *, void *);
-	void (*print_comment)(FILE *, const char *, void *);
-};
-
 static void conf_warning(const char *fmt, ...)
 	__attribute__ ((format (printf, 1, 2)));
 
@@ -32,6 +27,10 @@ static int conf_lineno, conf_warnings, conf_unsaved;
 
 const char conf_defname[] = "arch/$ARCH/defconfig";
 
+#ifdef __MINGW32__
+#define mkdir(_n,_p) mkdir((_n))
+#endif
+
 static void conf_warning(const char *fmt, ...)
 {
 	va_list ap;
@@ -41,6 +40,16 @@ static void conf_warning(const char *fmt, ...)
 	fprintf(stderr, "\n");
 	va_end(ap);
 	conf_warnings++;
+}
+
+static void conf_notice(const char *fmt, ...)
+{
+	va_list ap;
+	va_start(ap, fmt);
+	fprintf(stderr, "%s:%d:notice: ", conf_filename, conf_lineno);
+	vfprintf(stderr, fmt, ap);
+	fprintf(stderr, "\n");
+	va_end(ap);
 }
 
 static void conf_default_message_callback(const char *fmt, va_list ap)
@@ -338,7 +347,7 @@ load:
 					sym->type = S_BOOLEAN;
 			}
 			if (sym->flags & def_flags) {
-				conf_warning("override: reassigning to symbol %s", sym->name);
+				conf_notice("override: reassigning to symbol %s", sym->name);
 			}
 			switch (sym->type) {
 			case S_BOOLEAN:
@@ -363,6 +372,9 @@ load:
 			if (def == S_DEF_USER) {
 				sym = sym_find(line + strlen(CONFIG_));
 				if (!sym) {
+					conf_message(
+						"ignoring nonexistent symbol %s",
+						line + strlen(CONFIG_));
 					sym_add_change_count(1);
 					goto setsym;
 				}
@@ -372,7 +384,7 @@ load:
 					sym->type = S_OTHER;
 			}
 			if (sym->flags & def_flags) {
-				conf_warning("override: reassigning to symbol %s", sym->name);
+				conf_notice("override: reassigning to symbol %s", sym->name);
 			}
 			if (conf_set_sym_val(sym, def, def_flags, p))
 				continue;
@@ -395,7 +407,7 @@ setsym:
 				break;
 			case yes:
 				if (cs->def[def].tri != no)
-					conf_warning("override: %s changes choice state", sym->name);
+					conf_notice("override: %s changes choice state", sym->name);
 				cs->def[def].val = sym;
 				break;
 			}
@@ -407,6 +419,9 @@ setsym:
 
 	if (modules_sym)
 		sym_calc_value(modules_sym);
+
+	kconfig_warnings += conf_warnings;
+
 	return 0;
 }
 
@@ -549,6 +564,10 @@ header_print_symbol(FILE *fp, struct symbol *sym, const char *value, void *arg)
 
 		switch (*value) {
 		case 'n':
+			if (getenv("KCONFIG_NEGATIVES")) {
+				fprintf(fp, "#define %s%s%s 0\n",
+				    CONFIG_, sym->name, suffix);
+			}
 			break;
 		case 'm':
 			suffix = "_MODULE";
@@ -562,14 +581,21 @@ header_print_symbol(FILE *fp, struct symbol *sym, const char *value, void *arg)
 	case S_HEX: {
 		const char *prefix = "";
 
+		if (!value || (value[0] == '\0')) {
+			value = "0";
+		} else
 		if (value[0] != '0' || (value[1] != 'x' && value[1] != 'X'))
 			prefix = "0x";
 		fprintf(fp, "#define %s%s %s%s\n",
 		    CONFIG_, sym->name, prefix, value);
 		break;
 	}
-	case S_STRING:
 	case S_INT:
+		if (!value || (value[0] == '\0')) {
+			value = "0";
+		}
+		/* fall through */
+	case S_STRING:
 		fprintf(fp, "#define %s%s %s\n",
 		    CONFIG_, sym->name, value);
 		break;
@@ -616,7 +642,7 @@ static void
 tristate_print_symbol(FILE *fp, struct symbol *sym, const char *value, void *arg)
 {
 
-	if (sym->type == S_TRISTATE && *value != 'n')
+	if (sym->type == S_TRISTATE && (*value != 'n' || arg == NULL))
 		fprintf(fp, "%s%s=%c\n", CONFIG_, sym->name, (char)toupper(*value));
 }
 
@@ -842,6 +868,7 @@ static int conf_split_config(void)
 {
 	const char *name;
 	char path[PATH_MAX+1];
+	char pwd[PATH_MAX+1];
 	char *s, *d, c;
 	struct symbol *sym;
 	struct stat sb;
@@ -850,7 +877,12 @@ static int conf_split_config(void)
 	name = conf_get_autoconfig_name();
 	conf_read_simple(name, S_DEF_AUTO);
 
-	if (chdir("include/config"))
+	if (getcwd(pwd, sizeof(pwd)) == NULL)
+		pwd[0] = 0;
+	name = getenv("KCONFIG_SPLITCONFIG");
+	if (!name)
+		name = "include/config";
+	if (chdir(name))
 		return 1;
 
 	res = 0;
@@ -944,7 +976,7 @@ static int conf_split_config(void)
 		close(fd);
 	}
 out:
-	if (chdir("../.."))
+	if (chdir(pwd))
 		return 1;
 
 	return res;
@@ -956,25 +988,58 @@ int conf_write_autoconf(void)
 	const char *name;
 	FILE *out, *tristate, *out_h;
 	int i;
+	int print_negatives;
+
+	print_negatives = getenv("KCONFIG_NEGATIVES") != NULL;
 
 	sym_clear_all_valid();
 
-	file_write_dep("include/config/auto.conf.cmd");
+	char *dep_file = getenv("KCONFIG_DEPENDENCIES");
+	if (!dep_file)
+		dep_file = "include/config/auto.conf.cmd";
+	file_write_dep(dep_file);
 
 	if (conf_split_config())
 		return 1;
 
-	out = fopen(".tmpconfig", "w");
+	char *tmpconfig_name = malloc(PATH_MAX);
+	if (getenv("COREBOOT_BUILD_DIR")) {
+		sprintf(tmpconfig_name, "%s/.tmpconfig.XXXXXX",
+			getenv("COREBOOT_BUILD_DIR"));
+	} else {
+		tmpconfig_name = strdup(".tmpconfig.XXXXXX");
+	}
+	if ((i = mkstemp(tmpconfig_name)) == -1)
+		return 1;
+	out = fdopen(i, "w");
 	if (!out)
 		return 1;
 
-	tristate = fopen(".tmpconfig_tristate", "w");
+	char *tmpconfig_triname = malloc(PATH_MAX);
+	if (getenv("COREBOOT_BUILD_DIR")) {
+		sprintf(tmpconfig_triname, "%s/.tmpconfig_tristate.XXXXXX",
+			getenv("COREBOOT_BUILD_DIR"));
+	} else {
+		tmpconfig_triname = strdup(".tmpconfig_tristate.XXXXXX");
+	}
+	if ((i = mkstemp(tmpconfig_triname)) == -1)
+		return 1;
+	tristate = fdopen(i, "w");
 	if (!tristate) {
 		fclose(out);
 		return 1;
 	}
 
-	out_h = fopen(".tmpconfig.h", "w");
+	char *tmpconfig_h = malloc(PATH_MAX);
+	if (getenv("COREBOOT_BUILD_DIR")) {
+		sprintf(tmpconfig_h, "%s/.tmpconfig_tristate.XXXXXX",
+			getenv("COREBOOT_BUILD_DIR"));
+	} else {
+		tmpconfig_h = strdup(".tmpconfig_tristate.XXXXXX");
+	}
+	if ((i = mkstemp(tmpconfig_h)) == -1)
+		return 1;
+	out_h = fdopen(i, "w");
 	if (!out_h) {
 		fclose(out);
 		fclose(tristate);
@@ -989,13 +1054,23 @@ int conf_write_autoconf(void)
 
 	for_all_symbols(i, sym) {
 		sym_calc_value(sym);
-		if (!(sym->flags & SYMBOL_WRITE) || !sym->name)
+		if (!sym->name)
+			continue;
+
+		if (!(sym->flags & SYMBOL_WRITE) && !print_negatives)
+			continue;
+
+		/* these are safe to write out, so do it all the time */
+		if (!(sym->flags & SYMBOL_WRITE) &&
+			!(sym->type == S_BOOLEAN ||
+			  sym->type == S_HEX ||
+			  sym->type == S_INT))
 			continue;
 
 		/* write symbol to auto.conf, tristate and header files */
-		conf_write_symbol(out, sym, &kconfig_printer_cb, (void *)1);
+		conf_write_symbol(out, sym, &kconfig_printer_cb, print_negatives?NULL:(void *)1);
 
-		conf_write_symbol(tristate, sym, &tristate_printer_cb, (void *)1);
+		conf_write_symbol(tristate, sym, &tristate_printer_cb, print_negatives?NULL:(void *)1);
 
 		conf_write_symbol(out_h, sym, &header_printer_cb, NULL);
 	}
@@ -1006,19 +1081,19 @@ int conf_write_autoconf(void)
 	name = getenv("KCONFIG_AUTOHEADER");
 	if (!name)
 		name = "include/generated/autoconf.h";
-	if (rename(".tmpconfig.h", name))
+	if (rename(tmpconfig_h, name))
 		return 1;
 	name = getenv("KCONFIG_TRISTATE");
 	if (!name)
 		name = "include/config/tristate.conf";
-	if (rename(".tmpconfig_tristate", name))
+	if (rename(tmpconfig_triname, name))
 		return 1;
 	name = conf_get_autoconfig_name();
 	/*
 	 * This must be the last step, kbuild has a dependency on auto.conf
 	 * and this marks the successful completion of the previous steps.
 	 */
-	if (rename(".tmpconfig", name))
+	if (rename(tmpconfig_name, name))
 		return 1;
 
 	return 0;

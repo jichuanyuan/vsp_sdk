@@ -51,12 +51,15 @@ typedef struct {
     unsigned int        mic_num;                // channel number
     unsigned int        ref_num;                // channel number
     unsigned int        out_num;                // channel number
+
     unsigned int        frame_length;           // millisecond
     unsigned int        frame_num;              // frame number per channel
     unsigned int        sample_rate;            // sample rate;
-    unsigned int        log_buffer_size;        // log buffer size;
+
     unsigned int        context_size;           // context size;
     unsigned int        context_num;            // context number;
+
+    unsigned int        log_buffer_size;        // log buffer size;
     unsigned int        tmp_buffer_size;        // buffer size;
     unsigned int        ext_buffer_size;        // buffer size;
 } VSP_BUFFER_SPEC;
@@ -66,16 +69,14 @@ typedef struct {
 #if CONFIG_VSP_OUT_NUM > 0
     short out_buffer[VSP_FRAME_SIZE * CONFIG_VSP_OUT_NUM * CONFIG_VSP_FRAME_NUM_PER_CONTEXT];
 #endif
-#ifdef CONFIG_VSP_ENABLE_FEATURES
-    float features[CONFIG_VSP_FEATURES_DIM * CONFIG_VSP_FRAME_NUM_PER_CONTEXT];
+#ifdef CONFIG_VSP_VPA_FEATURES_DIM
+    float features[CONFIG_VSP_VPA_FEATURES_DIM * CONFIG_VSP_FRAME_NUM_PER_CONTEXT];
 #endif
-#ifdef CONFIG_VSP_ENABLE_KWS_SNPU
-    SNPU_FLOAT kws_input[CONFIG_VSP_KWS_MODEL_INPUT_DIM];
-    SNPU_FLOAT kws_state[CONFIG_VSP_KWS_MODEL_STATE_SIZE];
-    SNPU_FLOAT kws_output[CONFIG_VSP_KWS_MODEL_OUTPUT_DIM];
+#ifdef CONFIG_VSP_VPA_SNPU_BUFFER_SIZE
+    SNPU_FLOAT snpu_buffer[CONFIG_VSP_VPA_SNPU_BUFFER_SIZE];
 #endif
-#if CONFIG_VSP_CONTEXT_EXTRA_SIZE > 0
-    unsigned int extra[((CONFIG_VSP_CONTEXT_EXTRA_SIZE + 3) / 4)];
+#ifdef CONFIG_VSP_VPA_EXT_BUFFER_SIZE
+    unsigned int ext_buffer[((CONFIG_VSP_VPA_EXT_BUFFER_SIZE + 3) / 4)];
 #endif
 } __attribute__ ((aligned (8))) VSP_CONTEXT_BUFFER;
 
@@ -90,7 +91,7 @@ typedef struct {
 } VSP_BUFFER_CONFIG;
 
 //=================================================================================================
-#if defined(CONFIG_VSP_HAS_STANDBY_MODE) || defined(CONFIG_VSP_UAC_WORKS_ON_SRAM) || defined(CONFIG_VSP_HAS_CODEC_MODE)
+#if defined(CONFIG_VSP_HAS_STANDBY_MODE) || defined(CONFIG_VSP_UAC_WORKS_ON_SRAM) || defined(CONFIG_VSP_HAS_CODEC_MODE) || defined(CONFIG_VSP_PLC_WORKS_ON_SRAM)
 
 const VSP_BUFFER_SPEC *VspGetSRAMBufferSpec(void);
 
@@ -107,7 +108,8 @@ int VspGetSRAMContext(unsigned int index, VSP_CONTEXT **pp_context, unsigned int
 
 //-------------------------------------------------------------------------------------------------
 
-#ifdef CONFIG_VSP_UAC_WORKS_ON_SRAM
+#if defined(CONFIG_VSP_UAC_WORKS_ON_SRAM) || defined(CONFIG_VSP_PLC_WORKS_ON_SRAM)
+
 
 int VspGetSRAMAudioRefConfig(AUDIO_REF_CONFIG *config);
 

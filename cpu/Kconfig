@@ -23,7 +23,7 @@ config CPU_KERNEL_PATH
 
 config CPU_DRV_LINK_DSP_FIRMWARE
     bool "Link with DSP firmware into Driver"
-    default y
+    default n
     help
       Link DSP firmware into Linux Kernel Driver.
 
@@ -38,9 +38,5 @@ choice
         bool "dma_alloc_coherent()"
 
 endchoice
-
-config CPU_DRV_ENABLE_ALSA
-    bool "Enable ALSA Driver"
-    default n
 
 endmenu

@@ -1,0 +1,60 @@
+# Voice Signal Preprocess
+# Copyright (C) 2001-2018 NationalChip Co., Ltd
+# ALL RIGHTS RESERVED!
+#
+# Kconfig: Example Kconfig
+#---------------------------------------------------------------------------------#
+if VSP_VPA_EXAMPLE
+
+#----------------------------------------------#
+# Default Value for a library
+
+config VSP_VPA_NEED_SNPU
+    default y
+
+# (VSP_KWS_MODEL_INPUT_DIM + VSP_KWS_MODEL_STATE_SIZE + VSP_KWS_MODEL_OUTPUT_DIM)
+config VSP_VPA_SNPU_BUFFER_SIZE
+    default 2480
+
+#----------------------------------------------#
+
+menu "Example settings"
+
+config VSP_VPA_EXAMPLE_ENABLE_AEC
+    bool "Enable AEC [Acoustic Echo Cancellation]"
+    default y
+
+config VSP_VPA_EXAMPLE_ENABLE_VAD
+    bool "Enable VAD [Voice Activity Detection]"
+    default n
+
+config VSP_VPA_EXAMPLE_VAD_LATENCY
+    int "VAD Lantency (unit of Context)"
+    depends on VSP_VPA_EXAMPLE_ENABLE_VAD
+    default 5
+
+config VSP_VPA_EXAMPLE_VAD_TIMEOUT
+    int "VAD Timeout (unit of Context)"
+    depends on VSP_VPA_EXAMPLE_ENABLE_VAD
+    default 10
+
+config VSP_VPA_EXAMPLE_ENABLE_FEATURES
+    bool "Enable Features Extraction"
+    default n
+
+config VSP_VPA_EXAMPLE_FEATURES_DIM
+    int "Features Dimension"
+    depends on VSP_ENABLE_FEATURES
+    default 40
+
+config VSP_VPA_EXAMPLE_ENABLE_MODEM
+    bool "Enable Voice Modem"
+
+config VSP_VPA_EXAMPLE_ENABLE_INTERLACE
+    bool "Enable Interlace"
+    depends on VSP_OUT_INTERLACED
+    default n
+
+endmenu # "Example settings"
+
+endif

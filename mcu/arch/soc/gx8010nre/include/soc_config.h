@@ -41,8 +41,8 @@
 /*
  * Clock Configuration
  */
-
-#define CONFIG_APB2_CLK              12000000
-#define CONFIG_GPIO_CLK             150000000
+#define CONFIG_DTO_INPUT               1200000000
+#define CONFIG_APB2_CLK                 12000000
+#define CONFIG_GPIO_CLK                 150000000
 
 #endif /* __SOC_CONFIG_H__ */

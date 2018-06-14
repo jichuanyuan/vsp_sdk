@@ -1,6 +1,6 @@
 /* Voice Signal Preprocess
  * Copyright (C) 2001-2018 NationalChip Co., Ltd
- * All Rights Reserved!
+ * ALL RIGHTS RESERVED!
  *
  * vsp_main.c: MCU main routine
  *
@@ -63,12 +63,22 @@ void _SystemInit(void)
     TimerInit(10);
     //RtcInit();
     CacheInit();
+
+#ifdef CONFIG_VSP_VPA_NEED_SNPU
+    SnpuInit();
+    SnpuLoadFirmware();
+#endif  /* CONFIG_VSP_VPA_NEED_SNPU */
+
 }
 
 //-------------------------------------------------------------------------------------------------
 
 void _SystemDone(void)
 {
+#ifdef CONFIG_VSP_VPA_NEED_SNPU
+    SnpuDone();
+#endif  /* CONFIG_VSP_VPA_NEED_SNPU */
+
 #ifdef CONFIG_MCU_LINK_DSP_FIRMWARE
     DspDone();
 #endif
@@ -114,8 +124,8 @@ static void _VspProcessHelloRequest(volatile VSP_MSG_CPU_MCU *request)
         response.mcu_info.context_num = ddr_buffer_spec->context_num;
         response.mcu_info.frame_num_per_context = CONFIG_VSP_FRAME_NUM_PER_CONTEXT;
         response.mcu_info.ext_buffer_size = ddr_buffer_spec->ext_buffer_size;
-#ifdef CONFIG_VSP_ENABLE_FEATURES
-        response.mcu_info.features_dim = CONFIG_VSP_FEATURES_DIM;
+#ifdef CONFIG_VSP_VPA_FEATURES_DIM
+        response.mcu_info.features_dim = CONFIG_VSP_VPA_FEATURES_DIM;
 #else
         response.mcu_info.features_dim = 0;
 #endif
@@ -173,6 +183,10 @@ static void _VspProcessBatteryVoltageRequest(volatile VSP_MSG_CPU_MCU *request)
 
 //-------------------------------------------------------------------------------------------------
 
+
+
+//-------------------------------------------------------------------------------------------------
+
 void _CpuVspCallback(volatile unsigned int *body, void *priv)
 {
     volatile VSP_MSG_CPU_MCU *request = (volatile VSP_MSG_CPU_MCU *)body;
@@ -192,10 +206,22 @@ void _CpuVspCallback(volatile unsigned int *body, void *priv)
                 break;
 
             case VMT_CM_PM_REQUEST:
-                printf(LOG_TAG"PM Request Fallback -> Reboot CPU!\n");
-                CpuReboot();
-                break;
+                switch (request->header.param)
+                {
+                    case VSP_PM_REQUEST_REBOOT:
+                        printf(LOG_TAG"PM Request Fallback -> Reboot CPU!\n");
+                        CpuReboot();
+                        break;
 
+                    case VSP_PM_REQUEST_SUSPEND:
+                        printf(LOG_TAG"PM Request Fallback -> Suspend&Resume CPU!\n");
+                        CpuSuspend();
+                        CpuResume(VSP_CPU_WAKEUP_REASON_ILLEGAL);
+                        break;
+
+                    default:
+                        break;
+                }
             default:
                 break;
         }
@@ -218,6 +244,8 @@ int main(int argc, char **argv)
     VspInitMode(VSP_MODE_UAC);
 #elif defined(CONFIG_VSP_INIT_WORKMODE_CODEC)
     VspInitMode(VSP_MODE_CODEC);
+#elif defined(CONFIG_VSP_INIT_WORKMODE_PLC)
+    VspInitMode(VSP_MODE_PLC);
 #else
 #error Unknown Initialize Mode
 #endif

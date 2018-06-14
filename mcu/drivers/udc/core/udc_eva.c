@@ -171,7 +171,7 @@ usb_descriptor_fillbuf(void *buf, unsigned buflen,
 	return dest - (u8 *)buf;
 }
 
-static u8 desc_mem[MAX_FUNC_NUM][312];
+static u8 desc_mem[MAX_FUNC_NUM][512];
 static u8 desc_cnt = 0;
 
 struct usb_descriptor_header **
@@ -2108,7 +2108,7 @@ struct ck_a7_irq_reg
 #define UDC_OTG_REG_ADDR 		(USB_BASE_ADDR_OFFSET+0x1BC)
 
 /* USB device specific global configuration constants.*/
-#define EVAUSB_MAX_ENDPOINTS		4	/* Maximum End Points */
+#define EVAUSB_MAX_ENDPOINTS		6	/* Maximum End Points */
 #define EVAUSB_EP_NUMBER_ZERO		0	/* End point Zero */
 
 /* Phase States */
@@ -2299,6 +2299,8 @@ struct evausb_udc {
 	struct evausb_ep ep2_out;
 	struct evausb_ep ep3_in;
 	struct evausb_ep ep3_out;
+	struct evausb_ep ep4_in;
+	struct evausb_ep ep4_out;
 	struct usb_gadget_driver *driver;
 	struct usb_ctrlrequest setup;
 	struct evausb_req *req;
@@ -2322,6 +2324,7 @@ struct evausb_udc {
 static const char driver_name[] = "gxeva-udc";
 static const char ep0name[] = "ep0";
 static struct usb_ep *g_ep1in = NULL;
+static struct usb_ep *g_ep2in = NULL;
 
 
 /* Control endpoint configuration.*/
@@ -2986,7 +2989,7 @@ static int evaudc_ep_disable(struct usb_ep *_ep)
  *
  * Return: pointer to request structure on success and a NULL on failure.
  */
- #define MAX_USB_REQ_NUM 10
+ #define MAX_USB_REQ_NUM 32
 static struct evausb_req g_eva_data_req[MAX_USB_REQ_NUM];
 
 static struct usb_request *evaudc_ep_alloc_request(struct usb_ep *_ep)
@@ -3445,7 +3448,10 @@ static int evaudc_pullup(struct usb_gadget *gadget, int is_on)
 	evaudc_initep(udc, &udc->ep2_out,2, 0);
 	evaudc_initep(udc, &udc->ep3_in,3, 1);
 	evaudc_initep(udc, &udc->ep3_out,3, 0);
+	evaudc_initep(udc, &udc->ep4_in,4, 1);
+	evaudc_initep(udc, &udc->ep4_out,4, 0);
 	g_ep1in = &(udc->ep1_in.ep_usb);
+	g_ep2in = &(udc->ep2_in.ep_usb);
 
 	//printk("im here? last line of evaudc_eps_init\n");
 }
@@ -3469,6 +3475,10 @@ static void evaudc_stop_activity(struct evausb_udc *udc)
 	ep = &udc->ep3_in;
 	evaudc_nuke(ep, -ESHUTDOWN);
 	ep = &udc->ep3_out;
+	evaudc_nuke(ep, -ESHUTDOWN);
+	ep = &udc->ep4_in;
+	evaudc_nuke(ep, -ESHUTDOWN);
+	ep = &udc->ep4_out;
 	evaudc_nuke(ep, -ESHUTDOWN);
 }
 
@@ -3616,6 +3626,27 @@ static void evaudc_clear_stall_all_ep(struct evausb_udc *udc)
 		epcfgreg |= 1<<(ep->epnumber+16);
 		udc->write_fn(udc->addr,UDC_TOGRESET_REG_ADDR, epcfgreg);
 	}
+
+	ep = &udc->ep4_in;
+	epcfgreg = udc->read_fn((u32)udc->addr+ep->offset);
+	epcfgreg &= ~EVAUSB_EP_CFG_STALL_MASK;
+	udc->write_fn(udc->addr, ep->offset, epcfgreg);
+	if (ep->epnumber) {
+		/* Reset the toggle bit.*/
+		epcfgreg = udc->read_fn((u32)udc->addr + UDC_TOGRESET_REG_ADDR);
+		epcfgreg |= 1<<ep->epnumber;
+		udc->write_fn(udc->addr,UDC_TOGRESET_REG_ADDR, epcfgreg);
+	}
+	ep = &udc->ep4_out;
+	epcfgreg = udc->read_fn((u32)udc->addr+ep->offset);
+	epcfgreg &= ~EVAUSB_EP_CFG_STALL_MASK;
+	udc->write_fn(udc->addr, ep->offset, epcfgreg);
+	if (ep->epnumber) {
+		/* Reset the toggle bit.*/
+		epcfgreg = udc->read_fn((u32)udc->addr + UDC_TOGRESET_REG_ADDR);
+		epcfgreg |= 1<<(ep->epnumber+16);
+		udc->write_fn(udc->addr,UDC_TOGRESET_REG_ADDR, epcfgreg);
+	}
 }
 #ifdef CONFIG_MCU_UDC_ENABLE_UAC2
 extern struct uac_internal_callbacks our_callback_ops;
@@ -3664,7 +3695,7 @@ static void evaudc_startup_handler(struct evausb_udc *udc, u32 intrstatus)
 		intrreg |= EVAUSB_STATUS_OVERFLOWIEIRQ_MASK |
 		EVAUSB_STATUS_HSPEEDIEIRQ_MASK|EVAUSB_STATUS_URESIEIRQ_MASK |
 		EVAUSB_STATUS_SUSPIEIRQ_MASK|EVAUSB_STATUS_SUTOKEIEIRQ_MASK |
-		EVAUSB_STATUS_SUDAVIEIRQ_MASK | EVAUSB_STATUS_SOFIEIRQ_MASK;;
+		EVAUSB_STATUS_SUDAVIEIRQ_MASK | EVAUSB_STATUS_SOFIEIRQ_MASK;
 		udc->write_fn(udc->addr,UDC_PING_USB_IEN_REG_ADDR,intrreg);
 
 	}
@@ -3787,6 +3818,8 @@ static void evaudc_getstatus(struct evausb_udc *udc)
 					target_ep = &udc->ep2_in;
 				else if (epnum == 3)
 					target_ep = &udc->ep3_in;
+				else if (epnum == 4)
+					target_ep = &udc->ep4_in;
 			}
 			else
 			{
@@ -3796,6 +3829,8 @@ static void evaudc_getstatus(struct evausb_udc *udc)
 					target_ep = &udc->ep2_out;
 				else if (epnum == 3)
 					target_ep = &udc->ep3_out;
+				else if (epnum == 4)
+					target_ep = &udc->ep4_out;
 			}
 			epcfgreg = udc->read_fn((u32)udc->addr + target_ep->offset);
 			halt = epcfgreg & EVAUSB_EP_CFG_STALL_MASK;
@@ -3881,6 +3916,8 @@ static void evaudc_set_clear_feature(struct evausb_udc *udc)
 						target_ep = &udc->ep2_in;
 					else if(endpoint == 3)
 						target_ep = &udc->ep3_in;
+					else if(endpoint == 4)
+						target_ep = &udc->ep4_in;
 				}
 				else
 				{
@@ -3890,6 +3927,8 @@ static void evaudc_set_clear_feature(struct evausb_udc *udc)
 						target_ep = &udc->ep2_out;
 					else if (endpoint == 3)
 						target_ep = &udc->ep3_out;
+					else if (endpoint == 4)
+						target_ep = &udc->ep4_out;
 				}
 			}
 			outinbit = outinbit >> 7;
@@ -3962,6 +4001,10 @@ static void evaudc_handle_setup(struct evausb_udc *udc)
 	udc->setup.wValue = cpu_to_le16(setup.wValue);
 	udc->setup.wIndex = cpu_to_le16(setup.wIndex);
 	udc->setup.wLength = cpu_to_le16(setup.wLength);
+
+    DBG ("Setup : type : 0x%x, req : 0x%x, value : 0x%x, index : 0x%x, length : %d\n", \
+            udc->setup.bRequestType, udc->setup.bRequest, udc->setup.wValue, \
+            udc->setup.wIndex, udc->setup.wLength);
 
 	/* Clear previous requests */
 	evaudc_nuke(ep0, -ECONNRESET);
@@ -4201,6 +4244,8 @@ static void evaudc_nonctrl_ep_dma_handler(struct evausb_udc *udc, u8 epnum,bool 
 			ep = &udc->ep2_in;
 		else if (epnum == 3)
 			ep = &udc->ep3_in;
+		else if (epnum == 4)
+			ep = &udc->ep4_in;
 	}
 	else
 	{
@@ -4210,6 +4255,8 @@ static void evaudc_nonctrl_ep_dma_handler(struct evausb_udc *udc, u8 epnum,bool 
 			ep = &udc->ep2_out;
 		else if (epnum == 3)
 			ep = &udc->ep3_out;
+		else if (epnum == 4)
+			ep = &udc->ep4_out;
 	}
 	//printf("ep(%s) handle dma\n",ep->name);
 
@@ -4221,12 +4268,13 @@ static void evaudc_nonctrl_ep_dma_handler(struct evausb_udc *udc, u8 epnum,bool 
 
 	if (using_sof && is_in && ep->is_iso) {
 		using_sof = false;
-
+#if 1
 		ier = udc->read_fn((u32)udc->addr + UDC_PING_USB_IEN_REG_ADDR);
 		ier &= ~EVAUSB_STATUS_SOFIEIRQ_MASK;
 		udc->write_fn(udc->addr,UDC_PING_USB_IEN_REG_ADDR,ier);
 		ier = udc->read_fn((u32)udc->addr + UDC_PING_USB_IEN_REG_ADDR);
 		DBG("evaudc_nonctrl_ep_dma_handler: ier(0x%x)\n",ier);
+#endif
 	}
 	if (is_in)
 		act_len =  req->real_dma_length - dma_cur_sz;

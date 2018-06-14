@@ -1,0 +1,55 @@
+
+#---------------------------------------------------------------------------------#
+
+if BOARD_GX8008_NRE_UAC_1V
+
+config BOARD_MODEL
+    default "leo_gx8008_uac_1v"
+
+config BOARD_VENDOR
+    default "nationalchip"
+
+config SYS_CONFIG_NAME
+    default "leo_gx8008_uac_1v"
+
+#-------------------------------------------------#
+# Board Version
+
+choice
+    prompt "Board version selects: "
+
+    config BOARD_GX8008_NRE_UAC_1V0
+        bool "V1.0"
+
+    config BOARD_GX8008_NRE_UAC_1V2
+        bool "V1.2"
+
+endchoice
+
+#-------------------------------------------------#
+# MIC Number Setting
+
+config BOARD_MIC_NUM
+    default 2
+
+#-------------------------------------------------#
+# LED Number Setting
+
+config BOARD_LED_NUM
+    default 0
+
+#-------------------------------------------------#
+# Has PMU
+
+config BOARD_HAS_PMU
+    default n
+
+#-------------------------------------------------#
+# Has Mute Button
+
+config BOARD_HAS_MUTE_BTN
+    default y
+
+endif
+
+#---------------------------------------------------------------------------------#

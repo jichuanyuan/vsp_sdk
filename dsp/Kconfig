@@ -23,8 +23,10 @@ config DSP_CORE_CONFIG
 
 config DSP_SRAM_SIZE_KB
     int "SRAM size kept for DSP(KB)"
-    default 512
-    range 100 SOC_SRAM_SIZE_KB
+    default 512 if !VSP_VPA_BINARY
+    default VSP_VPA_SRAM_SIZE_KB if VSP_VPA_BINARY
+    range 100 SOC_SRAM_SIZE_KB if !VSP_VPA_BINARY
+    range VSP_VPA_SRAM_SIZE_KB SOC_SRAM_SIZE_KB if VSP_VPA_BINARY
 
 choice
     prompt "DSP Work Frequence:"

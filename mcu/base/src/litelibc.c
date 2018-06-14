@@ -458,13 +458,16 @@ inline int putc(int ch)
 	return 0;
 }
 
+#if 0
 inline int getc(void)
 {
 	return serial_getc();
 }
+#endif
 
 enum { GETSTR_ESCAPE = 0x01, GETSTR_APPEND = 0x02, GETSTR_APPENDDISP = 0x04 };
 
+#if 0
 char *gets(char *str, int maxlen, int flag)
 {
 	int pos = 0;
@@ -521,6 +524,7 @@ char *gets(char *str, int maxlen, int flag)
 
 	return str;
 }
+#endif
 
 void puts(const char *t)
 {
@@ -557,6 +561,7 @@ int printf(const char *fmt, ...)
 #define GETCMD_MAXBUF       1
 #define GETCMD_MAXLEN       512
 
+#if 0
 char *readline(const char *prompt)
 {
 	static char s_cmdbuf[GETCMD_MAXBUF][GETCMD_MAXLEN];
@@ -628,3 +633,5 @@ char *readline(const char *prompt)
 
 	return str;
 }
+#endif
+

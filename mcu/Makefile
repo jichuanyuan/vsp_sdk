@@ -1,6 +1,7 @@
 #
 # Voice Signal Preprocess
-# Copyright (C) 1991-2017 Nationalchip Co., Ltd
+# Copyright (C) 2001-2018 NationalChip Co., Ltd
+# ALL RIGHTS RESERVED!
 #
 # Makefile: MCU Top Makefile
 #
@@ -39,9 +40,9 @@ SHELL           = /bin/bash
 # The pre-processor and compiler options.
 
 ifeq ($(CONFIG_MCU_TYPE), "ck802")
-    CCFLAGS     = -ffunction-sections\
-                  -mcpu=ck802 -Wpointer-arith -Wundef -Wall -Wundef \
-                  -Wstrict-prototypes -pipe -fno-builtin -std=gnu99
+    CCFLAGS     = -mcpu=ck802 -Wpointer-arith -Wundef -Wall -Wundef \
+                  -Wstrict-prototypes -pipe -fno-builtin -std=gnu99 \
+                  -fstrict-volatile-bitfields
 
     ASFLAGS     = -mcpu=ck802 -Wa,--defsym=ck802=1 -EL
 else
@@ -63,16 +64,21 @@ ifeq ($(CONFIG_MCU_BUILD_SCHEMA_OPTIMIZED_SIZE), y)
 endif
 
 # The options used in linking as well as in any direct use of ld.
-LDFLAGS         = -nostdlib -EL --gc-sections
+LDFLAGS         = -nostdlib -EL
 
 # The options used in archive as well as in any direct use of ar.
 ARFLAGS         = -rcs
+
+ifneq ($(CONFIG_MCU_ENABLE_JTAG_DEBUG), y)
+    CCFLAGS    += -ffunction-sections
+    LDFLAGS    += --gc-sections
+endif
 
 #---------------------------------------------------------------------------------#
 
 INCLUDE_DIR     = ../include
 INCLUDE_DIR    += arch/soc/$(CONFIG_SOC_MODEL)/include
-INCLUDE_DIR    += board/$(CONFIG_BOARD_VENDOR)/$(CONFIG_BOARD_MODEL)/include
+INCLUDE_DIR    += boards/$(CONFIG_BOARD_VENDOR)/$(CONFIG_BOARD_MODEL)/include
 INCLUDE_DIR    += include
 INCLUDE_DIR    += base/include
 ifeq ($(CONFIG_MCU_LINK_DSP_FIRMWARE), y)
@@ -100,7 +106,7 @@ include arch/Makefile
 include boot/Makefile
 include base/Makefile
 include drivers/Makefile
-include board/Makefile
+include boards/Makefile
 include vsp/Makefile
 
 lib_objs        = $(dev_objs) $(base_objs) $(boot_objs)
@@ -231,6 +237,12 @@ endif
 # Common Build Rules
 
 %.d:%.c
+	@echo [$(CC) creating $@]
+	@$(CC) $(CCFLAGS) -M $< > $@.$$$$;\
+	sed 's,\(.*\)\.o[ :]*,$(shell dirname $@)/\1.o $@ : ,g' <$@.$$$$ > $@;\
+	$(RM) $@.$$$$
+
+%.d:%.S
 	@echo [$(CC) creating $@]
 	@$(CC) $(CCFLAGS) -M $< > $@.$$$$;\
 	sed 's,\(.*\)\.o[ :]*,$(shell dirname $@)/\1.o $@ : ,g' <$@.$$$$ > $@;\

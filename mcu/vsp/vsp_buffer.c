@@ -18,7 +18,7 @@
 //=================================================================================================
 // Check some parameters
 
-#if defined(CONFIG_VSP_HAS_STANDBY_MODE) || defined(CONFIG_VSP_UAC_WORKS_ON_SRAM) || defined(CONFIG_VSP_HAS_CODEC_MODE)
+#if defined(CONFIG_VSP_HAS_STANDBY_MODE) || defined(CONFIG_VSP_UAC_WORKS_ON_SRAM) || defined(CONFIG_VSP_HAS_CODEC_MODE) || defined(CONFIG_VSP_PLC_WORKS_ON_SRAM)
 
 #if (VSP_FRAME_SIZE * CONFIG_VSP_SRAM_FRAME_NUM_PER_CHANNEL) % 128 != 0
 #error "Channel Buffer Size SHOULD be times of 1024!"
@@ -30,7 +30,7 @@
 
 //=================================================================================================
 
-#if defined(CONFIG_VSP_UAC_WORKS_ON_SRAM) || defined(CONFIG_VSP_HAS_CODEC_MODE)
+#if defined(CONFIG_VSP_UAC_WORKS_ON_SRAM) || defined(CONFIG_VSP_HAS_CODEC_MODE) || defined(CONFIG_VSP_PLC_WORKS_ON_SRAM)
 #define _SRAM_HAS_REF_BUFFER
 #endif
 
@@ -51,12 +51,17 @@ static const VSP_BUFFER_SPEC sc_sram_buffer_spec = {
     .mic_num = CONFIG_MIC_ARRAY_MIC_NUM,
     .ref_num = CONFIG_VSP_REF_NUM,
     .out_num = CONFIG_VSP_OUT_NUM,
+
     .frame_length = VSP_FRAME_LENGTH,
     .frame_num = CONFIG_VSP_SRAM_FRAME_NUM_PER_CHANNEL,
     .sample_rate = VSP_SAMPLE_RATE,
-    .log_buffer_size = 0,
+
     .context_size = sizeof(VSP_CONTEXT_BUFFER),
     .context_num = CONFIG_VSP_SRAM_CONTEXT_NUM,
+
+    .log_buffer_size = 0,
+    .ext_buffer_size = 0,
+    .tmp_buffer_size = 0,
 };
 
 static const unsigned int sc_sram_channel_size = VSP_FRAME_LENGTH * CONFIG_VSP_SRAM_FRAME_NUM_PER_CHANNEL * VSP_SAMPLE_RATE * 2 / 1000;
@@ -86,6 +91,7 @@ void VspInitSRAMBuffer(void)
     s_context_header.ref_buffer = NULL;    // NULL
     s_context_header.ref_buffer_size = 0;
 #endif
+
     s_context_header.out_num = CONFIG_VSP_OUT_NUM;
 #ifdef CONFIG_VSP_OUT_INTERLACED
     s_context_header.out_interlaced = 1;
@@ -99,21 +105,26 @@ void VspInitSRAMBuffer(void)
     s_context_header.frame_length = VSP_FRAME_LENGTH;
     s_context_header.sample_rate = VSP_SAMPLE_RATE;
     s_context_header.ref_offset_to_mic = 0;
-#ifdef CONFIG_VSP_ENABLE_FEATURES
-    s_context_header.features_dim_per_frame = CONFIG_VSP_FEATURES_DIM;
+
+#ifdef CONFIG_VSP_VPA_FEATURES_DIM
+    s_context_header.features_dim_per_frame = CONFIG_VSP_VPA_FEATURES_DIM;
 #else
     s_context_header.features_dim_per_frame = 0;
 #endif
-#ifdef CONFIG_VSP_ENABLE_KWS_SNPU
-    s_context_header.kws_input_dim = CONFIG_VSP_KWS_MODEL_INPUT_DIM;
-    s_context_header.kws_output_dim = CONFIG_VSP_KWS_MODEL_OUTPUT_DIM;
+
+#ifdef CONFIG_VSP_VPA_SNPU_BUFFER_SIZE
+    s_context_header.snpu_buffer_size = CONFIG_VSP_VPA_SNPU_BUFFER_SIZE * sizeof(SNPU_FLOAT);
 #else
-    s_context_header.kws_input_dim = 0;
-    s_context_header.kws_output_dim = 0;
+    s_context_header.snpu_buffer_size = 0;
 #endif
 
     s_context_header.tmp_buffer = NULL;    // NULL
     s_context_header.tmp_buffer_size = 0;
+
+    s_context_header.ctx_buffer = MCU_TO_DEV(s_context_buffer);
+    s_context_header.ctx_size = sizeof(VSP_CONTEXT_BUFFER);
+    s_context_header.ctx_num = CONFIG_VSP_SRAM_CONTEXT_NUM;
+
     
     printf(LOG_TAG"SRAM MIC Buffer Size: %ld\n", sizeof(s_mic_buffer));
 #ifdef _SRAM_HAS_REF_BUFFER
@@ -154,27 +165,24 @@ int VspGetSRAMContext(unsigned int index, VSP_CONTEXT **context, unsigned int *s
 {
     VSP_CONTEXT_BUFFER *context_buffer  = &s_context_buffer[index % CONFIG_VSP_SRAM_CONTEXT_NUM];
     context_buffer->context.ctx_header  = MCU_TO_DEV(&s_context_header);
+
 #if CONFIG_VSP_OUT_NUM > 0
     context_buffer->context.out_buffer  = MCU_TO_DEV(&context_buffer->out_buffer);
 #else
     context_buffer->context.out_buffer  = NULL;
 #endif
-#ifdef CONFIG_VSP_ENABLE_FEATURES
+#ifdef CONFIG_VSP_VPA_FEATURES_DIM
     context_buffer->context.features    = MCU_TO_DEV(&context_buffer->features);
 #else
     context_buffer->context.features    = NULL;
 #endif
-#ifdef CONFIG_VSP_ENABLE_KWS_SNPU
-    context_buffer->context.kws_input   = MCU_TO_DEV(&context_buffer->kws_input);
-    context_buffer->context.kws_state   = MCU_TO_DEV(&context_buffer->kws_state);
-    context_buffer->context.kws_output  = MCU_TO_DEV(&context_buffer->kws_output);
+#ifdef CONFIG_VSP_VPA_SNPU_BUFFER_SIZE
+    context_buffer->context.snpu_buffer = MCU_TO_DEV(&context_buffer->snpu_buffer);
 #else
-    context_buffer->context.kws_input   = NULL;
-    context_buffer->context.kws_state   = NULL;
-    context_buffer->context.kws_output  = NULL;
+    context_buffer->context.snpu_buffer = NULL;
 #endif
-#if CONFIG_VSP_CONTEXT_EXTRA_SIZE > 0
-    context_buffer->context.ext_buffer  = MCU_TO_DEV(&context_buffer->extra);
+#ifdef CONFIG_VSP_VPA_EXT_BUFFER_SIZE
+    context_buffer->context.ext_buffer  = MCU_TO_DEV(&context_buffer->ext_buffer);
 #else
     context_buffer->context.ext_buffer  = NULL;
 #endif
@@ -235,7 +243,11 @@ static const VSP_BUFFER_SPEC sc_ddr_buffer_spec = {
     .context_size = sizeof(VSP_CONTEXT_BUFFER),
     .context_num = CONFIG_VSP_DDR_CONTEXT_NUM,
     .tmp_buffer_size = CONFIG_VSP_DDR_TEMP_BUFFER_SIZE * 4 * 1024,
-    .ext_buffer_size = CONFIG_VSP_CONTEXT_EXTRA_SIZE,
+#ifdef CONFIG_VSP_VPA_EXT_BUFFER_SIZE
+    .ext_buffer_size = CONFIG_VSP_VPA_EXT_BUFFER_SIZE,
+#else
+    .ext_buffer_size = 0,
+#endif
 };
 
 static const unsigned int sc_ddr_channel_size = VSP_FRAME_LENGTH * CONFIG_VSP_DDR_FRAME_NUM_PER_CHANNEL * VSP_SAMPLE_RATE / 1000 * sizeof(short);
@@ -273,6 +285,7 @@ int VspInitDDRBuffer(const VSP_BUFFER_CONFIG *config)
     s_ddr_buffer_info.ctx_header->mic_num = sc_ddr_buffer_spec.mic_num;
     s_ddr_buffer_info.ctx_header->ref_num = sc_ddr_buffer_spec.ref_num;
     s_ddr_buffer_info.ctx_header->out_num = sc_ddr_buffer_spec.out_num;
+
 #ifdef CONFIG_VSP_OUT_INTERLACED
     s_ddr_buffer_info.ctx_header->out_interlaced = 1;
 #else
@@ -283,24 +296,37 @@ int VspInitDDRBuffer(const VSP_BUFFER_CONFIG *config)
     s_ddr_buffer_info.ctx_header->frame_length = sc_ddr_buffer_spec.frame_length;
     s_ddr_buffer_info.ctx_header->sample_rate = sc_ddr_buffer_spec.sample_rate;
     s_ddr_buffer_info.ctx_header->ref_offset_to_mic = 0;
-#ifdef CONFIG_VSP_ENABLE_FEATURES
-    s_ddr_buffer_info.ctx_header->features_dim_per_frame = CONFIG_VSP_FEATURES_DIM;
+
+#ifdef CONFIG_VSP_VPA_FEATURES_DIM
+    s_ddr_buffer_info.ctx_header->features_dim_per_frame = CONFIG_VSP_VPA_FEATURES_DIM;
 #else
     s_ddr_buffer_info.ctx_header->features_dim_per_frame = 0;
 #endif
-#ifdef CONFIG_VSP_ENABLE_KWS_SNPU
-    s_ddr_buffer_info.ctx_header->kws_input_dim = CONFIG_VSP_KWS_MODEL_INPUT_DIM;
-    s_ddr_buffer_info.ctx_header->kws_output_dim = CONFIG_VSP_KWS_MODEL_OUTPUT_DIM;
+
+    s_ddr_buffer_info.ctx_header->ctx_buffer = config->ctx_buffer;
+    s_ddr_buffer_info.ctx_header->ctx_num = sc_ddr_buffer_spec.context_num;
+    s_ddr_buffer_info.ctx_header->ctx_size = sizeof(VSP_CONTEXT_BUFFER);
+
+#ifdef CONFIG_VSP_VPA_SNPU_BUFFER_SIZE
+    s_ddr_buffer_info.ctx_header->snpu_buffer_size = CONFIG_VSP_VPA_SNPU_BUFFER_SIZE * sizeof(SNPU_FLOAT);
 #else
-    s_ddr_buffer_info.ctx_header->kws_input_dim = 0;
-    s_ddr_buffer_info.ctx_header->kws_output_dim = 0;
+    s_ddr_buffer_info.ctx_header->snpu_buffer_size = 0;
 #endif
+#ifdef CONFIG_VSP_VPA_EXT_BUFFER_SIZE
+    s_ddr_buffer_info.ctx_header->ext_buffer_size = CONFIG_VSP_VPA_EXT_BUFFER_SIZE;
+#else
+    s_ddr_buffer_info.ctx_header->ext_buffer_size = 0;
+#endif
+    s_ddr_buffer_info.ctx_header->out_buffer_size = CONFIG_VSP_FRAME_NUM_PER_CONTEXT * VSP_FRAME_SIZE \
+                                                    * sizeof(short) * CONFIG_VSP_OUT_NUM;
+
+
     s_ddr_buffer_info.ctx_header->mic_buffer = config->mic_buffer;
     s_ddr_buffer_info.ctx_header->mic_buffer_size = sc_ddr_channel_size * sc_ddr_buffer_spec.mic_num;
+
     s_ddr_buffer_info.ctx_header->ref_buffer = config->ref_buffer;
     s_ddr_buffer_info.ctx_header->ref_buffer_size = sc_ddr_channel_size * sc_ddr_buffer_spec.ref_num;
-    s_ddr_buffer_info.ctx_header->out_buffer_size = CONFIG_VSP_FRAME_NUM_PER_CONTEXT * VSP_FRAME_SIZE * sizeof(short) * CONFIG_VSP_OUT_NUM;
-    s_ddr_buffer_info.ctx_header->ext_buffer_size = CONFIG_VSP_CONTEXT_EXTRA_SIZE;
+
     s_ddr_buffer_info.ctx_header->tmp_buffer = config->tmp_buffer;
     s_ddr_buffer_info.ctx_header->tmp_buffer_size = sc_ddr_buffer_spec.tmp_buffer_size;
     
@@ -377,22 +403,18 @@ int VspGetDDRContext(unsigned int index, VSP_CONTEXT **context, unsigned int *si
 #else
     context_buffer->context.out_buffer  = NULL;
 #endif
-#ifdef CONFIG_VSP_ENABLE_FEATURES
+#ifdef CONFIG_VSP_VPA_FEATURES_DIM
     context_buffer->context.features    = MCU_TO_DEV(&context_buffer->features);
 #else
     context_buffer->context.features    = NULL;
 #endif
-#ifdef CONFIG_VSP_ENABLE_KWS_SNPU
-    context_buffer->context.kws_input   = MCU_TO_DEV(&context_buffer->kws_input);
-    context_buffer->context.kws_state   = MCU_TO_DEV(&context_buffer->kws_state);
-    context_buffer->context.kws_output  = MCU_TO_DEV(&context_buffer->kws_output);
+#ifdef CONFIG_VSP_VPA_SNPU_BUFFER_SIZE
+    context_buffer->context.snpu_buffer = MCU_TO_DEV(&context_buffer->snpu_buffer);
 #else
-    context_buffer->context.kws_input   = NULL;
-    context_buffer->context.kws_state   = NULL;
-    context_buffer->context.kws_output  = NULL;
+    context_buffer->context.snpu_buffer = NULL;
 #endif
-#if CONFIG_VSP_CONTEXT_EXTRA_SIZE > 0
-    context_buffer->context.ext_buffer  = MCU_TO_DEV(&context_buffer->extra);
+#ifdef CONFIG_VSP_VPA_EXT_BUFFER_SIZE
+    context_buffer->context.ext_buffer  = MCU_TO_DEV(&context_buffer->ext_buffer);
 #else
     context_buffer->context.ext_buffer  = NULL;
 #endif
@@ -430,18 +452,12 @@ unsigned int VspGetDDRBufferLength(void)
 void VspDumpContext(VSP_CONTEXT *context)
 {
     printf(LOG_TAG"======================== VSP_CONTEXT ========================\n");
-    printf(LOG_TAG"mic_mask:           %04x\n", context->mic_mask);
-    printf(LOG_TAG"ref_mask:           %04x\n", context->ref_mask);
-    printf(LOG_TAG"frame_index:        %d\n", context->frame_index);
-    printf(LOG_TAG"vad:                %d\n", context->vad);
-    printf(LOG_TAG"kws:                %d\n", context->kws);
-#ifdef CONFIG_VSP_ENABLE_LOGFBANKS
-    printf(LOG_TAG"logfbanks           %f\n", context->logfbanks[0]);
-#endif
-#ifdef CONFIG_VSP_ENABLE_DOA
-    printf(LOG_TAG"farfield_pattern    %d\n", context->farfield_pattern[0]);
-#endif
-    printf(LOG_TAG"out                 %d\n", context->out_buffer[0]);
+    printf(LOG_TAG" mic_mask:           %04x\n", context->mic_mask);
+    printf(LOG_TAG" ref_mask:           %04x\n", context->ref_mask);
+    printf(LOG_TAG" frame_index:        %d\n", context->frame_index);
+    printf(LOG_TAG" vad:                %d\n", context->vad);
+    printf(LOG_TAG" kws:                %d\n", context->kws);
+    printf(LOG_TAG" out                 %d\n", context->out_buffer[0]);
 }
 
 #endif

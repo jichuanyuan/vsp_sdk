@@ -28,8 +28,10 @@
 typedef struct {
     unsigned int frame_size;
     unsigned int channel_size;
+    unsigned int sample_rate;
     AUDIO_IN_RECORDER_CB record_callback;
     AUDIO_IN_AVAD_CB avad_callback;
+    AUDIO_IN_AGC_CB agc_callback;
     void *priv;
     unsigned int frame_index;
     unsigned int last_index;
@@ -46,6 +48,8 @@ static void _AudioInReset(void) {
     regs->int_en.bits.pcm_done_int = 0;
     //    regs->int_state.bits.avad_done_int = 1;
     //    regs->int_state.bits.pcm_done_int = 1;
+    regs->int_en.bits.agc_down_done = 0;
+    regs->int_en.bits.agc_up_done = 0;
 
     // Reset PCM Record
     regs->int_state.bits.cpu_stop_ain_req = 1;
@@ -64,9 +68,9 @@ static void _AudioInReset(void) {
     regs->source_ctrl.bits.else_gate_auto_enable  = 1;
 
     // Reset AGC
-    // regs->agc_ctrl.bits.agc_sys_gate_rst_auto = 1;
-    // regs->agc_ctrl.bits.agc_sys_gate_enable = 1;
-    // regs->agc_ctrl.bits.agc_soft_rstn = 1;
+    regs->agc_ctrl.bits.agc_sys_gate_rst_auto = 0;
+    regs->agc_ctrl.bits.agc_sys_gate_enable = 1;
+    regs->agc_ctrl.bits.agc_soft_rstn = 1;
 
     regs->w_pcm_ctrl.bits.write_soft_rstn = 1;
     regs->avad_ctrl.bits.avad_soft_rstn = 1;
@@ -103,60 +107,22 @@ static int _AudioInISR(int irq, void *pdata)
         regs->int_state.bits.avad_done_int = 1; // clear
     }
 
-    return 0;
-}
+    if (regs->int_state.bits.agc_down_done){
+        if (s_audio_in_state.agc_callback)
+            s_audio_in_state.agc_callback(AUDIO_IN_AGC_SOFT_STATE_DONE, regs->agc_eng.value);
 
-//=================================================================================================
-
-static int _AudioInConfigDc(void)
-{
-    volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
-
-    regs->dc_ctrl.bits.dc_filter_sel          = AIN_DC_FILTER_SEL_INTERNAL;
-    regs->dc_ctrl.bits.echo_dc_filter_sel     = AIN_DC_ECHO_FILTER_SEL_INTERNAL;
-    regs->dc_ctrl.bits.set_dc_offset_sel      = AIN_DC_SET_OFFSET_SEL_ALL;
-    regs->dc_ctrl.bits.post_dc_filter_en      = 1;
-    regs->dc_ctrl.bits.echo_post_dc_filter_en = 1;
-
-    if ((regs->dc_ctrl.bits.dc_filter_sel == AIN_DC_FILTER_SEL_SOFT)
-            || (regs->dc_ctrl.bits.echo_dc_filter_sel == AIN_DC_ECHO_FILTER_SEL_SOFT))
-        regs->dc_offset.value = 0x10000;
-
-    return 0;
-}
-
-//-------------------------------------------------------------------------------------------------
-
-static int _AudioInConfigAgc(void)
-{
-    volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
-
-    int para_a, para_n;
-    regs->agc_ctrl.bits.agc_ch_sel            = AIN_AGC_CH_0;
-    regs->agc_ctrl.bits.agc_updata_mode       = AIN_AGC_HARD;
-    regs->agc_sample_num.bits.agc_sample_num  = 30;
-    if (regs->source_ctrl.bits.source_sel == AUDIO_IN_INPUT_SOURCE_AMIC) {
-        regs->agc_ctrl.bits.min_agc           = 2;
-        regs->agc_ctrl.bits.max_agc           = 46;
-        regs->agc_ctrl.bits.amic_agc_step     = AIN_AGC_AMIC_AGC_STEP_6DB;
-        regs->agc_update_ctrl.bits.agc_updata_amic_en = 0; // close agc
-    } else {
-        regs->agc_ctrl.bits.min_agc           = 0;
-        regs->agc_ctrl.bits.max_agc           = 54;
-        regs->agc_update_ctrl.bits.agc_updata_group_en = 0; // close agc
+        regs->int_state.bits.agc_down_done = 1; // clear
     }
 
-    float a = 0.6, n = 6; //recommend value
-    para_a = (int)(((n - 1) * 1.0 / (n + 1)) * (1 << 16) + 0.5);
-    regs->agc_filter_para.bits.agc_para_a     = para_a;
-    para_n = (int)(a * (1 << 16) + 0.5);
-    regs->agc_filter_para.bits.agc_para_n     = para_n;
+    if (regs->int_state.bits.agc_up_done){
+        if (s_audio_in_state.agc_callback)
+            s_audio_in_state.agc_callback(AUDIO_IN_AGC_SOFT_STATE_UP, regs->agc_eng.value);
 
-    regs->agc_eng_low.bits.agc_eng_low        = 0x300;
-    regs->agc_eng_high.bits.agc_eng_high      = 0x10000;
+        regs->int_state.bits.agc_up_done = 1; // clear
+    }
+
 
     return 0;
-
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -187,6 +153,7 @@ int AudioInInit(const AUDIO_IN_CONFIG *config, int enable_avad)
     regs->w_pcm_ctrl.bits.w_echo_channel_max_sel = config->ref_channel_num;
     regs->w_pcm_ctrl.bits.write_channel_max_sel  = 7;
 
+    s_audio_in_state.sample_rate = config->sample_rate;
     if (config->sample_rate == 8000)
         regs->w_pcm_ctrl.bits.pcm_fs_sel = AIN_PCM_SAMPLE_RATE_08KHZ;
     else if (config->sample_rate == 16000)
@@ -210,12 +177,10 @@ int AudioInInit(const AUDIO_IN_CONFIG *config, int enable_avad)
 
     regs->avad_ctrl.bits.avad_bypass = (!enable_avad) ? 1 : 0;
 
-    // _AudioInConfigDc();
-    // _AudioInConfigAgc();
-
     // Setup ISR
     s_audio_in_state.record_callback = config->record_callback;
     s_audio_in_state.avad_callback = config->avad_callback;
+    s_audio_in_state.agc_callback = NULL;
     gx_request_irq(MCU_IRQ_AUDIO_IN, _AudioInISR, NULL);
     regs->int_en.bits.pcm_done_int = 1;
     regs->int_en.bits.avad_done_int = 1;
@@ -223,7 +188,6 @@ int AudioInInit(const AUDIO_IN_CONFIG *config, int enable_avad)
     // Run it
     regs->source_ctrl.bits.i2s_soft_rstn = 0;
     regs->avad_ctrl.bits.avad_soft_rstn = 0;
-    regs->agc_ctrl.bits.agc_soft_rstn  = 0;
     regs->w_pcm_ctrl.bits.write_soft_rstn = 0;
     regs->int_state.bits.cpu_rerun_ain_req = 1;
 
@@ -243,6 +207,61 @@ void AudioInDone(void)
     // Disable Audio PCM Capture
     _AudioInReset();
     ClockDisable(CLOCK_AUDIO_IN);
+}
+
+//=================================================================================================
+// Agc
+
+int AudioInAgcConfig(AUDIO_IN_AGC_CONFIG_STATE state, AUDIO_IN_AGC_CB callback)
+{
+    if (state & AUDIO_IN_AGC_CONFIG_STATE_DISABLE) {
+        volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
+        regs->agc_ctrl.bits.agc_sys_gate_enable = 0;
+        return 0;
+
+    } else if (state & AUDIO_IN_AGC_CONFIG_STATE_ENABLE) {
+        volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
+        int para_a, para_n;
+        int a = 6, n = 6; //recommend value
+
+        para_a = ((1 << 17) - (1 << 18) / (n + 1) + 1) >> 1; // prime formula: (int)(((n - 1) * 1.0 / (n + 1)) * (1 << 16) + 0.5), n = 6
+        regs->agc_filter_para.bits.agc_para_a = para_a;
+        para_n = (a * (1 << 16) + 5) / 10; // prime formula: (int)(a * (1 << 16) + 0.5), a = 0.6
+        regs->agc_filter_para.bits.agc_para_n = para_n;
+
+        AUDIO_IN_AGC_CTRL agc_ctrl = regs->agc_ctrl;
+
+        agc_ctrl.bits.agc_ch_sel = AIN_AGC_CH_7;
+        if ((state & AUDIO_IN_AGC_CONFIG_STATE_SOFTWARE) && callback != NULL) {
+            agc_ctrl.bits.agc_updata_mode = AIN_AGC_SOFT;
+            regs->int_en.bits.agc_down_done = 1;
+            regs->int_en.bits.agc_up_done = 1;
+            s_audio_in_state.agc_callback = callback;
+
+        } else {
+            agc_ctrl.bits.agc_updata_mode = AIN_AGC_HARD;
+            s_audio_in_state.agc_callback = NULL;
+        }
+
+        regs->agc_sample_num.bits.agc_sample_num  = (s_audio_in_state.frame_size / 128 * 32) / (s_audio_in_state.sample_rate / 1000);
+        regs->agc_eng_low.bits.agc_eng_low    = 0x300;
+        regs->agc_eng_high.bits.agc_eng_high  = 0x10000;
+
+        if (regs->source_ctrl.bits.source_sel == AUDIO_IN_INPUT_SOURCE_AMIC) {
+            agc_ctrl.bits.min_agc = 2;
+            agc_ctrl.bits.max_agc = 46;
+            regs->agc_update_ctrl.bits.agc_updata_amic_en = 0xff;
+        } else {
+            agc_ctrl.bits.min_agc = 0;
+            agc_ctrl.bits.max_agc = 54;
+            regs->agc_update_ctrl.bits.agc_updata_group_en = 1;
+        }
+
+        agc_ctrl.bits.agc_soft_rstn = 0;
+        regs->agc_ctrl.value = agc_ctrl.value; // Run it
+    }
+
+    return 0;
 }
 
 //=================================================================================================
@@ -269,15 +288,10 @@ int AudioInSetMicGain(unsigned char mic_gain)
     {
         if (mic_gain == 0)
         {
-            AUDIO_IN_ADC_BIAS_GAIN _adc_bias_gain = ain_regs->adc_bias_gain;
-            _adc_bias_gain.bits.adc_boost_gain_pd = 0xff;
-            _adc_bias_gain.bits.adc_boost_gain_bypass = 0xff;
-            ain_regs->adc_bias_gain.value = _adc_bias_gain.value;
-
-            AUDIO_IN_ADC_PGA_PD _adc_pga_pd = ain_regs->adc_pga_pd;
-            _adc_pga_pd.bits.adc_pga_pd = 0xff;
-            _adc_pga_pd.bits.adc_pga_all_bypass = 0xff;
-            ain_regs->adc_pga_pd.value = _adc_pga_pd.value;
+            ain_regs->adc_bias_gain.bits.adc_boost_gain_pd = 0xff;
+            ain_regs->adc_bias_gain.bits.adc_boost_gain_bypass = 0xff;
+            ain_regs->adc_pga_pd.bits.adc_pga_pd = 0xff;
+            ain_regs->adc_pga_pd.bits.adc_pga_all_bypass = 0xff;
 
             ain_regs->adc_ldo_set.value = 0x00000004; // close chopper
             return 0;
@@ -286,33 +300,33 @@ int AudioInSetMicGain(unsigned char mic_gain)
         unsigned int channel_boost_gain = 0;
         unsigned int channel_pga_gain   = 0;
         unsigned int audio_in_gain      = 0;
-        unsigned int chopper_enable     = 0;
+        unsigned int boost_gain_enable  = 0;
 
         if (mic_gain <= 16) {
             channel_boost_gain = 0x00;
             channel_pga_gain   = 6 + (mic_gain - 1) / 2;
-            chopper_enable = 0;
+            boost_gain_enable = 0;
             audio_in_gain = 1;
 
         } else if (mic_gain <= 30) {
             mic_gain -= 16;
             channel_boost_gain = 0x00;
             channel_pga_gain   = 6 + (mic_gain - 1) / 2;
-            chopper_enable = 1;
+            boost_gain_enable = 1;
             audio_in_gain = 1;
 
         } else if (mic_gain <= 50) {
             mic_gain -= 30;
             channel_boost_gain = 0x03;
             channel_pga_gain   = 6 + (mic_gain - 1) / 2;
-            chopper_enable = 1;
+            boost_gain_enable = 1;
             audio_in_gain = 1;
 
         } else {
             mic_gain -= 50;
             channel_boost_gain = 0x03;
             channel_pga_gain   = 0x0f;
-            chopper_enable = 1;
+            boost_gain_enable = 1;
 
             audio_in_gain = (mic_gain + 3) / 6 + 1;
             if (audio_in_gain > 9)
@@ -335,15 +349,21 @@ int AudioInSetMicGain(unsigned char mic_gain)
         ain_regs->adc_boost_gain.value = adc_boost_gain;
         ain_regs->adc_pga_gain.value = adc_pga_gain;
         ain_regs->source_ctrl.bits.magnif_sel = audio_in_gain;
-        if (chopper_enable) {
+#ifdef CONFIG_MCU_ENABALE_CHOPPER_FILTER
+        if (boost_gain_enable) {
             ain_regs->adc_ldo_set.value = channel_boost_gain ? 0x00000074 : 0x00000064;
         } else {
             ain_regs->adc_ldo_set.value = 0x00000004;
-            AUDIO_IN_ADC_BIAS_GAIN _adc_bias_gain = ain_regs->adc_bias_gain;
-            _adc_bias_gain.bits.adc_boost_gain_pd = 0xff;
-            _adc_bias_gain.bits.adc_boost_gain_bypass = 0xff;
-            ain_regs->adc_bias_gain.value = _adc_bias_gain.value;
+            ain_regs->adc_bias_gain.bits.adc_boost_gain_pd = 0xff;
+            ain_regs->adc_bias_gain.bits.adc_boost_gain_bypass = 0xff;
         }
+#else
+        if (!boost_gain_enable) {
+            ain_regs->adc_bias_gain.bits.adc_boost_gain_pd = 0xff;
+            ain_regs->adc_bias_gain.bits.adc_boost_gain_bypass = 0xff;
+        }
+        ain_regs->adc_ldo_set.value = 0x00000004;
+#endif
 
     } else {
         mic_gain = (mic_gain + 3) / 6;
@@ -392,11 +412,8 @@ int AudioInSetMicEnable(unsigned int mask)
         unsigned int adc_pd = ~adc_on;
         regs->adc_bias_gain.value = adc_pd;
         regs->adc_ana_bias_pd.bits.ana_bias_pd = adc_pd & 0xff;
-        AUDIO_IN_ADC_PGA_PD _adc_pga_pd = regs->adc_pga_pd;
-        _adc_pga_pd.value = adc_pd;
-        _adc_pga_pd.bits.adc_vad_pd = 0xff;
-        regs->adc_pga_pd.value = _adc_pga_pd.value;
-
+        regs->adc_pga_pd.value = adc_pd;
+        regs->adc_pga_pd.bits.adc_vad_pd = 0xff;
     }
 
     regs->source_ctrl.bits.channel_work_en = mask << (8 - CONFIG_MIC_ARRAY_MIC_NUM);

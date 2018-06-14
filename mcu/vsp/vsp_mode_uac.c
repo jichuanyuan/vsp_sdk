@@ -39,6 +39,7 @@
 #include "vsp_led_player.h"
 #include "vsp_mode.h"
 #include "vsp_buffer.h"
+#include "vsp_uac_core.h"
 
 #define LOG_TAG "[UAC]"
 
@@ -90,8 +91,8 @@ typedef struct {
 
 //=================================================================================================
 
-#define AUDIO_OUT_BUFFER_SIZE 3072 * 3
-static char s_audio_out_buffer[AUDIO_OUT_BUFFER_SIZE] __attribute__((aligned(8)));
+#define AUDIO_OUT_BUFFER_SIZE (3072 * 3)
+static char s_audio_out_buffer[AUDIO_OUT_BUFFER_SIZE+256] __attribute__((aligned(8)));
 
 static struct {
     unsigned int    audio_in_handle;
@@ -247,22 +248,19 @@ static int _UacDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
 
 #if defined(CONFIG_VSP_UAC_WORKS_ON_SRAM) || defined(CONFIG_VSP_UAC_WORKS_ON_DDR)
 
-// Reuse audio out buffer as DMA buffer
-static char *s_dma_buffer = s_audio_out_buffer;
-#define DMA_BUFFER_SIZE AUDIO_OUT_BUFFER_SIZE
-
 // TODO: Let SPL Load DSP from flash to SRAM, and then Init DSP in SRAM (Need modify DspInit)
 static int _UacLoadDsp(void)
 {
     ssize_t offset = CONFIG_VSP_UAC_LOAD_DSP_FROM;
 
-    if (SpiFlashInit() != 0) {
+    if (SpiFlashInit(s_audio_out_buffer, AUDIO_OUT_BUFFER_SIZE) != 0) {
         printf(LOG_TAG"Flash init error!\n");
         return -1;
     }
 
     VSP_FIRMWARE_DSP_HEADER dsp_header;
-    SpiFlashRead(offset, (unsigned char *)&dsp_header, sizeof(VSP_FIRMWARE_DSP_HEADER));
+
+	SpiFlashRead(offset, (unsigned char *)&dsp_header, sizeof(VSP_FIRMWARE_DSP_HEADER));
 
     printf(LOG_TAG" dsp_header.magic = %x\n", dsp_header.magic);
     printf(LOG_TAG" dsp_header.message_version = %x\n", dsp_header.message_version);
@@ -286,10 +284,11 @@ static int _UacLoadDsp(void)
     dsp_config.sram.size = dsp_header.sram_size;
     dsp_config.sram_base = (void *)dsp_header.sram_base;
 
-    SpiFlashRead(offset + sizeof(VSP_FIRMWARE_DSP_HEADER), dsp_config.ptcm.addr, dsp_config.ptcm.size);
-    SpiFlashRead(offset + sizeof(VSP_FIRMWARE_DSP_HEADER) + dsp_config.ptcm.size, dsp_config.dtcm.addr, dsp_config.dtcm.size);
-    SpiFlashRead(offset + sizeof(VSP_FIRMWARE_DSP_HEADER) + dsp_config.ptcm.size + dsp_config.dtcm.size, dsp_config.sram.addr, dsp_config.sram.size);
-    
+	SpiFlashRead(offset + sizeof(VSP_FIRMWARE_DSP_HEADER), (unsigned char *)dsp_config.ptcm.addr, dsp_config.ptcm.size);
+	SpiFlashRead(offset + sizeof(VSP_FIRMWARE_DSP_HEADER) + dsp_config.ptcm.size, (unsigned char *)dsp_config.dtcm.addr, dsp_config.dtcm.size);
+	SpiFlashRead(offset + sizeof(VSP_FIRMWARE_DSP_HEADER) + dsp_config.ptcm.size + dsp_config.dtcm.size, (unsigned char *)dsp_config.sram.addr, dsp_config.sram.size);
+	SpiFlashDone();
+
     DspInit(&dsp_config);
 
     return 0;
@@ -333,6 +332,12 @@ static int _UacConnectNotifyCallback(unsigned int state)
     return 0;
 }
 
+static unsigned int _UacGetSdcAddrCallback(void)
+{
+    return AudioOutGetSdcAddr();
+}
+
+
 static const UAC2_DEVICE_DESCRIPTION _uac2_device_description = {
     .manufacturer_name = CONFIG_VSP_UAC_MANUFACTURER_NAME,
     .product_name = CONFIG_VSP_UAC_PRODUCT_NAME,
@@ -343,7 +348,8 @@ static UAC2_CALLBACKS s_uac2_callback = {
     .audio_out_volume_callback = _UacVolumeCtrlCallback,
     .audio_out_mute_callback = _UacMuteCtrlCallback,
     .error_callback = _UacErrorNotifyCallback,
-    .notify_callback = _UacConnectNotifyCallback
+    .notify_callback = _UacConnectNotifyCallback,
+    .audio_out_get_sdc_addr_callback = _UacGetSdcAddrCallback,
 };
 
 //=================================================================================================
@@ -441,7 +447,7 @@ static int _UacCleanUpDsp(unsigned timeout_ms)
                              _UacCleanUpDspCallback, &message, timeout_ms);
 }
 
-//=================================================================================================
+//=========================================================================================
 
 static int _UacModeInit(void)
 {
@@ -543,7 +549,14 @@ static int _UacModeInit(void)
         return -1;
     }
 
+#ifdef CONFIG_VSP_UAC_MODE_ENABLE_AGC
+    AudioInAgcConfig(AUDIO_IN_AGC_CONFIG_STATE_ENABLE, NULL);
+#endif
+
     s_uac_state.uac_state = 1;
+
+	uac_core_init(s_audio_out_buffer);
+
     printf(LOG_TAG"Init UAC mode done with %d ms\n", get_time_ms() - start);
     return 0;
 }
@@ -691,14 +704,18 @@ static void _UacModeTick(void)
 #endif
         s_uac_state.led_state = 0;
     }
+
+	uac_core_task();
 }
 
 //=================================================================================================
+
 
 const VSP_MODE_INFO vsp_uac_mode_info = {
     .type = VSP_MODE_UAC,
     .init = _UacModeInit,
     .done = _UacModeDone,
     .proc = NULL,
-    .tick = _UacModeTick
+    .tick = _UacModeTick,
 };
+

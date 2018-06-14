@@ -13,6 +13,7 @@
 #include <cpu_regs.h>
 #include <misc_regs.h>
 
+#include "boot.h"
 #include "boot_spi.h"
 
 #define SPI_FLASH_READ_CMD       0x3
@@ -71,16 +72,21 @@ static void s_flash_read(char *buf, unsigned int addr, unsigned int len)
 }
 
 /* NOR SPL functions */
-int spl_nor_load_image(void)
+int BootLoadSpiNorImage(void)
 {
     spl_spi_init(1, 0, 85000000, 0x800);
 
-    s_flash_read((char*)CONFIG_STAGE2_DRAM_BASE, \
-                 CONFIG_STAGE1_DRAM_SIZE, CONFIG_STAGE2_DRAM_SIZE);
-    
+    // Load Main
+    uint32_t image_addr = CONFIG_STAGE1_DRAM_SIZE;
+    uint32_t image_size = CONFIG_STAGE2_DRAM_SIZE;
+#ifdef CONFIG_BOARD_SUPPORT_MULTIBOOT
+    BootBoardGetImageInfo(&image_addr, &image_size);
+#endif
+    s_flash_read((char *)CONFIG_STAGE2_DRAM_BASE, image_addr, image_size);
+
+    // Load Uboot Stage1
 #ifdef CONFIG_MCU_ENABLE_BOOT_LOAD_UBOOT_STAGE1
-    /* load uboot stage1 */
-    s_flash_read((void*)CONFIG_UBOOT_STAGE1_RAM_BASE,
+    s_flash_read((char *)CONFIG_UBOOT_STAGE1_RAM_BASE,
                  CONFIG_UBOOT_STAGE1_OFFSET, CONFIG_UBOOT_STAGE1_SIZE);
 #endif
     return 0;

@@ -1,0 +1,42 @@
+# Voice Signal Preprocess
+# Copyright (C) 2001-2018 NationalChip Co., Ltd
+# ALL RIGHTS RESERVED!
+#
+# Kconfig: VPA Kconfig
+#---------------------------------------------------------------------------------#
+
+# whether VPA is binary release
+config VSP_VPA_BINARY
+    bool
+
+# the SRAM size needed by VPA
+config VSP_VPA_SRAM_SIZE_KB
+    int
+
+# whether VPA need SNPU
+config VSP_VPA_NEED_SNPU
+    bool
+
+# the Feature dim
+config VSP_VPA_FEATURES_DIM
+    int
+
+# the SNPU buffer size in each Context
+config VSP_VPA_SNPU_BUFFER_SIZE
+    int
+
+# the Extra buffer size in each Context
+config VSP_VPA_EXT_BUFFER_SIZE
+    int
+
+#---------------------------------------------------------------------------------#
+
+choice
+    prompt "Voice Process Algorithm select: "
+
+    source "dsp/vpa/*/vpa.name"
+
+endchoice
+
+source "dsp/vpa/*/Kconfig"
+

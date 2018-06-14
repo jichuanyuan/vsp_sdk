@@ -39,7 +39,7 @@ void VspLoadScpu(void)
     unsigned int start_addr = 0;
     func_t enter_stage1;
 
-    if (SpiFlashInit() != 0) {
+    if (SpiFlashInit(NULL, 0) != 0) {
         printf("spi flash init error.\n");
         goto out;
     }

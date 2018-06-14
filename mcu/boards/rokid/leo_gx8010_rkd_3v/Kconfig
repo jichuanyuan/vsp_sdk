@@ -1,0 +1,71 @@
+
+#---------------------------------------------------------------------------------#
+
+if BOARD_GX8010_NRE_RKD_V3_0
+
+config BOARD_MODEL
+    default "leo_gx8010_rkd_3v"
+
+config BOARD_VENDOR
+    default "rokid"
+
+config SYS_CONFIG_NAME
+    default "leo_gx8010_rkd_3v"
+
+#-------------------------------------------------#
+# MIC Number Setting
+
+config BOARD_MIC_NUM
+    default 6
+
+#-------------------------------------------------#
+# LED Number Setting
+
+config BOARD_LED_NUM
+    default 13
+
+#-------------------------------------------------#
+# Has PMU
+
+config BOARD_HAS_PMU
+    default n
+
+#-------------------------------------------------#
+# Has Mute Button
+
+config BOARD_HAS_MUTE_BTN
+    default y
+
+#-------------------------------------------------#
+# Button Gpio Port Setting
+config BOARD_HAS_WAKEUP_BUTTON_GPIO
+    bool
+    default y
+
+config BOARD_HAS_WAKEUP_WIFI_GPIO
+    bool
+    default n
+
+config BOARD_HAS_WAKEUP_CHARGE_GPIO
+    bool
+    default n
+
+#-------------------------------------------------#
+# BOARD_GX8010_NRE_RKD_V3_0
+choice
+    prompt "Board Ref mode"
+    default BOARD_REF_MODE_INTERNAL
+
+    config BOARD_REF_MODE_INTERNAL
+    bool "Internal"
+
+    config BOARD_REF_MODE_EXTERNAL
+    bool "External"
+
+endchoice
+
+#-------------------------------------------------#
+
+endif
+
+#---------------------------------------------------------------------------------#

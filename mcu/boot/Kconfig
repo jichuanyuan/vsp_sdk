@@ -1,0 +1,54 @@
+# Voice Signal Preprocess
+# Copyright (C) 2001-2018 NationalChip Co., Ltd
+# ALL RIGHTS RESERVED!
+# Kconfig: MCU Boot related setting
+#
+#---------------------------------------------------------------------------------#
+
+config MCU_BOOT_ENABLE_INIT_BOARD
+    bool "Enable BOOT initialize board"
+    default y
+    help
+      If you want to disable Board Init in boot stage, say N.
+
+config MCU_BOOT_ENABLE_SPIFLASH_LOADER
+    bool "Enable BOOT SPI Flash [NOR or NAND] Loader"
+    default y
+    help
+      If you want to load MAIN, UBOOT, DSP from SPI Flash while booting, set Y here.
+
+if MCU_BOOT_ENABLE_SPIFLASH_LOADER
+
+    config MCU_ENABLE_BOOT_LOAD_UBOOT_STAGE1
+        bool "Boot Load U-Boot Stage 1 from FLASH"
+        default y
+
+    config MCU_ENABLE_BOOT_LOAD_UBOOT_FROM
+        hex "U-Boot Stage1 Position on Flash"
+        depends on MCU_ENABLE_BOOT_LOAD_UBOOT_STAGE1
+        default 0x100000
+
+#    config MCU_BOOT_ENABLE_LOAD_DSP
+#        bool "Enable BOOT Load DSP Firmware"
+#        default n
+
+#    config MCU_BOOT_DSP_ADDR
+#        hex "DSP Firmware Position on Flash"
+#        depends on MCU_BOOT_ENABLE_LOAD_DSP
+#        default 0x100000
+
+endif
+
+#config MCU_BOOT_ENABLE_RAM_LOADER
+#    bool "Enable BOOT RAM[DDR] Loader"
+#    default y
+#    help
+#      If you want to support Dual Boot, set Y here
+
+#config MCU_BOOT_ENABLE_USB_LOADER
+#    bool "Enable BOOT USB Loader"
+#    default n
+
+#config MCU_BOOT_ENABLE_UART_LOADER
+#    bool "Enable BOOT UART Loader"
+#    default n

@@ -32,9 +32,9 @@ static SGM31324_CONFIG s_sgm31324_config = {
     .time_slot_multiple             = SGM31324_TIME_SLOT_MULTIPLE_X8,
     .thousandth_on_time_channel_1   = 800,
     .thousandth_on_time_channel_2   = 800,
-    .switch_mode_led_1              = CHANNEL_1,
-    .switch_mode_led_2              = CHANNEL_1,
-    .switch_mode_led_3              = CHANNEL_1,
+    .switch_mode_led_1              = SGM31324_LED_MODE_CHANNEL_1,
+    .switch_mode_led_2              = SGM31324_LED_MODE_CHANNEL_1,
+    .switch_mode_led_3              = SGM31324_LED_MODE_CHANNEL_1,
     .current_led_1                  = 24000,
     .current_led_2                  = 24000,
     .current_led_3                  = 24000,
@@ -242,5 +242,51 @@ int LedSGM31324SetColor(LED_COLOR rbg)
         value &= 0xcf;
 
     _write8(CHANNEL_CONTROL , value);
+    return 0;
+}
+
+int LedSGM31324SetBlink(LED_COLOR rgb , SGM31324_LED_BLINK_MODE mode)
+{
+    unsigned char regs[10] = {0x00,0x0f,0x80,0x00,0x6a,0x00,0xbf,0xbf,0xbf,0x00};
+    regs[6] = rgb.r;
+    regs[7] = rgb.g;
+    regs[8] = rgb.b;
+    switch(mode)
+    {
+        case SGM31324_LED_BLINK_ALWAYSON:
+            regs[4] = 0x55;
+            break;
+        case SGM31324_LED_BLINK_ALWAYSOFF:
+            regs[4] = 0x40;
+            break;
+        case SGM31324_LED_BLINK_SLOWLY:
+            regs[0] = 0x20;
+            regs[1] = 0x14;
+            regs[5] = 0x85;
+            break;
+        case SGM31324_LED_BLINK_NORMAL:
+            regs[5] = 0xaa;
+            break;
+        case SGM31324_LED_BLINK_FAST:
+            regs[1] = 0x06;
+            regs[2] = 0xc0;
+            regs[5] = 0x66;
+            break;
+        default:
+            printf("State Parameter error\n");
+            break;
+    }
+
+    _write8(REGISTER_CONTROL    , regs[0]);
+    _write8(AUTO_BLINK          , regs[9]);
+    _write8(FLASH_PERIOD        , regs[1]);
+    _write8(FLASH_ON_TIME1      , regs[2]);
+    _write8(FLASH_ON_TIME2      , regs[3]);
+    _write8(RAMP_RATE           , regs[5]);
+    _write8(LED1_I_OUT          , regs[6]);
+    _write8(LED2_I_OUT          , regs[7]);
+    _write8(LED3_I_OUT          , regs[8]);
+    _write8(CHANNEL_CONTROL     , regs[4]);
+
     return 0;
 }

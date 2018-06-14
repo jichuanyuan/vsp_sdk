@@ -1,0 +1,71 @@
+
+#---------------------------------------------------------------------------------#
+
+if BOARD_GX8009_NRE_SSD_V1_0
+
+config BOARD_MODEL
+    default "leo_gx8009_ssd_1v"
+
+config BOARD_VENDOR
+    default "nationalchip"
+
+config SYS_CONFIG_NAME
+    default "leo_gx8009_ssd_1v"
+
+#-------------------------------------------------#
+
+choice
+    prompt "Microphone board selects: "
+
+    config BOARD_NRE_SSD_1V_AMIC_4_LED_12_BUTTON_4
+        bool "AMIC 4 Channels with 12 LEDs and 4 Buttons"
+
+endchoice
+
+#-------------------------------------------------#
+# MIC Number Setting
+
+if BOARD_NRE_SSD_1V_AMIC_4_LED_12_BUTTON_4
+config BOARD_MIC_NUM
+    default 4
+endif
+
+#-------------------------------------------------#
+# LED Number Setting
+
+if BOARD_NRE_SSD_1V_AMIC_4_LED_12_BUTTON_4
+config BOARD_LED_NUM
+    default 12
+endif
+
+#-------------------------------------------------#
+# Has PMU
+
+config BOARD_HAS_PMU
+    default n
+
+#-------------------------------------------------#
+# Has Mute Button
+
+config BOARD_HAS_MUTE_BTN
+    default y
+
+#-------------------------------------------------#
+# Button Gpio Port Setting
+config BOARD_HAS_WAKEUP_BUTTON_GPIO
+    bool
+    default y
+
+config BOARD_HAS_WAKEUP_WIFI_GPIO
+    bool
+    default y
+
+config BOARD_HAS_WAKEUP_CHARGE_GPIO
+    bool
+    default n
+
+#-------------------------------------------------#
+
+endif
+
+#---------------------------------------------------------------------------------#

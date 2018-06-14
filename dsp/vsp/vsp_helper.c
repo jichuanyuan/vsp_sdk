@@ -6,10 +6,14 @@
  *
  */
 
+#include <autoconf.h>
+
 #include <stdlib.h>
 #include <xtensa/config/core.h>
+
 #include <vsp/vsp_helper.h>
-#include <base/dsp_printf.h>
+
+#include <base/base_printf.h>
 
 int VspProcessInvalidateMicBuffer(VSP_CONTEXT *context)
 {
@@ -96,6 +100,17 @@ short * VspProcessGetRefFrame(VSP_CONTEXT *context, unsigned int channel_num, un
     ref_frame_buffer = ctx_header->ref_buffer + channel_num * frame_length_per_channel + (current_frame_index + frame_index) * frame_length;
     
     return ref_frame_buffer;
+}
+
+VSP_CONTEXT * VspProcessGetContext(const VSP_CONTEXT *context, unsigned int index)
+{
+    VSP_CONTEXT_HEADER *ctx_header  = context->ctx_header;
+    unsigned int context_num        = ctx_header->ctx_num;
+    unsigned int ctx_size           = ctx_header->ctx_size;
+    unsigned int curr_index         = index % context_num;
+    void *ctx_buffer                = ctx_header->ctx_buffer;
+
+    return (VSP_CONTEXT *)((unsigned int)ctx_buffer + curr_index * ctx_size);
 }
 
 //=================================================================================================

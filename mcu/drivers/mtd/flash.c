@@ -21,8 +21,8 @@ struct flash_dev *spi_flash_probe(unsigned int busnum, unsigned int cs,
 	struct flash_dev *spi_flash_dev = NULL;
 
 #ifdef CONFIG_GX8010NRE
-	volatile struct leo_boot_mode *mode;
-	mode = (volatile struct leo_boot_mode *)GXSCPU_COMMON_BOOT_MODE;
+	volatile BOOT_MODE *mode;
+	mode = (volatile BOOT_MODE *)GXSCPU_COMMON_BOOT_MODE;
 	if(mode->boot_spi == BOOT_MODE_SPI_NAND){
 		return spi_nand_flash_dev.init(busnum, cs, max_hz, spi_mode);
 	}else if(mode->boot_spi == BOOT_MODE_SPI_NOR_3B ||

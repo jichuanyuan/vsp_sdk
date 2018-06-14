@@ -1,0 +1,4 @@
+config BOARD_GX8010_NRE_MKT_V1_0
+    bool "GX8010 MKT BOARD V1.0"
+    depends on GX8010NRE && BOARD_VENDOR_MKTECH
+

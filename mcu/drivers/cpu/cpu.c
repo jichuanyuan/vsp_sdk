@@ -119,7 +119,7 @@ int CpuReboot(void)
     _CpuResetDDR();
     volatile A7_ENABLE *a7_enable = (volatile A7_ENABLE *)(MCU_REG_BASE_CONFIG + REG_OFFSET_A7_ENABLE);
     a7_enable->bits.a7_enable = 0;
-    mdelay(5);
+    mdelay(1);
     a7_enable->bits.a7_enable = 1;
 
     return 0;
@@ -127,15 +127,19 @@ int CpuReboot(void)
 
 int CpuSuspend(void)
 {
-    volatile LOW_POWER *low_power = (volatile LOW_POWER *)(MCU_REG_BASE_CONFIG + REG_OFFSET_LOW_POWER);
     volatile A7_POWER_CTRL *a7_power_ctl = (volatile A7_POWER_CTRL *)(MCU_REG_BASE_CONFIG + REG_OFFSET_A7_POWER_CTRL);
     volatile A7_ENABLE *a7_enable = (volatile A7_ENABLE *)(MCU_REG_BASE_CONFIG + REG_OFFSET_A7_ENABLE);
-
+    mdelay(1);
     a7_enable->bits.a7_enable = 0;
-    mdelay(10);
+    udelay(1);
     a7_power_ctl->bits.pd2_power_ctrl = 1;
-    mdelay(10);
+
+#if 0   // TODO: Need check chip version, and decice whether we could turn off A7 power.
+    udelay(1);
+    volatile LOW_POWER *low_power = (volatile LOW_POWER *)(MCU_REG_BASE_CONFIG + REG_OFFSET_LOW_POWER);
     low_power->bits.arm_power_config = 1;
+    udelay(200);    //硬件给出的时间是 60us
+#endif
 
     return 0;
 }
@@ -150,9 +154,9 @@ int CpuResume(VSP_CPU_WAKE_UP_REASON reason)
     volatile A7_ENABLE *a7_enable = (volatile A7_ENABLE *)(MCU_REG_BASE_CONFIG + REG_OFFSET_A7_ENABLE);
 
     low_power->bits.arm_power_config = 0;
-    mdelay(10);
+    udelay(2000);
     a7_power_ctl->bits.pd2_power_ctrl = 0;
-    mdelay(10);
+    udelay(1);
     a7_enable->bits.a7_enable = 1;
 
     return 0;

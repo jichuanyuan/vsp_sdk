@@ -1,0 +1,33 @@
+1、配置文件使用方法
+
+    shell脚本：
+        将flash.sh脚本、wav文件、配置文件ctrl_config和输出文件ctrl_bin置于同一个文件夹下
+        运行flash.sh脚本
+        将ctrl_bin烧录到norflash的0x40000位置（nandfla没用过
+    python脚本：
+        将build.py脚本、wav文件、配置文件plc_json和输出文件config.bin置于同一文件夹下
+        运行build.py脚本
+        将config.bin烧录到norflash的0x40000位置（nandfla没用过
+
+2、编译与烧录
+    配置文件configs/leo_nre_plc_defconfig
+    编译命令make DSP_USE_3RD=3rd/aispeech-nre;make bin
+    将mcu_nor.bin 和dsp.bin 分别烧录到0和0x100000位置
+3、使用说明
+    配置文件中event与关键词的对应与算法版本有关，例如：
+    100, // 你好小乐
+    101, // 播放音乐
+    102, // 上一首
+    103, // 下一首
+    104, // 暂停播放
+    105, // 继续播放
+    106, // 大声一点
+    107, // 小声一点
+    108, // 小科小科
+    109, // 确认确认
+
+    led状态0：关闭、1：打开、2：增加亮度、3：减少亮度
+
+    ctrl_config中wav选择0对应open.wav、1对应close.wav；plc_json可直接写文件名
+
+PS：目前只用led和播放wav功能

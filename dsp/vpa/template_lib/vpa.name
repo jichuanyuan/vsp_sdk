@@ -1,0 +1,2 @@
+config VSP_VPA_TEMPLATE_LIB
+    bool "Template [Library]"

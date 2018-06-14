@@ -93,6 +93,7 @@ static int _IdleModeProcLoadDSPFirmware(volatile VSP_MSG_CPU_MCU *request)
     printf(LOG_TAG"DSP DTCM addr|size: 0x%08x|%d\n", (unsigned int)dsp_config.dtcm.addr, dsp_config.dtcm.size);
     printf(LOG_TAG"DSP SRAM addr|size: 0x%08x|%d\n", (unsigned int)dsp_config.sram.addr, dsp_config.sram.size);
     if (DspInit(&dsp_config)) {
+        printf(LOG_TAG"Failed to Load DSP!\n");
         return -1;
     }
 
@@ -103,7 +104,7 @@ static int _IdleModeProcLoadDSPFirmware(volatile VSP_MSG_CPU_MCU *request)
     response.header.magic = request->header.magic;
     response.header.param = 0;
     CpuPostVspMessage((const unsigned int *)&response, response.header.size + 1);
-
+    printf(LOG_TAG"Succeed to Load DSP!\n");
     return 0;
 }
 

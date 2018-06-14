@@ -233,13 +233,13 @@ static int cw_init(struct cw_battery *cw_bat)
 		}
 	}
 
-	for (i = 0; i < 30; i++) {
+	for (i = 0; i < 300; i++) {
 		ret = cw_read(cw_bat->client, REG_SOC, &reg_val);
 		if (ret < 0)
 			return ret;
 		else if (reg_val <= 0x64)
 			break;
-		mdelay(100);
+		mdelay(10);
 	}
 
 	if (i >= 30) {

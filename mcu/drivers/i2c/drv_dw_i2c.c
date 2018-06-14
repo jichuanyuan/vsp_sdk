@@ -25,7 +25,32 @@
 #define STD_SPEED 100000
 #define FAST_SPEED 400000
 
-static struct gx31x0_i2c g_gx31x0_i2c[] = {
+struct i2c_rdwr_ioctl_data {
+	struct i2c_msg msgs[2];
+	int nmsgs;
+};
+
+struct i2c_info {
+	unsigned int regs;
+	unsigned long i2c_pclk;
+	unsigned long i2c_bus_freq;
+	unsigned int hight_time;
+	unsigned int low_time;
+};
+
+struct gx_i2c_device {
+	int           i2c_devid; /* the id is i2c device id */
+	int           used;
+	unsigned int  chip_address;
+	unsigned int      address_width; /* 1 or 2 bytes, often */
+	int           send_noack;
+	int           send_stop;
+	int           retries;
+	struct i2c_info    *dev;
+	struct gx_i2c_device *next;
+};
+
+static struct i2c_info g_gx31x0_i2c[] = {
 	{(MCU_REG_BASE_I2C0), CONFIG_APB2_CLK, 400000UL, 1250, 1250},
 	{(MCU_REG_BASE_I2C1), CONFIG_APB2_CLK, 400000UL, 1250, 1250},
 };
@@ -992,7 +1017,7 @@ static int dw_i2c_unregister(struct dw_i2c_dev *device)
 
 int gx_i2c_set_speed(unsigned int id, unsigned long speed)
 {
-	struct gx31x0_i2c *i2c = &g_gx31x0_i2c[id];
+	struct i2c_info *i2c = &g_gx31x0_i2c[id];
 	unsigned int time = 1000000 / speed;  //scl一个周期的时间，单位us
 	if (speed <= (STD_SPEED / 1000)){
 		if (time < 4700){

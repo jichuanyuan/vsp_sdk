@@ -1,0 +1,2 @@
+config BOARD_VENDOR_ROKID
+    bool "Rokid"

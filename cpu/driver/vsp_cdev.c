@@ -80,7 +80,7 @@ static int  _VspCdevIoctl(struct inode *inode, struct file *filp, unsigned int c
         case VSP_IOC_GET_CONTEXT:
             return VspCoreGetContext(filp->private_data, arg);
         case VSP_IOC_LOAD_DSP:
-            //return VspCoreLoadDsp(filp->private_data, arg);
+            return VspCoreLoadDsp(filp->private_data, arg);
             return -1;
         case VSP_IOC_LOAD_MCU:
             return -1;

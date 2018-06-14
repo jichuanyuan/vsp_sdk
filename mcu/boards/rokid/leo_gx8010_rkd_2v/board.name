@@ -1,0 +1,3 @@
+config BOARD_GX8010_NRE_RKD_V2_0
+    bool "GX8010 Rokid Nano"
+    depends on GX8010NRE && BOARD_VENDOR_ROKID

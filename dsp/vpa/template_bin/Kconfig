@@ -1,0 +1,10 @@
+if VSP_VPA_TEMPLATE_BIN
+
+config VSP_VPA_BINARY
+    default y
+
+# For Binary, you must tell us how many SRAM Kbytes do your library need.
+config VSP_VPA_SRAM_SIZE_KB
+    default 512
+
+endif

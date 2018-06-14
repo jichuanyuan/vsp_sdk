@@ -1,0 +1,35 @@
+
+#---------------------------------------------------------------------------------#
+
+if BOARD_GX8010_NRE_RKD_V2_0
+
+config BOARD_MODEL
+    default "leo_gx8010_rkd_2v"
+
+config BOARD_VENDOR
+    default "rokid"
+
+config SYS_CONFIG_NAME
+    default "leo_gx8010_rkd_2v"
+
+#-------------------------------------------------#
+# MIC Number Setting
+
+config BOARD_MIC_NUM
+    default 4
+
+#-------------------------------------------------#
+# LED Number Setting
+
+config BOARD_LED_NUM
+    default 1
+
+#-------------------------------------------------#
+# Has PMU
+
+config BOARD_HAS_PMU
+    default n
+
+endif
+
+#---------------------------------------------------------------------------------#

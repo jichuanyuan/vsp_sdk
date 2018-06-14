@@ -105,6 +105,7 @@ char *strcpy(char *dest, const char *src)
 	return tmp;
 }
 
+#if 0
 char * strdup(const char *s)
 {
 	char *new;
@@ -117,7 +118,7 @@ char * strdup(const char *s)
 	strcpy (new, s);
 	return new;
 }
-
+#endif
 
 char *strncpy(char *dest, const char *src, size_t count)
 {

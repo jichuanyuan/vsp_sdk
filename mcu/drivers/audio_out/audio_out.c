@@ -141,7 +141,8 @@ int AudioOutPlayBuffer(const short *frame, const uint32_t size)
 
     regs->audio_play_route[0].new_frame_start_addr.value = (unsigned int)frame;
     regs->audio_play_route[0].new_frame_end_addr.value = (unsigned int)frame + size - 1;
-    regs->audio_play_route[0].new_frame_pcm_len.value = size / sizeof(short);
+    regs->audio_play_route[0].new_frame_pcm_len.value = size / sizeof(short) /    \
+                (regs->audio_play_route[0].indata.bits.channel_sel == AUDIO_OUT_CHANNEL_MONO ? 1 : 2);
     regs->audio_play_route[0].set_newframe_ctrl.value = 2;
 
     return 0;

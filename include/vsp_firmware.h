@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 1991-2017 Nationalchip Co., Ltd
+ * Copyright (C) 2001-2018 Nationalchip Co., Ltd
  *
  * vsp_firmware.h: Firmware Binary Header Definition
  *                This header file is shared between MCU and CPU

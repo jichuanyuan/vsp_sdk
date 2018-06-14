@@ -18,10 +18,10 @@
 #include <mcu_regs.h>
 #include <base_addr.h>
 
-#include <base/dsp_base.h>
-#include <base/dsp_printf.h>
-#include <base/dsp_mcu.h>
-#include <base/dsp_otp.h>
+#include <base/base_reg.h>
+#include <base/base_printf.h>
+#include <base/base_mcu.h>
+#include <base/base_otp.h>
 
 #include <vsp_message.h>
 
@@ -193,9 +193,6 @@ static int _VspProcess(VSP_PROCESS_TYPE type, VSP_CONTEXT *context, unsigned int
         case VSP_PROCESS_STANDBY:
             result = VspProcessStandby(context);
             break;
-        case VSP_PROCESS_CTC:
-            result = VspProcessCTC(context);
-            break;
 #ifdef CONFIG_VSP_ENABLE_MODEM
         case VSP_PROCESS_MODEM:
             result = VspProcessModem(context);
@@ -245,10 +242,10 @@ int main(int argc, char **argv)
     McuEnableVspCallback(1);
 
 #ifdef CONFIG_DSP_PRINT_PUBLIC_ID
-    printf("PUBLIC ID: %08X %08X\n", _DspOtpGetValue(DSP_OTP_PUBLIC_ID_HIGH), _DspOtpGetValue(DSP_OTP_PUBLIC_ID_LOW));
+    printf("PUBLIC ID: %08X %08X\n", OtpGetValue(OTP_PUBLIC_ID_HIGH), OtpGetValue(OTP_PUBLIC_ID_LOW));
 #endif
 #ifdef CONFIG_DSP_PRINT_DSP_KEY
-    printf("DSP KEY:   %08X %08X\n", _DspOtpGetValue(DSP_OTP_DSP_KEY_HIGH), _DspOtpGetValue(DSP_OTP_DSP_KEY_LOW));
+    printf("DSP KEY:   %08X %08X\n", OtpGetValue(OTP_DSP_KEY_HIGH), OtpGetValue(OTP_DSP_KEY_LOW));
 #endif
     
     // Get the task and execute it
@@ -322,14 +319,14 @@ int main(int argc, char **argv)
                     VspQueueGet(&s_task_queue, &context_addr);
                     VspQueueGet(&s_task_queue, &context_size);
                     _VspProcess(request.header.param, (VSP_CONTEXT *)context_addr, context_size);
-                    
+
                     response.header.type = VMT_DM_PROCESS_DONE;
                     response.header.param = request.header.param;
                     response.header.magic = request.header.magic;
                     response.header.size = sizeof(response.process_done) / sizeof(unsigned int);
                     response.process_done.context_addr = (void *)context_addr;
                     response.process_done.context_size = context_size;
-                    
+
                     McuPostVspMessage(&response.header.value, response.header.size + 1);
                     break;
                 }
@@ -351,6 +348,18 @@ int main(int argc, char **argv)
                     McuPostVspMessage(&response.header.value, response.header.size + 1);
                     break;
                 }
+#ifdef CONFIG_VSP_VPA_NEED_SNPU
+                case VMT_MD_RUN_SNPU_TASK_DONE:
+                {
+                    unsigned int    state;
+                    unsigned int    private_data;
+
+                    VspQueueGet(&s_task_queue, &state);
+                    VspQueueGet(&s_task_queue, &private_data);
+                    VspSnpuCallback(state, (void *)private_data);
+                    break;
+                }
+#endif
                 default:
                 {
                     // Unknown Message
@@ -373,9 +382,9 @@ int main(int argc, char **argv)
 #endif
             // No task, we let dsp enter wait mode
             // DspWriteReg(CPU_INT_EN, 1 << 31);
-            printf("Suspend...");
+//            printf("Suspend...");
             XT_WAITI(0);
-            printf("Resume\n");
+//            printf("Resume\n");
         }
     }
     

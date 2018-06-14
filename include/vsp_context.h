@@ -13,7 +13,7 @@
 #ifndef __VSP_CONTEXT_H__
 #define __VSP_CONTEXT_H__
 
-#define VSP_CONTEXT_VERSION 0x20180428
+#define VSP_CONTEXT_VERSION 0x20180528
 
 //=================================================================================================
 // Audio Process Context shared with MCU, DSP and CPU
@@ -36,10 +36,13 @@ typedef struct {
 
     unsigned int        features_dim_per_frame; // Features dimension per FRAME
 
-    unsigned int        kws_input_dim;          // KWS input dimension per CONTEXT
-    unsigned int        kws_output_dim;         // KWS output dimension per CONTEXT
+    // CTX buffer for GLOBAL
+    void               *ctx_buffer;             // Context Buffer header point
+    unsigned int        ctx_num;                // Context number
+    unsigned int        ctx_size;               // Context size
 
-    // EXTRA and OUT buffer for CONTEXT
+    // SNPU, EXTRA and OUT buffer for CONTEXT
+    unsigned int        snpu_buffer_size;       // Bytes
     unsigned int        ext_buffer_size;        // Bytes
     unsigned int        out_buffer_size;        // Bytes
 
@@ -67,9 +70,7 @@ typedef struct {
     int                 direction;
     short              *out_buffer;             // DEVICE ADDRESS
     void               *features;               // DEVICE ADDRESS
-    void               *kws_input;              // DEVICE ADDRESS
-    void               *kws_state;              // DEVICE ADDRESS
-    void               *kws_output;             // DEVICE ADDRESS
+    void               *snpu_buffer;            // DEVICE ADDRESS
     void               *ext_buffer;             // DEVICE ADDRESS
 } VSP_CONTEXT;
 

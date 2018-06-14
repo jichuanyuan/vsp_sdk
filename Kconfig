@@ -13,7 +13,7 @@ choice
     default GX8010NRE
 
     config GX8010NRE
-        bool "GX8010|GX8008"
+        bool "Leo Family [GX8008|GX8010]"
 
 endchoice
 
@@ -98,98 +98,7 @@ endif # BOARD_LED_NUM != 0
 
 #---------------------------------------------------------------------------------#
 
-menu "Algorithm settings"
-
-config VSP_ENABLE_AGC
-    bool "Enable AGC [Automatic Gain Control]"
-    default n
-
-config VSP_ENABLE_AEC
-    bool "Enable AEC [Acoustic Echo Cancellation]"
-    default y
-
-config VSP_ENABLE_DENOISE
-    bool "Enable Denoise"
-    default n
-
-config VSP_ENABLE_DEREVERB
-    bool "Enable Dereverb"
-    default n
-
-config VSP_ENABLE_VAD
-    bool "Enable VAD [Voice Activity Detection]"
-    default n
-
-config VSP_VAD_LATENCY
-    int "VAD Lantency (unit of Context)"
-    depends on VSP_ENABLE_VAD
-    default 5
-
-config VSP_VAD_TIMEOUT
-    int "VAD Timeout (unit of Context)"
-    depends on VSP_ENABLE_VAD
-    default 10
-
-config VSP_ENABLE_DOA
-   bool "Enable DOA [Direction of Arrival]"
-   default n
-
-config VSP_ENABLE_BEAMFORMING
-    bool "Enable Beam-Forming"
-    default n
-
-config VSP_ENABLE_FEATURES
-    bool "Enable Features Extraction"
-    default n
-
-config VSP_FEATURES_DIM
-    int "Features Dimension"
-    depends on VSP_ENABLE_FEATURES
-    default 40
-
-choice
-    prompt "Enable KWS [Keyword Spotting]"
-    optional
-    default VSP_ENABLE_KWS_DSP
-
-    config VSP_ENABLE_KWS_SNPU
-        bool "by NPU"
-        select VSP_ENABLE_VAD
-        select VSP_ENABLE_FEATURES
-
-    config VSP_ENABLE_KWS_DSP
-        bool "by DSP"
-
-endchoice
-
-config VSP_KWS_MODEL_INPUT_DIM
-    int "KWS Input Feature Dimension (NPU Float)"
-    depends on VSP_ENABLE_KWS_SNPU
-    default 984
-
-config VSP_KWS_MODEL_STATE_SIZE
-    int "KWS LSTM State Size (NPU Float)"
-    depends on VSP_ENABLE_KWS_SNPU
-    default 1440
-
-config VSP_KWS_MODEL_OUTPUT_DIM
-    int "KWS LSTM Output Dimension (NPU Float)"
-    depends on VSP_ENABLE_KWS_SNPU
-    default 56
-
-config VSP_ENABLE_MODEM
-    bool "Enable Voice Modem"
-
-config VSP_ENABLE_INTERLACE
-    bool "Enable Interlace"
-    depends on VSP_OUT_INTERLACED
-    default n
-
-endmenu
-
-#---------------------------------------------------------------------------------#
-
-menu "VSP settings"
+menu "VSP I/O settings"
 
 choice
     prompt "Sample Rate selects:"
@@ -245,14 +154,11 @@ config VSP_CONTEXT_GAP
     range 1 10
     default 5
 
-config VSP_CONTEXT_EXTRA_SIZE
-    int "Extra Field Buffer Size (Bytes)"
-    range 0 65535
-    default 0
-    help
-      Will be round to 4 Bytes alignment.
+endmenu # "VSP I/O settings"
 
 #---------------------------------------------------------------------------------#
+
+menu "VSP workmode settings"
 
 config VSP_HAS_BOOT_MODE
     bool "Has BOOT workmode"
@@ -279,7 +185,6 @@ if VSP_HAS_STANDBY_MODE
 
     config VSP_STANDBY_MODE_ENABLE_WAKEUP_KEYWORD
         bool "Enable Wakeup by Keyword"
-        depends on VSP_ENABLE_KWS_DSP || VSP_ENABLE_KWS_SNPU
         default n
 
     config VSP_STANDBY_MODE_ENABLE_WAKEUP_RTC
@@ -394,6 +299,55 @@ config VSP_HAS_UAC_MODE
         default n
         select MCU_UDC_ENABLE_GS
 
+    config VSP_UAC_MODE_ENABLE_AGC
+        bool "Enable Automatic Gain Control"
+        default n
+        help
+          If you need Automatic Gain Control, say Y here!
+
+    endmenu
+    #-----------------------------------------#
+
+config VSP_HAS_PLC_MODE
+    bool "Has PLC workmode"
+    default n
+    help
+      If you need PLC workmode, say Y here!
+
+    #-----------------------------------------#
+    menu "PLC Mode settings"
+        depends on VSP_HAS_PLC_MODE
+
+    choice
+        prompt "PLC Mode works on:"
+        default VSP_PLC_WORKS_ON_SRAM
+
+    config VSP_PLC_WORKS_ON_SRAM
+        bool "SRAM"
+
+    config VSP_PLC_WORKS_ON_DDR
+        bool "DDR (without Linux, static buffer)"
+
+    endchoice
+
+    config VSP_PLC_LOAD_DSP_FROM
+        hex "DSP Firmware Position on Flash"
+        depends on VSP_PLC_WORKS_ON_SRAM || VSP_PLC_WORKS_ON_DDR
+        default 0x100000
+
+    config VSP_PLC_DDR_START_ADDR
+        hex "DDR Start Address"
+        default 0x15000000
+        depends on VSP_PLC_WORKS_ON_DDR
+        help
+          Static DDR Start Address used by PLC mode
+
+    config VSP_PLC_CONTEXT_OFFSET_BETWEEN_MIC_AND_REF
+        int "Context Offset between MIC and REF"
+        default 1
+        help
+          Set the Offset between MIC and Ref in the Context
+
     endmenu
     #-----------------------------------------#
 
@@ -403,7 +357,7 @@ config VSP_HAS_BYPASS_MODE
 
 config VSP_HAS_CODEC_MODE
     bool "Has CODEC workmode"
-    default y
+    default n
 
     config VSP_CODEC_LOAD_DSP_FROM
         hex "DSP Firmware Position on Flash"
@@ -429,12 +383,18 @@ config VSP_INIT_WORKMODE_CODEC
     bool "CODEC"
     depends on VSP_HAS_CODEC_MODE
 
+config VSP_INIT_WORKMODE_PLC
+    bool "PLC"
+    depends on VSP_HAS_PLC_MODE
+
 endchoice
+
+endmenu # "VSP workmode settings"
 
 #---------------------------------------------------------------------------------#
 
 menu "SRAM Buffer settings"
-depends on VSP_HAS_STANDBY_MODE || VSP_UAC_WORKS_ON_SRAM || VSP_HAS_CODEC_MODE
+depends on VSP_HAS_STANDBY_MODE || VSP_UAC_WORKS_ON_SRAM || VSP_HAS_CODEC_MODE || VSP_HAS_PLC_MODE
 
 config VSP_SRAM_FRAME_NUM_PER_CHANNEL
     int "Frame Number in a Channel"
@@ -475,4 +435,7 @@ config VSP_DDR_TEMP_BUFFER_SIZE
 
 endmenu # "DDR Buffer settings"
 
-endmenu # "VSP settings"
+#---------------------------------------------------------------------------------#
+
+source "dsp/vpa/Kconfig"
+

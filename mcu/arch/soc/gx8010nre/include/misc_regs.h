@@ -302,6 +302,8 @@ typedef union {
     };
 } TIME_COUNT1;
 
+//=================================================================================================
+
 enum {
     BOOT_MODE_UART       = 0x01,
     BOOT_MODE_USB_HIGH   = 0x01,
@@ -311,13 +313,16 @@ enum {
     BOOT_MODE_SPI_NAND   = 0x04,
 };
 
-struct leo_boot_mode {
-    unsigned int boot_uart:1;
-    unsigned int :3;
-    unsigned int boot_usb:2;
-    unsigned int :2;
-    unsigned int boot_spi:8;
-    unsigned int :16;
-};
+typedef union {
+    uint32_t value;
+    struct {
+        unsigned int boot_uart:1;
+        unsigned int :3;
+        unsigned int boot_usb:2;
+        unsigned int :2;
+        unsigned int boot_spi:8;
+        unsigned int :16;
+    };
+} BOOT_MODE;
 
 #endif /* __MISC_REGS_H__ */

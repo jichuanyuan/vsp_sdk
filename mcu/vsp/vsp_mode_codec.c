@@ -28,7 +28,6 @@
 
 #include <vsp_firmware.h>
 
-#include "vsp_kws_model.h"
 #include "vsp_led_player.h"
 #include "vsp_mode.h"
 #include "vsp_buffer.h"
@@ -191,7 +190,7 @@ static int _CodecLoadDsp(void)
 {
     ssize_t offset = CONFIG_VSP_CODEC_LOAD_DSP_FROM;
 
-    if (SpiFlashInit() != 0) {
+    if (SpiFlashInit(s_dma_buffer, DMA_BUFFER_SIZE) != 0) {
         CODEC_PRINTF(LOG_TAG"Flash init error!\n");
         return -1;
     }

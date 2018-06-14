@@ -1,0 +1,4 @@
+config BOARD_GX8008_NRE_DEV_V2_0
+    bool "GX8008 Develop(Testing) Board V1.0"
+    depends on GX8010NRE && BOARD_VENDOR_NATIONALCHIP
+

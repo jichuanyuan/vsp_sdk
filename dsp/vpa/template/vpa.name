@@ -1,0 +1,2 @@
+config VSP_VPA_TEMPLATE
+    bool "Template [Source]"

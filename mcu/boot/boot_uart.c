@@ -15,35 +15,8 @@
 
 #include "boot.h"
 
-unsigned int spl_boot_device(void)
-{
-	volatile struct leo_boot_mode *mode;
-
-	mode = (volatile struct leo_boot_mode *)MISC_REG_BOOT_MODE;
-
-	if(mode->boot_spi == BOOT_MODE_SPI_NAND)
-		return BOOT_DEVICE_SPINAND;
-	else if(mode->boot_spi == BOOT_MODE_SPI_NOR_3B||\
-		mode->boot_spi == BOOT_MODE_SPI_NOR_4B)
-		return BOOT_DEVICE_NOR;
-	else if(mode->boot_uart == BOOT_MODE_UART)
-		return BOOT_DEVICE_UART;
-	else if(mode->boot_usb == BOOT_MODE_USB_HIGH)
-		return BOOT_DEVICE_USB_HIGH;
-	else if(mode->boot_usb == BOOT_MODE_USB_FULL)
-		return BOOT_DEVICE_USB_FULL;
-
-#ifdef CONFIG_MCU_SPL_RAM_SUPPORT
-	return BOOT_DEVICE_RAM;
-#endif
-
-#ifdef CONFIG_MCU_SPL_MMC_SUPPORT
-	return BOOT_DEVICE_MMC;
-#endif
-	return -1;
-}
-
 #ifdef CONFIG_MCU_SPL_UART_SUPPORT
+
 #define  DSW_RBR  0x0
 #define  DSW_DLL  0x0
 #define  DSW_THR  0x0
@@ -106,6 +79,4 @@ void serial_init(void)
 	serial_init_port(CONFIG_SERIAL_BAUD_RATE);
 }
 
-#endif
-
-
+#endif  /* CONFIG_MCU_SPL_UART_SUPPORT */

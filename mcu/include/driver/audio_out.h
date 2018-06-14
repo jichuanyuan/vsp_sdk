@@ -39,6 +39,7 @@ int AudioOutInit(const AUDIO_OUT_SAMPLE_RATE sample_rate,
 int AudioOutPlayBuffer(const short *frame, const uint32_t size);
 int AudioOutGetRemainBufferSize(void);
 unsigned int AudioOutGetSdcAddr(void);
+int AudioOutStop(void);
 int AudioOutDone(void);
 
 int AudioOutSetVolume(unsigned int volume);

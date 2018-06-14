@@ -38,6 +38,24 @@ int AudioInBoardDone(void);
 void AudioInDone(void);
 
 //-------------------------------------------------------------------------------------------------
+// Agc
+
+typedef enum {
+    AUDIO_IN_AGC_SOFT_STATE_DONE,
+    AUDIO_IN_AGC_SOFT_STATE_UP,
+} AUDIO_IN_AGC_SOFT_STATE;
+
+typedef int (*AUDIO_IN_AGC_CB)(AUDIO_IN_AGC_SOFT_STATE state, unsigned int agc_eng);
+
+typedef enum {
+    AUDIO_IN_AGC_CONFIG_STATE_ENABLE   = 0x01,
+    AUDIO_IN_AGC_CONFIG_STATE_DISABLE  = 0x02,
+    AUDIO_IN_AGC_CONFIG_STATE_SOFTWARE = 0x04
+} AUDIO_IN_AGC_CONFIG_STATE;
+
+int AudioInAgcConfig(AUDIO_IN_AGC_CONFIG_STATE state, AUDIO_IN_AGC_CB callback);
+
+//-------------------------------------------------------------------------------------------------
 // AUDIO_IN_ITL_USING & AUDIO_IN_ITU_USING
 typedef enum {
 #ifdef CONFIG_GX8010NRE

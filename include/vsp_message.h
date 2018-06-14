@@ -47,6 +47,8 @@ typedef enum {
     VSP_CPU_WAKEUP_REASON_WIFI,     // WiFi Module
     VSP_CPU_WAKEUP_REASON_RTC,      // RTC
     VSP_CPU_WAKEUP_REASON_CHARGER,  // Wall plug
+    VSP_CPU_WAKEUP_REASON_ILLEGAL,  // A7 illegal operation of standby
+    VSP_CPU_WAKEUP_REASON_OTHER,    // Other cases
 } VSP_CPU_WAKE_UP_REASON;
 
 typedef enum {
@@ -357,7 +359,7 @@ typedef struct {                    // 2 x 32bits
 
 // VMT_DM_RUN_SNPU_TASK
 typedef struct {                    // 8 x 32bits
-    char        *version;           // version in model.c
+    const char  *version;           // version in model.c
     void        *ops;               // ops_content in model.c
     void        *data;              // cpu_content in model.c
     void        *input;             // input in model.c

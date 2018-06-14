@@ -14,6 +14,8 @@
 #include "../include/usb.h"
 #include "../include/composite.h"
 #include <driver/delay.h>
+#include <driver/clock.h>
+
 #include "../include/audio.h"
 #include "../include/audio-v2.h"
 
@@ -29,20 +31,42 @@
 #endif
 
 
+//#define UAC_SYNC_MODE_ASYNC 1
+#define UAC_SYNC_MODE_ADAPT 1
+
+
 /* Keep everyone on toes */
 #define USB_XFERS	1
 #define DMA_TIMES_EACH_TRANSFER 8
 
-#define CUR_HS_EPOUT_MAXPACKET_SIZE 192
+//#define CUR_HS_EPOUT_MAXPACKET_SIZE 192
+#define CUR_HS_EPOUT_NORMAL_MAXPACKET_SIZE 192
+#define CUR_HS_EPOUT_MAXPACKET_SIZE 240
+#define MAX_FREQ_ADJUST_STEP_LEN 100
 #define CUR_HS_EPIN_MAXPACKET_SIZE 12
 
 #define MAX_CHANNEL_NUM 8
+#define FAST_FREQ    0X78000
+#define SLOW_FREQ    0X54000
+#define NORMAL_FREQ  0x60000
+#define MAX_FRAME_SIZE 3072
+#define AOUT_THRED_SCALE_FACTOR 2
+#define AOUT_THRED_PERCENTAGE 10
+#define AIN_THRED_SCALE_FACTOR 2
+#define MAX_FB_RBUF_SIZE 4
+#define MAX_DTO_FREQ_ADJUST_RANGE 5000
 
 static struct audio_dev g_agdev;
 static struct f_uac2_opts g_opts;
 static u8 g_hs_epout_rbuf[USB_XFERS*CUR_HS_EPOUT_MAXPACKET_SIZE];
 static u8 g_hs_epin_rbuf[USB_XFERS*DMA_TIMES_EACH_TRANSFER*CUR_HS_EPIN_MAXPACKET_SIZE*MAX_CHANNEL_NUM];
 
+//static u8 g_hs_epout_fb_rbuf[MAX_FB_RBUF_SIZE];
+#ifdef UAC_SYNC_MODE_ASYNC
+static u8 g_hs_epin_fb_rbuf[MAX_FB_RBUF_SIZE];
+#endif
+
+extern volatile bool using_sof;
 
 /*
  * The driver implements a simple UAC_2 topology.
@@ -73,6 +97,10 @@ static u8 g_hs_epin_rbuf[USB_XFERS*DMA_TIMES_EACH_TRANSFER*CUR_HS_EPIN_MAXPACKET
 #define CLSTR_CTRL	6
 #define UNFLW_CTRL	8
 #define OVFLW_CTRL	10
+
+#define INTERVAL_MS4 4
+#define INTERVAL_MS1 1
+
 
 #define DRIVER_DESC		"GX USB Audio Gadget"
 #define DRIVER_VERSION		"AUG 28, 2017"
@@ -119,20 +147,25 @@ struct uac2_rtd_params {
 };
 
 struct snd_uac2_chip {
-	struct uac2_rtd_params p_prm;
-	struct uac2_rtd_params c_prm;
+    struct uac2_rtd_params p_prm;
+    struct uac2_rtd_params c_prm;
 
-	/* timekeeping for the playback endpoint */
-	unsigned int p_interval;
-	unsigned int p_residue;
+    /* timekeeping for the playback endpoint */
+    unsigned int p_interval;
+    unsigned int p_residue;
 
-	/* pre-calculated values for playback iso completion */
-	unsigned int p_pktsize;
-	unsigned int p_pktsize_residue;
-	unsigned int p_framesize;
+    /* pre-calculated values for playback iso completion */
+    unsigned int p_pktsize;
+    unsigned int p_pktsize_residue;
+    unsigned int p_framesize;
 };
 
-struct uac_internal_callbacks our_callback_ops = {{0,0,NULL,NULL,NULL,NULL},NULL,0};
+struct uac_internal_callbacks our_callback_ops = {{0,0,NULL,NULL,NULL,NULL,NULL},NULL,0,0,NULL,0};
+typedef enum freq_state {
+	NORMAL_STATE,
+	FAST_STATE,
+	SLOW_STATE
+}freq_state;
 
 struct audio_dev {
 	u8 ac_intf, ac_alt;
@@ -140,7 +173,19 @@ struct audio_dev {
 	u8 as_in_intf, as_in_alt;
 
 	struct usb_ep *in_ep, *out_ep;
+//	struct usb_ep *in_fb_ep, *out_fb_ep;
+	struct usb_request *req_fb_for_in_fb_ep;
+	bool req_fb_in_done;
 	struct usb_function func;
+
+	freq_state old_freq_state;
+	unsigned int aout_buf_len ;
+    unsigned int aout_high_thrd_sz;
+    unsigned int aout_low_thrd_sz;
+
+    unsigned int ain_buf_len ;
+    unsigned int ain_high_thrd_sz;
+    unsigned int ain_low_thrd_sz;
 
 	/* The ALSA Sound Card it represents on the USB-Client side */
 	struct snd_uac2_chip uac2;
@@ -213,35 +258,28 @@ agout_ep_complete(struct usb_ep *ep, struct usb_request *req)
 }
 
 /*-------------------------------------------------------------------------*/
+extern void uac_core_callback (unsigned int recv_size);
+extern unsigned int get_next_buff(void);
+
 static volatile bool play_start=false;
 static void
 agdev_iso_complete(struct usb_ep *ep, struct usb_request *req)
 {
-	//volatile unsigned long long cur2;
 	struct uac2_req *ur = req->context;
-
 	struct uac2_rtd_params *prm = ur->pp;
 	struct snd_uac2_chip *uac2 = prm->uac2;
 	void * ret_buf = NULL;
+	struct audio_dev *agdev;
+ 	agdev = &g_agdev;
 
 	/* i/f shutting down */
 	if (!prm->ep_enabled || req->status == -ESHUTDOWN)
 		return;
 
-	if (prm == &uac2->p_prm)
-		req->length = uac2->p_pktsize*DMA_TIMES_EACH_TRANSFER;
-
 	req->buf = req->orig_buf;
 	if (play_start && (prm == &uac2->c_prm)) {
-		if (our_callback_ops.callback_ops.aout_buff_handle)
-		{
-			req->buf = AudioBuffProduce(our_callback_ops.callback_ops.aout_buff_handle,NULL,req->actual);
-			if (!req->buf)
-			{
-				printf("AudioBuffProduce return NULL!!!\n");
-				req->buf = req->orig_buf;
-			}
-		}
+		uac_core_callback(req->actual);
+		req->buf = (void *)get_next_buff();
 	}
 
 	if (prm == &uac2->p_prm)
@@ -257,8 +295,139 @@ agdev_iso_complete(struct usb_ep *ep, struct usb_request *req)
 	if (usb_ep_queue(ep, req))
 		DBG("%d Error!\n", __LINE__);
 
+
+#ifdef CONFIG_MCU_UDC_ENABLE_UAC2
+	if (our_callback_ops.sof_timer_callback && our_callback_ops.sof_timer_interval > 0)
+	{
+		if (our_callback_ops.sof_incr == our_callback_ops.sof_timer_interval-1)
+		{
+			our_callback_ops.sof_timer_callback();
+			our_callback_ops.sof_incr = 0;
+		}
+		else
+			our_callback_ops.sof_incr++;
+	}
+#endif
+
 	return;
 }
+
+#ifdef UAC_SYNC_MODE_ASYNC
+static void
+agdev_iso_fb_out_complete(struct usb_ep *ep, struct usb_request *req)
+{
+	unsigned int f;
+	struct uac2_req *ur = req->context;
+
+	struct uac2_rtd_params *prm = ur->pp;
+	struct snd_uac2_chip *uac2 = prm->uac2;
+	//f = __le32_to_cpup(req->buf);
+	f = *(unsigned int *)(req->buf);
+	f &= 0x0fffffff;
+	if (f == 0)
+		return;
+
+	uac2->p_pktsize = (f>>16)*uac2->p_framesize;
+
+    if (uac2->p_pktsize != 4 || f != 0x20000)
+        printf("agdev_iso_fb_complete called f = 0x%x uac2->p_pktsize %d!!!!\n",f,uac2->p_pktsize);
+
+	if (usb_ep_queue(ep, req))
+		DBG("%d Error!\n", __LINE__);
+
+	return;
+}
+
+static void
+agdev_iso_fb_in_complete(struct usb_ep *ep, struct usb_request *req)
+{
+    struct audio_dev *agdev;
+    agdev = &g_agdev;
+
+    agdev->req_fb_in_done = true;
+    if (req->status == 0)
+    {
+        our_callback_ops.sof_timer_interval = INTERVAL_MS4;
+        our_callback_ops.sof_incr = 0;
+    }
+    else
+    {
+        our_callback_ops.sof_timer_interval = INTERVAL_MS1;
+        our_callback_ops.sof_incr = 0;
+    }
+
+	return;
+}
+
+static int agdev_sof_timer_callback(void)
+{
+    struct audio_dev *agdev;
+    agdev = &g_agdev;
+    unsigned int aout_sdc_addr = -1;
+    unsigned int aout_wptr_pos = -1;
+    unsigned int data_area_len = 0;
+    freq_state new_freq_state = NORMAL_STATE;
+
+    if (agdev->in_fb_ep->enabled && play_start)
+        if (agdev->req_fb_in_done && !using_sof)
+        {
+            agdev->req_fb_in_done = false;
+            if (our_callback_ops.callback_ops.audio_out_get_sdc_addr_callback &&
+                our_callback_ops.callback_ops.aout_buff_handle)
+		    {
+		        //get wptr ,rptr and buff size to cal new_freq_state
+		        aout_sdc_addr = our_callback_ops.callback_ops.audio_out_get_sdc_addr_callback();
+//              aout_wptr_pos = AudioBUffGetWritePtr(our_callback_ops.callback_ops.aout_buff_handle);
+
+                //calculate new_freq_state corresponding to the usage condition of aout buff
+                if (aout_wptr_pos > aout_sdc_addr)
+                {
+                    data_area_len = aout_wptr_pos - aout_sdc_addr;
+                }
+                else
+                {
+                    data_area_len = agdev->aout_buf_len - (aout_sdc_addr - aout_wptr_pos);
+                }
+
+                if (data_area_len >= agdev->aout_high_thrd_sz)
+                {
+                    new_freq_state = SLOW_STATE;
+                }
+                else if (data_area_len <= agdev->aout_low_thrd_sz)
+                {
+                    new_freq_state = FAST_STATE;
+                }
+                else
+                    new_freq_state = NORMAL_STATE;
+
+            }
+
+            if (agdev->old_freq_state != new_freq_state)
+            {
+                if (new_freq_state == NORMAL_STATE)
+                {
+			        *(unsigned int *)(agdev->req_fb_for_in_fb_ep->buf) = NORMAL_FREQ;
+                    agdev->old_freq_state = NORMAL_STATE;
+                }
+				else if (new_freq_state == FAST_STATE)
+				{
+                    *(unsigned int *)(agdev->req_fb_for_in_fb_ep->buf) = FAST_FREQ;
+                    agdev->old_freq_state = FAST_STATE;  
+                }
+				else if (new_freq_state == SLOW_STATE)
+                {
+                    *(unsigned int *)(agdev->req_fb_for_in_fb_ep->buf) = SLOW_FREQ;
+                    agdev->old_freq_state = SLOW_STATE;
+                }
+            }
+
+            if (usb_ep_queue(agdev->in_fb_ep, agdev->req_fb_for_in_fb_ep))
+                printf("%s:%d Error!\n", __func__, __LINE__);
+        }
+
+    return 0;
+}
+#endif
 
 /* --------- USB Function Interface ------------- */
 enum {
@@ -512,10 +681,37 @@ static struct usb_endpoint_descriptor hs_epout_desc = {
 	.bLength = USB_DT_ENDPOINT_SIZE,
 	.bDescriptorType = USB_DT_ENDPOINT,
 
-	.bmAttributes = USB_ENDPOINT_XFER_ISOC | USB_ENDPOINT_SYNC_ASYNC,
+	.bmAttributes = USB_ENDPOINT_XFER_ISOC | USB_ENDPOINT_SYNC_ADAPTIVE | USB_ENDPOINT_USAGE_DATA,
 	.wMaxPacketSize = cpu_to_le16(1024),
 	.bInterval = 4,
 };
+
+#ifdef UAC_SYNC_MODE_ASYNC
+/* STD AS ISO OUT Endpoint */
+static struct usb_endpoint_descriptor fs_epin_fb_desc = {
+	.bLength = USB_DT_ENDPOINT_SIZE+2,
+	.bDescriptorType = USB_DT_ENDPOINT,
+
+	.bEndpointAddress = USB_DIR_IN,
+	.bmAttributes = USB_ENDPOINT_XFER_ISOC | USB_ENDPOINT_SYNC_NONE | USB_ENDPOINT_USAGE_FEEDBACK,
+	.wMaxPacketSize = cpu_to_le16(3),
+	.bInterval = 1,
+	.bRefresh = 0x1,
+	.bSynchAddress = 0,
+};
+
+static struct usb_endpoint_descriptor hs_epin_fb_desc = {
+	.bLength = USB_DT_ENDPOINT_SIZE+2,
+	.bDescriptorType = USB_DT_ENDPOINT,
+	.bEndpointAddress = USB_DIR_IN,
+	.bmAttributes = USB_ENDPOINT_XFER_ISOC | USB_ENDPOINT_SYNC_NONE | USB_ENDPOINT_USAGE_FEEDBACK,
+	.wMaxPacketSize = cpu_to_le16(4),
+	.bInterval = 4,
+	.bRefresh = 0x2,
+	.bSynchAddress = 0,
+};
+#endif
+
 
 /* CS AS ISO OUT Endpoint */
 static struct uac2_iso_endpoint_descriptor as_iso_out_desc = {
@@ -580,7 +776,7 @@ static struct usb_endpoint_descriptor fs_epin_desc = {
 	.bDescriptorType = USB_DT_ENDPOINT,
 
 	.bEndpointAddress = USB_DIR_IN,
-	.bmAttributes = USB_ENDPOINT_XFER_ISOC | USB_ENDPOINT_SYNC_ASYNC,
+	.bmAttributes = USB_ENDPOINT_XFER_ISOC | USB_ENDPOINT_SYNC_ASYNC,//USB_ENDPOINT_SYNC_ADAPTIVE,
 	.wMaxPacketSize = cpu_to_le16(1023),
 	.bInterval = 1,
 };
@@ -594,6 +790,32 @@ static struct usb_endpoint_descriptor hs_epin_desc = {
 	.bInterval = 1,
 };
 
+#ifdef UAC_SYNC_MODE_ASYNC
+static struct usb_endpoint_descriptor fs_epout_fb_desc = {
+	.bLength = USB_DT_ENDPOINT_SIZE+2,
+	.bDescriptorType = USB_DT_ENDPOINT,
+
+	.bEndpointAddress = USB_DIR_OUT,
+	.bmAttributes = USB_ENDPOINT_XFER_ISOC|USB_ENDPOINT_SYNC_NONE|USB_ENDPOINT_USAGE_FEEDBACK,
+	.wMaxPacketSize = cpu_to_le16(3),
+	.bInterval = 1,
+	.bRefresh = 8,
+	.bSynchAddress = 0,
+};
+
+static struct usb_endpoint_descriptor hs_epout_fb_desc = {
+	.bLength = USB_DT_ENDPOINT_SIZE+2,
+	.bDescriptorType = USB_DT_ENDPOINT,
+
+	.bmAttributes = USB_ENDPOINT_XFER_ISOC|USB_ENDPOINT_SYNC_NONE|USB_ENDPOINT_USAGE_FEEDBACK,
+	.wMaxPacketSize = cpu_to_le16(4),
+	.bInterval = 1,
+	.bRefresh = 8,
+	.bSynchAddress = 0,
+};
+#endif
+
+
 /* CS AS ISO IN Endpoint */
 static struct uac2_iso_endpoint_descriptor as_iso_in_desc = {
 	.bLength = sizeof as_iso_in_desc,
@@ -606,6 +828,7 @@ static struct uac2_iso_endpoint_descriptor as_iso_in_desc = {
 	.wLockDelay = 0,
 };
 
+#if 0
 static struct usb_descriptor_header *fs_audio_desc[] = {
 	(struct usb_descriptor_header *)&iad_desc,
 	(struct usb_descriptor_header *)&std_ac_if_desc,
@@ -626,6 +849,8 @@ static struct usb_descriptor_header *fs_audio_desc[] = {
 	(struct usb_descriptor_header *)&as_out_fmt1_desc,
 	(struct usb_descriptor_header *)&fs_epout_desc,
 	(struct usb_descriptor_header *)&as_iso_out_desc,
+	
+	//(struct usb_descriptor_header *)&fs_epin_fb_desc,
 
 	(struct usb_descriptor_header *)&std_as_in_if0_desc,
 	(struct usb_descriptor_header *)&std_as_in_if1_desc,
@@ -657,6 +882,7 @@ static struct usb_descriptor_header *hs_audio_desc[] = {
 	(struct usb_descriptor_header *)&as_out_fmt1_desc,
 	(struct usb_descriptor_header *)&hs_epout_desc,
 	(struct usb_descriptor_header *)&as_iso_out_desc,
+	(struct usb_descriptor_header *)&hs_epin_fb_desc,
 
 	(struct usb_descriptor_header *)&std_as_in_if0_desc,
 	(struct usb_descriptor_header *)&std_as_in_if1_desc,
@@ -667,6 +893,79 @@ static struct usb_descriptor_header *hs_audio_desc[] = {
 	(struct usb_descriptor_header *)&as_iso_in_desc,
 	NULL,
 };
+#endif
+
+static struct usb_descriptor_header *fs_audio_desc[] = {
+	(struct usb_descriptor_header *)&iad_desc,
+	(struct usb_descriptor_header *)&std_ac_if_desc,
+
+	(struct usb_descriptor_header *)&ac_hdr_desc,
+	(struct usb_descriptor_header *)&in_clk_src_desc,
+	(struct usb_descriptor_header *)&out_clk_src_desc,
+	(struct usb_descriptor_header *)&usb_out_it_desc,
+	(struct usb_descriptor_header *)&io_in_it_desc,
+	(struct usb_descriptor_header *)&usb_in_ot_desc,
+	(struct usb_descriptor_header *)&io_out_ot_desc,
+	(struct usb_descriptor_header *)&feature_unit_desc,
+
+	(struct usb_descriptor_header *)&std_as_in_if0_desc,
+	(struct usb_descriptor_header *)&std_as_in_if1_desc,
+
+	(struct usb_descriptor_header *)&as_in_hdr_desc,
+	(struct usb_descriptor_header *)&as_in_fmt1_desc,
+	(struct usb_descriptor_header *)&fs_epin_desc,
+	(struct usb_descriptor_header *)&as_iso_in_desc,
+//	(struct usb_descriptor_header *)&fs_epout_fb_desc,
+	(struct usb_descriptor_header *)&std_as_out_if0_desc,
+	(struct usb_descriptor_header *)&std_as_out_if1_desc,
+	(struct usb_descriptor_header *)&as_out_hdr_desc,
+	(struct usb_descriptor_header *)&as_out_fmt1_desc,
+	(struct usb_descriptor_header *)&fs_epout_desc,
+	(struct usb_descriptor_header *)&as_iso_out_desc,
+//	(struct usb_descriptor_header *)&fs_epin_fb_desc,
+
+
+	NULL,
+};
+
+static struct usb_descriptor_header *hs_audio_desc[] = {
+	(struct usb_descriptor_header *)&iad_desc,
+	(struct usb_descriptor_header *)&std_ac_if_desc,
+
+	(struct usb_descriptor_header *)&ac_hdr_desc,
+	(struct usb_descriptor_header *)&in_clk_src_desc,
+	(struct usb_descriptor_header *)&out_clk_src_desc,
+	(struct usb_descriptor_header *)&usb_out_it_desc,
+	(struct usb_descriptor_header *)&io_in_it_desc,
+	(struct usb_descriptor_header *)&usb_in_ot_desc,
+	(struct usb_descriptor_header *)&io_out_ot_desc,
+	(struct usb_descriptor_header *)&feature_unit_desc,
+
+
+	(struct usb_descriptor_header *)&std_as_in_if0_desc,
+	(struct usb_descriptor_header *)&std_as_in_if1_desc,
+
+	(struct usb_descriptor_header *)&as_in_hdr_desc,
+	(struct usb_descriptor_header *)&as_in_fmt1_desc,
+	(struct usb_descriptor_header *)&hs_epin_desc,
+
+	(struct usb_descriptor_header *)&as_iso_in_desc,
+//	(struct usb_descriptor_header *)&hs_epout_fb_desc,
+
+	(struct usb_descriptor_header *)&std_as_out_if0_desc,
+	(struct usb_descriptor_header *)&std_as_out_if1_desc,
+
+	(struct usb_descriptor_header *)&as_out_hdr_desc,
+	(struct usb_descriptor_header *)&as_out_fmt1_desc,
+	(struct usb_descriptor_header *)&hs_epout_desc,
+	(struct usb_descriptor_header *)&as_iso_out_desc,
+
+//	(struct usb_descriptor_header *)&hs_epin_fb_desc,
+
+
+	NULL,
+};
+
 
 struct cntrl_cur_lay1 {
 	__u8    bCUR;
@@ -748,6 +1047,11 @@ static void set_ep_max_packet_size(const struct f_uac2_opts *uac2_opts,
 		DIV_ROUND_UP(srate, factor / (1 << (ep_desc->bInterval - 1)));
 	ep_desc->wMaxPacketSize = cpu_to_le16(min_t(u16, max_packet_size,
 				le16_to_cpu(ep_desc->wMaxPacketSize)));
+	DBG("srate %d factor %d bInterval %d\n",srate,factor,ep_desc->bInterval);
+#ifdef UAC_SYNC_MODE_ASYNC
+    if (ep_desc->bmAttributes & (USB_ENDPOINT_XFER_ISOC| USB_ENDPOINT_SYNC_ASYNC) && max_packet_size == CUR_HS_EPOUT_NORMAL_MAXPACKET_SIZE)
+        ep_desc->wMaxPacketSize = CUR_HS_EPOUT_MAXPACKET_SIZE;
+#endif
 }
 
 static int
@@ -767,7 +1071,7 @@ afunc_bind(struct usb_configuration *cfg, struct usb_function *fn)
 	us = usb_gstrings_attach(cdev, fn_strings, ARRAY_SIZE(strings_fn));
 	if (!us)
 		return -ENOMEM;
-	
+
 	iad_desc.iFunction = us[STR_ASSOC].id;
 	std_ac_if_desc.iInterface = us[STR_IF_CTRL].id;
 	in_clk_src_desc.iClockSource = us[STR_CLKSRC_IN].id;
@@ -814,20 +1118,34 @@ afunc_bind(struct usb_configuration *cfg, struct usb_function *fn)
 		DBG("%s:%d Error!\n", __func__, __LINE__);
 		return ret;
 	}
-	std_as_out_if0_desc.bInterfaceNumber = ret;
-	std_as_out_if1_desc.bInterfaceNumber = ret;
-	agdev->as_out_intf = ret;
-	agdev->as_out_alt = 0;
+	std_as_in_if0_desc.bInterfaceNumber = ret;
+	std_as_in_if1_desc.bInterfaceNumber = ret;
+	agdev->as_in_intf = ret;
+	agdev->as_in_alt = 0;
 
 	ret = usb_interface_id(cfg, fn);
 	if (ret < 0) {
 		DBG("%s:%d Error!\n", __func__, __LINE__);
 		return ret;
 	}
-	std_as_in_if0_desc.bInterfaceNumber = ret;
-	std_as_in_if1_desc.bInterfaceNumber = ret;
-	agdev->as_in_intf = ret;
-	agdev->as_in_alt = 0;
+	std_as_out_if0_desc.bInterfaceNumber = ret;
+	std_as_out_if1_desc.bInterfaceNumber = ret;
+	agdev->as_out_intf = ret;
+	agdev->as_out_alt = 0;
+
+	agdev->in_ep = usb_ep_autoconfig(gadget, &fs_epin_desc);
+	if (!agdev->in_ep) {
+		DBG("%s:%d Error!\n", __func__, __LINE__);
+		goto err;
+	}
+
+#ifdef UAC_SYNC_MODE_ASYNC
+	agdev->out_fb_ep = usb_ep_autoconfig(gadget, &fs_epout_fb_desc);
+	if (!agdev->out_fb_ep) {
+		printf("%s:%d Error!\n", __func__, __LINE__);
+		goto err;
+	}
+#endif
 
 	agdev->out_ep = usb_ep_autoconfig(gadget, &fs_epout_desc);
 	if (!agdev->out_ep) {
@@ -835,11 +1153,13 @@ afunc_bind(struct usb_configuration *cfg, struct usb_function *fn)
 		goto err;
 	}
 
-	agdev->in_ep = usb_ep_autoconfig(gadget, &fs_epin_desc);
-	if (!agdev->in_ep) {
+#ifdef UAC_SYNC_MODE_ASYNC
+	agdev->in_fb_ep = usb_ep_autoconfig(gadget, &fs_epin_fb_desc);
+	if (!agdev->in_fb_ep) {
 		DBG("%s:%d Error!\n", __func__, __LINE__);
 		goto err;
 	}
+#endif
 
 	uac2->p_prm.uac2 = uac2;
 	uac2->c_prm.uac2 = uac2;
@@ -852,6 +1172,8 @@ afunc_bind(struct usb_configuration *cfg, struct usb_function *fn)
 
 	hs_epout_desc.bEndpointAddress = fs_epout_desc.bEndpointAddress;
 	hs_epin_desc.bEndpointAddress = fs_epin_desc.bEndpointAddress;
+//	hs_epout_fb_desc.bEndpointAddress = fs_epout_fb_desc.bEndpointAddress;
+//	hs_epin_fb_desc.bEndpointAddress = fs_epin_fb_desc.bEndpointAddress;
 
 	ret = usb_assign_descriptors(fn, fs_audio_desc, hs_audio_desc, NULL);
 	if (ret)
@@ -907,7 +1229,6 @@ static void afunc_unbind(struct usb_configuration *c, struct usb_function *f)
 	usb_free_all_descriptors(f);
 }
 
-extern volatile bool using_sof;
 static int
 afunc_set_alt(struct usb_function *fn, unsigned intf, unsigned alt)
 {
@@ -917,8 +1238,12 @@ afunc_set_alt(struct usb_function *fn, unsigned intf, unsigned alt)
 	struct usb_gadget *gadget = cdev->gadget;
 	struct usb_request *req;
 	struct usb_ep *ep;
+#ifdef UAC_SYNC_MODE_ASYNC
+	struct usb_request *req_fb;
+	struct usb_ep *ep_fb;
+#endif
 	struct uac2_rtd_params *prm;
-	int req_len, i;
+	int req_len, i=0;
 
 	/* No i/f has more than 2 alt settings */
 	if (alt > 1) {
@@ -972,6 +1297,11 @@ afunc_set_alt(struct usb_function *fn, unsigned intf, unsigned alt)
 		config_ep_by_speed(gadget, fn, ep);
 		agdev->as_out_alt = alt;
 		req_len = prm->max_psize;
+
+#ifdef UAC_SYNC_MODE_ASYNC
+		ep_fb = agdev->in_fb_ep;
+		config_ep_by_speed(gadget, fn, ep_fb);
+#endif
 	} else if (intf == agdev->as_in_intf) {
 		struct f_uac2_opts *opts = agdev_to_uac2_opts(agdev);
 		unsigned int factor, rate;
@@ -1006,22 +1336,77 @@ afunc_set_alt(struct usb_function *fn, unsigned intf, unsigned alt)
 
 		req_len = uac2->p_pktsize;
 		uac2->p_residue = 0;
+
+#ifdef UAC_SYNC_MODE_ASYNC
+		ep_fb = agdev->out_fb_ep;
+		config_ep_by_speed(gadget, fn, ep_fb);
+#endif
 	} else {
 		DBG( "%s:%d Error!\n", __func__, __LINE__);
 		return -EINVAL;
 	}
 
 	if (alt == 0) {
-		play_start = false;
+		if (intf == agdev->as_out_intf)
+			play_start = false;
+
 		free_ep(prm, ep);
 		return 0;
 	}
+
+	if (intf == agdev->as_out_intf)
+		play_start = true;
 
 	prm->ep_enabled = true;
 	if (intf == agdev->as_in_intf && prm == &uac2->p_prm)
         AudioBuffConsumeStart(our_callback_ops.callback_ops.ain_buff_handle); 
 
 	usb_ep_enable(ep);
+
+#ifdef UAC_SYNC_MODE_ASYNC
+	usb_ep_enable(ep_fb);
+	if (intf == agdev->as_in_intf && prm == &uac2->p_prm)//audio in
+	{
+		req_fb = usb_ep_alloc_request(ep_fb);
+		if (req_fb == NULL)
+			return -ENOMEM;
+		req_fb->zero = 0;
+		req_fb->context = &prm->ureq[i];
+		req_fb->length = 4;
+		req_fb->complete = agdev_iso_fb_out_complete;
+		req_fb->orig_buf = NULL;
+		req_fb->buf = &g_hs_epout_fb_rbuf;
+
+//	    agdev->ain_buf_len = AudioBuffLen(our_callback_ops.callback_ops.ain_buff_handle);
+		agdev->ain_high_thrd_sz = (agdev->ain_buf_len>>1) + (agdev->ain_buf_len>>AIN_THRED_SCALE_FACTOR);
+		agdev->ain_low_thrd_sz = (agdev->ain_buf_len>>1) - (agdev->ain_buf_len>>AIN_THRED_SCALE_FACTOR);
+
+		if (usb_ep_queue(ep_fb, req_fb))
+			DBG("%s:%d Error!\n", __func__, __LINE__);
+	}
+	else if (intf == agdev->as_out_intf && prm == &uac2->c_prm)//audio out
+	{
+		req_fb = usb_ep_alloc_request(ep_fb);
+		if (req_fb == NULL)
+			return -ENOMEM;
+		req_fb->zero = 0;
+		req_fb->context = &prm->ureq[i];
+		req_fb->length = 4;
+		req_fb->complete = agdev_iso_fb_in_complete;
+		req_fb->orig_buf = NULL;
+		req_fb->buf = &g_hs_epin_fb_rbuf;
+		*(unsigned int *)(req_fb->buf) = NORMAL_FREQ;
+		agdev->req_fb_for_in_fb_ep = req_fb;
+
+        our_callback_ops.sof_timer_callback = agdev_sof_timer_callback;
+        our_callback_ops.sof_timer_interval = INTERVAL_MS4;
+        our_callback_ops.sof_incr = 0;
+        agdev->req_fb_in_done = true;
+//      agdev->aout_buf_len = AudioBuffLen(our_callback_ops.callback_ops.aout_buff_handle);
+        agdev->aout_high_thrd_sz = (agdev->aout_buf_len>>1) + (MAX_FRAME_SIZE>>AOUT_THRED_SCALE_FACTOR);
+        agdev->aout_low_thrd_sz = (agdev->aout_buf_len>>1) - MAX_FRAME_SIZE/AOUT_THRED_PERCENTAGE;
+	}
+#endif
 
 	for (i = 0; i < USB_XFERS; i++) {
 		if (!prm->ureq[i].req) {
@@ -1389,7 +1774,6 @@ afunc_setup(struct usb_function *fn, const struct usb_ctrlrequest *cr)
 			req->status = 0;
 		}
 	}
-	play_start = true;
 
 	return value;
 }

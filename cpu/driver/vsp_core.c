@@ -11,6 +11,7 @@
 #include <mcu_regs.h>
 #include <vsp_message.h>
 #include <base_addr.h>
+#include <vsp_firmware.h>
 
 #include <linux/completion.h>
 #include <linux/interrupt.h>
@@ -440,6 +441,7 @@ static int _VspCoreInitilizeBuffer(VSP_CORE *vsp_core)
     return 0;
 }
 
+#ifdef CONFIG_CPU_DRV_LINK_DSP_FIRMWARE
 static int _VspCoreLoadDsp(VSP_CORE *vsp_core, const VMB_CM_LOAD_DSP *dsp_firmware)
 {
     VSP_MSG_CPU_MCU request;
@@ -493,6 +495,8 @@ static int _VspCoreLoadDsp(VSP_CORE *vsp_core, const VMB_CM_LOAD_DSP *dsp_firmwa
     
     return result;
 }
+
+#endif
 
 #if 0
 static int _VspLoadMcu(VSP_CORE *vsp_core)
@@ -1091,47 +1095,58 @@ int VspCoreLoadMcu(VSP_HANDLE *handle, VSP_IOC_FIRMWARE *mcu_firmware)
 
 int VspCoreLoadDsp(VSP_HANDLE *handle, unsigned long firmware_arg)
 {
-//    unsigned int size, offset = 0;
-//    unsigned int startAddr = 0, physAddr = 0;
-//
-//    LogFormat(INFO, "%s %d (start)\n", __FUNCTION__, __LINE__);
-//    if ((handle == NULL) || (handle->vsp_core == NULL) || (loader == NULL)) {
-//        LogFormat(ERROR, "%s %d\n", __FUNCTION__, __LINE__);
-//        return -1;
-//    }
-//
-//    size = (loader->ptcm_size + loader->dtcm_size + loader->sram_size);
-//    startAddr = (unsigned int)gx_page_malloc(size);
-//    physAddr  = (unsigned int)gx_virt_to_phys((void*)startAddr);
-//    gx_copy_from_user((void*)startAddr, (void *)loader->buffer, size);
-//
-//    handle->vsp_core->dsp_iram.size      = loader->ptcm_size;
-//    handle->vsp_core->dsp_iram.physAddr  = (physAddr  + offset);
-//    handle->vsp_core->dsp_sram.startAddr = (startAddr + offset);
-//    offset += loader->ptcm_size;
-//    handle->vsp_core->dsp_dram.size      = loader->dtcm_size;
-//    handle->vsp_core->dsp_dram.physAddr  = (physAddr  + offset);
-//    handle->vsp_core->dsp_dram.startAddr = (startAddr + offset);
-//    offset += loader->ptcm_size;
-//    handle->vsp_core->dsp_sram.size      = loader->sram_size;
-//    handle->vsp_core->dsp_sram.physAddr  = (physAddr  + offset);
-//    handle->vsp_core->dsp_sram.startAddr = (startAddr + offset);
-//    
-////    _vsp_load_dsp(handle->vsp_core);
-//
-//    gx_page_free((void*)startAddr, size);
-//    handle->vsp_core->dsp_iram.size      = 0;
-//    handle->vsp_core->dsp_iram.physAddr  = 0;
-//    handle->vsp_core->dsp_iram.startAddr = 0;
-//    handle->vsp_core->dsp_dram.size      = 0;
-//    handle->vsp_core->dsp_dram.physAddr  = 0;
-//    handle->vsp_core->dsp_dram.startAddr = 0;
-//    handle->vsp_core->dsp_sram.size      = 0;
-//    handle->vsp_core->dsp_sram.physAddr  = 0;
-//    handle->vsp_core->dsp_sram.startAddr = 0;
-//
-//    LogFormat(INFO, "%s %d (finish)\n", __FUNCTION__, __LINE__);
-    return 0;
+    VSP_MSG_CPU_MCU         request;
+    VSP_MSG_MCU_CPU         response;
+    VSP_IOC_FIRMWARE        firmware;
+    VSP_FIRMWARE_DSP_HEADER *firmware_header = NULL;
+    void                    *firmware_buffer = NULL;
+    int                     result           = 0;
+
+    if (_VspCoreCheckHandle(handle))
+        return -1;
+
+    // copy vsp_ioc_firmware
+    if (gx_copy_from_user((void *)&firmware, (void *)firmware_arg, sizeof(VSP_IOC_FIRMWARE))) {
+        LogFormat(ERROR, "Can't get DSP Firemware!\n");
+        return -1;
+    }
+
+    request.header.type = VMT_CM_LOAD_DSP;
+    request.header.param = 0;
+    request.header.size = sizeof(VMB_CM_LOAD_DSP) / sizeof(unsigned int);
+
+    // allocate a continues buffer for MCU to load DSP firmware
+    firmware_buffer = (void *)__get_free_pages(GFP_KERNEL | __GFP_REPEAT, get_order(firmware.size));
+    if (!firmware_buffer) {
+        LogFormat(ERROR, "Can't allocate %ld bytes for LOAD_DSP!\n", firmware.size);
+        return -1;
+    }
+
+    gx_copy_from_user(firmware_buffer, (void *)firmware.buffer, firmware.size);
+    firmware_header = (VSP_FIRMWARE_DSP_HEADER *)firmware_buffer;
+    if (firmware_header->sram_base != ((CONFIG_SOC_SRAM_SIZE_KB - CONFIG_DSP_SRAM_SIZE_KB) * 1024) ||    \
+        firmware_header->message_version != VSP_MESSAGE_VERSION) {
+        LogFormat(ERROR, "The DSP Firemware is not compatiale with us!\n");
+        result = -1;
+
+    } else {
+        // Set Request Data
+        request.load_dsp.ptcm_addr = (void *)virt_to_phys(firmware_buffer + sizeof(VSP_FIRMWARE_DSP_HEADER));
+        request.load_dsp.dtcm_addr = request.load_dsp.ptcm_addr + firmware_header->ptcm_size;
+        request.load_dsp.sram_addr = request.load_dsp.dtcm_addr + firmware_header->dtcm_size;
+        request.load_dsp.ptcm_size = firmware_header->ptcm_size;
+        request.load_dsp.dtcm_size = firmware_header->dtcm_size;
+        request.load_dsp.sram_size = firmware_header->sram_size;
+        request.load_dsp.sram_base = (void *)firmware_header->sram_base;
+
+        if(_VspSendMcuRequest(&s_vsp_core, &request, &response)) {
+            LogFormat(ERROR, "Request LOAD_DSP Failed! \n");
+            result = -1;
+        }
+    }
+
+    free_pages((unsigned long)firmware_buffer, get_order(firmware.size));
+    return result;
 }
 
 int VspCoreSwitchMode(VSP_HANDLE *handle, VSP_IOC_MODE_TYPE type)

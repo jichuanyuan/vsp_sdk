@@ -31,19 +31,11 @@ SECTIONS
         . = ALIGN(4);
         _stage1_start_text_ = .;
         arch/mcu/csky/ck802/boot.o(.text*)
-        boot/boot.o(.text*)
-        boot/boot_uart.o(.text*)
-        boot/boot_spi.o(.text*)
-        boot/boot_spi_nor.o(.text*)
-        boot/boot_spi_nand.o(.text*)
+        boot/boot_*.o(.text*)
         CONFIG_BOARD_PATH/boot_board.o(.text*)
 
         arch/mcu/csky/ck802/boot.o(.rodata*)
-        boot/boot.o(.rodata*)
-        boot/boot_uart.o(.rodata*)
-        boot/boot_spi.o(.rodata*)
-        boot/boot_spi_nor.o(.rodata*)
-        boot/boot_spi_nand.o(.rodata*)
+        boot/boot_*.o(.rodata*)
         CONFIG_BOARD_PATH/boot_board.o(.rodata*)
         . = ALIGN(4);
         _stage1_end_text = .;
@@ -63,11 +55,7 @@ SECTIONS
         . = ALIGN(4);
         _stage1_start_data_ = .;
         arch/mcu/csky/ck802/boot.o(.data*)
-        boot/boot.o(.data*)
-        boot/boot_uart.o(.data*)
-        boot/boot_spi.o(.data*)
-        boot/boot_spi_nor.o(.data*)
-        boot/boot_spi_nand.o(.data*)
+        boot/boot_*.o(.data*)
         CONFIG_BOARD_PATH/boot_board.o(.data*)
         . = ALIGN(4);
         _stage1_end_data_ = .;

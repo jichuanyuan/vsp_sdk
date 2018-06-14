@@ -24,5 +24,6 @@ conf : lxdialog/menubox.o lxdialog/yesno.o lxdialog/textbox.o  \
 	gcc -o $@ $^ $(LDFLAGS)
 
 clean :
-	find -name "*.o" -exec rm "{}" \;
+	@-find -name "*.o" -exec rm "{}" \;
+	@-rm mconf
 
