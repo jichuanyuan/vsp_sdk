@@ -40,6 +40,7 @@
 #include "vsp_mode.h"
 #include "vsp_buffer.h"
 #include "vsp_uac_core.h"
+#include "vsp_snpu.h"
 
 #define LOG_TAG "[UAC]"
 
@@ -239,6 +240,9 @@ static int _UacDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
                 s_uac_state.kws_enable = 5; // Control led blink duration of 5 * 30ms
             }
         }
+    }
+    else if (request->header.type == VMT_DM_RUN_SNPU_TASK) {
+        VspRunSnpuTask((VMB_DM_RUN_SNPU_TASK *)&request->run_snpu_task);
     }
 
     return 0;
@@ -534,6 +538,9 @@ static int _UacModeInit(void)
     // Install DSP Callback
     DspSetVspCallback(_UacDspCallback, NULL);
 
+    // Start SNPU
+    VspSnpuInit();
+
     // Start Audio In
     // Audio In should be put at the tail.
     AUDIO_IN_CONFIG audio_in_config;
@@ -576,6 +583,8 @@ static void _UacModeDone(void)
 
     AudioBuffMngrDone(s_uac_state.audio_in_handle);
     AudioBuffMngrDone(s_uac_state.audio_out_handle);
+
+    VspSnpuDone();
 
     DspSetVspCallback(NULL, NULL);
      _UacCleanUpDsp(50);

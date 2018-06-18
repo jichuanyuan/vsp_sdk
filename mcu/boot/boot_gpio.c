@@ -2,7 +2,7 @@
  * Copyright (C) 2001-2018 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
- * gpio.c: MCU GPIO Driver for GX8010NRE
+ * boot_gpio.c: MCU GPIO Driver in BOOT
  *
  */
 

@@ -13,6 +13,6 @@
 
 int VspSnpuInit(void);
 int VspSnpuDone(void);
-int VspRunSnpu(VMB_DM_RUN_SNPU_TASK *task);
+int VspRunSnpuTask(VMB_DM_RUN_SNPU_TASK *task);
 
 #endif /* __VSP_SNPU_H__ */

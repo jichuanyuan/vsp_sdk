@@ -802,7 +802,10 @@ typedef union {
 typedef union {
     unsigned int value;
     struct {
-        unsigned adc_ldo_set:8;
+        unsigned ldo_voltage:3;
+        unsigned chopper_clk:3;
+        unsigned chopper_en:1;
+        unsigned bandgap_pd:1;
         unsigned :24;
     } bits;
 } AUDIO_IN_ADC_LDO_SET;

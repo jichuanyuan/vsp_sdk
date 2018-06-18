@@ -15,15 +15,45 @@ config CPU_ARCH
       appropriate arch/cpu/<CONFIG_MCU_ARCH> directory.
       All the architectures should specify this option correctly.
 
+choice
+    prompt "CPU toolchain selects:"
+    default CPU_TOOLCHAIN_GNUEABIHF
+
+    config CPU_TOOLCHAIN_OPENWRT
+        bool "arm-openwrt-linux-"
+        depends on GX8010NRE
+
+    config CPU_TOOLCHAIN_GNUEABIHF
+        bool "arm-linux-gnueabihf-"
+        depends on GX8010NRE
+
+    config CPU_TOOLCHAIN_OTHER
+        bool "User defined"
+
+endchoice
+
+config CPU_TOOLCHAIN_OTHER_PREFIX
+    string "User Defined Toolchain Prefix:"
+    default "arm-linux-gnueabi-"
+    depends on CPU_TOOLCHAIN_OTHER
+
 config CPU_KERNEL_PATH
     string "Kernel Path"
     default "../../kernel"
     help
       We need a kernel tree path to build the vsp.ko
 
-config CPU_DRV_LINK_DSP_FIRMWARE
-    bool "Link with DSP firmware into Driver"
+comment ""
+
+config CPU_DRV_LINK_MCU_FIRMWARE
+    bool "Link MCU firmware into Driver"
     default n
+    help
+      Link MCU firmware into Linux Kernel Driver.
+
+config CPU_DRV_LINK_DSP_FIRMWARE
+    bool "Link DSP firmware into Driver"
+    default y
     help
       Link DSP firmware into Linux Kernel Driver.
 
@@ -38,5 +68,9 @@ choice
         bool "dma_alloc_coherent()"
 
 endchoice
+
+config CPU_DRV_ENABLE_I2C_BRIDGE
+    bool "Enable I2C Bridge"
+    default n
 
 endmenu

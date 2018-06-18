@@ -19,6 +19,27 @@
 
 #define LOG_TAG "[SNPU]"
 
+int VspSnpuInit(void)
+{
+#ifdef CONFIG_VSP_VPA_NEED_SNPU
+    SnpuInit();
+    return SnpuLoadFirmware();
+#else
+    return 0;
+#endif
+}
+
+int VspSnpuDone(void)
+{
+#ifdef CONFIG_VSP_VPA_NEED_SNPU
+    return SnpuDone();
+#else
+    return 0;
+#endif
+}
+
+//=================================================================================================
+#ifdef CONFIG_VSP_VPA_NEED_SNPU
 static int _SnpuCallback(SNPU_STATE state, void *priv)
 {
     int index = ((VSP_CONTEXT*)priv)->ctx_index;
@@ -35,9 +56,11 @@ static int _SnpuCallback(SNPU_STATE state, void *priv)
     response.run_snpu_task_done.private_data = priv;
     return DspPostVspMessage((unsigned int *)&response, response.header.size + 1);
 }
+#endif
 
-int VspRunSnpu(VMB_DM_RUN_SNPU_TASK *task)
+int VspRunSnpuTask(VMB_DM_RUN_SNPU_TASK *task)
 {
+#ifdef CONFIG_VSP_VPA_NEED_SNPU
     SNPU_TASK run_snpu_task;
     run_snpu_task.version =  DEV_TO_MCU(task->version);
     run_snpu_task.ops     =  task->ops;
@@ -48,5 +71,8 @@ int VspRunSnpu(VMB_DM_RUN_SNPU_TASK *task)
     run_snpu_task.tmp_mem =  task->tmp_mem;
 
     return SnpuRunTask(&run_snpu_task, _SnpuCallback, task->priv_data);
+#else
+    return 0;
+#endif
 }
 

@@ -111,19 +111,17 @@ int AudioInBoardInit()
     regs->itl_reg.value = 0x15000;
     regs->itu_reg.value = 0x15000;
 
-    regs->adc_bias_gain.value   = _adc_bias_gain.value;
-    regs->adc_pga_pd.value      = _adc_pga_pd.value;
-    regs->adc_vad_restore.value = 0x00000000; // reset avad
+    regs->adc_ldo_pd.value      = 0x00000000;
+    regs->adc_ldo_set.bits.ldo_voltage = 0x4;
 
     regs->adc_clk_inv.value     = 0x00000001;
-    regs->adc_vad_sh.value      = 0x0000ffff;
-    regs->adc_ldo_pd.value      = 0x00000000;
-    regs->adc_ana_bias_pd.value = 0x000000d7;
-    regs->adc_vad_restore.value = 0x000000ff;
+    regs->adc_vad_sh.value      = 0x00000000;
+
+    AudioInSetMicEnable(0xff);
 
     AudioInSetMicGain(44);
 
-    // Set Audio Reference
+    // Set Audio REF (Internal Loop)
     regs->echo_source_ctrl.bits.echo_source_sel = AIN_ECHO_SOURCE_SEL_I2S;
     regs->echo_source_ctrl.bits.echo_filter_mag_en = AIN_ECHO_FILTER_I2S;
     regs->echo_source_ctrl.bits.echo_magnif_sel = 0;

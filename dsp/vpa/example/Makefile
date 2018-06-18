@@ -13,12 +13,15 @@ include vpa/example/src/Makefile
 include vpa/example/base/Makefile
 
 INCLUDE_DIR += vpa/example/include
-#LIB_DIR     += vpa/example/lib
+LIB_DIR     += vpa/example/lib
+LIBS        += -lkws
 
 proc_objs   += $(algorithm_objs)
 proc_objs   += $(malloc_objs)
+proc_objs   += $(vector_objs)
 proc_objs   += $(test_objs)
-proc_objs   += vpa/example/src/vsp_algorithm_implement.o
+
+proc_objs   += vpa/example/src/vsp_algorithm.o
 proc_objs   += vpa/example/src/vsp_process.o
 
 endif

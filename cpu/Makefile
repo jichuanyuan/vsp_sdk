@@ -1,6 +1,7 @@
 #
 # Voice Signal Preprocess
-# Copyright (C) 1991-2017 Nationalchip Co., Ltd
+# Copyright (C) 2001-2018 NationalChip Co., Ltd
+# ALL RIGHTS RESERVED!
 #
 # Makefile: CPU Top Makefile
 #
@@ -11,7 +12,15 @@ include ../.config
 
 ifeq ($(CONFIG_CPU_ARCH), "arm")
     ARCH            = arm
-    CROSS_COMPILE   = arm-linux-gnueabihf-
+    ifeq ($(CONFIG_CPU_TOOLCHAIN_OPENWRT), y)
+        CROSS_COMPILE = "arm-openwrt-linux-"
+    endif
+    ifeq ($(CONFIG_CPU_TOOLCHAIN_GNUEABIHF), y)
+        CROSS_COMPILE = "arm-linux-gnueabihf-"
+    endif
+    ifeq ($(CONFIG_CPU_TOOLCHAIN_OTHER), y)
+        CROSS_COMPILE = $(CPU_TOOLCHAIN_OTHER_PREFIX)
+    endif
 else
     $(error Unspport CPU_ARCH)
 endif
@@ -116,7 +125,7 @@ checkbin:
 	@echo
 	@-ls -l output
 
-export: output/vsp.ko
+export: output/vsp.ko output/vspdump output/loaddsp
 	@echo "[Exporting $^]"
 	@cp -f $^ ../output
 

@@ -3,7 +3,7 @@
 # Copyright (C) 2001-2018 NationalChip Co., Ltd
 # ALL RIGHTS RESERVED!
 #
-# Makefile: source list in dsp/vpa/owl
+# Makefile: source list in dsp/vpa/template
 #
 #=================================================================================#
 

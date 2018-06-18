@@ -30,10 +30,6 @@
 #include "vsp_mode.h"
 #include "vsp_buffer.h"
 
-#ifdef CONFIG_MCU_ENABLE_SCPU_LOADER
-#include "vsp_scpu_loader.h"
-#endif
-
 #define LOG_TAG "[MAIN]"
 
 //=================================================================================================
@@ -41,7 +37,6 @@
 void _SystemInit(void)
 {
     BoardInit();
-    ClockInit();
     UartInit();
 
     printf("Voice Signal Preprocess\n");
@@ -57,38 +52,23 @@ void _SystemInit(void)
     unsigned long long public_id = 0;
     OtpGetPublicID(&public_id);
     printf("PUBLIC ID: %016llx\n", public_id);
+    OtpDone();
 
     gx_irq_init();
     DelayInit();
     TimerInit(10);
     //RtcInit();
     CacheInit();
-
-#ifdef CONFIG_VSP_VPA_NEED_SNPU
-    SnpuInit();
-    SnpuLoadFirmware();
-#endif  /* CONFIG_VSP_VPA_NEED_SNPU */
-
 }
 
 //-------------------------------------------------------------------------------------------------
 
 void _SystemDone(void)
 {
-#ifdef CONFIG_VSP_VPA_NEED_SNPU
-    SnpuDone();
-#endif  /* CONFIG_VSP_VPA_NEED_SNPU */
-
-#ifdef CONFIG_MCU_LINK_DSP_FIRMWARE
-    DspDone();
-#endif
+    //DspDone();
     CacheDone();
     TimerDone();
-
     BoardDone();
-#ifdef CONFIG_MCU_ENABLE_SCPU_LOADER
-    VspWaitArmPoweroff();
-#endif
     gx_disable_all_interrupt();
 }
 
@@ -183,10 +163,6 @@ static void _VspProcessBatteryVoltageRequest(volatile VSP_MSG_CPU_MCU *request)
 
 //-------------------------------------------------------------------------------------------------
 
-
-
-//-------------------------------------------------------------------------------------------------
-
 void _CpuVspCallback(volatile unsigned int *body, void *priv)
 {
     volatile VSP_MSG_CPU_MCU *request = (volatile VSP_MSG_CPU_MCU *)body;
@@ -205,11 +181,17 @@ void _CpuVspCallback(volatile unsigned int *body, void *priv)
                 _VspProcessBatteryVoltageRequest(request);
                 break;
 
+            case VMT_CM_LOAD_MCU:
+                VspExit();
+                break;
+
             case VMT_CM_PM_REQUEST:
                 switch (request->header.param)
                 {
                     case VSP_PM_REQUEST_REBOOT:
                         printf(LOG_TAG"PM Request Fallback -> Reboot CPU!\n");
+                        // We must switch to IDLE to keep CPU from abnormal
+                        VspSwitchMode(VSP_MODE_IDLE);
                         CpuReboot();
                         break;
 
@@ -222,6 +204,8 @@ void _CpuVspCallback(volatile unsigned int *body, void *priv)
                     default:
                         break;
                 }
+                break;
+
             default:
                 break;
         }
@@ -236,19 +220,42 @@ int main(int argc, char **argv)
     extern int _start_bss_ , _end_bss_;
     memset(&_start_bss_, 0, (uint32_t)&_end_bss_ - (uint32_t)&_start_bss_);
 
-    _SystemInit();
-    CpuSetVspCallback(_CpuVspCallback, NULL);
+    // Check whether Coldboot or Dualboot
+    VSP_MSG_CPU_MCU request;
+    CpuGetVspMessage(&request.header.value, sizeof(VMB_CM_LOAD_MCU));
+    if (request.header.type == VMT_CM_LOAD_MCU) {
+        // In dual boot, MUST NOT init clock
+        _SystemInit();
+
+        VSP_MSG_MCU_CPU response;
+        response.header.type = VMT_MC_LOAD_MCU_DONE;
+        response.header.magic = request.header.magic;
+        response.header.param = 0;
+        response.header.size = 0;
+        CpuPostVspMessage(&response.header.value, response.header.size + 1);
+
+        VspInitMode(VSP_MODE_IDLE);
+        printf(LOG_TAG"Succeed to reload MAIN!\n");
+    }
+    else {
+        // In cold boot
+        ClockInit();
+        _SystemInit();
+
 #if defined(CONFIG_VSP_INIT_WORKMODE_BOOT)
-    VspInitMode(VSP_MODE_BOOT);
+        VspInitMode(VSP_MODE_BOOT);
 #elif defined(CONFIG_VSP_INIT_WORKMODE_UAC)
-    VspInitMode(VSP_MODE_UAC);
+        VspInitMode(VSP_MODE_UAC);
 #elif defined(CONFIG_VSP_INIT_WORKMODE_CODEC)
-    VspInitMode(VSP_MODE_CODEC);
+        VspInitMode(VSP_MODE_CODEC);
 #elif defined(CONFIG_VSP_INIT_WORKMODE_PLC)
-    VspInitMode(VSP_MODE_PLC);
+        VspInitMode(VSP_MODE_PLC);
 #else
-#error Unknown Initialize Mode
+        VspInitMode(VSP_MODE_IDLE);
 #endif
+    }
+
+    CpuSetVspCallback(_CpuVspCallback, NULL);
 
     while(VspModeTick()) {
 //      Debug Example:
@@ -264,11 +271,5 @@ int main(int argc, char **argv)
     }
 
     _SystemDone();
-
-#if defined(CONFIG_MCU_ENABLE_SCPU_LOADER)
-    VspLoadScpu();
-#endif
-    while (1);
-
     return 0;
 }

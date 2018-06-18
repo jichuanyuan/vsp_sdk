@@ -3,20 +3,22 @@
 # Copyright (C) 2001-2018 NationalChip Co., Ltd
 # ALL RIGHTS RESERVED!
 #
-# Makefile: source list in vpa/example/src
+# Makefile: source list in dsp/vpa/example/src
 #
 #=================================================================================#
 
-ALGORITHM_DIR_PRE   = vpa/example/src/algorithm
+ALGORITHM_DIR_PRE   = vpa/example/src
 
-# common
+# Common
 INCLUDE_DIR        += $(ALGORITHM_DIR_PRE)/common
 algorithm_objs      = $(ALGORITHM_DIR_PRE)/common/algorithm_common.o
 
-# logfbank
+# LogFBanks
 INCLUDE_DIR        += $(ALGORITHM_DIR_PRE)/logfbank
 algorithm_objs     += $(ALGORITHM_DIR_PRE)/logfbank/algorithm_logfbank.o
+algorithm_objs     += $(ALGORITHM_DIR_PRE)/logfbank/twd512.o
 
+#--------------------------------------------------------------------------------------------------
 # libspeexdsp
 INCLUDE_DIR        += $(ALGORITHM_DIR_PRE)/speexdsp/include
 CFLAGS             += -DHAVE_CONFIG_H
@@ -25,17 +27,21 @@ algorithm_objs     += $(ALGORITHM_DIR_PRE)/speexdsp/libspeexdsp/mdf.o
 algorithm_objs     += $(ALGORITHM_DIR_PRE)/speexdsp/libspeexdsp/fftwrap.o
 algorithm_objs     += $(ALGORITHM_DIR_PRE)/speexdsp/libspeexdsp/preprocess.o
 algorithm_objs     += $(ALGORITHM_DIR_PRE)/speexdsp/libspeexdsp/filterbank.o
+
 #algorithm_objs     += $(ALGORITHM_DIR_PRE)/speexdsp/libspeexdsp/resample.o
 #algorithm_objs     += $(ALGORITHM_DIR_PRE)/speexdsp/libspeexdsp/jitter.o
 #algorithm_objs     += $(ALGORITHM_DIR_PRE)/speexdsp/libspeexdsp/scal.o
+
 algorithm_objs     += $(ALGORITHM_DIR_PRE)/speexdsp/libspeexdsp/kiss_fft.o
 algorithm_objs     += $(ALGORITHM_DIR_PRE)/speexdsp/libspeexdsp/smallft.o
 algorithm_objs     += $(ALGORITHM_DIR_PRE)/speexdsp/libspeexdsp/kiss_fftr.o
 
-# webrtc
+#--------------------------------------------------------------------------------------------------
+# WebRTC
 INCLUDE_DIR        += $(ALGORITHM_DIR_PRE)/
 CFLAGS             += -DHIFIF4
-algorithm_objs 	   += $(ALGORITHM_DIR_PRE)/webrtc/rtc_base/checks_nc.o
+
+## VAD
 algorithm_objs 	   += $(ALGORITHM_DIR_PRE)/webrtc/common_audio/vad/webrtc_vad.o
 algorithm_objs 	   += $(ALGORITHM_DIR_PRE)/webrtc/common_audio/vad/vad_core.o
 algorithm_objs 	   += $(ALGORITHM_DIR_PRE)/webrtc/common_audio/vad/vad_filterbank.o
@@ -53,4 +59,11 @@ algorithm_objs 	   += $(ALGORITHM_DIR_PRE)/webrtc/common_audio/signal_processing
 algorithm_objs 	   += $(ALGORITHM_DIR_PRE)/webrtc/common_audio/signal_processing/min_max_operations.o
 algorithm_objs 	   += $(ALGORITHM_DIR_PRE)/webrtc/common_audio/signal_processing/spl_init.o
 
+algorithm_objs     += $(ALGORITHM_DIR_PRE)/webrtc/rtc_base/checks_nc.o
+
+#--------------------------------------------------------------------------------------------------
+# KWS Decoder
+INCLUDE_DIR        += $(ALGORITHM_DIR_PRE)/kws/include
+algorithm_objs     += $(ALGORITHM_DIR_PRE)/kws/owl_kws.o
+algorithm_objs     += $(ALGORITHM_DIR_PRE)/kws/owl_kws_model.o
 

@@ -42,6 +42,16 @@ static const VMB_CM_LOAD_DSP s_dsp_firmware = {
 
 #endif
 
+#ifdef CONFIG_CPU_DRV_LINK_MCU_FIRMWARE
+#include <mcu_main.h>
+
+static const VMB_CM_LOAD_MCU s_mcu_firmware = {
+    .main_addr = (void *)mcu_main_bin,
+    .main_size = sizeof(mcu_main_bin),
+};
+
+#endif
+
 typedef struct {
     void                   *virt_addr;
     unsigned long           phys_addr;
@@ -450,7 +460,7 @@ static int _VspCoreLoadDsp(VSP_CORE *vsp_core, const VMB_CM_LOAD_DSP *dsp_firmwa
     void           *dsp_ptcm_buffer = 0;
     void           *dsp_dtcm_buffer;
     void           *dsp_sram_buffer;
-    int             result = -1;
+    int             result = 0;
     
     request.header.type = VMT_CM_LOAD_DSP;
     request.header.param = 0;
@@ -491,19 +501,51 @@ static int _VspCoreLoadDsp(VSP_CORE *vsp_core, const VMB_CM_LOAD_DSP *dsp_firmwa
     }
     
     free_pages((unsigned long)dsp_ptcm_buffer, get_order(dsp_buffer_size));
-    result = 0;
     
     return result;
 }
 
 #endif
 
-#if 0
-static int _VspLoadMcu(VSP_CORE *vsp_core)
+#ifdef CONFIG_CPU_DRV_LINK_MCU_FIRMWARE
+static int _VspCoreLoadMcu(VSP_CORE *vsp_core, const VMB_CM_LOAD_MCU *mcu_firmware)
 {
-    LogFormat(ERROR, "Not Implement %s [%s:%d]!\n", __FUNCTION__, __FILE__, __LINE__);
+    VSP_MSG_CPU_MCU request;
+    VSP_MSG_MCU_CPU response;
+    int             result = 0;
+    unsigned long   mcu_main_size = mcu_firmware->main_size;
+    void           *mcu_main_addr = NULL;
+
+    request.header.type = VMT_CM_LOAD_MCU;
+    request.header.param = 0;
+    request.header.size = sizeof(VMB_CM_LOAD_MCU) / sizeof(unsigned int);
+
+    // allocate a continues buffer for MCU to load DSP firmware
+    if (mcu_main_size < 4096)
+        mcu_main_size = 4096;
+        mcu_main_addr = (void *)__get_free_pages(GFP_KERNEL | __GFP_REPEAT, get_order(mcu_main_size));
+    if (!mcu_main_addr) {
+        LogFormat(ERROR, "Failed to allocate %ld bytes for LOAD_MCU!\n", mcu_main_size);
+        return -1;
+    }
+
+    // Copy DSP firmware to the buffer
+    memcpy(mcu_main_addr, mcu_firmware->main_addr, mcu_firmware->main_size);
+
+    gx_dcache_clean_range((unsigned int)    mcu_main_addr, mcu_main_size);
+
+    // Set Request Data
+    request.load_mcu.main_addr = (void *)virt_to_phys(mcu_main_addr);
+    request.load_mcu.main_size = mcu_firmware->main_size;
+
+    if(_VspSendMcuRequest(vsp_core, &request, &response)) {
+        LogFormat(ERROR, "Request LOAD_MCU Failed!\n");
+        result = -1;
+    }
+
+    free_pages((unsigned long)mcu_main_addr, get_order(mcu_main_size));
     
-    return 0;
+    return result;
 }
 #endif
 
@@ -644,33 +686,38 @@ static int _VspCoreSetup(void)
     LogFormat(INFO, "ALL RIGHTS RESERVED!\n");
     LogFormat(INFO, "Hello CPU! [%0X]\n", VSP_MESSAGE_VERSION);
 
-
     // Enable VSP Interrupt
     s_vsp_core.mcu_int_regs->ck_a7_enable.bits.vsp_flag = 1;
 
+#ifdef CONFIG_CPU_DRV_LINK_MCU_FIRMWARE
+    // Reload MCU
+    if (_VspCoreLoadMcu(&s_vsp_core, &s_mcu_firmware)) {
+        LogFormat(ERROR, "Failed to Load prelinked MCU Firmware!\n");
+        return -1;
+    }
+#endif
+
     // Check the MCU status
     if (_VspCoreCheckMCU(&s_vsp_core)) {
-        LogFormat(ERROR, "The MCU is not compatiable to the driver!\n");
+        LogFormat(ERROR, "The MCU is not compatiable to us!\n");
         return -1;
     }
 
-    // TODO: Load MCU firmware if we link it
-
     // Switch Mode to IDLE
     if (_VspCoreSwitchMode(&s_vsp_core, VSP_MODE_IDLE)) {
-        LogFormat(ERROR, "Can't switch mode to IDLE\n");
+        LogFormat(ERROR, "Failed to switch MCU to IDLE mode\n");
         return -1;
     }
 
     // Setup memory for MCU
     if(_VspCoreInitilizeBuffer(&s_vsp_core)) {
-        LogFormat(ERROR, "Initilize Buffer Failed!\n");
+        LogFormat(ERROR, "Failed to Initilize VSP Buffer!\n");
         return -1;
     }
 
 #ifdef CONFIG_CPU_DRV_LINK_DSP_FIRMWARE
     if (_VspCoreLoadDsp(&s_vsp_core, &s_dsp_firmware)) {
-        LogFormat(ERROR, "Load prelinked DSP Firmware Failed!\n");
+        LogFormat(ERROR, "Failed to Load prelinked DSP Firmware!\n");
         return -1;
     }
 #endif
@@ -1344,25 +1391,6 @@ int VspCoreSetParam(VSP_HANDLE *handle, unsigned long info_arg)
     return response.header.param;
 }
 
-int VspCoreExitVsp(VSP_HANDLE *handle, unsigned long info_arg)
-{
-    VSP_CORE             *vsp_core = handle->vsp_core;
-    VSP_MSG_CPU_MCU       request;
-    VSP_MSG_MCU_CPU       response;
-
-    if (_VspCoreCheckHandle(handle))
-        return -1;
-
-    request.header.type  = VMT_CM_EXIT_VSP;
-    request.header.param = 0;
-    request.header.size  = sizeof(VMB_CM_EXIT_VSP) / sizeof(unsigned int);
-    if (_VspSendMcuRequest(vsp_core, &request, &response)) {
-        LogFormat(ERROR, "Request VMT_CM_EXIT_VSP Failed! \n");
-        return -1;
-    }
-
-    return response.header.param;
-}
 //=================================================================================================
 
 int VspCoreGetRawContext(VSP_HANDLE *handle, VSP_CONTEXT *context)

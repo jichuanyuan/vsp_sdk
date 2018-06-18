@@ -1,5 +1,6 @@
 /* Voice Signal Preprocess
- * Copyright (C) 1991-2017 Nationalchip Co., Ltd
+ * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * ALL RIGHTS RESERVED!
  *
  * vsp_mode.h: vsp mode
  *

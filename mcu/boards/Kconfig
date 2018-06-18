@@ -40,6 +40,15 @@ config SYS_CONFIG_NAME
 
 config BOARD_SUPPORT_MULTIBOOT
     bool
+    help
+      Declare whether the board supports Multiboot. If y, board should implement
+      BootBoardGetImageInfo() in boot_board.c
+
+config BOARD_SUPPORT_STANDBY
+    bool
+    help
+      Declare whether the board supports suspend. If y, board should implement
+      BoardSuspend and BoardResume in misc_board.c
 
 config BOARD_MIC_NUM
     int
@@ -51,9 +60,6 @@ config BOARD_HAS_PMU
     bool
 
 config BOARD_HAS_IRR
-    bool
-
-config BOARD_SUPPORT_STANDBY
     bool
 
 config BOARD_HAS_MUTE_BTN

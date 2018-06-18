@@ -7,6 +7,7 @@
 #=================================================================================#
 
 boot_objs += boot/boot_main.o
+boot_objs += boot/boot_restart.o
 boot_objs += boot/boot_uart.o
 boot_objs += boot/boot_spi.o
 boot_objs += boot/boot_spi_nand.o

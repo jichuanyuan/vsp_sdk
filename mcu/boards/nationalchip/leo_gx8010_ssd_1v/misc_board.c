@@ -14,6 +14,7 @@
 #include <driver/misc.h>
 #include <driver/padmux.h>
 #include <driver/pmu.h>
+#include <driver/gpio.h>
 #include <driver/led_is31fl3236a.h>
 
 #define LOG_TAG "[MISC]"
@@ -55,7 +56,7 @@ static const PADMUX_PAD_CONFIG _pad_configs[] = {
     {32, 1},  // PCM0INMCLK | PDMDAT1   | PD1PORT32
     {33, 1},  // PCM0INLRCK | PDMDAT0   | PCM0OUTLRCK | PD1PORT33
     {34, 1},  // PCM0INBCLK | PDMCLK    | PCM0OUTBCLK | PD1PORT34
-    {35, 0},  // IR         | PD1PORT35
+    {35, 1},  // IR         | PD1PORT35
 };
 
 void BoardInit(void)
@@ -81,6 +82,43 @@ void BoardInit(void)
 void BoardDone(void)
 {
 
+}
+
+//-------------------------------------------------------------------------------------------------
+
+void BoardSuspend(void)
+{
+    // Turn off External Amplifier
+    GpioSetDirection(19, GPIO_DIRECTION_INPUT);
+
+    // Turn off BT Enable
+    GpioSetLevel(21, GPIO_LEVEL_LOW);
+    GpioSetDirection(21, GPIO_DIRECTION_OUTPUT);
+
+    // Turn off LED Output Enable
+    GpioSetDirection(35, GPIO_DIRECTION_OUTPUT);
+    GpioSetLevel(35, GPIO_LEVEL_LOW);
+
+    // Turn Down Core 1.1 Voltage
+    GpioEnablePWM(4, 1000*1000, 60);
+    GpioSetDirection(4, GPIO_DIRECTION_OUTPUT);
+}
+
+void BoardResume(void)
+{
+    // Recover Core 1.1 Voltage
+    GpioSetDirection(4, GPIO_DIRECTION_INPUT);
+    GpioDisablePWM(4);
+
+    // Turn on LED Output Enable
+    GpioSetDirection(35, GPIO_DIRECTION_INPUT);
+
+    // Turn on BT Enable
+    GpioSetDirection(21, GPIO_DIRECTION_INPUT);
+
+    // Turn on External Amplifier
+    GpioSetDirection(19, GPIO_DIRECTION_OUTPUT);
+    GpioSetLevel(19, GPIO_LEVEL_LOW);
 }
 
 //=================================================================================================

@@ -1,5 +1,5 @@
 # Voice Signal Preprocess
-# Copyright (C) 1991-2018 NationalChip Co., Ltd
+# Copyright (C) 2001-2018 NationalChip Co., Ltd
 # ALL RIGHTS RESERVED!
 #
 # Makefile: VSP Linux Kernel Driver Makefile
@@ -23,8 +23,14 @@ endif
 ifeq ($(CONFIG_CPU_DRV_ENABLE_ALSA), y)
     export ENABLE_ALSA=y
 endif
+ifeq ($(CONFIG_CPU_DRV_ENABLE_I2C_BRIDGE), y)
+    export ENABLE_I2C_BRIDGE=y
+endif
 
 vsp-objs := vsp_main.o vsp_cdev.o vsp_core.o common/log.o common/osdep.o
 ifeq ($(ENABLE_ALSA), y)
 vsp-objs += vsp_alsa_pcm.o #vsp_alsa_control.o
+endif
+ifeq ($(ENABLE_I2C_BRIDGE), y)
+vsp-objs += vsp_i2c.o
 endif

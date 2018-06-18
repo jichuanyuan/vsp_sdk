@@ -1,5 +1,14 @@
-#ifndef __SIMPLE_SPI_H__
-#define __SIMPLE_SPI_H__
+/* Voice Signal Preprocess
+ * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * ALL RIGHTS RESERVED
+ *
+ * boot_spi.h: SPI Driver in BOOT
+ *
+ */
+
+#ifndef __BOOT_SPI_H__
+#define __BOOT_SPI_H__
+
 #include <common.h>
 
 #define assert_param(_param, _rtn) do{\
@@ -216,4 +225,4 @@ typedef struct spi_xfer{
 extern void spl_spi_init(int sample, int cs, int speed, int mode);
 extern int  spl_xfer(uint8_t *tx, uint8_t *rx, uint32_t len, uint32_t flags);
 
-#endif
+#endif  /* __BOOT_SPI_H__ */

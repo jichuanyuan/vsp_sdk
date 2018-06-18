@@ -14,14 +14,7 @@ vsp_objs += vsp/vsp_buffer.o
 vsp_objs += vsp/vsp_mode_idle.o
 vsp_objs += vsp/vsp_mode.o
 vsp_objs += vsp/vsp_led_player.o
-
-ifeq ($(CONFIG_VSP_VPA_NEED_SNPU), y)
 vsp_objs += vsp/vsp_snpu.o
-endif
-
-ifeq ($(CONFIG_MCU_ENABLE_SCPU_LOADER), y)
-vsp_objs += vsp/vsp_scpu_loader.o
-endif
 
 vsp_mode_$(CONFIG_VSP_HAS_BOOT_MODE)    += vsp/vsp_mode_boot.o
 vsp_mode_$(CONFIG_VSP_HAS_STANDBY_MODE) += vsp/vsp_mode_standby.o

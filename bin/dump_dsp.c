@@ -1,7 +1,8 @@
 /* Voice Signal Preprocess
  * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * ALL RIGHTS RESERVED!
  *
- * dump_dsp.c: Generate MCU binary file with Firmware Header
+ * dump_dsp.c: Generate DSP binary file with Firmware Header
  *
  */
 
@@ -20,7 +21,7 @@
 
 static void _PrintHelp(int detail)
 {
-    printf("Usage: dsp_dump -o <output> [-v][-h]\n");
+    printf("Usage: dump_dsp -o <output> [-v][-h]\n");
 }
 
 int main(int argc, char **argv)

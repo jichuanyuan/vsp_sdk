@@ -87,6 +87,9 @@ LDFLAGS        += $(LIBS) $(LIB_FLAGS)
 
 DUMPELF_FLAGS   = --width=64 --little-endian --default=0x0000000000000000
 
+# The options used in archive as well as in any direct use of ar.
+ARFLAGS         = -rcs
+
 #---------------------------------------------------------------------------------#
 # Flags for generating LSP
 #

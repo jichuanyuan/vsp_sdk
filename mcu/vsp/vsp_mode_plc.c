@@ -31,6 +31,7 @@
 #include "vsp_led_player.h"
 #include "vsp_mode.h"
 #include "vsp_buffer.h"
+#include "vsp_snpu.h"
 
 #define LOG_TAG "[PLC]"
 
@@ -40,8 +41,6 @@ typedef struct {
     unsigned char led;
     unsigned char wav;
 }PlcEventInfo;
-
-
 
 static struct {
     PlcEventInfo event_info[10];
@@ -227,6 +226,9 @@ static int _PlcDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
             }
         }
     }
+    else if (request->header.type == VMT_DM_RUN_SNPU_TASK) {
+        VspRunSnpuTask((VMB_DM_RUN_SNPU_TASK *)&request->run_snpu_task);
+    }
     return 0;
 }
 
@@ -311,6 +313,7 @@ static int _PlcLoadConfig(void){
 
 static int _PlcAudioInRecordCallback(int frame_index, void *priv)
 {
+    // Delay a frame to make sure REF is fullfilled or algorithm may visit data across context
     if (frame_index > CONFIG_VSP_PLC_CONTEXT_OFFSET_BETWEEN_MIC_AND_REF) {
         VSP_CONTEXT *ctx_addr;
         unsigned int ctx_size;
@@ -429,17 +432,18 @@ static int _PlcModeInit(void)
 
 #endif
 
-
+    // Start DSP
     mdelay(50); // wait LOAD_DSP to initialize
     if (_PlcInitializeDsp(50)) {
         printf(LOG_TAG"Failed to initialize DSP!\n");
         return -1;
     }
-    // Install DSP Callback
     DspSetVspCallback(_PlcDspCallback, NULL);
 
+    // Start SNPU
+    VspSnpuInit();
+
     // Start Audio In
-    // Audio In should be put at the tail.
     AUDIO_IN_CONFIG audio_in_config;
 #ifdef CONFIG_VSP_PLC_WORKS_ON_SRAM
     VspGetSRAMAudioInConfig(&audio_in_config);
@@ -467,6 +471,7 @@ static int _PlcModeInit(void)
 static void _PlcModeDone(void)
 {
     AudioInDone();
+    SnpuDone();
     DspSetVspCallback(NULL, NULL);
      _PlcCleanUpDsp(50);
     memset(&s_plc_state, 0, sizeof(s_plc_state));

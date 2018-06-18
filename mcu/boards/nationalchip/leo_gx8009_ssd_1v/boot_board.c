@@ -2,7 +2,7 @@
  * Copyright (C) 2001-2018 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
- * boot_board.c: Boot Board Configurations for GX8012_SSD_V1.0 board
+ * boot_board.c: Boot Board Configurations for GX8009_SSD_V1.0 board
  *
  */
 

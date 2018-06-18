@@ -15,6 +15,9 @@
 void BoardInit(void);
 void BoardDone(void);
 
+void BoardSuspend(void);
+void BoardResume(void);
+
 //=================================================================================================
 // Cache
 

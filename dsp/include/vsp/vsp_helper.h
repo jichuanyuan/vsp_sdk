@@ -24,8 +24,6 @@ VSP_CONTEXT * VspProcessGetContext(const VSP_CONTEXT *context, unsigned int inde
 
 int VspProcessFilterDC(VSP_CONTEXT *context);
 
-int VspDoInterlace(VSP_CONTEXT *context);
-
 void * VspMalloc();
 void VspFree();
 

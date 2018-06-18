@@ -3,7 +3,6 @@
  * All Rights Reserved!
  *
  * audio_board.c: Audio Driver for MKT "Blue Board"
- *                HW Engineer didn't print version on board. NOT PROFESSIONAL!!!
  *
  */
 
@@ -87,7 +86,7 @@ int AudioInBoardInit()
 
     AudioInSetMicGain(18);
 
-    // Set Audio Reference
+    // Set Audio REF (Internal Loop)
     regs->echo_source_ctrl.bits.echo_source_sel = AIN_ECHO_SOURCE_SEL_I2S;
     regs->echo_source_ctrl.bits.echo_filter_mag_en = AIN_ECHO_FILTER_I2S;
     regs->echo_source_ctrl.bits.echo_magnif_sel = 0;

@@ -65,6 +65,12 @@ config BOARD_HAS_WAKEUP_CHARGE_GPIO
     default n
 
 #-------------------------------------------------#
+# Board Support Standby
+
+config BOARD_SUPPORT_STANDBY
+    default y
+
+#-------------------------------------------------#
 
 endif
 

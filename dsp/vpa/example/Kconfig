@@ -12,9 +12,8 @@ if VSP_VPA_EXAMPLE
 config VSP_VPA_NEED_SNPU
     default y
 
-# (VSP_KWS_MODEL_INPUT_DIM + VSP_KWS_MODEL_STATE_SIZE + VSP_KWS_MODEL_OUTPUT_DIM)
-config VSP_VPA_SNPU_BUFFER_SIZE
-    default 2480
+config VSP_VPA_SRAM_SIZE_KB
+    default 1280
 
 #----------------------------------------------#
 
@@ -38,22 +37,40 @@ config VSP_VPA_EXAMPLE_VAD_TIMEOUT
     depends on VSP_VPA_EXAMPLE_ENABLE_VAD
     default 10
 
+config VSP_VPA_EXAMPLE_ENABLE_BEAMFORMING
+    bool "Enable Beam-Forming"
+    default n
+
 config VSP_VPA_EXAMPLE_ENABLE_FEATURES
     bool "Enable Features Extraction"
     default n
 
-config VSP_VPA_EXAMPLE_FEATURES_DIM
-    int "Features Dimension"
-    depends on VSP_ENABLE_FEATURES
-    default 40
+if VSP_VPA_EXAMPLE_ENABLE_FEATURES
+
+    # the Feature dim
+    config VSP_VPA_FEATURES_DIM
+        prompt "Feature Dim"
+        default 123
+
+endif
+
+config VSP_VPA_EXAMPLE_ENABLE_KWS
+    select VSP_VPA_EXAMPLE_ENABLE_VAD
+    select VSP_VPA_EXAMPLE_ENABLE_FEATURES
+    select VSP_VPA_EXAMPLE_ENABLE_BEAMFORMING
+    bool "Enable KWS [Keyword Spotting]"
+    default y
+
+if VSP_VPA_EXAMPLE_ENABLE_KWS
+    # (VSP_KWS_MODEL_INPUT_DIM + VSP_KWS_MODEL_STATE_SIZE + VSP_KWS_MODEL_OUTPUT_DIM)
+    config VSP_VPA_SNPU_BUFFER_SIZE
+        prompt "SNPU Buffer Size"
+        default 2480
+
+endif
 
 config VSP_VPA_EXAMPLE_ENABLE_MODEM
     bool "Enable Voice Modem"
-
-config VSP_VPA_EXAMPLE_ENABLE_INTERLACE
-    bool "Enable Interlace"
-    depends on VSP_OUT_INTERLACED
-    default n
 
 endmenu # "Example settings"
 

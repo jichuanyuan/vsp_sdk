@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 1991-2017 Nationalchip Co., Ltd
+ * Copyright (C) 2001-2018 NationalChip Co., Ltd
  *
  * vsp_dev.c: VSP device driver
  *
@@ -34,9 +34,10 @@
 #include "vsp_cdev.h"
 #include "vsp_alsa_pcm.h"
 #include "vsp_alsa_control.h"
+#include "vsp_i2c.h"
 
 typedef struct {
-	int                 irq;
+    int                 irq;
     void __iomem       *regs;
     struct snd_card    *snd_card;
     struct snd_pcm     *snd_pcm;
@@ -55,6 +56,11 @@ static int _VspPlatformRemove(struct platform_device *pdev)
         s_dev_data.snd_card = NULL;
     }
 #endif
+
+#ifdef CONFIG_CPU_DRV_ENABLE_I2C_BRIDGE
+    VspI2cDone();
+#endif
+
     VspCdevDone();
     VspCoreDone();
 
@@ -73,6 +79,10 @@ static int _VspPlatformProbe(struct platform_device *pdev)
 
     /* Create VSP cdev interface */
     VspCdevInit();
+
+#ifdef CONFIG_CPU_DRV_ENABLE_I2C_BRIDGE
+    VspI2cInit();
+#endif
 
 #ifdef CONFIG_CPU_DRV_ENABLE_ALSA
 

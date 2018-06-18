@@ -4,11 +4,6 @@
 # Kconfig: MCU related setting
 #---------------------------------------------------------------------------------#
 
-source "mcu/arch/Kconfig"
-source "mcu/boards/Kconfig"
-
-#---------------------------------------------------------------------------------#
-
 menu "MCU settings"
 
 config MCU_ENABLE_UART_PRINTF
@@ -46,9 +41,9 @@ config MCU_ENABLE_JTAG_DEBUG
 
 source "mcu/boot/Kconfig"
 
-comment "Drivers Settings"
+comment ""
 
-config MCU_ENABALE_CHOPPER_FILTER
+config MCU_ENABLE_CHOPPER_FILTER
     bool "Enable Chopper Filter"
     default y
     help
@@ -61,15 +56,9 @@ config MCU_ENABLE_NEW_FLASH_DRIVER
       New Flash Driver supports NAND, but no DMA,
       Old Flash Driver supports DMA, but no NAND!
 
-comment "To Be Deprecated!"
-
-config MCU_ENABLE_SCPU_LOADER
-    bool "Vsp mcu enable scpu loader"
-    default y
-
-config MCU_SCPU_OFFSET
-    hex "scpu start address" if MCU_ENABLE_SCPU_LOADER
-    default 0x200000
+config MCU_POWER_OFF_CPU_WHILE_SUSPEND
+    bool "Power Off CPU while it suspends"
+    default n
 
 #------------------------------------#
 # Some hidden options

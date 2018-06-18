@@ -3,8 +3,6 @@
 
 if BOARD_GX8010_NRE_SSD_V1_0
 
-menu "SSD Board Settings"
-
 config BOARD_MODEL
     default "leo_gx8010_ssd_1v"
 
@@ -74,7 +72,7 @@ config BOARD_HAS_WAKEUP_CHARGE_GPIO
     default n
 
 #-------------------------------------------------#
-# Boot Support Multi Boot
+# Support Multi Boot
 
 config BOARD_SUPPORT_MULTIBOOT
     bool "Enable Multi-Boot"
@@ -91,8 +89,10 @@ config BOARD_GX8010_NRE_SSD_V1_0_SECOND_IMAGE_SIZE_KB
     depends on BOARD_SUPPORT_MULTIBOOT
 
 #-------------------------------------------------#
+# Board Support Standby
 
-endmenu # "Board Settings"
+config BOARD_SUPPORT_STANDBY
+    default y
 
 endif
 

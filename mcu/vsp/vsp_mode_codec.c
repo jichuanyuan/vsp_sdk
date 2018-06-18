@@ -31,6 +31,7 @@
 #include "vsp_led_player.h"
 #include "vsp_mode.h"
 #include "vsp_buffer.h"
+#include "vsp_snpu.h"
 
 //#define test
 
@@ -57,7 +58,6 @@ typedef enum {
 
 static int _CodecAudioInRecordCallback(int frame_index, void *priv)
 {
-    CODEC_PRINTF("_CodecAudioInRecordCallback\n");
     // Delay a frame to make sure REF is fullfilled or algorithm may visit data across context
     if (frame_index > 0) {
         VSP_CONTEXT *ctx_addr;
@@ -126,6 +126,9 @@ static int _CodecDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
 
             AudioOutPlayBuffer((void *)((unsigned int)DEV_TO_MCU(ctx_addr1->out_buffer) - (unsigned int)ctx0_addr), ctx_header->out_buffer_size / 8 * 8);
          }
+    }
+    else if (request->header.type == VMT_DM_RUN_SNPU_TASK) {
+        VspRunSnpuTask((VMB_DM_RUN_SNPU_TASK *)&request->run_snpu_task);
     }
 
     return 0;
@@ -278,18 +281,21 @@ static int _CodecModeInit(void)
 {
     CODEC_PRINTF(LOG_TAG"Init CODEC mode\n");
 
-    _CodecLoadDsp();
-
     VspInitSRAMBuffer();
 
+    // Load and Start DSP
+    _CodecLoadDsp();
     mdelay(50);
-
     if (_CodecInitializeDsp(50)) {
         CODEC_PRINTF(LOG_TAG"Failed to initialize DSP!\n");
         return -1;
     }
     DspSetVspCallback(_CodecDspCallback, NULL);
 
+    // Start SNPU
+    VspSnpuInit();
+
+    // Start Audio Capture
     AUDIO_IN_CONFIG audio_in_config;
     VspGetSRAMAudioInConfig(&audio_in_config);
     audio_in_config.ref_channel_num = 2;
@@ -300,6 +306,7 @@ static int _CodecModeInit(void)
         return -1;
     }
 
+    // Initialize Audio Playback
     VSP_CONTEXT *context_addr;
     unsigned int context_size;
     if (VspGetSRAMContext(0, &context_addr, &context_size))
@@ -316,8 +323,13 @@ static int _CodecModeInit(void)
 
 static void _CodecModeDone(void)
 {
+    // Stop Audio Catpure
     AudioInDone();
 
+    // Stop SNPU
+    VspSnpuDone();
+
+    // Stop DSP
     DspSetVspCallback(NULL, NULL);
     _CodecCleanUpDsp(50);
 

@@ -1,5 +1,6 @@
 /* Voice Signal Preprocess
- * Copyright (C) 1991-2017 Nationalchip Co., Ltd
+ * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * ALL RIGHTS RESERVED!
  *
  * vsp_mode.c: vsp mode
  *
@@ -53,15 +54,23 @@ static const VSP_MODE_INFO *s_vsp_mode_list[] = {
 #endif
 };
 
-static int s_current_index = 0;
-static int s_vsp_loop = 1;
+static int s_current_index;
+static int s_vsp_loop;
 
 //=================================================================================================
 
 VSP_MODE_TYPE VspInitMode(VSP_MODE_TYPE type)
 {
-    s_current_index = 0;
-    return VspSwitchMode(type);
+    s_vsp_loop = 1;
+    s_current_index = 0;    // 0 Always is IDLE mode
+    for (int i = 0; i < sizeof(s_vsp_mode_list) / sizeof(VSP_MODE_INFO *); i++) {
+        if (s_vsp_mode_list[i]->type == type) {
+            s_current_index = i;
+            break;
+        }
+    }
+    s_vsp_mode_list[s_current_index]->init();
+    return VSP_MODE_IDLE;
 }
 
 VSP_MODE_TYPE VspSwitchMode(VSP_MODE_TYPE type)
@@ -119,5 +128,7 @@ int VspModeTick(void)
 
 void VspExit()
 {
+    s_vsp_mode_list[s_current_index]->done();
+    s_current_index = 0;
     s_vsp_loop = 0;
 }

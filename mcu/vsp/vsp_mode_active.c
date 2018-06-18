@@ -97,12 +97,10 @@ static int _ActiveDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
         message.set_param_done.param_size = request->set_param_done.param_size;
         CpuPostVspMessage(&message.header.value, message.header.size + 1);
     }
-#ifdef CONFIG_VSP_VPA_NEED_SNPU
     else if (request->header.type == VMT_DM_RUN_SNPU_TASK) {
-        VspRunSnpu((VMB_DM_RUN_SNPU_TASK *)&request->run_snpu_task);
+        VspRunSnpuTask((VMB_DM_RUN_SNPU_TASK *)&request->run_snpu_task);
     }
-#endif
-
+    
     return 0;
 }
 
@@ -201,6 +199,8 @@ static int _ActiveCleanUpDsp(unsigned timeout_ms)
 static int _ActiveModeInit(void)
 {
     printf(LOG_TAG"Init ACTIVE mode\n");
+
+    VspSnpuInit();
     
     if (VspLedPlay(&s_active_led_task)) {
         printf(LOG_TAG"Failed to start LED Ring!\n");
@@ -241,6 +241,7 @@ static void _ActiveModeDone(void)
     _ActiveCleanUpDsp(50);
 
     VspLedStop();
+    VspSnpuDone();
     printf(LOG_TAG"Exit ACTIVE mode\n");
 }
 

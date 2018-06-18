@@ -66,6 +66,43 @@ void BoardDone(void)
 
 }
 
+//-------------------------------------------------------------------------------------------------
+
+void BoardSuspend(void)
+{
+    // Turn off External Amplifier
+    GpioSetDirection(31, GPIO_DIRECTION_INPUT);
+
+    // Turn off UDC Power
+    GpioSetDirection(9, GPIO_DIRECTION_OUTPUT);
+    GpioSetLevel(9, GPIO_LEVEL_LOW);
+
+    // Turn off LED Output Enable
+    GpioSetDirection(32, GPIO_DIRECTION_OUTPUT);
+    GpioSetLevel(32, GPIO_LEVEL_LOW);
+
+    // Turn Down Core 1.1 Voltage
+    GpioEnablePWM(4, 1000*1000, 60);
+    GpioSetDirection(4, GPIO_DIRECTION_OUTPUT);
+}
+
+void BoardResume(void)
+{
+    // Recover Core 1.1 Voltage
+    GpioSetDirection(4, GPIO_DIRECTION_INPUT);
+    GpioDisablePWM(4);
+
+    // Turn on LED Output Enable
+    GpioSetDirection(32, GPIO_DIRECTION_INPUT);
+
+    // Turn on UDC Power
+    GpioSetDirection(9, GPIO_DIRECTION_INPUT);
+
+    // Turn on External Amplifier
+    GpioSetDirection(31, GPIO_DIRECTION_OUTPUT);
+    GpioSetLevel(31, GPIO_LEVEL_LOW);
+}
+
 //=================================================================================================
 // LED
 

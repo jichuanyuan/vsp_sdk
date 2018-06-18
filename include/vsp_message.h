@@ -133,8 +133,8 @@ typedef struct {                    // 1 x 32bits
 
 // VMT_CM_LOAD_MCU
 typedef struct {                    // 2 x 32bits
-    void *buffer;
-    unsigned int size;
+    void        *main_addr;
+    unsigned int main_size;
 } VMB_CM_LOAD_MCU;
 
 // VMT_CM_LOAD_DSP

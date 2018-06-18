@@ -97,8 +97,8 @@ uint8_t AudioInGetAvadState(void);
 
 //-------------------------------------------------------------------------------------------------
 
-int AudioInSetMicEnable(unsigned int mask);
-unsigned int AudioInGetMicEnable(void);
+int AudioInSetMicEnable(unsigned char mask);
+unsigned char AudioInGetMicEnable(void);
 
 /**
  * Get gain of PGA

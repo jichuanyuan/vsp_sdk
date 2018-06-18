@@ -100,8 +100,6 @@ static int  _VspCdevIoctl(struct inode *inode, struct file *filp, unsigned int c
             return VspCoreGetBatteryVoltage(filp->private_data, arg);
         case VSP_IOC_SET_PARAM:
             return VspCoreSetParam(filp->private_data, arg);
-        case VSP_IOC_EXIT_VSP:
-            return VspCoreExitVsp(filp->private_data, arg);
         default:
             break;
     }

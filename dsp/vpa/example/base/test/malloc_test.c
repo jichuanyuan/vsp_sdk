@@ -8,8 +8,11 @@
 
 #include <stdlib.h>
 #include <string.h>
+
 #include <base/base_printf.h>
+
 #include <vsp_context.h>
+
 #include <fakelibc.h>
 
 int malloc_test(VSP_CONTEXT *context)

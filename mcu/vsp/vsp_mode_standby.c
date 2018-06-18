@@ -24,17 +24,19 @@
 
 #include "vsp_mode.h"
 #include "vsp_buffer.h"
+#include "vsp_snpu.h"
 
 #define LOG_TAG "[STANDBY]"
 
 //=================================================================================================
 // Timeout Count
-#define AVAD_TIMEOUT_COUNT      (CONFIG_VSP_VAD_TIMEOUT + 10)
-#define DVAD_TIMEOUT_COUNT      (CONFIG_VSP_VAD_TIMEOUT)
+#define AVAD_TIMEOUT_COUNT      (20)
+#define DVAD_TIMEOUT_COUNT      (20)
 
 // Check Configuration
 #if    ((defined CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_BUTTON) ||\
         (defined CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_KEYWORD)||\
+        (defined CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_VAD) ||\
         (defined CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_WIFI)||\
         (defined CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_RTC)||\
         (defined CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_CHARGER))
@@ -54,12 +56,14 @@ typedef enum {
 static struct {
     VSP_STANDBY_STATE   state;
     int                 count_down;         // Count Down
+    unsigned int        cpu_is_suspended;
     SNPU_TASK           kws_task;
 } s_standby_state = {0};
 
 //=================================================================================================
 
-#ifdef CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_KEYWORD
+#if defined(CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_KEYWORD) || \
+    defined(CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_VAD)
 
 static int _StandbyAudioInRecordCallback(int frame_index, void *priv)
 {
@@ -86,34 +90,16 @@ static int _StandbyAudioInRecordCallback(int frame_index, void *priv)
 
 static int _StandbyAudioInAvadCallback(uint8_t state, void *priv)
 {
+#ifdef CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_VAD
+    s_standby_state.state = VSP_STANDBY_STATE_WAKUP;
+    CpuResume(VSP_CPU_WAKEUP_REASON_OTHER);
+    s_standby_state.cpu_is_suspended = 0;
+#else
     s_standby_state.state = VSP_STANDBY_STATE_AVAD;
     s_standby_state.count_down = AVAD_TIMEOUT_COUNT;
-    return 0;
-}
-
-//-------------------------------------------------------------------------------------------------
-
-#ifdef CONFIG_VSP_ENABLE_KWS_SNPU
-static int _StandbySnpuCallback(SNPU_STATE state, void *priv)
-{
-    // Send the context to DSP for postprocess
-    int index = ((VSP_CONTEXT*)priv)->ctx_index;
-    VSP_CONTEXT *context;
-    unsigned int context_size = 0;
-    VspGetSRAMContext(index, &context, &context_size);
-
-    VSP_MSG_MCU_DSP message;
-    message.header.type = VMT_MD_PROCESS;
-    message.header.magic = index;
-    message.header.size = sizeof(VMB_MD_PROCESS) / sizeof(unsigned int);
-    message.header.param = VSP_PROCESS_CTC;
-    message.process.context_addr = (void *)MCU_TO_DEV(context);
-    message.process.context_size = context_size;
-    DspPostVspMessage((unsigned int *)&message, message.header.size + 1);
-
-    return 0;
-}
 #endif
+    return 0;
+}
 
 //-------------------------------------------------------------------------------------------------
 
@@ -128,31 +114,6 @@ static int _StandbyDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
             if (context->vad) { // if VAD, switch to DVAD
                 s_standby_state.state = VSP_STANDBY_STATE_DVAD;
                 s_standby_state.count_down = DVAD_TIMEOUT_COUNT;
-
-#ifdef CONFIG_VSP_ENABLE_KWS_SNPU
-                // Send a batch of Requests(contexts) to SNPU
-                // SNPU Task Rules:
-                // The prev_context stores input and previous state;
-                // The curr_context stores output and current state;
-                VSP_CONTEXT *prev_context;
-                VSP_CONTEXT *curr_context;
-                unsigned int context_size;
-
-                unsigned int start_ctx_index = context->ctx_index > CONFIG_VSP_VAD_LATENCY ? context->ctx_index - CONFIG_VSP_VAD_LATENCY : 1;
-                VspGetSRAMContext(start_ctx_index - 1, &prev_context, &context_size);
-                // Cleanup the LSTM State of the first context
-                memset(DEV_TO_MCU(prev_context->kws_state), 0, sizeof(SNPU_FLOAT) * CONFIG_VSP_KWS_MODEL_STATE_SIZE);
-
-                for (int i = start_ctx_index; i <= context->ctx_index; i++) {
-
-                    VspGetSRAMContext(i, &curr_context, &context_size);
-                    s_standby_state.kws_task.input  = (void*)(prev_context->kws_input);
-                    s_standby_state.kws_task.output = (void*)(curr_context->kws_state);
-                    SnpuRunTask(&s_standby_state.kws_task, _StandbySnpuCallback, (void *)curr_context);
-
-                    prev_context = curr_context;
-                }
-#endif  /* CONFIG_VSP_ENABLE_KWS_SNPU */
             }
             else {  // Count down
                 s_standby_state.count_down--;
@@ -165,25 +126,11 @@ static int _StandbyDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
             if (context->vad) {
                 s_standby_state.count_down = DVAD_TIMEOUT_COUNT;
 
-#ifdef CONFIG_VSP_ENABLE_KWS_SNPU
-                // Send Request to SNPU
-                // The prev_context used in send logfbanks to snpu
-                // The curr_context used in get output, and it well be return by snpu's callback.
-                VSP_CONTEXT *prev_context;
-                VSP_CONTEXT *curr_context = context;
-                unsigned int context_size;
-                // context->ctx_index must > 1
-                VspGetSRAMContext(context->ctx_index - 1, &prev_context, &context_size);
-
-                s_standby_state.kws_task.input  = (void *)(prev_context->kws_input);
-                s_standby_state.kws_task.output = (void *)(curr_context->kws_state);
-                SnpuRunTask(&s_standby_state.kws_task, _StandbySnpuCallback, (void *)curr_context);
-#else   /* CONFIG_VSP_ENABLE_KWS_SNPU - CONFIG_VSP_ENABLE_KWS_DSP */
                 if (context->kws) {
                     s_standby_state.state = VSP_STANDBY_STATE_WAKUP;
                     CpuResume(VSP_CPU_WAKEUP_REASON_KEYWORD);
+                    s_standby_state.cpu_is_suspended = 0;
                 }
-#endif  /* CONFIG_VSP_ENABLE_KWS_DSP */
             }
             else {  // Count down
                 s_standby_state.count_down--;
@@ -194,34 +141,14 @@ static int _StandbyDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
             }
         }
     }
-#ifdef CONFIG_VSP_ENABLE_KWS_SNPU
-    else if (request->header.param == VSP_PROCESS_CTC) {
-        if (context->kws && s_standby_state.state == VSP_STANDBY_STATE_DVAD) {  // Wakeup CPU
-            s_standby_state.state = VSP_STANDBY_STATE_WAKUP;
-            CpuResume(VSP_CPU_WAKEUP_REASON_KEYWORD);
-        }
+    else if (request->header.type == VMT_DM_RUN_SNPU_TASK) {
+        VspRunSnpuTask((VMB_DM_RUN_SNPU_TASK *)&request->run_snpu_task);
     }
-#endif  /* VSP_ENABLE_KWS_SNPU */
 
     return 0;
 }
 
-#endif  /* CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_KEYWORD */
-
 //=================================================================================================
-
-#if (defined CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_BUTTON) || (defined CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_WIFI)
-static int _StandbyWakeupGpioCallback(unsigned int port, void *pdata)
-{
-    s_standby_state.state = VSP_STANDBY_STATE_WAKUP;
-    CpuResume((unsigned int)pdata);
-    return 0;
-}
-#endif
-
-//=================================================================================================
-
-#ifdef CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_KEYWORD
 
 static int _StandbyInitializeDspCallback(volatile VSP_MSG_DSP_MCU *response, void *priv)
 {
@@ -294,6 +221,18 @@ static int _StandbyInitAudioIn(void)
 
 //=================================================================================================
 
+#if (defined CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_BUTTON) || (defined CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_WIFI)
+static int _StandbyWakeupGpioCallback(unsigned int port, void *pdata)
+{
+    s_standby_state.state = VSP_STANDBY_STATE_WAKUP;
+    CpuResume((unsigned int)pdata);
+    s_standby_state.cpu_is_suspended = 0;
+    return 0;
+}
+#endif
+
+//=================================================================================================
+
 static int _StandbyModeInit(void)
 {
     printf(LOG_TAG"Init STANDBY mode\n");
@@ -313,13 +252,9 @@ static int _StandbyModeInit(void)
     }
 #endif  /* CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_WIFI */
 
-#ifdef CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_KEYWORD
-
-#ifdef CONFIG_VSP_ENABLE_KWS_SNPU
-    SnpuInit();
-    SnpuLoadFirmware();
-    VspKwsModelInitSnpuTask(&s_standby_state.kws_task);
-#endif  /* CONFIG_VSP_ENABLE_KWS_SNPU */
+#if defined(CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_KEYWORD) || \
+    defined(CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_VAD)
+    VspSnpuInit();
 
     VspInitSRAMBuffer();
     if (_StandbyInitializeDsp(50)) {
@@ -333,16 +268,16 @@ static int _StandbyModeInit(void)
 
 #endif  /* CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_KEYWORD */
     s_standby_state.state = VSP_STANDBY_STATE_WAIT;
+    s_standby_state.cpu_is_suspended = 0;
 
     return 0;
 }
 
 static void _StandbyModeDone(void)
 {
-#ifdef CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_KEYWORD
-#ifdef CONFIG_VSP_ENABLE_KWS_SNPU
-    SnpuDone();
-#endif  /* CONFIG_VSP_ENABLE_KWS_SNPU */
+#if defined(CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_KEYWORD) || \
+    defined(CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_VAD)
+    VspSnpuDone();
     AudioInDone();
     DspSetVspCallback(NULL, NULL);
     _StandbyCleanUpDsp(50);
@@ -365,6 +300,7 @@ static int _StandbyModeProc(volatile VSP_MSG_CPU_MCU *request)
         case VMT_CM_PM_REQUEST:
             if (request->header.param == 2) {
                 CpuSuspend();
+                s_standby_state.cpu_is_suspended = 1;
                 printf(LOG_TAG"See you later, CPU!\n");
             } else {
                 return -1;
@@ -378,8 +314,7 @@ static int _StandbyModeProc(volatile VSP_MSG_CPU_MCU *request)
 
 static void _StandbyModeTick(void)
 {
-    if (s_standby_state.state == VSP_STANDBY_STATE_WAIT) {
-        printf(LOG_TAG"Sleep...");
+    if (s_standby_state.state == VSP_STANDBY_STATE_WAIT && s_standby_state.cpu_is_suspended) {
         WAKEUP_SOURCE wakeup_source = 0;
 #ifdef CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_RTC
         wakeup_source |= WAKEUP_SOURCE_RTC;
@@ -388,12 +323,15 @@ static void _StandbyModeTick(void)
     defined(CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_WIFI)
         wakeup_source |= WAKEUP_SOURCE_GPIO;
 #endif
-#ifdef CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_KEYWORD
+#if defined(CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_KEYWORD) || \
+    defined(CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_VAD)
+        // Restart AudioIn
         AudioInDone();
         _StandbyInitAudioIn();
         wakeup_source |= WAKEUP_SOURCE_AVAD;
 #endif
         // Sleep MCU Here!
+        printf(LOG_TAG"Sleep...");
         ClockSleep(wakeup_source);
         printf("Wake!\n");
     }

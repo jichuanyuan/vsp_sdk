@@ -3,6 +3,7 @@
 
     .global boot_start              # EXPORT entry for gdb
     .global ResetEntry
+    .global boot_restart            # EXPORT entry for main.S
     .extern MainEntry
     .text
     .align  4
@@ -15,9 +16,15 @@ ResetEntry:
     .long   vec88
     .long   vec8c
 
+boot_restart:                       # Don't move its position
+    lrw     r3, boot_abs_restart
+    jmp     r3
+
 boot_start:
     lrw     r3, boot_abs_start
     jmp     r3
+
+#--------------------------------------------------------------------------------------------------
 
 boot_abs_start:
     psrset  ee,ie
@@ -25,8 +32,8 @@ boot_abs_start:
     mtcr    r3, vbr
 
 # Boot should have its seperated bss section
-#   lrw     r5, _boot_end_bss_
-#   lrw     r6, _boot_start_bss_
+#   lrw     r5, _end_boot_bss_
+#   lrw     r6, _start_boot_bss_
 #   cmphs   r6, r5
 #   bt      boot_stack_set
 #   xor     r4, r4
@@ -41,10 +48,30 @@ boot_stack_set:
     lrw     r3, CONFIG_STAGE1_STACK
     mov     r14, r3
 
-boot_init:
+    # Call BootMain
     bsr     BootMain
+    # Jump to MAIN
     lrw     r3, MainEntry
     jsr     r3
+
+#--------------------------------------------------------------------------------------------------
+
+boot_abs_restart:
+    psrset  ee,ie
+    lrw     r3, ResetEntry          # Initialize the Vector Base Register (VBR)
+    mtcr    r3, vbr
+
+    # Setup Stack
+    lrw     r3, CONFIG_STAGE1_STACK
+    mov     r14, r3
+
+    # Call Boot Restart
+    bsr     BootRestart
+    # Jump to new MAIN
+    lrw     r3, MainEntry
+    jsr     r3
+
+#--------------------------------------------------------------------------------------------------
 
 .macro push_stack
     subi    sp, 28
@@ -94,6 +121,8 @@ vec88:
 
 vec8c:
     br      .
+
+#--------------------------------------------------------------------------------------------------
 
 //  .global BIG_TO_LITTLE
 //BIG_TO_LITTLE:

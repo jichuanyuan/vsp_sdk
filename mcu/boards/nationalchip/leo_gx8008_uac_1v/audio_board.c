@@ -72,24 +72,6 @@ const AUDIO_IN_AVAD_CTRL _avad_ctrl = {
     }
 };
 
-const AUDIO_IN_ADC_BIAS_GAIN _adc_bias_gain = {
-    .bits = {
-        .adc_cm_bias_pd = 0xd7,
-        .adc_micbias_pd = 0xd7,
-        .adc_boost_gain_pd = 0xd7,
-        .adc_boost_gain_bypass = 0xd7
-    }
-};
-
-const AUDIO_IN_ADC_PGA_PD _adc_pga_pd = {
-    .bits = {
-        .adc_pga_pd = 0xd7,
-        .adc_pga_all_bypass = 0xd7,
-        .adc_pd = 0xd7,
-        .adc_vad_pd = 0xff
-    }
-};
-
 const AUDIO_IN_GXADC_CTRL _gxadc_ctrl = {
     .bits = {
         .gxadc_mic_en_after_avad = 0xff,
@@ -111,19 +93,17 @@ int AudioInBoardInit()
     regs->itl_reg.value = 0x15000;
     regs->itu_reg.value = 0x15000;
 
-    regs->adc_bias_gain.value   = _adc_bias_gain.value;
-    regs->adc_pga_pd.value      = _adc_pga_pd.value;
-    regs->adc_vad_restore.value = 0x00000000; // reset avad
+    regs->adc_ldo_pd.value      = 0x00000000;
+    regs->adc_ldo_set.bits.ldo_voltage = 0x4;
 
     regs->adc_clk_inv.value     = 0x00000001;
-    regs->adc_vad_sh.value      = 0x0000ffff;
-    regs->adc_ldo_pd.value      = 0x00000000;
-    regs->adc_ana_bias_pd.value = 0x000000d7;
-    regs->adc_vad_restore.value = 0x000000ff;
+    regs->adc_vad_sh.value      = 0x00000000;
+
+    AudioInSetMicGain(0xff);
 
     AudioInSetMicGain(32);
 
-    // Set Audio Reference
+    // Set Audio REF (Internal Loop)
     regs->echo_source_ctrl.bits.echo_source_sel = AIN_ECHO_SOURCE_SEL_I2S;
     regs->echo_source_ctrl.bits.echo_filter_mag_en = AIN_ECHO_FILTER_I2S;
     regs->echo_source_ctrl.bits.echo_magnif_sel = 0;

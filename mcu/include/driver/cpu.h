@@ -21,6 +21,8 @@ typedef void (*CPU_VSP_CALLBACK)(volatile unsigned int *message, void *priv);
 int CpuSetVspCallback(CPU_VSP_CALLBACK callback, void *priv);
 int CpuPostVspMessage(const uint32_t *message, const uint32_t size);
 
+int CpuGetVspMessage(uint32_t *message, const uint32_t size);
+
 //-------------------------------------------------------------------------------------------------
 int CpuReboot(void);
 int CpuSuspend(void);

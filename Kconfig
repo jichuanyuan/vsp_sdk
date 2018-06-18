@@ -8,6 +8,7 @@
 
 mainmenu "NationalChip Voice Signal Process Configuration"
 
+# Targets
 choice
     prompt "Chipset selects:"
     default GX8010NRE
@@ -17,12 +18,19 @@ choice
 
 endchoice
 
+source "mcu/arch/Kconfig"
+source "mcu/boards/Kconfig"
+
+#---------------------------------------------------------------------------------#
 # Processors related settings
+comment ""
 source "mcu/Kconfig"
 source "dsp/Kconfig"
 source "cpu/Kconfig"
 
 #---------------------------------------------------------------------------------#
+# VSP related settings
+comment ""
 
 menu "Microphone Array settings"
 
@@ -110,6 +118,9 @@ choice
     config VSP_SAMPLE_RATE_16K
         bool "16KHz"
 
+    config VSP_SAMPLE_RATE_48K
+        bool "48KHz"
+
 endchoice
 
 choice
@@ -160,7 +171,30 @@ endmenu # "VSP I/O settings"
 
 menu "VSP workmode settings"
 
-config VSP_HAS_BOOT_MODE
+choice
+    prompt "Initial Workmode selects:"
+
+config VSP_INIT_WORKMODE_BOOT
+    bool "BOOT"
+    depends on VSP_HAS_BOOT_MODE
+
+config VSP_INIT_WORKMODE_UAC
+    bool "UAC"
+    depends on VSP_HAS_UAC_MODE
+
+config VSP_INIT_WORKMODE_CODEC
+    bool "CODEC"
+    depends on VSP_HAS_CODEC_MODE
+
+config VSP_INIT_WORKMODE_PLC
+    bool "PLC"
+    depends on VSP_HAS_PLC_MODE
+
+endchoice
+
+#--------------------------------------------#
+
+menuconfig VSP_HAS_BOOT_MODE
     bool "Has BOOT workmode"
     default y
 
@@ -174,18 +208,27 @@ config VSP_HAS_BOOT_MODE
         default n
         depends on VSP_HAS_BOOT_MODE && BOARD_HAS_PMU
 
-config VSP_HAS_STANDBY_MODE
+#--------------------------------------------#
+
+menuconfig VSP_HAS_STANDBY_MODE
     bool "Has STANDBY workmode"
     default n
     help
       If you need standby workmode, say Y here!
 
-    #-----------------------------------------#
 if VSP_HAS_STANDBY_MODE
 
-    config VSP_STANDBY_MODE_ENABLE_WAKEUP_KEYWORD
-        bool "Enable Wakeup by Keyword"
-        default n
+    choice
+        prompt "Enable Wakeup by Microphone Array with:"
+        optional
+
+        config VSP_STANDBY_MODE_ENABLE_WAKEUP_KEYWORD
+            bool "KWS"
+
+        config VSP_STANDBY_MODE_ENABLE_WAKEUP_VAD
+            bool "AVAD"
+
+    endchoice
 
     config VSP_STANDBY_MODE_ENABLE_WAKEUP_RTC
         bool "Enable Wakeup by RTC"
@@ -207,11 +250,14 @@ if VSP_HAS_STANDBY_MODE
         default n
 
 endif
-    #-----------------------------------------#
+
+#--------------------------------------------#
 
 config VSP_HAS_ACTIVE_MODE
     bool "Has ACTIVE workmode"
     default y
+
+#--------------------------------------------#
 
 config VSP_HAS_MODEM_MODE
     bool "Has MODEM workmode"
@@ -220,7 +266,9 @@ config VSP_HAS_MODEM_MODE
     help
       If you need transfer info by audio modem, say Y here!
 
-config VSP_HAS_UAC_MODE
+#--------------------------------------------#
+
+menuconfig VSP_HAS_UAC_MODE
     bool "Has UAC workmode"
     default n
     select MCU_UDC_ENABLE_UAC2
@@ -228,9 +276,7 @@ config VSP_HAS_UAC_MODE
     help
       If you need UAC workmode, say Y here!
 
-    #-----------------------------------------#
-    menu "UAC Mode settings"
-        depends on VSP_HAS_UAC_MODE
+if VSP_HAS_UAC_MODE
 
     config VSP_UAC_MANUFACTURER_NAME
         string "Manufacturer Name"
@@ -305,18 +351,17 @@ config VSP_HAS_UAC_MODE
         help
           If you need Automatic Gain Control, say Y here!
 
-    endmenu
-    #-----------------------------------------#
+endif
 
-config VSP_HAS_PLC_MODE
+#--------------------------------------------#
+
+menuconfig VSP_HAS_PLC_MODE
     bool "Has PLC workmode"
     default n
     help
       If you need PLC workmode, say Y here!
 
-    #-----------------------------------------#
-    menu "PLC Mode settings"
-        depends on VSP_HAS_PLC_MODE
+if VSP_HAS_PLC_MODE
 
     choice
         prompt "PLC Mode works on:"
@@ -348,14 +393,17 @@ config VSP_HAS_PLC_MODE
         help
           Set the Offset between MIC and Ref in the Context
 
-    endmenu
-    #-----------------------------------------#
+endif
+
+#--------------------------------------------#
 
 config VSP_HAS_BYPASS_MODE
     bool "Has BYPASS workmode"
     default y
 
-config VSP_HAS_CODEC_MODE
+#--------------------------------------------#
+
+menuconfig VSP_HAS_CODEC_MODE
     bool "Has CODEC workmode"
     default n
 
@@ -364,30 +412,13 @@ config VSP_HAS_CODEC_MODE
         depends on VSP_HAS_CODEC_MODE
         default 0x100000
 
+#--------------------------------------------#
+
 config VSP_HAS_TEST_MODE
     bool "Has TEST workmode"
     default n
 
-choice
-    prompt "Initial Workmode selects:"
-
-config VSP_INIT_WORKMODE_BOOT
-    bool "BOOT"
-    depends on VSP_HAS_BOOT_MODE
-
-config VSP_INIT_WORKMODE_UAC
-    bool "UAC"
-    depends on VSP_HAS_UAC_MODE
-
-config VSP_INIT_WORKMODE_CODEC
-    bool "CODEC"
-    depends on VSP_HAS_CODEC_MODE
-
-config VSP_INIT_WORKMODE_PLC
-    bool "PLC"
-    depends on VSP_HAS_PLC_MODE
-
-endchoice
+#--------------------------------------------#
 
 endmenu # "VSP workmode settings"
 
@@ -436,6 +467,7 @@ config VSP_DDR_TEMP_BUFFER_SIZE
 endmenu # "DDR Buffer settings"
 
 #---------------------------------------------------------------------------------#
-
+# Algorithm related settings
+comment ""
 source "dsp/vpa/Kconfig"
 

@@ -18,6 +18,7 @@
 
 #include "vsp_mode.h"
 #include "vsp_buffer.h"
+#include "vsp_snpu.h"
 
 #define LOG_TAG "[TEST]"
 
@@ -49,6 +50,9 @@ static int _TestDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
         message.set_param_done.param_addr = request->set_param_done.param_addr;
         message.set_param_done.param_size = request->set_param_done.param_size;
         CpuPostVspMessage(&message.header.value, message.header.size + 1);
+    }
+    else if (request->header.type == VMT_DM_RUN_SNPU_TASK) {
+        VspRunSnpuTask((VMB_DM_RUN_SNPU_TASK *)&request->run_snpu_task);
     }
 
     return 0;
@@ -150,6 +154,8 @@ static int _TestModeInit(void)
     }
     DspSetVspCallback(_TestDspCallback, NULL);
 
+    VspSnpuInit();
+
     return 0;
 }
 
@@ -157,6 +163,8 @@ static void _TestModeDone(void)
 {
     DspSetVspCallback(NULL, NULL);
     _TestCleanUpDsp(50);
+
+    VspSnpuDone();
 
     printf(LOG_TAG"Exit TEST mode\n");
 }

@@ -14,6 +14,7 @@
 #include <driver/delay.h>
 #include <driver/irq.h>
 #include <driver/gpio.h>
+#include <driver/misc.h>
 
 #ifndef CONFIG_MCU_ENABLE_BOOT_LOAD_UBOOT_STAGE1
 #include <u-boot-spl.bin.h>
@@ -100,6 +101,15 @@ int CpuPostVspMessage(const uint32_t *message, const uint32_t size)
     return size;
 }
 
+int CpuGetVspMessage(uint32_t *message, const uint32_t size)
+{
+    volatile unsigned int *a7_ck_regs = (volatile unsigned int *)(MCU_REG_BASE_CONFIG + VSP_A7_CK_REG_OFFSET);
+    for (int i = 0; i < size; i++)
+        message[i] = a7_ck_regs[i];
+
+    return size;
+}
+
 //-------------------------------------------------------------------------------------------------
 
 static void _CpuResetDDR(void)
@@ -116,9 +126,11 @@ static void _CpuResetDDR(void)
 
 int CpuReboot(void)
 {
-    _CpuResetDDR();
     volatile A7_ENABLE *a7_enable = (volatile A7_ENABLE *)(MCU_REG_BASE_CONFIG + REG_OFFSET_A7_ENABLE);
     a7_enable->bits.a7_enable = 0;
+    mdelay(1);
+    /* DDR reset after a7 halt */
+    _CpuResetDDR();
     mdelay(1);
     a7_enable->bits.a7_enable = 1;
 
@@ -134,11 +146,17 @@ int CpuSuspend(void)
     udelay(1);
     a7_power_ctl->bits.pd2_power_ctrl = 1;
 
-#if 0   // TODO: Need check chip version, and decice whether we could turn off A7 power.
+#ifdef CONFIG_MCU_POWER_OFF_CPU_WHILE_SUSPEND
+    // TODO: Need check chip version, and decice whether we could turn off A7 power.
     udelay(1);
     volatile LOW_POWER *low_power = (volatile LOW_POWER *)(MCU_REG_BASE_CONFIG + REG_OFFSET_LOW_POWER);
     low_power->bits.arm_power_config = 1;
     udelay(200);    //硬件给出的时间是 60us
+
+#ifdef CONFIG_BOARD_SUPPORT_STANDBY
+    BoardSuspend();
+#endif
+
 #endif
 
     return 0;
@@ -149,12 +167,18 @@ int CpuResume(VSP_CPU_WAKE_UP_REASON reason)
     volatile VSP_CPU_WAKE_UP_REASON *wakeup_reason = (volatile VSP_CPU_WAKE_UP_REASON *)(VSP_CK_A7_WAKEUP_REASON);
     *wakeup_reason = reason;
 
+#ifdef CONFIG_MCU_POWER_OFF_CPU_WHILE_SUSPEND
+#ifdef CONFIG_BOARD_SUPPORT_STANDBY
+    BoardResume();
+#endif
     volatile LOW_POWER *low_power = (volatile LOW_POWER *)(MCU_REG_BASE_CONFIG + REG_OFFSET_LOW_POWER);
+    low_power->bits.arm_power_config = 0;
+    udelay(2000);
+#endif
+
     volatile A7_POWER_CTRL *a7_power_ctl = (volatile A7_POWER_CTRL *)(MCU_REG_BASE_CONFIG + REG_OFFSET_A7_POWER_CTRL);
     volatile A7_ENABLE *a7_enable = (volatile A7_ENABLE *)(MCU_REG_BASE_CONFIG + REG_OFFSET_A7_ENABLE);
 
-    low_power->bits.arm_power_config = 0;
-    udelay(2000);
     a7_power_ctl->bits.pd2_power_ctrl = 0;
     udelay(1);
     a7_enable->bits.a7_enable = 1;

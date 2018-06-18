@@ -25,6 +25,9 @@
 #ifdef CONFIG_VSP_SAMPLE_RATE_16K
 #define VSP_SAMPLE_RATE     16000
 #endif
+#ifdef CONFIG_VSP_SAMPLE_RATE_48K
+#define VSP_SAMPLE_RATE     48000
+#endif
 #ifndef VSP_SAMPLE_RATE
 #error "Unknown Sample Rate"
 #endif

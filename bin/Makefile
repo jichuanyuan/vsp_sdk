@@ -1,6 +1,7 @@
 #
 # Voice Signal Preprocess
-# Copyright (C) 1991-2017 Nationalchip Co., Ltd
+# Copyright (C) 2001-2018 NationalChip Co., Ltd
+# ALL RIGHTS RESERVED!
 #
 # Makefile: Firmware Binary Dumper
 #
@@ -54,7 +55,7 @@ LDFLAGS        += $(LIB_FLAGS) $(LIBS)
 #=================================================================================#
 # Source List
 
-dump_bin        = dump_dsp
+dump_bin        = dump_dsp dump_mcu
 
 all_objs        = $(lib_objs) $(test_objs)
 all_deps        = $(subst .o,.d,$(all_objs))
@@ -69,17 +70,17 @@ drv_deps        = $(addprefix driver/,$(drv_c))
 
 all: clean build
 
-build: prepare $(dump_bin) output/dsp.bin export
+build: prepare $(dump_bin) output/dsp.fw output/mcu.fw export
 
 prepare:
 	@echo [Preparing vsp/bin ...]
 	@mkdir -p output
 
-output/dsp.bin: output/dump_dsp
+output/dsp.fw: output/dump_dsp
 	@echo [Dump DSP $@]
 	@$^ -o $@
 
-output/mcu.bin: output/dump_mcu
+output/mcu.fw: output/dump_mcu
 	@echo [Dump MCU $@]
 	@$^ -o $@
 
@@ -87,7 +88,7 @@ checkbin:
 	@echo
 	@-ls -l output
 
-export: output/dsp.bin
+export: output/dsp.fw output/mcu.fw
 	@echo "[Exporting $^]"
 	@cp -f $^ ../output
 

@@ -2,7 +2,7 @@
  * Copyright (C) 2001-2018 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
- * misc_board.c: Misc settings for GX8012_SSD_V1.0 board
+ * misc_board.c: Misc settings for GX8009_SSD_V1.0 board
  *
  */
 
@@ -12,10 +12,11 @@
 #include <misc_regs.h>
 
 #include <driver/misc.h>
+
+#include <driver/gpio.h>
 #include <driver/padmux.h>
 #include <driver/pmu.h>
 #include <driver/led_is31fl3236a.h>
-#include <driver/gpio.h>
 
 #define LOG_TAG "[MISC]"
 
@@ -36,6 +37,9 @@ static const PADMUX_PAD_CONFIG _pad_configs[] = {
     {15, 0},  //*PCMOUTDAT0 | SPDIF     | PD1PORT15
     {16, 0},  //*PCMOUTLRCK | PD1PORT16
     {17, 0},  //*PCMOUTBCLK | PD1PORT17
+    {23, 2},  // DDBGTCK    | SNDBGTCK  | PD1PORT23
+    {24, 2},  // DDBGTRST   | SNDBGTRST | PD1PORT24
+    {25, 2},  // DUARTTX    | SNUARTTX  | PD1PORT25
     {28, 0},  //*SDA1       | PD1PORT28
     {29, 0},  //*SCL1       | PD1PORT29
     {31, 2},  // PCM0INDAT0 | PDMDAT2   |*PD1PORT31
@@ -62,6 +66,43 @@ void BoardInit(void)
 void BoardDone(void)
 {
 
+}
+
+//-------------------------------------------------------------------------------------------------
+
+void BoardSuspend(void)
+{
+    // Turn off External Amplifier
+    GpioSetDirection(31, GPIO_DIRECTION_INPUT);
+
+    // Turn off UDC Power
+    GpioSetDirection(9, GPIO_DIRECTION_OUTPUT);
+    GpioSetLevel(9, GPIO_LEVEL_LOW);
+
+    // Turn off LED Output Enable
+    GpioSetDirection(32, GPIO_DIRECTION_OUTPUT);
+    GpioSetLevel(32, GPIO_LEVEL_LOW);
+
+    // Turn Down Core 1.1 Voltage
+    GpioEnablePWM(4, 1000*1000, 60);
+    GpioSetDirection(4, GPIO_DIRECTION_OUTPUT);
+}
+
+void BoardResume(void)
+{
+    // Recover Core 1.1 Voltage
+    GpioSetDirection(4, GPIO_DIRECTION_INPUT);
+    GpioDisablePWM(4);
+
+    // Turn on LED Output Enable
+    GpioSetDirection(32, GPIO_DIRECTION_INPUT);
+
+    // Turn on UDC Power
+    GpioSetDirection(9, GPIO_DIRECTION_INPUT);
+
+    // Turn on External Amplifier
+    GpioSetDirection(31, GPIO_DIRECTION_OUTPUT);
+    GpioSetLevel(31, GPIO_LEVEL_LOW);
 }
 
 //=================================================================================================

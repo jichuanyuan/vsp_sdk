@@ -2,7 +2,7 @@
  * Copyright (C) 2001-2018 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
- * padmux.c: pad multiplexing configure
+ * boot_padmux.c: pad multiplexing configure in BOOT
  *
  */
 

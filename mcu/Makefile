@@ -159,10 +159,7 @@ output/mcu.elf : output/mcu.ld $(all_objs) lib/libsnpu.a lib/libotp.a
 BOOTLOADER_MAGIC_NAND='BB55BB55'
 BOOTLOADER_MAGIC_NOR='AA55AA55'
 GX8010NRE_STAGE1_SIZE=0x8000
-BOOTLOADER_MAGIC=$(BOOTLOADER_MAGIC_NOR)
-ifeq ($(CONFIG_MCU_SPL_SPINAND_SUPPORT), y)
-BOOTLOADER_MAGIC='BB55BB55'
-endif
+
 # 生成经过CRC校验的bin文件
 # $1 name (spi_nor/spi_nand/boot......)
 # $2 boot_head
@@ -181,22 +178,11 @@ output/mcu.bin: output/mcu.elf
 	@echo [$(OBJCOPY) dump $@]
 	@$(OBJCOPY) -O binary --remove-section=.dummy_for_stage1_text_place_hold --remove-section=.dummy_for_stage2_text_place_hold $< $@
 	@xxd -c4 -p $@ > output/TEMP_FILE1
-ifeq ($(CONFIG_GX8010NRE), y)
 	@$(call CREATE_MCU,"spi_nor",$(BOOTLOADER_MAGIC_NOR),1,"mcu_nor.bin")
 	@$(call CREATE_MCU,"spi_nand",$(BOOTLOADER_MAGIC_NAND),4,"mcu_nand.bin")
 	@$(call CREATE_MCU,"main",$(BOOTLOADER_MAGIC_NOR),0,"mcu_main.bin")
+	@cd output/main;xxd -i mcu_main.bin > mcu_main.h;cd -
 	@rm -rf output/TEMP_FILE* $@
-else
-	@sed -e '1i$(BOOTLOADER_MAGIC)' output/TEMP_FILE1 > output/TEMP_FILE2
-	@xxd -r -c4 -p output/TEMP_FILE2 > $@
-	@rm output/TEMP_FILE1 output/TEMP_FILE2
-ifeq ($(CONFIG_MCU_SPL_SPINAND_SUPPORT), y)
-	@gcc scripts/loader_write.c -o loader_write
-	@mv $@ ./tmp.bin
-	@./loader_write tmp.bin $@ 0x2000 5
-	@rm tmp.bin loader_write
-endif
-endif	#end sof ifeq ($(CONFIG_GX8010NRE), y)
 
 output/mcu.dump.txt: output/mcu.elf
 	@echo [$(OBJDUMP) disassemble $^]
@@ -208,10 +194,8 @@ output/mcu.info.txt: output/mcu.elf
 
 ifeq ($(CONFIG_MCU_ENABLE_JTAG_DEBUG), y)
 export: output/mcu.elf
-else ifeq ($(CONFIG_GX8010NRE), y)
-export: output/mcu.elf output/spi_nor/mcu_nor.bin output/spi_nand/mcu_nand.bin output/main/mcu_main.bin
 else
-export: output/mcu.elf output/mcu.bin
+export: output/mcu.elf output/spi_nor/mcu_nor.bin output/spi_nand/mcu_nand.bin output/main/mcu_main.bin output/main/mcu_main.h
 endif
 	@echo "[Exporting $^]"
 	@cp -f $^ ../output
@@ -263,7 +247,8 @@ clean:
 
 help:
 	@echo 'Generic Makefile for C/C++ Programs (GNU/linux makefile) version 0.1'
-	@echo 'Copyright (C) 1991-2017 NationalChip Co., Ltd'
+	@echo 'Copyright (C) 2001-2018 NationalChip Co., Ltd'
+	@echo 'ALL RIGHTS RESERVED!'
 	@echo
 	@echo 'Usage: make [TARGET]'
 	@echo 'TARGETS:'

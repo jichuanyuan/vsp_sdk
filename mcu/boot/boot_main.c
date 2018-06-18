@@ -61,4 +61,6 @@ void BootMain(void)
             break;
     }
 #endif
+    // BootUartInit();
+    // BootUartPutString(LOG_TAG"Boot MAIN...!\n");
 }

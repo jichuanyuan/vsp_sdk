@@ -55,7 +55,7 @@ post_config:
 ###################################################################################
 .PHONY: clean distclean help export
 
-build: .config prepare output/mcu.elf output/vsp.ko checkbin
+build: .config prepare output/dsp.elf output/mcu.elf output/vsp.ko checkbin
 
 .config:
 	@make menuconfig
@@ -96,7 +96,7 @@ distclean: clean
 	@-rm -f include/autoconf.h
 
 publish: build
-	@echo "[======================== VSP Publish =========================]"
+	@echo [======================== VSP Publish =========================]
 	@scripts/publish.sh
 
 help:

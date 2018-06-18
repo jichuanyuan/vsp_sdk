@@ -2,7 +2,7 @@
  * Copyright (C) 2001-2018 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
- * vsp_process.c: Process a context
+ * vsp_process.c: TOP of VSP algorithm library.
  *
  */
 
@@ -15,22 +15,33 @@
 
 #include <vsp_context.h>
 
+#include <base/base_reg.h>
 #include <base/base_printf.h>
+#include <base/base_mcu.h>
+#include <base/base_snpu.h>
 
 #include <vsp/vsp_process.h>
 #include <vsp/vsp_helper.h>
 
-#include "vsp_algorithm_implement.h"
+#include "vsp_algorithm.h"
+#include "owl_kws.h"
+
+//=================================================================================================
 
 int VspInitialize(VSP_CONTEXT_HEADER *context_header)
 {
-    
+#ifdef CONFIG_VSP_VPA_EXAMPLE_ENABLE_KWS
+    VspDoCtcScorePrepare();
+#endif
     return 0;
 }
 
 int VspCleanUp(void)
 {
     // writeback all dcache to prohibit DSP access DDR later.
+#ifdef CONFIG_VSP_VPA_EXAMPLE_ENABLE_KWS
+    VspFreeCtcUserKwsLabel();
+#endif
     xthal_dcache_all_writeback();
     return 0;
 }
@@ -42,55 +53,101 @@ int VspHandleException(int execption)
 
 int VspSetParam(void *param_addr, unsigned int param_size)
 {
+#ifdef CONFIG_VSP_VPA_EXAMPLE_ENABLE_KWS
+    VspInitCtcUserKwsLabel(param_addr, param_size);
+#endif
     return 0;
 }
+
+//=================================================================================================
 
 int VspProcessActive(VSP_CONTEXT *context)
 {
     int result = 0;
-
     result |= VspProcessInvalidateMicBuffer(context);
-//    result |= VspProcessFilterDC(context);
-
-    // aec
+    // Software AGC
+#ifdef CONFIG_VSP_VPA_EXAMPLE_ENABLE_AGC
+    result |= VspDoSoftAgc(context);
+#endif
+    // AEC
 #ifdef CONFIG_VSP_VPA_EXAMPLE_ENABLE_AEC
     result |= VspDoAec(context);
 #endif
-
-    // vad
+    // VAD
 #ifdef CONFIG_VSP_VPA_EXAMPLE_ENABLE_VAD
     result |= VspDoVad(context);
 #endif
-
-    // Interlace
-#ifdef CONFIG_VSP_VPA_EXAMPLE_ENABLE_INTERLACE
-    result |= VspDoInterlace(context);
+    // Beamforming
+#ifdef CONFIG_VSP_VPA_EXAMPLE_ENABLE_BEAMFORMING
+    result |= VspDoBeamforming(context);
 #endif
+    // LogFBanks Features
+#ifdef CONFIG_VSP_VPA_EXAMPLE_ENABLE_FEATURES
+    result |= VspDoLogFbank123(context);
+    result |= VspDoLogFbankM2N(context);
+#endif
+    // Kws
+#ifdef CONFIG_VSP_VPA_EXAMPLE_ENABLE_KWS
+    // Send out SNPU tasks
+    result |= VspDoSnpuTask(context);
 
+    // Send last kws result
+    result |= VspUpdateKws(context);
+#endif
     result |= VspProcessWritebackMicBuffer(context);
+
     return result;
 }
+
+//=================================================================================================
 
 int VspProcessStandby(VSP_CONTEXT *context)
 {
     int result = 0;
-
-    //VspPrintContexInfo(context);
     result |= VspProcessInvalidateMicBuffer(context);
-    result |= VspProcessFilterDC(context);
-    result |= VspProcessWritebackMicBuffer(context);
-
-    // vad
+    // Software AGC
+#ifdef CONFIG_VSP_VPA_EXAMPLE_ENABLE_AGC
+    result |= VspDoSoftAgc(context);
+#endif
+    // DOA
+#ifdef CONFIG_VSP_VPA_EXAMPLE_ENABLE_DOA
+    result |= VspDoDoa(context);
+#endif
+    // VAD
 #ifdef CONFIG_VSP_VPA_EXAMPLE_ENABLE_VAD
     result |= VspDoVad(context);
 #endif
+    // Beamforming
+#ifdef CONFIG_VSP_VPA_EXAMPLE_ENABLE_BEAMFORMING
+    result |= VspDoBeamforming(context);
+#endif
+    // LogFBanks Features
+#ifdef CONFIG_VSP_VPA_EXAMPLE_ENABLE_FEATURES
+    result |= VspDoLogFbank123(context);
+    result |= VspDoLogFbankM2N(context);
+#endif
+    // Wakeup word
+#ifdef CONFIG_VSP_VPA_EXAMPLE_ENABLE_KWS
+    // Send out SNPU tasks
+    result |= VspDoSnpuTask(context);
 
+    // Send last kws result
+    result |= VspUpdateKws(context);
+#endif
     return result;
 }
 
+//=================================================================================================
+
 int VspSnpuCallback(unsigned int state, void *private_data)
 {
-    return 0;
+#ifdef CONFIG_VSP_VPA_EXAMPLE_ENABLE_KWS
+    VSP_CONTEXT *context = (VSP_CONTEXT *)private_data;
+    xthal_dcache_region_invalidate(context->snpu_buffer, context->ctx_header->snpu_buffer_size * sizeof(SNPU_FLOAT));
+    unsigned char kws_index = 0;
+    VspDoCtcScore(context, &kws_index);
+    return VspSetKws(kws_index);
+#else
+    return -1;
+#endif
 }
-
-

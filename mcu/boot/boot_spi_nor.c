@@ -2,15 +2,15 @@
  * Copyright (C) 2001-2018 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED
  *
- * boot.c: VSP Boot Main Function
+ * boot_spi_nor.c: SPI NOR Flash Driver in BOOT
  *
  */
 
 #include <autoconf.h>
+
+#include <common.h>
 #include <base_addr.h>
 #include <board_config.h>
-#include <common.h>
-#include <cpu_regs.h>
 #include <misc_regs.h>
 
 #include "boot.h"

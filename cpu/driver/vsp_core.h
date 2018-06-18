@@ -52,7 +52,6 @@ int VspCoreFlushLedQueue(VSP_HANDLE *handle);
 int VspCoreGetWakeupReason(VSP_HANDLE *handle, unsigned long info_arg);
 int VspCoreGetBatteryVoltage(VSP_HANDLE *handle, unsigned long info_arg);
 int VspCoreSetParam(VSP_HANDLE *handle, unsigned long info_arg);
-int VspCoreExitVsp(VSP_HANDLE *handle, unsigned long info_arg);
 
 // For ALSA Commands
 int VspCoreGetRawContext(VSP_HANDLE *handle, VSP_CONTEXT *context);

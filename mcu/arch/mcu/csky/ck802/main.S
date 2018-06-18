@@ -3,6 +3,7 @@
 
     .global MainEntry
     .extern main
+    .extern boot_restart
     .text
     .align  4
 
@@ -18,6 +19,8 @@ MainEntry:
 main_start:
     lrw     r3, main_abs_start
     jmp     r3
+
+#--------------------------------------------------------------------------------------------------
 
 main_abs_start:
     psrset  ee,ie
@@ -43,6 +46,11 @@ main_stack_set:
 
     lrw     r5, main
     jsr     r5
+
+    lrw     r5, boot_restart
+    jmp     r5
+
+#--------------------------------------------------------------------------------------------------
 
 .macro push_stack
     subi    sp, 28
@@ -80,6 +88,8 @@ vec88:
 
 vec8c:
     br      .
+
+#--------------------------------------------------------------------------------------------------
 
     .global BIG_TO_LITTLE
 BIG_TO_LITTLE:

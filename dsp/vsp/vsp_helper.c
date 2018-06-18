@@ -158,37 +158,6 @@ int VspProcessFilterDC(VSP_CONTEXT *context)
 
 //=================================================================================================
 
-int VspDoInterlace(VSP_CONTEXT *context)
-{
-    VSP_CONTEXT_HEADER *ctx_header  = context->ctx_header;
-    int frame_num_per_context       = ctx_header->frame_num_per_context;
-    int frame_length                = sizeof(short) * ctx_header->frame_length * ctx_header->sample_rate / 1000;
-    int frame_num_per_channel       = ctx_header->frame_num_per_channel;
-    int current_frame_index         = context->frame_index % frame_num_per_channel;
-    int channel_size                = ctx_header->frame_length * ctx_header->sample_rate / 1000 * frame_num_per_context;
-    int channel_length              = frame_length * frame_num_per_channel;
-    short *input_buffer[8]          = {NULL};
-    short *out_buffer               = (short *)context->out_buffer;
-    unsigned int output_channel_num = ctx_header->out_num;
-
-    for (int i = 0; i < output_channel_num; i++) {
-        input_buffer[i] = (short *)((void *)ctx_header->mic_buffer + current_frame_index * frame_length + channel_length * i);
-        xthal_dcache_region_invalidate(input_buffer[i], frame_length * frame_num_per_context);
-    }
-
-    for (int j = 0; j < channel_size; j++) {
-        for (int k = 0; k < output_channel_num; k++) {
-            *out_buffer = *input_buffer[k];
-            out_buffer++;
-            input_buffer[k]++;
-        }
-    }
-
-    return 0;
-}
-
-//=================================================================================================
-
 void * VspMalloc(unsigned int size)
 {
     return NULL;
