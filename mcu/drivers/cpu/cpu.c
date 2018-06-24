@@ -15,6 +15,7 @@
 #include <driver/irq.h>
 #include <driver/gpio.h>
 #include <driver/misc.h>
+#include <driver/watchdog.h>
 
 #ifndef CONFIG_MCU_ENABLE_BOOT_LOAD_UBOOT_STAGE1
 #include <u-boot-spl.bin.h>
@@ -112,28 +113,35 @@ int CpuGetVspMessage(uint32_t *message, const uint32_t size)
 
 //-------------------------------------------------------------------------------------------------
 
+#ifdef CONFIG_MCU_RESET_DDR_WHILE_CPU_START
 static void _CpuResetDDR(void)
 {
-#ifdef CONFIG_GX8010NRE
     // This code is only for NRE
-    #define CPU_DDR_RESET_GPIO 10
+#define CPU_DDR_RESET_GPIO 10
     GpioSetDirection(CPU_DDR_RESET_GPIO, GPIO_DIRECTION_OUTPUT);
     GpioSetLevel(CPU_DDR_RESET_GPIO, GPIO_LEVEL_LOW);
     mdelay(1);
     GpioSetLevel(CPU_DDR_RESET_GPIO, GPIO_LEVEL_HIGH);
-#endif
 }
+#endif
 
 int CpuReboot(void)
 {
+#ifdef CONFIG_MCU_RESET_SYSTEM_WHILE_CPU_REBOOT
+    // Start Watch Dog Timer without Feed
+    WatchdogInit(1);
+    while (1);
+#else
     volatile A7_ENABLE *a7_enable = (volatile A7_ENABLE *)(MCU_REG_BASE_CONFIG + REG_OFFSET_A7_ENABLE);
     a7_enable->bits.a7_enable = 0;
     mdelay(1);
+#ifdef CONFIG_MCU_RESET_DDR_WHILE_CPU_START
     /* DDR reset after a7 halt */
     _CpuResetDDR();
     mdelay(1);
+#endif
     a7_enable->bits.a7_enable = 1;
-
+#endif
     return 0;
 }
 
@@ -214,15 +222,16 @@ int CpuWakeup(void)
     mdelay(1);
 #endif
 
-#ifdef CONFIG_GX8010NRE
-    // del isolate
+    // Remove Isolate
     *(volatile unsigned int*)MCU_REG_BASE_CPU_ISOLATE = 0x0;
+#ifdef CONFIG_MCU_RESET_DDR_WHILE_CPU_START
     // Reset DDR
     _CpuResetDDR();
+#endif
     // Enable ALL Interrupt to A7
     // TODO: shouldn't enable some interrupts
     *(volatile unsigned int *)MCU_REG_BASE_INTC_SHARED = 0xFFFFFFFF;
-#endif
+
     // Release a7 Reset
     a7_enable->bits.a7_enable = 1;
     mdelay(1);

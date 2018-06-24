@@ -64,6 +64,7 @@ dev_objs += drivers/padmux/padmux.o
 dev_objs += drivers/pmu/pmu.o
 #dev_objs += drivers/pmu/bq25890_charger.o
 #dev_objs += drivers/pmu/cw2015_adc.o
+dev_objs += drivers/pmu/rt5037.o
 
 # RTC
 #dev_objs += drivers/rtc/rtc.o
@@ -118,3 +119,6 @@ dev_objs += drivers/audio_in/audio_in_nre_debug.o
 dev_objs += drivers/audio_out/audio_out_debug.o
 dev_objs += drivers/dsp/dsp_debug.o
 endif
+
+# Watchdog
+dev_objs += drivers/watchdog/watchdog.o

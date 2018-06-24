@@ -1,0 +1,204 @@
+/* Voice Signal Preprocess
+ * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * ALL RIGHTS RESERVED!
+ *
+ * vsp_vpa.c: API for Voice Process Algorithm
+ *
+ */
+
+#include <autoconf.h>
+
+#include <autoconf.h>
+
+#include <stdio.h>
+#include <base_addr.h>
+
+#include <driver/snpu.h>
+#include <driver/dsp.h>
+#include <driver/spi_flash.h>
+#include <driver/delay.h>
+
+#include <vsp_firmware.h>
+#include <vsp_message.h>
+
+#include "vsp_vpa.h"
+
+#define LOG_TAG "[VPA]"
+
+#define DSP_CALLBACK_TIMEOUT (500)
+
+static DSP_VSP_CALLBACK s_dsp_callback = NULL;
+
+//=================================================================================================
+
+#ifdef CONFIG_VSP_VPA_NEED_SNPU
+static int _SnpuCallback(SNPU_STATE state, void *priv)
+{
+    VSP_MSG_MCU_DSP response;
+    response.header.type  = VMT_MD_RUN_SNPU_TASK_DONE;
+    response.header.magic = 0;
+    response.header.param = 0;
+    response.header.size  = sizeof(response.run_snpu_task_done) / sizeof(unsigned int);
+    response.run_snpu_task_done.state        = state;
+    response.run_snpu_task_done.private_data = priv;
+    return DspPostVspMessage((unsigned int *)&response, response.header.size + 1);
+}
+#endif
+
+//=================================================================================================
+
+static int _DspDefaultCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
+{
+    if (request->header.type == VMT_DM_RUN_SNPU_TASK) {
+#ifdef CONFIG_VSP_VPA_NEED_SNPU
+        SNPU_TASK run_snpu_task;
+        run_snpu_task.version = DEV_TO_MCU(request->run_snpu_task.version);
+        run_snpu_task.ops     = request->run_snpu_task.ops;
+        run_snpu_task.data    = request->run_snpu_task.data;
+        run_snpu_task.input   = request->run_snpu_task.input;
+        run_snpu_task.output  = request->run_snpu_task.output;
+        run_snpu_task.cmd     = request->run_snpu_task.cmd;
+        run_snpu_task.tmp_mem = request->run_snpu_task.tmp_mem;
+        return SnpuRunTask(&run_snpu_task, _SnpuCallback, request->run_snpu_task.priv_data);
+#else
+        return 0;
+#endif
+    }
+    if (s_dsp_callback)
+        return s_dsp_callback(request, priv);
+    return 0;
+}
+
+//=================================================================================================
+
+static int _DspInitializeCallback(volatile VSP_MSG_DSP_MCU *response, void *priv)
+{
+    VSP_MSG_MCU_DSP *request = (VSP_MSG_MCU_DSP *)priv;
+    if (response->header.magic != request->header.magic) {
+        printf(LOG_TAG"Mismatch Magic Code: Request %x, Response %x\n", request->header.magic, response->header.magic);
+        return -1;
+    }
+    if (response->header.type != VMT_DM_HELLO_DONE) {
+        printf(LOG_TAG"Mismatch Message Type: DSP %x, MCU %x\n", response->header.type, VMT_DM_HELLO_DONE);
+        return -2;
+    }
+    if (response->hello_done.message_version != VSP_MESSAGE_VERSION) {
+        printf(LOG_TAG"Mismatch Message Version: DSP %x, MCU %x\n", response->hello_done.message_version, VSP_MESSAGE_VERSION);
+        return -3;
+    }
+    if (response->header.param != 0) {
+        printf(LOG_TAG"DSP Returns Error Code: %d\n", response->header.param);
+        return -4;
+    }
+    return 0;
+}
+
+int VspInitializeVpa(VSP_CONTEXT_HEADER *ctx_header, DSP_VSP_CALLBACK callback, void *priv)
+{
+#ifdef CONFIG_VSP_VPA_NEED_SNPU
+    if (SnpuInit())
+        return -1;
+    if (SnpuLoadFirmware())
+        return -2;
+#endif
+
+    DspSetVspCallback(NULL, NULL);
+    VSP_MSG_MCU_DSP message;
+    message.header.type = VMT_MD_HELLO;
+    message.header.magic = get_time_ms();
+    message.header.param = 0;
+    message.header.size = sizeof(VMB_MD_HELLO) / sizeof(unsigned int);
+    message.hello.message_version = VSP_MESSAGE_VERSION;
+    message.hello.context_header_addr = MCU_TO_DEV(ctx_header);
+    message.hello.context_header_size = sizeof(VSP_CONTEXT_HEADER);
+    if (DspSendVspMessage((unsigned int *)&message, message.header.size + 1,
+                          _DspInitializeCallback, &message, DSP_CALLBACK_TIMEOUT))
+        return -3;
+
+    s_dsp_callback = callback;
+    DspSetVspCallback(_DspDefaultCallback, priv);
+
+    return 0;
+}
+
+//=================================================================================================
+
+static int _DspCleanupCallback(volatile VSP_MSG_DSP_MCU *response, void *priv)
+{
+    VSP_MSG_MCU_DSP *request = (VSP_MSG_MCU_DSP *)priv;
+    if (response->header.magic != request->header.magic) {
+        printf(LOG_TAG"Mismatch Magic Code: Request %x, Response %x\n", request->header.magic, response->header.magic);
+        return -1;
+    }
+    if (response->header.type != VMT_DM_CLEANUP_DONE) {
+        printf(LOG_TAG"Mismatch Message Type: DSP %x, MCU %x\n", response->header.type, VMT_DM_CLEANUP_DONE);
+        return -2;
+    }
+    return 0;
+}
+
+int VspCleanupVpa(void)
+{
+    int result = 0;
+
+    DspSetVspCallback(NULL, NULL);
+    VSP_MSG_MCU_DSP message;
+    message.header.type = VMT_MD_CLEANUP;
+    message.header.magic = get_time_ms();
+    message.header.param = 0;
+    message.header.size = 0;
+    result |= DspSendVspMessage((unsigned int *)&message, message.header.size + 1,
+                                _DspCleanupCallback, &message, DSP_CALLBACK_TIMEOUT);
+
+#ifdef CONFIG_VSP_VPA_NEED_SNPU
+    result |= SnpuDone();
+#endif
+
+    return result;
+}
+
+//=================================================================================================
+
+int VspLoadVpaFromFlash(unsigned int offset, void *dma_buffer, unsigned int dma_size)
+{
+    if (SpiFlashInit(dma_buffer, dma_size) != 0) {
+        printf(LOG_TAG"Failed to initialize SPI Flash Driver!\n");
+        return -1;
+    }
+
+    VSP_FIRMWARE_DSP_HEADER dsp_header;
+
+    SpiFlashRead(offset, (unsigned char *)&dsp_header, sizeof(VSP_FIRMWARE_DSP_HEADER));
+
+    printf(LOG_TAG" dsp_header.magic = %x\n", dsp_header.magic);
+    printf(LOG_TAG" dsp_header.message_version = %x\n", dsp_header.message_version);
+    printf(LOG_TAG" dsp_header.ptcm_size = %d\n", dsp_header.ptcm_size);
+    printf(LOG_TAG" dsp_header.dtcm_size = %d\n", dsp_header.dtcm_size);
+    printf(LOG_TAG" dsp_header.sram_size = %d\n", dsp_header.sram_size);
+    printf(LOG_TAG" dsp_header.sram_base = %x\n", dsp_header.sram_base);
+
+    if (dsp_header.message_version != VSP_MESSAGE_VERSION)
+    {
+        printf(LOG_TAG"The VPA is not compatiale with us!\n");
+        return -1;
+    }
+
+    DSP_CONFIG dsp_config;
+    // TODO: Error
+    dsp_config.ptcm.addr = DEV_TO_MCU(0X80000);
+    dsp_config.ptcm.size = dsp_header.ptcm_size;
+    dsp_config.dtcm.addr = (void *)((unsigned int)dsp_config.ptcm.addr + dsp_header.ptcm_size);
+    dsp_config.dtcm.size = dsp_header.dtcm_size;
+    dsp_config.sram.addr = (void *)((unsigned int)dsp_config.dtcm.addr + dsp_header.dtcm_size);
+    dsp_config.sram.size = dsp_header.sram_size;
+    dsp_config.sram_base = (void *)dsp_header.sram_base;
+
+    SpiFlashRead(offset + sizeof(VSP_FIRMWARE_DSP_HEADER), (unsigned char *)dsp_config.ptcm.addr, dsp_config.ptcm.size);
+    SpiFlashRead(offset + sizeof(VSP_FIRMWARE_DSP_HEADER) + dsp_config.ptcm.size, (unsigned char *)dsp_config.dtcm.addr, dsp_config.dtcm.size);
+    SpiFlashRead(offset + sizeof(VSP_FIRMWARE_DSP_HEADER) + dsp_config.ptcm.size + dsp_config.dtcm.size, (unsigned char *)dsp_config.sram.addr, dsp_config.sram.size);
+    SpiFlashDone();
+    
+    DspInit(&dsp_config);
+    
+    return 0;
+}

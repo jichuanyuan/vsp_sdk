@@ -14,7 +14,7 @@ vsp_objs += vsp/vsp_buffer.o
 vsp_objs += vsp/vsp_mode_idle.o
 vsp_objs += vsp/vsp_mode.o
 vsp_objs += vsp/vsp_led_player.o
-vsp_objs += vsp/vsp_snpu.o
+vsp_objs += vsp/vsp_vpa.o
 
 vsp_mode_$(CONFIG_VSP_HAS_BOOT_MODE)    += vsp/vsp_mode_boot.o
 vsp_mode_$(CONFIG_VSP_HAS_STANDBY_MODE) += vsp/vsp_mode_standby.o

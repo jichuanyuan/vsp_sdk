@@ -107,7 +107,6 @@ int AudioInBoardInit()
 
 //=================================================================================================
 
-
 #ifdef CONFIG_BOARD_GX8010_NRE_DEV_V1_0_AMIC_8
 
 const AUDIO_IN_SOURCE_CTRL _source_ctrl = {

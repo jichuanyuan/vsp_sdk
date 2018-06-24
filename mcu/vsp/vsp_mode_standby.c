@@ -24,7 +24,7 @@
 
 #include "vsp_mode.h"
 #include "vsp_buffer.h"
-#include "vsp_snpu.h"
+#include "vsp_vpa.h"
 
 #define LOG_TAG "[STANDBY]"
 
@@ -141,64 +141,8 @@ static int _StandbyDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
             }
         }
     }
-    else if (request->header.type == VMT_DM_RUN_SNPU_TASK) {
-        VspRunSnpuTask((VMB_DM_RUN_SNPU_TASK *)&request->run_snpu_task);
-    }
 
     return 0;
-}
-
-//=================================================================================================
-
-static int _StandbyInitializeDspCallback(volatile VSP_MSG_DSP_MCU *response, void *priv)
-{
-    VSP_MSG_MCU_DSP *request = (VSP_MSG_MCU_DSP *)priv;
-    if (response->header.magic == request->header.magic &&
-        response->header.type == VMT_DM_HELLO_DONE &&
-        response->header.param == 0 &&
-        response->hello_done.message_version == VSP_MESSAGE_VERSION)
-        return 0;
-    return -1;
-}
-
-static int _StandbyInitializeDsp(unsigned timeout_ms)
-{
-    VSP_CONTEXT *context_addr;
-    unsigned int context_size;
-    if (VspGetSRAMContext(0, &context_addr, &context_size))
-        return -1;
-
-    VSP_MSG_MCU_DSP message;
-    message.header.type = VMT_MD_HELLO;
-    message.header.magic = get_time_ms();
-    message.header.param = 0;
-    message.header.size = sizeof(VMB_MD_HELLO) / sizeof(unsigned int);
-    message.hello.message_version = VSP_MESSAGE_VERSION;
-    message.hello.context_header_addr = context_addr->ctx_header;
-    message.hello.context_header_size = sizeof(VSP_CONTEXT_HEADER);
-    return DspSendVspMessage((unsigned int *)&message, message.header.size + 1,
-                             _StandbyInitializeDspCallback, &message, timeout_ms);
-}
-
-//-------------------------------------------------------------------------------------------------
-
-static int _StandbyCleanUpDspCallback(volatile VSP_MSG_DSP_MCU *response, void *priv)
-{
-    VSP_MSG_MCU_DSP *request = (VSP_MSG_MCU_DSP *)priv;
-    if (response->header.magic == request->header.magic && response->header.type == VMT_DM_CLEANUP_DONE)
-        return 0;
-    return -1;
-}
-
-static int _StandbyCleanUpDsp(unsigned timeout_ms)
-{
-    VSP_MSG_MCU_DSP message;
-    message.header.type = VMT_MD_CLEANUP;
-    message.header.magic = get_time_ms();
-    message.header.param = 0;
-    message.header.size = 0;
-    return DspSendVspMessage((unsigned int *)&message, message.header.size + 1,
-                             _StandbyCleanUpDspCallback, &message, timeout_ms);
 }
 
 //=================================================================================================
@@ -233,9 +177,8 @@ static int _StandbyWakeupGpioCallback(unsigned int port, void *pdata)
 
 //=================================================================================================
 
-static int _StandbyModeInit(void)
+static int _StandbyModeInit(VSP_MODE_TYPE prev_mode)
 {
-    printf(LOG_TAG"Init STANDBY mode\n");
 #ifdef CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_BUTTON
     if (GpioEnableTrigger(CONFIG_BOARD_WAKEUP_BUTTON_GPIO, GPIO_TRIGGER_EDGE_FALLING,
                           _StandbyWakeupGpioCallback, (void *)VSP_CPU_WAKEUP_REASON_BUTTON)) {
@@ -254,14 +197,11 @@ static int _StandbyModeInit(void)
 
 #if defined(CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_KEYWORD) || \
     defined(CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_VAD)
-    VspSnpuInit();
-
     VspInitSRAMBuffer();
-    if (_StandbyInitializeDsp(50)) {
-        printf(LOG_TAG"Failed to initialize DSP!\n");
+    if (VspInitializeVpa(VspGetSRAMContextHeader(), _StandbyDspCallback, NULL)) {
+        printf(LOG_TAG"Failed to initialize VPA!\n");
         return -1;
     }
-    DspSetVspCallback(_StandbyDspCallback, NULL);
 
     if (_StandbyInitAudioIn())
         return -1;
@@ -270,17 +210,16 @@ static int _StandbyModeInit(void)
     s_standby_state.state = VSP_STANDBY_STATE_WAIT;
     s_standby_state.cpu_is_suspended = 0;
 
+    printf(LOG_TAG"Init STANDBY mode\n");
     return 0;
 }
 
-static void _StandbyModeDone(void)
+static void _StandbyModeDone(VSP_MODE_TYPE next_mode)
 {
 #if defined(CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_KEYWORD) || \
     defined(CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_VAD)
-    VspSnpuDone();
     AudioInDone();
-    DspSetVspCallback(NULL, NULL);
-    _StandbyCleanUpDsp(50);
+    VspCleanupVpa();
 #endif  /* CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_KEYWORD */
 
 #ifdef CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_BUTTON

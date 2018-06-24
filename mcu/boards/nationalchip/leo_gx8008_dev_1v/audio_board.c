@@ -105,6 +105,8 @@ int AudioInBoardInit()
 
 #endif
 
+//=================================================================================================
+
 #ifdef CONFIG_BOARD_NRE_DEV_2V_AMIC_6
 
 const AUDIO_IN_SOURCE_CTRL _source_ctrl = {

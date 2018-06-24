@@ -69,15 +69,15 @@ VSP_MODE_TYPE VspInitMode(VSP_MODE_TYPE type)
             break;
         }
     }
-    s_vsp_mode_list[s_current_index]->init();
-    return VSP_MODE_IDLE;
+    s_vsp_mode_list[s_current_index]->init(VSP_MODE_IDLE);
+    return s_vsp_mode_list[s_current_index]->type;
 }
 
 VSP_MODE_TYPE VspSwitchMode(VSP_MODE_TYPE type)
 {
     if (s_vsp_mode_list[s_current_index]->type == type)
         return type;
-    
+
     int required_index = -1;
     for (int i = 0; i < sizeof(s_vsp_mode_list) / sizeof(VSP_MODE_INFO *); i++) {
         if (s_vsp_mode_list[i]->type == type) {
@@ -85,21 +85,21 @@ VSP_MODE_TYPE VspSwitchMode(VSP_MODE_TYPE type)
             break;
         }
     }
-    
+
     if (required_index != -1) {
         // Exit current mode
-        s_vsp_mode_list[s_current_index]->done();
-        
+        s_vsp_mode_list[s_current_index]->done(type);
+
         // Init the required mode
-        if (s_vsp_mode_list[required_index]->init() == 0) {
+        if (s_vsp_mode_list[required_index]->init(s_vsp_mode_list[s_current_index]->type) == 0) {
             s_current_index = required_index;
         }
         else {  // Force to IDLE mode
+            s_vsp_mode_list[s_current_index]->init(s_vsp_mode_list[s_current_index]->type);
             s_current_index = 0;
-            s_vsp_mode_list[s_current_index]->init();
         }
     }
-    
+
     return s_vsp_mode_list[s_current_index]->type;
 }
 
@@ -122,13 +122,13 @@ int VspModeTick(void)
 {
     if (s_vsp_mode_list[s_current_index]->tick)
         s_vsp_mode_list[s_current_index]->tick();
-    
+
     return s_vsp_loop;
 }
 
 void VspExit()
 {
-    s_vsp_mode_list[s_current_index]->done();
+    s_vsp_mode_list[s_current_index]->done(VSP_MODE_IDLE);
     s_current_index = 0;
     s_vsp_loop = 0;
 }

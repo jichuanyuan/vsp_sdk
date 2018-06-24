@@ -18,7 +18,10 @@
 //=================================================================================================
 // Check some parameters
 
-#if defined(CONFIG_VSP_HAS_STANDBY_MODE) || defined(CONFIG_VSP_UAC_WORKS_ON_SRAM) || defined(CONFIG_VSP_HAS_CODEC_MODE) || defined(CONFIG_VSP_PLC_WORKS_ON_SRAM)
+#if defined(CONFIG_VSP_HAS_STANDBY_MODE)    || \
+    defined(CONFIG_VSP_UAC_WORKS_ON_SRAM)   || \
+    defined(CONFIG_VSP_HAS_CODEC_MODE)      || \
+    defined(CONFIG_VSP_PLC_WORKS_ON_SRAM)
 
 #if (VSP_FRAME_SIZE * CONFIG_VSP_SRAM_FRAME_NUM_PER_CHANNEL) % 128 != 0
 #error "Channel Buffer Size SHOULD be times of 1024!"
@@ -193,11 +196,12 @@ int VspGetSRAMContext(unsigned int index, VSP_CONTEXT **context, unsigned int *s
     return 0;
 }
 
-#endif
+VSP_CONTEXT_HEADER * VspGetSRAMContextHeader(void)
+{
+    return &s_context_header;
+}
 
 //-------------------------------------------------------------------------------------------------
-
-#ifdef _SRAM_HAS_REF_BUFFER
 
 short * VspGetSRAMOutPutAddr(void)
 {
@@ -422,6 +426,11 @@ int VspGetDDRContext(unsigned int index, VSP_CONTEXT **context, unsigned int *si
     *size = sizeof(VSP_CONTEXT_BUFFER);
     
     return 0;
+}
+
+VSP_CONTEXT_HEADER * VspGetDDRContextHeader(void)
+{
+    return s_ddr_buffer_info.ctx_header;
 }
 
 //=================================================================================================

@@ -39,6 +39,8 @@ config MCU_ENABLE_JTAG_DEBUG
     help
       Don't dump binary.
 
+comment ""
+
 source "mcu/boot/Kconfig"
 
 comment ""
@@ -56,9 +58,19 @@ config MCU_ENABLE_NEW_FLASH_DRIVER
       New Flash Driver supports NAND, but no DMA,
       Old Flash Driver supports DMA, but no NAND!
 
+comment ""
+
 config MCU_POWER_OFF_CPU_WHILE_SUSPEND
     bool "Power Off CPU while it suspends"
     default n
+
+config MCU_RESET_DDR_WHILE_CPU_START
+    bool "Reset DDR while CPU Start"
+    default n
+
+config MCU_RESET_SYSTEM_WHILE_CPU_REBOOT
+    bool "Reset System while CPU Reboots"
+    default y
 
 #------------------------------------#
 # Some hidden options

@@ -99,7 +99,7 @@ int AudioInBoardInit()
     regs->adc_clk_inv.value     = 0x00000001;
     regs->adc_vad_sh.value      = 0x00000000;
 
-    AudioInSetMicGain(0xff);
+    AudioInSetMicEnable(0xff);
 
     AudioInSetMicGain(32);
 

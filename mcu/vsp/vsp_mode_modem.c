@@ -86,7 +86,7 @@ static int _ModemCleanUpDsp(unsigned timeout_ms)
                              _ModemCleanUpDspCallback, &message, timeout_ms);
 }
 
-static int _ModemModeInit(void)
+static int _ModemModeInit(VSP_MODE_TYPE prev_mode)
 {
     printf(LOG_TAG"Init MODEM mode\n");
     DspSetVspCallback(_ModemDspCallback, NULL);
@@ -113,7 +113,7 @@ static int _ModemModeInit(void)
     return 0;
 }
 
-static void _ModemModeDone(void)
+static void _ModemModeDone(VSP_MODE_TYPE next_mode)
 {
     AudioInDone();
     mdelay(30);

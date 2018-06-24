@@ -13,8 +13,8 @@
 
 #include "vsp_queue.h"
 
-typedef int  (*VSP_MODE_INIT)(void);
-typedef void (*VSP_MODE_DONE)(void);
+typedef int  (*VSP_MODE_INIT)(VSP_MODE_TYPE prev_mode);
+typedef void (*VSP_MODE_DONE)(VSP_MODE_TYPE next_mode);
 typedef int  (*VSP_MODE_PROC)(volatile VSP_MSG_CPU_MCU *request);
 typedef void (*VSP_MODE_TICK)(void);
 

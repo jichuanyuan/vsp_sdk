@@ -174,6 +174,8 @@ int AudioInBoardInit()
 
 #endif
 
+//=================================================================================================
+
 #ifdef CONFIG_BOARD_NRE_EVB_1V_AMIC_6_LED_12_BUTTON_4
 
 const AUDIO_IN_SOURCE_CTRL _source_ctrl = {

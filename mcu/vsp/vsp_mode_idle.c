@@ -25,10 +25,7 @@
 
 #define LOG_TAG "[IDLE]"
 
-#define VSP_EXITED 1
-
-static int vsp_exited = 0;
-static void _IdleModeDone(void);
+//=================================================================================================
 
 static int _IdleModeDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
 {
@@ -52,13 +49,9 @@ static int _IdleModeProcPmRequest(volatile VSP_MSG_CPU_MCU *request)
 {
     switch (request->header.param) {
         case VSP_PM_REQUEST_POWEROFF:
-            if (vsp_exited == VSP_EXITED) {
-                CpuSuspend();
-            } else {
 #ifdef CONFIG_BOARD_HAS_PMU
-                PmuPowerOff();
+            PmuPowerOff();
 #endif
-            }
             break;
         case VSP_PM_REQUEST_REBOOT:
             CpuReboot();
@@ -67,11 +60,6 @@ static int _IdleModeProcPmRequest(volatile VSP_MSG_CPU_MCU *request)
             return -1;
     }
     return 0;
-}
-
-static int _IdleModeProcLoadMCUFirmware(volatile VSP_MSG_CPU_MCU *request)
-{
-    return -1;
 }
 
 static int _IdleModeProcLoadDSPFirmware(volatile VSP_MSG_CPU_MCU *request)
@@ -200,23 +188,6 @@ static int _IdleModeProcSetParam(volatile VSP_MSG_CPU_MCU *request)
     return 0;
 }
 
-static int _IdleModeProcExitVsp(volatile VSP_MSG_CPU_MCU *request)
-{
-    VSP_MSG_MCU_CPU response;
-
-    _IdleModeDone();
-
-    vsp_exited = VSP_EXITED;
-    response.header.type = VMT_MC_EXIT_VSP_DONE;
-    response.header.size = 0;
-    response.header.magic = request->header.magic;
-    response.header.param = request->header.param;
-
-    CpuPostVspMessage((const unsigned int *)&response, response.header.size + 1);
-
-    VspExit();
-    return 0;
-}
 //=================================================================================================
 
 static const VSP_LED_TASK s_idle_led_task = {
@@ -227,7 +198,7 @@ static const VSP_LED_TASK s_idle_led_task = {
     .frames = (void *)vsp_mode_idle_led_buffer,
 };
 
-static int _IdleModeInit(void)
+static int _IdleModeInit(VSP_MODE_TYPE prev_mode)
 {
     printf(LOG_TAG"Init IDLE mode\n");
     DspSetVspCallback(_IdleModeDspCallback, NULL);
@@ -237,7 +208,7 @@ static int _IdleModeInit(void)
     return 0;
 }
 
-static void _IdleModeDone(void)
+static void _IdleModeDone(VSP_MODE_TYPE next_mode)
 {
     VspLedStop();
     DspSetVspCallback(NULL, NULL);
@@ -251,9 +222,6 @@ static int _IdleModeProc(volatile VSP_MSG_CPU_MCU *request)
         case VMT_CM_PM_REQUEST:
             return _IdleModeProcPmRequest(request);
 
-        case VMT_CM_LOAD_MCU:
-            return _IdleModeProcLoadMCUFirmware(request);
-
         case VMT_CM_LOAD_DSP:
             return _IdleModeProcLoadDSPFirmware(request);
 
@@ -263,8 +231,6 @@ static int _IdleModeProc(volatile VSP_MSG_CPU_MCU *request)
         case VMT_CM_SET_PARAM:
             return _IdleModeProcSetParam(request);
 
-        case VMT_CM_EXIT_VSP:
-            return _IdleModeProcExitVsp(request);
         default:
             return -1;
     }

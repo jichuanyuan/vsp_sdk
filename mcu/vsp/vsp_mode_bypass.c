@@ -51,7 +51,7 @@ static int _BypassAudioInCallback(int frame_index, void *priv)
     return 0;
 }
 
-static int _BypassModeInit(void)
+static int _BypassModeInit(VSP_MODE_TYPE prev_mode)
 {
     printf(LOG_TAG"Init BYPASS mode\n");
     
@@ -72,7 +72,7 @@ static int _BypassModeInit(void)
     return 0;
 }
 
-static void _BypassModeDone(void)
+static void _BypassModeDone(VSP_MODE_TYPE next_mode)
 {
     AudioInDone();
     printf(LOG_TAG"Exit BYPASS mode\n");

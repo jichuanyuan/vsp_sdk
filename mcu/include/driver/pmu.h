@@ -53,4 +53,8 @@ int BQ25890GetProperty(struct BQ25890Info *info);
 int CW2015Init(int i2c_bus);
 int CW2015GetProperty(struct CW2015Info *info);
 
+void RT5037Init(int bus_id);
+void RT5037BuckSet(unsigned char buck_num, unsigned int voltage);
+void RT5037LdoSet(unsigned char ldo_num, unsigned int voltage);
+
 #endif

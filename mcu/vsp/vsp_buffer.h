@@ -94,7 +94,10 @@ typedef struct {
 } VSP_BUFFER_CONFIG;
 
 //=================================================================================================
-#if defined(CONFIG_VSP_HAS_STANDBY_MODE) || defined(CONFIG_VSP_UAC_WORKS_ON_SRAM) || defined(CONFIG_VSP_HAS_CODEC_MODE) || defined(CONFIG_VSP_PLC_WORKS_ON_SRAM)
+#if defined(CONFIG_VSP_HAS_STANDBY_MODE)    || \
+    defined(CONFIG_VSP_UAC_WORKS_ON_SRAM)   || \
+    defined(CONFIG_VSP_HAS_CODEC_MODE)      || \
+    defined(CONFIG_VSP_PLC_WORKS_ON_SRAM)
 
 const VSP_BUFFER_SPEC *VspGetSRAMBufferSpec(void);
 
@@ -107,12 +110,10 @@ void VspGetSRAMAudioInConfig(AUDIO_IN_CONFIG *config);
 // Get a context with its related buffer
 int VspGetSRAMContext(unsigned int index, VSP_CONTEXT **pp_context, unsigned int *size);
 
-#endif
+// Get context header
+VSP_CONTEXT_HEADER * VspGetSRAMContextHeader(void);
 
 //-------------------------------------------------------------------------------------------------
-
-#if defined(CONFIG_VSP_UAC_WORKS_ON_SRAM) || defined(CONFIG_VSP_PLC_WORKS_ON_SRAM)
-
 
 int VspGetSRAMAudioRefConfig(AUDIO_REF_CONFIG *config);
 
@@ -137,6 +138,9 @@ int VspGetDDRAudioRefConfig(AUDIO_REF_CONFIG *config);
 
 // Get a context with its related buffer
 int VspGetDDRContext(unsigned int index, VSP_CONTEXT **pp_context, unsigned int *size);
+
+// Get context header
+VSP_CONTEXT_HEADER * VspGetDDRContextHeader(void);
 
 //-------------------------------------------------------------------------------------------------
 

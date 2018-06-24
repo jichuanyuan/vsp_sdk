@@ -46,7 +46,7 @@ static const VSP_LED_TASK s_boot_led_task = {
     .frames = (void *)vsp_mode_boot_led_buffer,
 };
 
-static int _BootModeInit(void)
+static int _BootModeInit(VSP_MODE_TYPE prev_mode)
 {
     printf(LOG_TAG"Init BOOT mode\n");
     ClockEnable(CLOCK_UDC);
@@ -75,7 +75,7 @@ static int _BootModeInit(void)
     return 0;
 }
 
-static void _BootModeDone(void)
+static void _BootModeDone(VSP_MODE_TYPE next_mode)
 {
     VspLedStop();
     printf(LOG_TAG"Exit BOOT mode\n");
