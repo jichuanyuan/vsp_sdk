@@ -23,21 +23,19 @@
 
 ## Linux：
 
-工具链下载地址：https://yunpan.360.cn/surl_yQpjJcGT6G9 （提取码：2f16）（有效期至： 2018-07-08 14:13:05 ） 
+工具链下载地址：https://yunpan.360.cn/surl_yQCJPzYN97w （提取码：cadc）
 
-量产芯片的 CORE(支持浮点)下载地址：https://yunpan.360.cn/surl_yQpjZejpuF2 （提取码：2f69）（有效期至： 2018-07-08 14:13:54 ）
-
-MPW 芯片的 CORE 下载地址：外网链接: https://yunpan.360.cn/surl_yQpjVSAWwEK （提取码：55ad）（有效期至： 2018-07-08 14:14:21 ）
+量产芯片的 CORE(支持浮点)下载地址：https://yunpan.360.cn/surl_yQCJMyAN65C （提取码：cf27）
 
 ## Windows：
 
-工具链下载地址：https://yunpan.360.cn/surl_yQpjcQSVDfp （提取码：57b8）（有效期至： 2018-07-08 14:16:05 ） 
+工具链下载地址：https://yunpan.360.cn/surl_yQCJvMeSrEB （提取码：cda9） 
 
-量产芯片的 CORE(支持浮点)下载地址：https://yunpan.360.cn/surl_yQpjdpMQsXw （提取码：c165）（有效期至： 2018-07-08 14:17:26 ）
+量产芯片的 CORE(支持浮点)下载地址：https://yunpan.360.cn/surl_yQCJ2mQ9eNX （提取码：7900）
 
 ## 2. MCU工具链和安装
 下载地址:
-工具链下载地址：https://yunpan.360.cn/surl_yQpjjRcHQ7z （提取码：d635）（有效期至： 2018-07-08 14:14:56 ） 
+工具链下载地址：https://yunpan.360.cn/surl_yQCJEdcEje4 （提取码：d86d） 
 
 安装:
 
