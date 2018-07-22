@@ -103,8 +103,8 @@ int AudioInBoardInit()
     regs->avad_ctrl.value = _avad_ctrl.value;
 
     // TODO: Experience Value, need tuning
-    regs->itl_reg.value = 0x5000;
-    regs->itu_reg.value = 0x5000;
+    regs->itl_reg.value = 0x20000;
+    regs->itu_reg.value = 0x20000;
 
     regs->adc_ldo_pd.value      = 0x00000000;
     regs->adc_ldo_set.bits.ldo_voltage = 0x4;
@@ -114,7 +114,7 @@ int AudioInBoardInit()
 
     AudioInSetMicEnable(0xff);
 
-    AudioInSetMicGain(24);
+    AudioInSetMicGain(44);
 
     // Set Audio REF (Internal Loop)
     regs->echo_source_ctrl.bits.echo_source_sel = AIN_ECHO_SOURCE_SEL_I2S;

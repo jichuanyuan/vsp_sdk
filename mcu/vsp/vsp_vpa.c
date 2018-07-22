@@ -74,13 +74,13 @@ static int _DspDefaultCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
 static int _DspInitializeCallback(volatile VSP_MSG_DSP_MCU *response, void *priv)
 {
     VSP_MSG_MCU_DSP *request = (VSP_MSG_MCU_DSP *)priv;
+    if (response->header.type != VMT_DM_HELLO_DONE) {
+        //printf(LOG_TAG"Mismatch Message Type: DSP %x, MCU %x\n", response->header.type, VMT_DM_HELLO_DONE);
+        return 0;
+    }
     if (response->header.magic != request->header.magic) {
         printf(LOG_TAG"Mismatch Magic Code: Request %x, Response %x\n", request->header.magic, response->header.magic);
         return -1;
-    }
-    if (response->header.type != VMT_DM_HELLO_DONE) {
-        printf(LOG_TAG"Mismatch Message Type: DSP %x, MCU %x\n", response->header.type, VMT_DM_HELLO_DONE);
-        return -2;
     }
     if (response->hello_done.message_version != VSP_MESSAGE_VERSION) {
         printf(LOG_TAG"Mismatch Message Version: DSP %x, MCU %x\n", response->hello_done.message_version, VSP_MESSAGE_VERSION);
@@ -126,13 +126,13 @@ int VspInitializeVpa(VSP_CONTEXT_HEADER *ctx_header, DSP_VSP_CALLBACK callback, 
 static int _DspCleanupCallback(volatile VSP_MSG_DSP_MCU *response, void *priv)
 {
     VSP_MSG_MCU_DSP *request = (VSP_MSG_MCU_DSP *)priv;
+    if (response->header.type != VMT_DM_CLEANUP_DONE) {
+        //printf(LOG_TAG"Mismatch Message Type: DSP %x, MCU %x\n", response->header.type, VMT_DM_CLEANUP_DONE);
+        return 0;
+    }
     if (response->header.magic != request->header.magic) {
         printf(LOG_TAG"Mismatch Magic Code: Request %x, Response %x\n", request->header.magic, response->header.magic);
         return -1;
-    }
-    if (response->header.type != VMT_DM_CLEANUP_DONE) {
-        printf(LOG_TAG"Mismatch Message Type: DSP %x, MCU %x\n", response->header.type, VMT_DM_CLEANUP_DONE);
-        return -2;
     }
     return 0;
 }

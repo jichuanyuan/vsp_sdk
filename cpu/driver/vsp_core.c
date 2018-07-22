@@ -22,10 +22,12 @@
 
 #include "common/log.h"
 #include "common/osdep.h"
+#include "common/dma.h"
 
 #include "vsp_core.h"
 
 #ifdef CONFIG_CPU_DRV_LINK_DSP_FIRMWARE
+
 #include <dsp_ptcm.h>
 #include <dsp_dtcm.h>
 #include <dsp_sram.h>
@@ -43,6 +45,7 @@ static const VMB_CM_LOAD_DSP s_dsp_firmware = {
 #endif
 
 #ifdef CONFIG_CPU_DRV_LINK_MCU_FIRMWARE
+
 #include <mcu_main.h>
 
 static const VMB_CM_LOAD_MCU s_mcu_firmware = {
@@ -76,14 +79,14 @@ struct VspCore {
     unsigned int            a7_ck_regs_size;
     volatile unsigned int  *ck_a7_regs;
     unsigned int            ck_a7_regs_size;
-    
+
     /* Request & response related */
     gx_mutex_t              request_mutex;
     struct completion       request_completion;
     unsigned long           request_timeout;
     unsigned int            request_magic;
     VSP_MSG_MCU_CPU        *response;
-    
+
     /* Buffer related */
     VMB_MC_MCU_INFO         mcu_info;
     unsigned int            frame_size;                 /* bytes */
@@ -100,11 +103,11 @@ struct VspCore {
     int                     context_index;
     wait_queue_head_t       vsp_wait_queue;
     VSP_CORE_CALLBACK_ITEM  callbacks[VSP_CORE_CALLBACK_NUM];
-    
+
     /* Workmode related */
     VSP_MODE_TYPE           current_mode;
     unsigned int            open_count;
-    
+
     /* LED related */
     VSP_CORE_BUFFER         led_queue_buffer;
     VSP_CORE_BUFFER         led_frame_buffer;
@@ -151,7 +154,7 @@ static int _VspDumpRegs(void *reg_base, int detail)
 {
     int i;
     printk("==========================================================\n");
-    
+
     // CPU_INT_REGS
     volatile MCU_INT_REGS *mcu_int_regs = (volatile MCU_INT_REGS *)(reg_base + REG_OFFSET_A7_CK_INT);
     printk("[%08X]A7_CK_INT:                              %08X\n", (uint32_t)&mcu_int_regs->a7_ck_int, mcu_int_regs->a7_ck_int.value);
@@ -164,17 +167,17 @@ static int _VspDumpRegs(void *reg_base, int detail)
     //if (detail) _VspDumpCKA7IRQFlags(cpu_int_regs->ck_a7_clear);
     printk("[%08X]CK_A7_ENABLE:                           %08X\n", (uint32_t)&mcu_int_regs->ck_a7_enable, mcu_int_regs->ck_a7_enable.value);
     if (detail) _VspDumpCKA7IRQFlags(mcu_int_regs->ck_a7_enable);
-    
+
     printk("----------------------------------------------------------\n");
     volatile unsigned int *a7_ck_regs = (volatile unsigned int *)(reg_base + REG_OFFSET_A7_REG_DATA00);
     for (i = 0; i < 8; i++)
         printk("[%08X]A7_CK_REG%02d:                            %08X\n", (uint32_t)&a7_ck_regs[i], i, a7_ck_regs[i]);
     printk("----------------------------------------------------------\n");
-    
+
     volatile unsigned int *ck_a7_regs = (volatile unsigned int *)(reg_base + REG_OFFSET_A7_REG_DATA08);
     for (i = 0; i < 8; i++)
         printk("[%08X]CK_A7_REG%02d:                            %08X\n", (uint32_t)&ck_a7_regs[i], i, ck_a7_regs[i]);
-    
+
     printk("==========================================================\n");
     return 0;
 }
@@ -187,11 +190,11 @@ static int _VspSendMcuRequest(VSP_CORE *vsp_core, VSP_MSG_CPU_MCU *request, VSP_
     int i = 0;
     int result = -1;
     unsigned int *request_buffer = &request->header.value;
-    
+
     mutex_lock(&vsp_core->request_mutex);
-    
+
     request->header.magic = vsp_core->request_magic++;
-    
+
     // Wait until the previous message will be processed
     while (vsp_core->mcu_int_regs->a7_ck_int.bits.vsp_flag) {
         mdelay(10);
@@ -201,17 +204,17 @@ static int _VspSendMcuRequest(VSP_CORE *vsp_core, VSP_MSG_CPU_MCU *request, VSP_
             return -1;
         }
     }
-    
+
     // Copy message data to register
     for (i = 0; i <= request->header.size; i++)
         vsp_core->a7_ck_regs[i] = request_buffer[i];
-    
+
     // Setup the response buffer;
     vsp_core->response = response;
-    
+
     // Invoke the interrupt to MCU;
     vsp_core->mcu_int_regs->a7_ck_int.bits.vsp_flag = 1;
-    
+
     init_completion(&vsp_core->request_completion);
     if (wait_for_completion_timeout(&vsp_core->request_completion, vsp_core->request_timeout)) {
         // We get response
@@ -229,11 +232,11 @@ static int _VspPostMcuRequest(VSP_CORE *vsp_core, VSP_MSG_CPU_MCU *request)
 {
     int i = 0;
     unsigned int *request_buffer = &request->header.value;
-    
+
     mutex_lock(&vsp_core->request_mutex);
-    
+
     request->header.magic = vsp_core->request_magic++;
-    
+
     // Wait until the previous message will be processed
     while (vsp_core->mcu_int_regs->a7_ck_int.bits.vsp_flag) {
         mdelay(10);
@@ -243,14 +246,14 @@ static int _VspPostMcuRequest(VSP_CORE *vsp_core, VSP_MSG_CPU_MCU *request)
             return -1;
         }
     }
-    
+
     // Copy message data to register
     for (i = 0; i <= request->header.size; i++)
         vsp_core->a7_ck_regs[i] = request_buffer[i];
-    
+
     // Invoke the interrupt to MCU;
     vsp_core->mcu_int_regs->a7_ck_int.bits.vsp_flag = 1;
-    
+
     mutex_unlock(&vsp_core->request_mutex);
     return 0;
 }
@@ -261,25 +264,25 @@ static int _VspCoreCheckMCU(VSP_CORE *vsp_core)
 {
     VSP_MSG_CPU_MCU request;
     VSP_MSG_MCU_CPU response;
-    
+
     // Send HELLO to MCU
     request.header.type = VMT_CM_HELLO;
     request.header.param = 0;
     request.header.size = sizeof(VMB_CM_HELLO) / sizeof(unsigned int);
     request.hello.message_version = VSP_MESSAGE_VERSION;
-    
-    if(_VspSendMcuRequest(vsp_core, &request, &response)) {
+
+    if (_VspSendMcuRequest(vsp_core, &request, &response)) {
         LogFormat(ERROR, "Request HELLO Failed!\n");
         return -1;
     }
-    
+
     if (response.mcu_info.message_version != VSP_MESSAGE_VERSION) {
         LogFormat(ERROR, "The MCU's Message Version is %0X, but we use %X!\n",
                   response.mcu_info.message_version,
                   VSP_MESSAGE_VERSION);
         return -1;
     }
-    
+
     return 0;
 }
 
@@ -288,9 +291,9 @@ static int _VspCoreSwitchMode(VSP_CORE *vsp_core, VSP_MODE_TYPE type)
     VSP_MSG_CPU_MCU request;
     VSP_MSG_MCU_CPU response;
 
-    if(vsp_core->current_mode == type)
+    if (vsp_core->current_mode == type)
         return 0;
-    
+
     // Send SWITCH_MODE to MCU
     request.header.type = VMT_CM_SWITCH_MODE;
     request.header.param = type;
@@ -299,17 +302,17 @@ static int _VspCoreSwitchMode(VSP_CORE *vsp_core, VSP_MODE_TYPE type)
         LogFormat(ERROR, "Request SWITCH_MODE Failed!\n");
         return -1;
     }
-    
+
     vsp_core->current_mode = response.header.param;
     if (response.header.param != type) {
         LogFormat(ERROR, "MCU didn't switch to %d mode, it is in %d mode!\n",
                   type, response.header.param);
         return -1;
     }
-    
+
     // Reset some staff
     vsp_core->context_index = -1;
-    
+
     return 0;
 }
 
@@ -323,12 +326,12 @@ static int _VspCoreInitilizeBuffer(VSP_CORE *vsp_core)
     request.header.param = 0;
     request.header.size = sizeof(VMB_CM_HELLO) / sizeof(unsigned int);
     request.hello.message_version = VSP_MESSAGE_VERSION;
-    
-    if(_VspSendMcuRequest(vsp_core, &request, &response)) {
+
+    if (_VspSendMcuRequest(vsp_core, &request, &response)) {
         LogFormat(ERROR, "Request Hello Failed! %s %d\n", __FUNCTION__, __LINE__);
         return -1;
     }
-    
+
     if (response.mcu_info.message_version != VSP_MESSAGE_VERSION) {
         LogFormat(ERROR, "The MCU firmware is not compatiable with us! %s %d\n", __FUNCTION__, __LINE__);
         return -1;
@@ -357,17 +360,17 @@ static int _VspCoreInitilizeBuffer(VSP_CORE *vsp_core)
     vsp_core->frame_size = vsp_core->mcu_info.frame_length * vsp_core->mcu_info.sample_rate / 1000 * sizeof(short);
     vsp_core->channel_size = vsp_core->frame_size * vsp_core->mcu_info.frame_num;
     vsp_core->output_size = vsp_core->frame_size * vsp_core->mcu_info.frame_num_per_context;
-    
+
     vsp_core->mic_buffer.size = vsp_core->channel_size * vsp_core->mcu_info.mic_num;
     vsp_core->ref_buffer.size = vsp_core->channel_size * vsp_core->mcu_info.ref_num;
     vsp_core->ctx_buffer.size = vsp_core->mcu_info.context_size * vsp_core->mcu_info.context_num;
     vsp_core->log_buffer.size = vsp_core->mcu_info.log_buffer_size;
     vsp_core->tmp_buffer.size = vsp_core->mcu_info.tmp_buffer_size * 4 * 1024;
     vsp_core->ctx_header.size = sizeof(VSP_CONTEXT_HEADER);
-    
+
     vsp_core->led_queue_buffer.size = sizeof(VSP_LED_QUEUE);
     vsp_core->led_frame_buffer.size = (vsp_core->mcu_info.led_number * sizeof(VSP_LED_PIXEL) + sizeof(VSP_LED_FRAME_HEADER)) * vsp_core->mcu_info.led_queue_length;
-    
+
     vsp_core->all_buffer.size  = vsp_core->mic_buffer.size + vsp_core->ref_buffer.size;
     vsp_core->all_buffer.size += vsp_core->ctx_buffer.size + vsp_core->log_buffer.size + vsp_core->ctx_header.size;
     vsp_core->all_buffer.size += vsp_core->tmp_buffer.size;
@@ -387,7 +390,7 @@ static int _VspCoreInitilizeBuffer(VSP_CORE *vsp_core)
         return -1;
     }
     LogFormat(INFO, "Allocated %ld bytes for VSP.\n", vsp_core->all_buffer.size);
-    
+
     // VSP Buffers
     vsp_core->mic_buffer.virt_addr = (void *)vsp_core->all_buffer.virt_addr;
     vsp_core->ref_buffer.virt_addr = vsp_core->mic_buffer.virt_addr + vsp_core->mic_buffer.size;
@@ -395,14 +398,14 @@ static int _VspCoreInitilizeBuffer(VSP_CORE *vsp_core)
     vsp_core->log_buffer.virt_addr = vsp_core->ctx_buffer.virt_addr + vsp_core->ctx_buffer.size;
     vsp_core->ctx_header.virt_addr = vsp_core->log_buffer.virt_addr + vsp_core->log_buffer.size;
     vsp_core->tmp_buffer.virt_addr = vsp_core->ctx_header.virt_addr + vsp_core->ctx_header.size;
-    
+
     vsp_core->mic_buffer.phys_addr = vsp_core->all_buffer.phys_addr;
     vsp_core->ref_buffer.phys_addr = vsp_core->mic_buffer.phys_addr + vsp_core->mic_buffer.size;
     vsp_core->ctx_buffer.phys_addr = vsp_core->ref_buffer.phys_addr + vsp_core->ref_buffer.size;
     vsp_core->log_buffer.phys_addr = vsp_core->ctx_buffer.phys_addr + vsp_core->ctx_buffer.size;
     vsp_core->ctx_header.phys_addr = vsp_core->log_buffer.phys_addr + vsp_core->log_buffer.size;
     vsp_core->tmp_buffer.phys_addr = vsp_core->ctx_header.phys_addr + vsp_core->ctx_header.size;    // end is tmp_buffer
-    
+
     // Send SET_BUFFER to MCU
     request.header.type = VMT_CM_SET_BUFFER;
     request.header.param = VSP_BUFFER_VSP;
@@ -413,12 +416,12 @@ static int _VspCoreInitilizeBuffer(VSP_CORE *vsp_core)
     request.set_buffer_vsp.log_buffer = (void *)vsp_core->log_buffer.phys_addr;
     request.set_buffer_vsp.ctx_header = (void *)vsp_core->ctx_header.phys_addr;
     request.set_buffer_vsp.tmp_buffer = (void *)vsp_core->tmp_buffer.phys_addr;
-    
+
     request.set_buffer_vsp.total_size = (unsigned int)vsp_core->mic_buffer.size + vsp_core->ref_buffer.size
                                         + vsp_core->ctx_buffer.size + vsp_core->log_buffer.size
                                         + vsp_core->ctx_header.size + vsp_core->tmp_buffer.size;
-    
-    if(_VspSendMcuRequest(vsp_core, &request, &response)) {
+
+    if (_VspSendMcuRequest(vsp_core, &request, &response)) {
         LogFormat(ERROR, "Request SET_BUFFER Failed! \n");
         return -1;
     }
@@ -426,10 +429,10 @@ static int _VspCoreInitilizeBuffer(VSP_CORE *vsp_core)
     // LED Buffers
     vsp_core->led_frame_buffer.virt_addr = vsp_core->tmp_buffer.virt_addr + vsp_core->tmp_buffer.size;
     vsp_core->led_queue_buffer.virt_addr = vsp_core->led_frame_buffer.virt_addr + vsp_core->led_frame_buffer.size;
-    
+
     vsp_core->led_frame_buffer.phys_addr = vsp_core->tmp_buffer.phys_addr + vsp_core->tmp_buffer.size;
     vsp_core->led_queue_buffer.phys_addr = vsp_core->led_frame_buffer.phys_addr + vsp_core->led_frame_buffer.size;
-    
+
     vsp_core->led_queue = vsp_core->led_queue_buffer.virt_addr;
     vsp_core->led_queue->version = VSP_LED_VERSION;
     vsp_core->led_queue->frame_num = vsp_core->mcu_info.led_queue_length;
@@ -454,54 +457,66 @@ static int _VspCoreInitilizeBuffer(VSP_CORE *vsp_core)
 #ifdef CONFIG_CPU_DRV_LINK_DSP_FIRMWARE
 static int _VspCoreLoadDsp(VSP_CORE *vsp_core, const VMB_CM_LOAD_DSP *dsp_firmware)
 {
-    VSP_MSG_CPU_MCU request;
-    VSP_MSG_MCU_CPU response;
-    unsigned long   dsp_buffer_size;
-    void           *dsp_ptcm_buffer = 0;
-    void           *dsp_dtcm_buffer;
-    void           *dsp_sram_buffer;
+    VSP_CORE_BUFFER dsp_buffer;
     int             result = 0;
-    
-    request.header.type = VMT_CM_LOAD_DSP;
-    request.header.param = 0;
-    request.header.size = sizeof(VMB_CM_LOAD_DSP) / sizeof(unsigned int);
-    
-    dsp_buffer_size = dsp_firmware->ptcm_size + dsp_firmware->dtcm_size + dsp_firmware->sram_size;
-    
+
     // allocate a continues buffer for MCU to load DSP firmware
-    if (dsp_buffer_size < 4096)
-        dsp_buffer_size = 4096;
-    dsp_ptcm_buffer = (void *)__get_free_pages(GFP_KERNEL | __GFP_REPEAT, get_order(dsp_buffer_size));
-    if (!dsp_ptcm_buffer) {
-        LogFormat(ERROR, "Can't allocate %ld bytes for LOAD_DSP!\n", dsp_buffer_size);
+    dsp_buffer.size = dsp_firmware->ptcm_size + dsp_firmware->dtcm_size + dsp_firmware->sram_size;
+    if (dsp_buffer.size < 4096)
+        dsp_buffer.size = 4096;
+
+#ifdef CONFIG_CPU_DRV_CMA_BY_DMA_ALLOC_COHERENT
+    dsp_buffer.virt_addr = dma_alloc_coherent(vsp_core->dev, dsp_buffer.size,
+                                              (dma_addr_t*)&dsp_buffer.phys_addr, GFP_KERNEL);
+#else
+    dsp_buffer.virt_addr = (void *)__get_free_pages(GFP_KERNEL | __GFP_REPEAT, get_order(dsp_buffer.size));
+    dsp_buffer.phys_addr = virt_to_phys(dsp_buffer.virt_addr);
+#endif
+    if (!dsp_buffer.virt_addr) {
+        LogFormat(ERROR, "Failed to allocate %ld bytes for LOAD_DSP!\n", dsp_buffer.size);
         return -1;
     }
-    dsp_dtcm_buffer = dsp_ptcm_buffer + dsp_firmware->ptcm_size;
-    dsp_sram_buffer = dsp_dtcm_buffer + dsp_firmware->dtcm_size;
-    
-    // Copy DSP firmware to the buffer
-    memcpy(dsp_ptcm_buffer, dsp_firmware->ptcm_addr, dsp_firmware->ptcm_size);
-    memcpy(dsp_dtcm_buffer, dsp_firmware->dtcm_addr, dsp_firmware->dtcm_size);
-    memcpy(dsp_sram_buffer, dsp_firmware->sram_addr, dsp_firmware->sram_size);
-    
-    gx_dcache_clean_range((unsigned int)dsp_ptcm_buffer, dsp_buffer_size);
-    
-    // Set Request Data
-    request.load_dsp.ptcm_addr = (void *)virt_to_phys(dsp_ptcm_buffer);
-    request.load_dsp.dtcm_addr = request.load_dsp.ptcm_addr + dsp_firmware->ptcm_size;
-    request.load_dsp.sram_addr = request.load_dsp.dtcm_addr + dsp_firmware->dtcm_size;
-    request.load_dsp.ptcm_size = dsp_firmware->ptcm_size;
-    request.load_dsp.dtcm_size = dsp_firmware->dtcm_size;
-    request.load_dsp.sram_size = dsp_firmware->sram_size;
-    request.load_dsp.sram_base = dsp_firmware->sram_base;
-    
-    if(_VspSendMcuRequest(vsp_core, &request, &response)) {
-        LogFormat(ERROR, "Request LOAD_DSP Failed! \n");
-        result = -1;
+
+    // Copy DSP Content to the buffer
+    {
+        void *dsp_ptcm_buffer = dsp_buffer.virt_addr;
+        void *dsp_dtcm_buffer = dsp_ptcm_buffer + dsp_firmware->ptcm_size;
+        void *dsp_sram_buffer = dsp_dtcm_buffer + dsp_firmware->dtcm_size;
+        memcpy(dsp_ptcm_buffer, dsp_firmware->ptcm_addr, dsp_firmware->ptcm_size);
+        memcpy(dsp_dtcm_buffer, dsp_firmware->dtcm_addr, dsp_firmware->dtcm_size);
+        memcpy(dsp_sram_buffer, dsp_firmware->sram_addr, dsp_firmware->sram_size);
+        gx_dcache_clean_range((unsigned int)dsp_buffer.virt_addr, dsp_buffer.size);
     }
-    
-    free_pages((unsigned long)dsp_ptcm_buffer, get_order(dsp_buffer_size));
-    
+
+    // Set Request Data
+    {
+        VSP_MSG_CPU_MCU request;
+        VSP_MSG_MCU_CPU response;
+
+        request.header.type = VMT_CM_LOAD_DSP;
+        request.header.param = 0;
+        request.header.size = sizeof(VMB_CM_LOAD_DSP) / sizeof(unsigned int);
+        request.load_dsp.ptcm_addr = (void *)dsp_buffer.phys_addr;
+        request.load_dsp.dtcm_addr = request.load_dsp.ptcm_addr + dsp_firmware->ptcm_size;
+        request.load_dsp.sram_addr = request.load_dsp.dtcm_addr + dsp_firmware->dtcm_size;
+        request.load_dsp.ptcm_size = dsp_firmware->ptcm_size;
+        request.load_dsp.dtcm_size = dsp_firmware->dtcm_size;
+        request.load_dsp.sram_size = dsp_firmware->sram_size;
+        request.load_dsp.sram_base = dsp_firmware->sram_base;
+
+        if (_VspSendMcuRequest(vsp_core, &request, &response)) {
+            LogFormat(ERROR, "Request LOAD_DSP Failed! \n");
+            result = -1;
+        }
+    }
+
+#ifdef CONFIG_CPU_DRV_CMA_BY_DMA_ALLOC_COHERENT
+    dma_free_coherent(vsp_core->dev, dsp_buffer.size, dsp_buffer.virt_addr,
+                      (dma_addr_t)dsp_buffer.phys_addr);
+#else
+    free_pages((unsigned long)dsp_buffer.virt_addr, get_order(dsp_buffer.size));
+#endif
+
     return result;
 }
 
@@ -510,49 +525,59 @@ static int _VspCoreLoadDsp(VSP_CORE *vsp_core, const VMB_CM_LOAD_DSP *dsp_firmwa
 #ifdef CONFIG_CPU_DRV_LINK_MCU_FIRMWARE
 static int _VspCoreLoadMcu(VSP_CORE *vsp_core, const VMB_CM_LOAD_MCU *mcu_firmware)
 {
-    VSP_MSG_CPU_MCU request;
-    VSP_MSG_MCU_CPU response;
+    VSP_CORE_BUFFER mcu_buffer;
     int             result = 0;
-    unsigned long   mcu_main_size = mcu_firmware->main_size;
-    void           *mcu_main_addr = NULL;
-
-    request.header.type = VMT_CM_LOAD_MCU;
-    request.header.param = 0;
-    request.header.size = sizeof(VMB_CM_LOAD_MCU) / sizeof(unsigned int);
 
     // allocate a continues buffer for MCU to load DSP firmware
-    if (mcu_main_size < 4096)
-        mcu_main_size = 4096;
-        mcu_main_addr = (void *)__get_free_pages(GFP_KERNEL | __GFP_REPEAT, get_order(mcu_main_size));
-    if (!mcu_main_addr) {
-        LogFormat(ERROR, "Failed to allocate %ld bytes for LOAD_MCU!\n", mcu_main_size);
+    mcu_buffer.size = mcu_firmware->main_size;
+    if (mcu_buffer.size < 4096)
+        mcu_buffer.size = 4096;
+#ifdef CONFIG_CPU_DRV_CMA_BY_DMA_ALLOC_COHERENT
+    mcu_buffer.virt_addr = dma_alloc_coherent(vsp_core->dev, mcu_buffer.size,
+                                              (dma_addr_t*)&mcu_buffer.phys_addr, GFP_KERNEL);
+#else
+    mcu_buffer.virt_addr = (void *)__get_free_pages(GFP_KERNEL | __GFP_REPEAT, get_order(mcu_buffer.size));
+    mcu_buffer.phys_addr = virt_to_phys(mcu_buffer.virt_addr);
+#endif
+    if (!mcu_buffer.virt_addr) {
+        LogFormat(ERROR, "Failed to allocate %ld bytes for LOAD_MCU!\n", mcu_buffer.size);
         return -1;
     }
 
     // Copy DSP firmware to the buffer
-    memcpy(mcu_main_addr, mcu_firmware->main_addr, mcu_firmware->main_size);
+    memcpy(mcu_buffer.virt_addr, mcu_firmware->main_addr, mcu_firmware->main_size);
+    gx_dcache_clean_range((unsigned int)mcu_buffer.virt_addr, mcu_firmware->main_size);
 
-    gx_dcache_clean_range((unsigned int)    mcu_main_addr, mcu_main_size);
+    {
+        // Set Request Data
+        VSP_MSG_CPU_MCU request;
+        VSP_MSG_MCU_CPU response;
 
-    // Set Request Data
-    request.load_mcu.main_addr = (void *)virt_to_phys(mcu_main_addr);
-    request.load_mcu.main_size = mcu_firmware->main_size;
+        request.header.type = VMT_CM_LOAD_MCU;
+        request.header.param = 0;
+        request.header.size = sizeof(VMB_CM_LOAD_MCU) / sizeof(unsigned int);
+        request.load_mcu.main_addr = (void *)mcu_buffer.phys_addr;
+        request.load_mcu.main_size = mcu_firmware->main_size;
 
-    if(_VspSendMcuRequest(vsp_core, &request, &response)) {
-        LogFormat(ERROR, "Request LOAD_MCU Failed!\n");
-        result = -1;
+        if (_VspSendMcuRequest(vsp_core, &request, &response)) {
+            LogFormat(ERROR, "Request LOAD_MCU Failed!\n");
+            result = -1;
+        }
     }
 
-    free_pages((unsigned long)mcu_main_addr, get_order(mcu_main_size));
-    
+#ifdef CONFIG_CPU_DRV_CMA_BY_DMA_ALLOC_COHERENT
+    dma_free_coherent(vsp_core->dev, mcu_buffer.size, mcu_buffer.virt_addr,
+                      (dma_addr_t)mcu_buffer.phys_addr);
+#else
+    free_pages((unsigned long)mcu_buffer.virt_addr, get_order(mcu_buffer.size));
+#endif
+
     return result;
 }
 #endif
 
 //=================================================================================================
 // LED Queue
-// TODO: Clean code
-
 static int _VspCoreLedQueueIsFull(VSP_CORE *vsp_core)
 {
     gx_dcache_inv_range((unsigned int)vsp_core->led_queue, sizeof(VSP_LED_QUEUE));
@@ -563,15 +588,13 @@ static int _VspCoreLedQueuePutFrame(VSP_CORE *vsp_core, const void *frame_buffer
 {
     void *led_tail_frame_addr = NULL;
     int led_frame_size = vsp_core->mcu_info.led_number * sizeof(VSP_LED_PIXEL) + sizeof(VSP_LED_FRAME_HEADER);
-    
-    if(_VspCoreLedQueueIsFull(vsp_core))
-    {
-        //printk("Led queue is full, wait read data\n");
+
+    if (_VspCoreLedQueueIsFull(vsp_core)) {
         wait_event_interruptible(s_vsp_core.led_queue_wait_queue, !_VspCoreLedQueueIsFull(vsp_core));
     }
-    
+
     mutex_lock(&vsp_core->led_queue_mutex);
-    
+
     // Copy frame data into
     led_tail_frame_addr = vsp_core->led_frame_buffer.virt_addr + vsp_core->led_queue->write * led_frame_size;
     memcpy(led_tail_frame_addr, frame_buffer, frame_size);
@@ -580,9 +603,9 @@ static int _VspCoreLedQueuePutFrame(VSP_CORE *vsp_core, const void *frame_buffer
 
     gx_dcache_clean_range((unsigned int)led_tail_frame_addr, frame_size);
     gx_dcache_clean_range((unsigned int)vsp_core->led_queue, sizeof(VSP_LED_QUEUE));
-    
+
     mutex_unlock(&vsp_core->led_queue_mutex);
-    
+
     return frame_size;
 }
 
@@ -710,7 +733,7 @@ static int _VspCoreSetup(void)
     }
 
     // Setup memory for MCU
-    if(_VspCoreInitilizeBuffer(&s_vsp_core)) {
+    if (_VspCoreInitilizeBuffer(&s_vsp_core)) {
         LogFormat(ERROR, "Failed to Initilize VSP Buffer!\n");
         return -1;
     }
@@ -731,7 +754,7 @@ int VspCoreInit(struct platform_device *pdev)
     struct resource *resource;
     if (s_vsp_core.regs || s_vsp_core.irq > 0)
         VspCoreDone();
-    
+
     memset(&s_vsp_core, 0, sizeof(s_vsp_core));
 
     /*  Initialize VSP core */
@@ -741,7 +764,7 @@ int VspCoreInit(struct platform_device *pdev)
         LogFormat(ERROR, "Can't get IO Resource! [%s:%d]\n", __FILE__, __LINE__);
         return PTR_ERR(s_vsp_core.regs);
     }
-    
+
     // Initialize the register table
     s_vsp_core.mcu_int_regs = (volatile MCU_INT_REGS *)(s_vsp_core.regs + REG_OFFSET_A7_CK_INT);
     s_vsp_core.a7_ck_regs = (volatile unsigned int *)(s_vsp_core.regs + VSP_A7_CK_REG_OFFSET);
@@ -750,14 +773,14 @@ int VspCoreInit(struct platform_device *pdev)
     s_vsp_core.ck_a7_regs_size = 8;
 
     //_VspDumpRegs(config_base, 0);
-    
+
     // Check whether MCU is alive
     if (!s_vsp_core.mcu_int_regs->a7_ck_enable.bits.vsp_flag) {
         memset(&s_vsp_core, 0, sizeof(s_vsp_core));
         LogFormat(ERROR, "MCU doesn't listen on IRQ, so it should be dead!\n");
         return -1;
     }
-    
+
     // Initialize the Request fields
     mutex_init(&s_vsp_core.request_mutex);
     init_completion(&s_vsp_core.request_completion);
@@ -768,9 +791,9 @@ int VspCoreInit(struct platform_device *pdev)
         s_vsp_core.mcu_int_regs->ck_a7_clear.value = ck_a7_clear.value;
         s_vsp_core.mcu_int_regs->ck_a7_clear.value = 0;
     }
-    
+
     init_waitqueue_head(&s_vsp_core.vsp_wait_queue);
-    
+
     // Initialize the LED staff
     init_waitqueue_head(&s_vsp_core.led_queue_wait_queue);
     mutex_init(&s_vsp_core.led_queue_mutex);
@@ -934,14 +957,14 @@ int VspCoreGetContext(VSP_HANDLE *handle, unsigned long arg)
     VSP_IOC_CONTEXT context;
     unsigned int context_tail_index;
     int result = -1;
-    
+
     if (_VspCoreCheckHandle(handle))
         return -1;
-    
+
     gx_copy_from_user(&context, (void *)arg, sizeof(VSP_IOC_CONTEXT));
-    
+
     mutex_lock(&handle->mutex);
-    
+
     // Check whether the device is reset
     if (handle->context_read_index > (handle->vsp_core->context_index + 1)) {
         LogFormat(INFO, "Device has been reset!\n");
@@ -959,12 +982,12 @@ int VspCoreGetContext(VSP_HANDLE *handle, unsigned long arg)
         LogFormat(ERROR, "You have missed %d contexts of data!\n", context_tail_index - handle->context_read_index);
         handle->context_read_index = context_tail_index;
     }
-    
+
     // Read out data
     wait_event_interruptible_timeout(handle->vsp_core->vsp_wait_queue,
                                      (handle->context_read_index <= handle->vsp_core->context_index),
                                      handle->timeout);
-    
+
     if (handle->context_read_index <= handle->vsp_core->context_index) {
         unsigned int context_index = handle->context_read_index % handle->vsp_core->mcu_info.context_num;
         VSP_CONTEXT *current_context = (VSP_CONTEXT *)(handle->vsp_core->ctx_buffer.virt_addr + context_index * handle->vsp_core->mcu_info.context_size);
@@ -986,14 +1009,14 @@ int VspCoreGetContext(VSP_HANDLE *handle, unsigned long arg)
         context.kws         = current_context->kws;
         context.direction   = current_context->direction;
         
-        // features (in context)
+        // features (inside context)
         buffer_size = context_header->frame_num_per_context * context_header->features_dim_per_frame * sizeof(float);
         if (context.features.addr && context.features.size >= buffer_size) {
             gx_copy_to_user(context.features.addr, gx_phys_to_virt((unsigned long)current_context->features), buffer_size);
             context.features.size = buffer_size;
         }
 
-        // extra buffer
+        // extra buffer (inside context)
         buffer_size = handle->vsp_core->mcu_info.ext_buffer_size;
         if (context.ext_buffer.addr && context.ext_buffer.size >= buffer_size) {
             gx_copy_to_user(context.ext_buffer.addr, gx_phys_to_virt((unsigned long)current_context->ext_buffer), buffer_size);
@@ -1012,6 +1035,13 @@ int VspCoreGetContext(VSP_HANDLE *handle, unsigned long arg)
         for (mic_index = 0; mic_index < context_header->mic_num; mic_index++) {
             if (context.mic_buffer[mic_index].addr && context.mic_buffer[mic_index].size >= buffer_size) {
                 short *mic_buffer = handle->vsp_core->mic_buffer.virt_addr + mic_index * s_vsp_core.channel_size + mic_frame_index * s_vsp_core.frame_size;
+                // if mic is in sram, copy it from sram first
+                if ((unsigned int)context_header->mic_buffer != s_vsp_core.mic_buffer.phys_addr) {
+                    unsigned int sram_channel_size = context_header->frame_num_per_channel * s_vsp_core.frame_size;
+                    unsigned int sram_mic_buffer = (unsigned int)context_header->mic_buffer + mic_index * sram_channel_size + mic_frame_index * s_vsp_core.frame_size;
+                    gx_dma_sram2dram(mic_buffer, sram_mic_buffer, buffer_size);
+                    gx_dcache_inv_range((unsigned int)mic_buffer, buffer_size);
+                }
                 gx_copy_to_user(context.mic_buffer[mic_index].addr, mic_buffer, buffer_size);
                 context.mic_buffer[mic_index].size = buffer_size;
             }
@@ -1022,6 +1052,13 @@ int VspCoreGetContext(VSP_HANDLE *handle, unsigned long arg)
         for (ref_index = 0; ref_index < context_header->ref_num; ref_index++) {
             if (context.ref_buffer[ref_index].addr && context.ref_buffer[ref_index].size >= buffer_size) {
                 short *ref_buffer = handle->vsp_core->ref_buffer.virt_addr + ref_index * s_vsp_core.channel_size + ref_frame_index * s_vsp_core.frame_size;
+                // if ref is in sram, copy it from sram first
+                if ((unsigned int)context_header->ref_buffer != s_vsp_core.ref_buffer.phys_addr) {
+                    unsigned int sram_channel_size = context_header->frame_num_per_channel * s_vsp_core.frame_size;
+                    unsigned int sram_ref_buffer = (unsigned int)context_header->ref_buffer + ref_index * sram_channel_size + ref_frame_index * s_vsp_core.frame_size;
+                    gx_dma_sram2dram(ref_buffer, sram_ref_buffer, buffer_size);
+                    gx_dcache_inv_range((unsigned int)ref_buffer, buffer_size);
+                }
                 gx_copy_to_user(context.ref_buffer[ref_index].addr, ref_buffer, buffer_size);
                 context.ref_buffer[ref_index].size = buffer_size;
             }
@@ -1034,11 +1071,11 @@ int VspCoreGetContext(VSP_HANDLE *handle, unsigned long arg)
     else {
         result = -1;
     }
-    
+
     mutex_unlock(&handle->mutex);
-    
+
     return result;
-    
+
 }
 
 int VspCorePutContext(VSP_HANDLE *handle, unsigned long arg)
@@ -1048,7 +1085,7 @@ int VspCorePutContext(VSP_HANDLE *handle, unsigned long arg)
     VSP_IOC_CONTEXT context;
     unsigned int context_num;
     int result = 0;
-    
+
     if (_VspCoreCheckHandle(handle))
         return -1;
 
@@ -1142,43 +1179,45 @@ int VspCoreLoadMcu(VSP_HANDLE *handle, VSP_IOC_FIRMWARE *mcu_firmware)
 
 int VspCoreLoadDsp(VSP_HANDLE *handle, unsigned long firmware_arg)
 {
-    VSP_MSG_CPU_MCU         request;
-    VSP_MSG_MCU_CPU         response;
-    VSP_IOC_FIRMWARE        firmware;
-    VSP_FIRMWARE_DSP_HEADER *firmware_header = NULL;
-    void                    *firmware_buffer = NULL;
-    int                     result           = 0;
+    VSP_IOC_FIRMWARE    firmware;
+    VSP_CORE_BUFFER     firmware_buffer;
+    int                 result = 0;
 
     if (_VspCoreCheckHandle(handle))
         return -1;
 
-    // copy vsp_ioc_firmware
+    // Get DSP Firmware Information
     if (gx_copy_from_user((void *)&firmware, (void *)firmware_arg, sizeof(VSP_IOC_FIRMWARE))) {
-        LogFormat(ERROR, "Can't get DSP Firemware!\n");
+        LogFormat(ERROR, "Failed to get DSP Firmware Info!\n");
         return -1;
     }
 
-    request.header.type = VMT_CM_LOAD_DSP;
-    request.header.param = 0;
-    request.header.size = sizeof(VMB_CM_LOAD_DSP) / sizeof(unsigned int);
-
-    // allocate a continues buffer for MCU to load DSP firmware
-    firmware_buffer = (void *)__get_free_pages(GFP_KERNEL | __GFP_REPEAT, get_order(firmware.size));
-    if (!firmware_buffer) {
-        LogFormat(ERROR, "Can't allocate %ld bytes for LOAD_DSP!\n", firmware.size);
+    // Allocate a continues buffer for MCU to load DSP firmware
+    firmware_buffer.size = firmware.size < 4096 ? 4096 : firmware.size;
+#ifdef CONFIG_CPU_DRV_CMA_BY_DMA_ALLOC_COHERENT
+    firmware_buffer.virt_addr = dma_alloc_coherent(handle->vsp_core->dev, firmware.size,
+                                                   (dma_addr_t*)&firmware_buffer.phys_addr, GFP_KERNEL);
+#else
+    firmware_buffer.virt_addr = (void *)__get_free_pages(GFP_KERNEL | __GFP_REPEAT, get_order(firmware.size));
+    firmware_buffer.phys_addr = virt_to_phys(firmware_buffer.virt_addr);
+#endif
+    if (!firmware_buffer.virt_addr) {
+        LogFormat(ERROR, "Failed to allocate %ld bytes for LOAD_DSP!\n", firmware.size);
         return -1;
     }
 
-    gx_copy_from_user(firmware_buffer, (void *)firmware.buffer, firmware.size);
-    firmware_header = (VSP_FIRMWARE_DSP_HEADER *)firmware_buffer;
-    if (firmware_header->sram_base != ((CONFIG_SOC_SRAM_SIZE_KB - CONFIG_DSP_SRAM_SIZE_KB) * 1024) ||    \
-        firmware_header->message_version != VSP_MESSAGE_VERSION) {
-        LogFormat(ERROR, "The DSP Firemware is not compatiale with us!\n");
-        result = -1;
+    // Copy DSP Firmware from user space and send LOAD_DSP request
+    if (!gx_copy_from_user(firmware_buffer.virt_addr, (void *)firmware.buffer, firmware.size)) {
+        VSP_MSG_CPU_MCU             request;
+        VSP_MSG_MCU_CPU             response;
+        VSP_FIRMWARE_DSP_HEADER    *firmware_header = (VSP_FIRMWARE_DSP_HEADER *)firmware_buffer.virt_addr;
 
-    } else {
-        // Set Request Data
-        request.load_dsp.ptcm_addr = (void *)virt_to_phys(firmware_buffer + sizeof(VSP_FIRMWARE_DSP_HEADER));
+        gx_dcache_clean_range((unsigned int)firmware_buffer.virt_addr, firmware_buffer.size);
+
+        request.header.type = VMT_CM_LOAD_DSP;
+        request.header.param = 0;
+        request.header.size = sizeof(VMB_CM_LOAD_DSP) / sizeof(unsigned int);
+        request.load_dsp.ptcm_addr = (void *)(firmware_buffer.phys_addr + sizeof(VSP_FIRMWARE_DSP_HEADER));
         request.load_dsp.dtcm_addr = request.load_dsp.ptcm_addr + firmware_header->ptcm_size;
         request.load_dsp.sram_addr = request.load_dsp.dtcm_addr + firmware_header->dtcm_size;
         request.load_dsp.ptcm_size = firmware_header->ptcm_size;
@@ -1186,13 +1225,23 @@ int VspCoreLoadDsp(VSP_HANDLE *handle, unsigned long firmware_arg)
         request.load_dsp.sram_size = firmware_header->sram_size;
         request.load_dsp.sram_base = (void *)firmware_header->sram_base;
 
-        if(_VspSendMcuRequest(&s_vsp_core, &request, &response)) {
-            LogFormat(ERROR, "Request LOAD_DSP Failed! \n");
+        if (_VspSendMcuRequest(&s_vsp_core, &request, &response)) {
+            LogFormat(ERROR, "Failed to request LOAD_DSP!\n");
             result = -1;
         }
     }
+    else {
+        LogFormat(ERROR, "Failed to get DSP Firmware Content!\n");
+        result = -1;
+    }
 
-    free_pages((unsigned long)firmware_buffer, get_order(firmware.size));
+#ifdef CONFIG_CPU_DRV_CMA_BY_DMA_ALLOC_COHERENT
+    dma_free_coherent(handle->vsp_core->dev, firmware_buffer.size, firmware_buffer.virt_addr,
+                      (dma_addr_t)firmware_buffer.phys_addr);
+#else
+    free_pages((unsigned long)firmware_buffer.virt_addr, get_order(firmware_buffer.size));
+#endif
+
     return result;
 }
 
@@ -1229,10 +1278,10 @@ int VspCoreGetInfo(VSP_HANDLE *handle, unsigned long info_arg)
 {
     VSP_IOC_INFO info;
     VSP_CORE *vsp_core = handle->vsp_core;
-    
+
     if (_VspCoreCheckHandle(handle))
         return -1;
-    
+
     /* Version related */
     info.msg_version = vsp_core->mcu_info.message_version;
     info.ioc_version = VSP_IOC_VERSION;
@@ -1261,13 +1310,13 @@ int VspCoreGetBatteryVoltage(VSP_HANDLE *handle, unsigned long info_arg)
     VSP_CORE *vsp_core = handle->vsp_core;
     if (_VspCoreCheckHandle(handle))
         return -1;
-    
+
     // Send GET_BATTERY_VOLTAGE to MCU
     request.header.type = VMT_CM_GET_BATTERY_INFO;
     request.header.param = 0;
     request.header.size = 0;
-    
-    if(_VspSendMcuRequest(vsp_core, &request, &response)) {
+
+    if (_VspSendMcuRequest(vsp_core, &request, &response)) {
         LogFormat(ERROR, "Request BATTERY_VOLTAGE Failed!\n");
         return -1;
     }
@@ -1284,10 +1333,10 @@ int VspCorePutLedFrame(VSP_HANDLE *handle, unsigned long info_arg)
     VSP_LED_FRAME_HEADER *led_frame_data = NULL;
     int led_frame_size = 0;
     int result = 0;
-    
+
     if (_VspCoreCheckHandle(handle))
         return -1;
-    
+
     // copy vsp_ioc_led_frame
     if (copy_from_user((void *)&led_frame_info, (void *)info_arg, sizeof(VSP_IOC_LED_FRAME))) {
         LogFormat(ERROR, "Can't get LED frame header!\n");
@@ -1300,10 +1349,10 @@ int VspCorePutLedFrame(VSP_HANDLE *handle, unsigned long info_arg)
         LogFormat(ERROR, "Can't allocate %ld bytes for VSP_IOC_PIXEL!\n", led_frame_info.pixels.size);
         return -1;
     }
-    
+
     led_frame_data->bits.hold = led_frame_info.duration;
     led_frame_data->bits.setup = led_frame_info.transition;
-    
+
     // Copy Frame Data into the buffer
     while (1) {
         int copy_size = led_frame_info.pixels.size < led_frame_size ? led_frame_info.pixels.size : led_frame_size;
@@ -1318,7 +1367,7 @@ int VspCorePutLedFrame(VSP_HANDLE *handle, unsigned long info_arg)
         break;
     }
     kfree(led_frame_data);
-    
+
     return result;
 }
 
@@ -1464,6 +1513,6 @@ short *VspCoreGetMicBuffer(VSP_CONTEXT *context, int mic_index)
 
 short *VspCoreGetOutBuffer(VSP_CONTEXT *context)
 {
-    
+
     return NULL;
 }

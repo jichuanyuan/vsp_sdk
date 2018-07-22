@@ -1,0 +1,65 @@
+
+#---------------------------------------------------------------------------------#
+
+if BOARD_GX8009_NRE_UAC_V1_3
+
+config BOARD_MODEL
+    default "leo_gx8009_uac_1v"
+
+config BOARD_VENDOR
+    default "nationalchip"
+
+config SYS_CONFIG_NAME
+    default "leo_gx8009_uac_1v"
+
+#-------------------------------------------------#
+# Board Version
+
+choice
+    prompt "Board version selects: "
+
+    config BOARD_GX8009_NRE_UAC_1V3
+        bool "V1.3"
+
+endchoice
+
+#-------------------------------------------------#
+# MIC Number Setting
+
+config BOARD_MIC_NUM
+    default 2
+
+#-------------------------------------------------#
+# LED Number Setting
+
+config BOARD_LED_NUM
+    default 0
+
+#-------------------------------------------------#
+# Has PMU
+
+config BOARD_HAS_PMU
+    default n
+
+#-------------------------------------------------#
+# Has Mute Button
+
+config BOARD_HAS_MUTE_BTN
+    default y
+
+#-------------------------------------------------#
+# Button Gpio Port Setting
+config BOARD_HAS_WAKEUP_BUTTON_GPIO
+    bool
+    default y
+
+#-------------------------------------------------#
+# Board Support Standby
+
+config BOARD_SUPPORT_STANDBY
+    default y
+
+#-------------------------------------------------#
+endif
+
+#---------------------------------------------------------------------------------#

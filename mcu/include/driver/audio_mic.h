@@ -96,6 +96,7 @@ int AudioInSetAvadParam(void);
 uint8_t AudioInGetAvadState(void);
 
 //-------------------------------------------------------------------------------------------------
+//Mic
 
 int AudioInSetMicEnable(unsigned char mask);
 unsigned char AudioInGetMicEnable(void);
@@ -113,7 +114,62 @@ unsigned char AudioInGetMicGain(void);
  */
 int AudioInSetMicGain(unsigned char mic_gain);
 
+/**
+ * Get gain of Channel
+ * @param[in]   channel serial num (0 ~ 1)
+ * @return      gain value, -1:failure
+ */
+uint32_t AudioInGetChannelGain(int channel);
+
+/**
+ * Set gain of Channel
+ * @param[in]   channel serial num (0 ~ 1)
+ * @return      0:success, other:failure
+ */
+int AudioInSetChannelGain(int channel, unsigned int gain);
+
 int AudioInGetMicOverflow(void);
+
+//-------------------------------------------------------------------------------------------------
+//Ref
+
+typedef enum {
+    AUDIO_IN_REF_SOURCE_AMIC,
+    AUDIO_IN_REF_SOURCE_DMIC,
+    AUDIO_IN_REF_SOURCE_INTERNAL_LOOP,
+    AUDIO_IN_REF_SOURCE_I2S_MASTER,     // Device as Master, LEO as Slave
+    AUDIO_IN_REF_SOURCE_I2S_SLAVE       // Device as Slave, LEO as Master
+} AUDIO_IN_REF_SOURCE;
+
+int AudioInSetRefSource(AUDIO_IN_REF_SOURCE source, int left_channel, int right_channel);
+
+/**
+ * Set gain of REF
+ * @param[in]   ref_gain    gain value(in dB)
+ * @return      0:success, other:failure
+ */
+int AudioInSetRefGain(unsigned char ref_gain);
+
+/**
+ * Get gain of REF
+ * @return  gain value(in dB)
+ */
+unsigned char AudioInGetRefGain(void);
+
+/**
+ * Get gain of Ref Channel
+ * @param[in]   channel serial num (0 ~ 1)
+ * @return      gain value, -1:failure
+ */
+uint32_t AudioInGetRefChannelGain(int channel);
+
+/**
+ * Set gain of Ref Channel
+ * @param[in]   channel serial num (0 ~ 1)
+ *              gain value(0 ~ 4095)
+ * @return      0:success, other:failure
+ */
+int AudioInSetRefChannelGain(int channel, unsigned int gain);
 
 //=================================================================================================
 

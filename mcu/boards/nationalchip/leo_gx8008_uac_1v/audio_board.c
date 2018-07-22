@@ -119,10 +119,21 @@ int AudioInBoardInit()
 }
 
 //=================================================================================================
-
+#ifdef CONFIG_BOARD_GX8008_NRE_UAC_1V3
 int AudioOutBoardInit()
 {
-    // No Audio Out
+    AudioOutSetupDAC();
+
+    GpioSetDirection(31, GPIO_DIRECTION_OUTPUT);
+    GpioSetLevel(31, GPIO_LEVEL_LOW);
+    return 0;
+}
+#endif
+
+#if defined (CONFIG_BOARD_GX8008_NRE_UAC_1V0) || defined (CONFIG_BOARD_GX8008_NRE_UAC_1V2)
+int AudioOutBoardInit()
+{
+     //No Audio Out
     return -1;
 }
-
+#endif

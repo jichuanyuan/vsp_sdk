@@ -1,2 +1,0 @@
-config BOARD_VENDOR_MKTECH
-    bool "MKTECH"

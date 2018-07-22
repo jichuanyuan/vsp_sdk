@@ -309,7 +309,7 @@ int _PowspcFloat(float *sample, float *energy, float *fft_out, int frame_size, i
     for(int i=0; i<fft_size/2+1; i++) {
         float real = crealf(fft_cpl_out[i]);
         float image = cimagf(fft_cpl_out[i]);
-        fft_out[i] = real*real + image*image;
+        fft_out[i] = (real * real + image * image) / fft_size;
         *energy += fft_out[i];
 #ifdef OPEN_DEBUG_PRINTF
         if(i%10 == 0)printf("\n");

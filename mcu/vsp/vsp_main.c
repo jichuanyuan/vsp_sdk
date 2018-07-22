@@ -57,7 +57,6 @@ void _SystemInit(void)
     gx_irq_init();
     DelayInit();
     TimerInit(10);
-    //RtcInit();
     CacheInit();
 }
 

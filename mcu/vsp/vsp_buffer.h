@@ -2,7 +2,7 @@
  * Copyright (C) 2001-2018 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
- * vsp_buffer.h: VSP Buffer and Context Management
+ * vsp_buffer.h: VSP I/O Buffer and Context Management
  *
  */
 
@@ -17,8 +17,6 @@
 #include <driver/audio_ref.h>
 #include <driver/snpu.h>
 
-//=================================================================================================
-
 #ifdef CONFIG_VSP_SAMPLE_RATE_8K
 #define VSP_SAMPLE_RATE     8000
 #endif
@@ -32,8 +30,6 @@
 #error "Unknown Sample Rate"
 #endif
 
-//-------------------------------------------------------------------------------------------------
-
 #ifdef CONFIG_VSP_FRAME_LENGTH_10MS
 #define VSP_FRAME_LENGTH    10
 #endif
@@ -44,9 +40,8 @@
 #error "Unknown Frame Length"
 #endif
 
-//-------------------------------------------------------------------------------------------------
 // size of a channel and a frame
-#define VSP_FRAME_SIZE          (VSP_SAMPLE_RATE * VSP_FRAME_LENGTH / 1000)
+#define VSP_FRAME_SIZE      (VSP_SAMPLE_RATE * VSP_FRAME_LENGTH / 1000)
 
 //=================================================================================================
 
@@ -83,6 +78,34 @@ typedef struct {
 #endif
 } __attribute__ ((aligned (8))) VSP_CONTEXT_BUFFER;
 
+//=================================================================================================
+// For STANDBY/UAC SRAM/PLC/CODEC workmodes
+const VSP_BUFFER_SPEC *VspGetSRAMBufferSpec(void);
+
+// Initialize the buffer info
+int VspInitSRAMBuffer(void);
+
+// Get a buffer configuration for Audio In settings
+int VspGetSRAMAudioInConfig(AUDIO_IN_CONFIG *config);
+
+// Get context header
+VSP_CONTEXT_HEADER * VspGetSRAMContextHeader(void);
+
+// Get a context with its related buffer
+int VspGetSRAMContext(unsigned int index, VSP_CONTEXT **pp_context, unsigned int *size);
+
+//-------------------------------------------------------------------------------------------------
+
+int VspGetSRAMAudioRefConfig(AUDIO_REF_CONFIG *config);
+
+short * VspGetSRAMOutPutAddr(void);     // output buffer first pointer, get first context, and return 
+unsigned int VspGetSRAMMicBufferLength(void);   // mic buffer length
+unsigned int VspGetSRAMBufferLength(void);  // sizeof context buffer
+
+//=================================================================================================
+// For ACTIVE/BYPASS/FEED/UAC Linux|DDR modes
+
+// Initialize the buffer info in DDR
 typedef struct {
     short              *mic_buffer;
     short              *ref_buffer;
@@ -93,54 +116,24 @@ typedef struct {
     unsigned int        total_size;
 } VSP_BUFFER_CONFIG;
 
-//=================================================================================================
-#if defined(CONFIG_VSP_HAS_STANDBY_MODE)    || \
-    defined(CONFIG_VSP_UAC_WORKS_ON_SRAM)   || \
-    defined(CONFIG_VSP_HAS_CODEC_MODE)      || \
-    defined(CONFIG_VSP_PLC_WORKS_ON_SRAM)
-
-const VSP_BUFFER_SPEC *VspGetSRAMBufferSpec(void);
-
-// Initialize the buffer info
-void VspInitSRAMBuffer(void);
-
-// Get a buffer configuration for Audio In settings
-void VspGetSRAMAudioInConfig(AUDIO_IN_CONFIG *config);
-
-// Get a context with its related buffer
-int VspGetSRAMContext(unsigned int index, VSP_CONTEXT **pp_context, unsigned int *size);
-
-// Get context header
-VSP_CONTEXT_HEADER * VspGetSRAMContextHeader(void);
+int VspSetDDRBuffer(const VSP_BUFFER_CONFIG *config);
+int VspSetStaticDDRBuffer(unsigned int start_addr);
 
 //-------------------------------------------------------------------------------------------------
 
-int VspGetSRAMAudioRefConfig(AUDIO_REF_CONFIG *config);
-
-short * VspGetSRAMOutPutAddr(void);     // output buffer first pointer, get first context, and return 
-unsigned int VspGetSRAMMicBufferLength(void);   // mic buffer length
-unsigned int VspGetSRAMBufferLength(void);  // sizeof context buffer
-
-#endif
-
-//=================================================================================================
-
-// Get DDR Buffer Info
 const VSP_BUFFER_SPEC *VspGetDDRBufferSpec(void);
 
-// Initialize the buffer info in DDR
-int VspInitDDRBuffer(const VSP_BUFFER_CONFIG *config);
-int VspInitStaticDDRBuffer(unsigned int start_addr);
+int VspInitDDRBuffer(void);
 
 // Get buffer configuration for Audio In / Ref Settings
 int VspGetDDRAudioInConfig(AUDIO_IN_CONFIG *config);
 int VspGetDDRAudioRefConfig(AUDIO_REF_CONFIG *config);
 
-// Get a context with its related buffer
-int VspGetDDRContext(unsigned int index, VSP_CONTEXT **pp_context, unsigned int *size);
-
 // Get context header
 VSP_CONTEXT_HEADER * VspGetDDRContextHeader(void);
+
+// Get a context with its related buffer
+int VspGetDDRContext(unsigned int index, VSP_CONTEXT **pp_context, unsigned int *size);
 
 //-------------------------------------------------------------------------------------------------
 
@@ -149,11 +142,22 @@ unsigned int VspGetDDRMicBufferLength(void);   // mic buffer length
 unsigned int VspGetDDRBufferLength(void);  // sizeof context buffer
 
 //=================================================================================================
+// For COMBO workmodes
+
+// Initialize the buffer info
+int VspInitComboBuffer(void);
+
+// Get buffer configuration for Audio In / Ref Settings
+int VspGetComboAudioInConfig(AUDIO_IN_CONFIG *config);
+
+//=================================================================================================
 
 #ifdef CONFIG_MCU_ENABLE_DEBUG
 void VspDumpContext(VSP_CONTEXT *context);
+void VspDumpContextHeader(VSP_CONTEXT_HEADER *context_header);
 #else
 #define VspDumpContext(c) while(0)
+#define VspDumpContextHeader(c) while(0)
 #endif
 
 #endif /* __VSP_BUFFER_H__ */

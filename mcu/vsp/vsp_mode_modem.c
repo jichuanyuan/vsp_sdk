@@ -20,6 +20,7 @@
 
 #include "vsp_mode.h"
 #include "vsp_buffer.h"
+#include "vsp_vpa.h"
 
 #define LOG_TAG "[MODEM]"
 
@@ -67,29 +68,19 @@ static int _ModemDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
     return 0;
 }
 
-static int _ModemCleanUpDspCallback(volatile VSP_MSG_DSP_MCU *response, void *priv)
-{
-    VSP_MSG_MCU_DSP *request = (VSP_MSG_MCU_DSP *)priv;
-    if (response->header.magic == request->header.magic && response->header.type == VMT_DM_CLEANUP_DONE)
-        return 0;
-    return -1;
-}
-
-static int _ModemCleanUpDsp(unsigned timeout_ms)
-{
-    VSP_MSG_MCU_DSP message;
-    message.header.type = VMT_MD_CLEANUP;
-    message.header.magic = get_time_ms();
-    message.header.param = 0;
-    message.header.size = 0;
-    return DspSendVspMessage((unsigned int *)&message, message.header.size + 1,
-                             _ModemCleanUpDspCallback, &message, timeout_ms);
-}
-
 static int _ModemModeInit(VSP_MODE_TYPE prev_mode)
 {
     printf(LOG_TAG"Init MODEM mode\n");
-    DspSetVspCallback(_ModemDspCallback, NULL);
+
+    if (VspInitDDRBuffer()) {
+        printf(LOG_TAG"Failed to initialize Buffer!\n");
+        return -1;
+    }
+
+    if (VspInitializeVpa(VspGetDDRContextHeader(), _ModemDspCallback, NULL)) {
+        printf(LOG_TAG"Failed to initialize VPA!\n");
+        return -1;
+    }
 
     AUDIO_IN_CONFIG audio_in_config;
     if (VspGetDDRAudioInConfig(&audio_in_config)) {
@@ -116,9 +107,7 @@ static int _ModemModeInit(VSP_MODE_TYPE prev_mode)
 static void _ModemModeDone(VSP_MODE_TYPE next_mode)
 {
     AudioInDone();
-    mdelay(30);
-    _ModemCleanUpDsp(50);
-    DspSetVspCallback(NULL, NULL);
+    VspCleanupVpa();
 
     printf(LOG_TAG"Exit MODEM mode\n");
 }

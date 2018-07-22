@@ -1,4 +1,0 @@
-config BOARD_GX8010_NRE_RKD_V3_0
-    bool "GX8010 Rokid ME V3.0"
-    depends on GX8010NRE && BOARD_VENDOR_ROKID
-

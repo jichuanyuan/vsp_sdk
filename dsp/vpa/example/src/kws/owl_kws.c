@@ -130,6 +130,7 @@ ATTRIBUTE_IRAM0_TEXT int VspFreeCtcUserKwsLabel()
 ATTRIBUTE_IRAM0_TEXT int VspDoCtcScorePrepare()
 {
     // initialize s_probabilities
+    printf("KWS Ver:   %s\n", OwlKwsGetKwsVersion());
     VspInitCtcDemoKwsLabel();
     for (int j = CONFIG_VSP_KWS_MODEL_OUTPUT_DIM; j < WIN_LENGTH * CONFIG_VSP_KWS_MODEL_OUTPUT_DIM; j++) {
         s_probabilities[j] = 0.0000001;

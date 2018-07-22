@@ -106,7 +106,7 @@ int DspInit(const DSP_CONFIG *config)
     volatile DSP_REGS *dsp_regs = (volatile DSP_REGS *)(MCU_REG_BASE_DSP);
     volatile RESET_REGS *rst_regs = (volatile RESET_REGS *)(MCU_REG_BASE_RESET);
     
-    unsigned int dsp_sram_base = (unsigned int)config->sram_base + CONFIG_STAGE1_DRAM_BASE;
+    unsigned int dsp_sram_base = (unsigned int)DEV_TO_MCU(config->sram_base);
     if (dsp_sram_base < CONFIG_DSP_SRAM_BASE) {
         printf("DSP SRAM section is in MCU region: %08X\n", (unsigned int)config->sram_base);
         return -1;

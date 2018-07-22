@@ -214,11 +214,11 @@ const AUDIO_IN_CHANNEL_SEL _channel_sel = {
 #else
         .channel_0_sel = 0xf,
         .channel_1_sel = 0xf,
-        .channel_2_sel = 1,
+        .channel_2_sel = 3,
         .channel_3_sel = 2,
         .channel_4_sel = 7,
-        .channel_5_sel = 5,
-        .channel_6_sel = 6,
+        .channel_5_sel = 6,
+        .channel_6_sel = 5,
         .channel_7_sel = 4,
 #endif
     }

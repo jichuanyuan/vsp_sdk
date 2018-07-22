@@ -1,2 +1,0 @@
-config BOARD_VENDOR_POWER_STRONIC
-    bool "Power Stronic"

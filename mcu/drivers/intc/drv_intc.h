@@ -78,4 +78,20 @@
 #define INTX_FIQ_NSOURCE59_56       0x198
 #define INTC_FIQ_NSOURCE63_60       0x19c
 
+typedef struct {
+    unsigned int status[2];         // 0x00
+    unsigned int _1[2];
+    unsigned int pend[2];           // 0x10
+    unsigned int _2[2];
+    unsigned int enset[2];          // 0x20
+    unsigned int _3[2];
+    unsigned int enclear[2];        // 0x30
+    unsigned int _4[2];
+    unsigned int en[2];             // 0x40
+    unsigned int _5[2];
+    unsigned int mask[2];           // 0x50
+    unsigned int _6[2];
+    unsigned int source[16];
+} INTC_REGS;
+
 #endif  /* __DRV_INTC_H__ */

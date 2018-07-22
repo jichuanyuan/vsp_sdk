@@ -21,9 +21,7 @@ int VspDoVad(VSP_CONTEXT *context);
 int VspDoBeamforming(VSP_CONTEXT *context);
 
 int VspDoSoftAgc(VSP_CONTEXT *context);
-int VspDoLogFbank40(VSP_CONTEXT *context);
-int VspDoLogFbank123(VSP_CONTEXT *context);
-int VspDoLogFbankM2N(VSP_CONTEXT *context);
+int VspDoLogFbank(VSP_CONTEXT *context);
 
 int VspDoSnpuTask(VSP_CONTEXT *context);
 int VspUpdateKws(VSP_CONTEXT *context);

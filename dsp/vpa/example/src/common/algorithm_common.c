@@ -93,15 +93,13 @@ int _PreEmphByFix(short *sample, int *preemph_sample, int sample_size, int vad)
 
 int _PreEmphByFloat(short *sample, float *preemph_sample, int sample_size, int vad)
 {
-    static float last_sample = 0;
+    static float last_sample = 0.f;
 
-    if (!vad) {
-        last_sample = 0;
-        return 0;
-    }
+    if (!vad) last_sample = 0.f;
 
     if (!sample || !preemph_sample) {
         printf("[error] sample or preEmph_sample is null %s %d\n", __FILE__, __LINE__);
+        return -1;
     }
 
     if (sample_size > FRAME_SIZE) {
@@ -110,8 +108,8 @@ int _PreEmphByFloat(short *sample, float *preemph_sample, int sample_size, int v
     }
 
     for (int i=0; i<sample_size; i++) {
-        preemph_sample[i] = (float)sample[i] - (float)last_sample * 0.97, QN; // 0.96875 ≈ 0.97
-        last_sample = sample[i];
+        preemph_sample[i] = 4.f*((float)sample[i] - last_sample * 0.97f); // 0.96875 ≈ 0.97
+        last_sample = (float)sample[i];
     }
 
     return 0;

@@ -16,6 +16,8 @@
 #include <driver/audio_out.h>
 #include <driver/delay.h>
 
+#include <driver/vsp_uac_fifo_manager.h>
+
 #define LOG_TAG "[UAC]"
 
 // todo, 将 vsp_mode_uac.c 中的 audio out buff 的大小变为 menuconfig 配置项
@@ -234,6 +236,16 @@ static void want_print(void)
 	want_print_flag = 1;
 }
 
+extern unsigned char uac_config_changed;
+extern unsigned char uac_playback_status;
+extern unsigned char uac_record_status;
+
+extern unsigned int udc_print;
+extern unsigned int record_failed;
+extern unsigned long long udc_record_time;
+
+extern unsigned int start_dma_count, end_dma_count;
+
 static void do_print (void)
 {
 	if (want_print_flag) {
@@ -257,9 +269,15 @@ static unsigned long long get_dto(void)
 
 static void set_dto(unsigned long long dto)
 {
-	DtoSetStep(DTO_AUDIO_OUT, DTO_STEP_FROM_FREQ(dto));
-	DtoSetStep(DTO_AUDIO_IN,  DTO_STEP_FROM_FREQ((dto * 2)));
-    return ;
+	unsigned long long aout_step, ain_step;
+
+	aout_step = DTO_STEP_FROM_FREQ(dto);
+	ain_step  = DTO_STEP_FROM_FREQ((dto * 2));
+
+	DtoSetStep(DTO_AUDIO_OUT, aout_step);
+	DtoSetStep(DTO_AUDIO_IN,  ain_step);
+
+	return ;
 }
 
 static void uac_st_change(uac_status st)
@@ -339,7 +357,7 @@ static void handle_speed_adjust(void)
 	unsigned long long time_e;
 	unsigned long long recv_size;
 	packet_size_t pkt_number;
-	int i;
+	packet_size_t i;
 
 	unsigned long long dto, dto_diff;
 	unsigned long long speed, sample_rate;
@@ -580,6 +598,9 @@ void uac_core_callback(unsigned int data_size)
 
 void uac_core_task (void)
 {
+	static unsigned int prev_time;
+	unsigned int cur_time;
+
 	switch (uac_st) {
 	case IDLE:
 		if (uac_st_changed) {
@@ -608,6 +629,33 @@ void uac_core_task (void)
 	default:
 		printf ("%s, No such mode : %d\n", __func__, uac_st);
 		break;
+	}
+
+	if (uac_config_changed) {
+		uac_config_changed = 0;
+		printf ("playback : %s, record : %s\n", 
+				uac_playback_status == 0 ? "off":"on", uac_record_status == 0 ? "off":"on");
+	}
+
+	if (udc_print) {
+		printf ("exist send failed, failed count : %u\n", record_failed);
+		udc_print = 0;
+	}
+
+	cur_time = get_time_ms();
+	if (!prev_time)
+		prev_time = cur_time;
+
+	if (cur_time - prev_time > 1000) {
+#if 0
+		printf ("Total : %u, Used : %u, usedinfo : %d\n", \
+				AudioBuffTotalLen(0), AudioBuffUsedLen(0), AudioBuffUsedInfo(0));
+
+		printf ("Total : %u, Used : %u, usedinfo : %d, dma_count : %d, failed : %d, udc_time : %llu\n", \
+				AudioBuffTotalLen(0), AudioBuffUsedLen(0), AudioBuffUsedInfo(0), end_dma_count, 
+				record_failed, udc_record_time);
+#endif
+		prev_time = cur_time;
 	}
 }
 

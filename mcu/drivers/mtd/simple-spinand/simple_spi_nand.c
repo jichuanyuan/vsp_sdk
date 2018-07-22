@@ -301,8 +301,13 @@ static int32_t  snand_page_read(uint32_t page_id,                              \
 	while (1){
 		snand_read_status(&status);
 		if((status & STATUS_OIP_MASK) == STATUS_READY){
-			if((status & STATUS_ECC_MASK) == STATUS_ECC_ERROR)
-				return -1;
+			if(priv->id != 0xa1cd){
+				if((status & STATUS_COMMON_ECC_MASK) == STATUS_COMMON_ECC_ERROR)
+					return -1;
+			}else{ //处理 foresee spi nand ecc 错误标志位特异性
+				if((status & STATUS_FORESEE_ECC_MASK) == STATUS_FORESEE_ECC_ERROR)
+					return -1;
+			}
 			break;
 		}
 	}

@@ -83,8 +83,7 @@ int VspProcessActive(VSP_CONTEXT *context)
 #endif
     // LogFBanks Features
 #ifdef CONFIG_VSP_VPA_EXAMPLE_ENABLE_FEATURES
-    result |= VspDoLogFbank123(context);
-    result |= VspDoLogFbankM2N(context);
+    result |= VspDoLogFbank(context);
 #endif
     // Kws
 #ifdef CONFIG_VSP_VPA_EXAMPLE_ENABLE_KWS
@@ -123,8 +122,7 @@ int VspProcessStandby(VSP_CONTEXT *context)
 #endif
     // LogFBanks Features
 #ifdef CONFIG_VSP_VPA_EXAMPLE_ENABLE_FEATURES
-    result |= VspDoLogFbank123(context);
-    result |= VspDoLogFbankM2N(context);
+    result |= VspDoLogFbank(context);
 #endif
     // Wakeup word
 #ifdef CONFIG_VSP_VPA_EXAMPLE_ENABLE_KWS

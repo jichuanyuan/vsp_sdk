@@ -25,6 +25,7 @@ void gx_unmask_irq(unsigned int irq);
 void gx_enable_irq(void);
 void gx_disable_irq(void);
 int  gx_irqenabled(void);
+
 void gx_request_irq(int irq, irq_handler_t handler, void *pdata);
 void gx_free_irq(int irq);
 

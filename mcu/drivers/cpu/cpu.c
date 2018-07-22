@@ -160,11 +160,9 @@ int CpuSuspend(void)
     volatile LOW_POWER *low_power = (volatile LOW_POWER *)(MCU_REG_BASE_CONFIG + REG_OFFSET_LOW_POWER);
     low_power->bits.arm_power_config = 1;
     udelay(200);    //硬件给出的时间是 60us
-
+#endif
 #ifdef CONFIG_BOARD_SUPPORT_STANDBY
     BoardSuspend();
-#endif
-
 #endif
 
     return 0;
@@ -175,10 +173,10 @@ int CpuResume(VSP_CPU_WAKE_UP_REASON reason)
     volatile VSP_CPU_WAKE_UP_REASON *wakeup_reason = (volatile VSP_CPU_WAKE_UP_REASON *)(VSP_CK_A7_WAKEUP_REASON);
     *wakeup_reason = reason;
 
-#ifdef CONFIG_MCU_POWER_OFF_CPU_WHILE_SUSPEND
 #ifdef CONFIG_BOARD_SUPPORT_STANDBY
     BoardResume();
 #endif
+#ifdef CONFIG_MCU_POWER_OFF_CPU_WHILE_SUSPEND
     volatile LOW_POWER *low_power = (volatile LOW_POWER *)(MCU_REG_BASE_CONFIG + REG_OFFSET_LOW_POWER);
     low_power->bits.arm_power_config = 0;
     udelay(2000);

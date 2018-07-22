@@ -20,6 +20,7 @@ test_bin += kws_test
 test_bin += pmu_test
 test_bin += opt_test
 test_bin += i2c_test
+test_bin += rtc_test
 
 # Utilities
 test_bin += vspdump

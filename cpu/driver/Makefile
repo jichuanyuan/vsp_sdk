@@ -27,7 +27,7 @@ ifeq ($(CONFIG_CPU_DRV_ENABLE_I2C_BRIDGE), y)
     export ENABLE_I2C_BRIDGE=y
 endif
 
-vsp-objs := vsp_main.o vsp_cdev.o vsp_core.o common/log.o common/osdep.o
+vsp-objs := vsp_main.o vsp_cdev.o vsp_core.o common/log.o common/osdep.o common/dma.o
 ifeq ($(ENABLE_ALSA), y)
 vsp-objs += vsp_alsa_pcm.o #vsp_alsa_control.o
 endif

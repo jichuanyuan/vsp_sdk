@@ -449,7 +449,11 @@ ATTRIBUTE_IRAM0_TEXT int VspDoLogFbank40(VSP_CONTEXT *context)
     return 0;
 }
 
-ATTRIBUTE_IRAM0_TEXT int VspDoLogFbank123(VSP_CONTEXT *context)
+//=================================================================================================
+
+static cvector s_logfbank_stream = NULL;
+static cvector s_delta_stream    = NULL;
+ATTRIBUTE_IRAM0_TEXT static int _VspDoLogFbank123(VSP_CONTEXT *context)
 {
     VSP_CONTEXT_HEADER *ctx_header  = context->ctx_header;
     int frame_num_per_context       = ctx_header->frame_num_per_context;
@@ -460,8 +464,6 @@ ATTRIBUTE_IRAM0_TEXT int VspDoLogFbank123(VSP_CONTEXT *context)
     float energy                    = 0.0f;
     float *logfbank                 = (float *)&e_buffer[0]; 
     float *temp                     = (float *)&r_buffer[0] ;
-    static cvector logfbank_stream;
-    static cvector delta_stream;
 
 #ifdef OPEN_PRINTF
     printf(" | logfbank123");
@@ -471,38 +473,45 @@ ATTRIBUTE_IRAM0_TEXT int VspDoLogFbank123(VSP_CONTEXT *context)
     if (-1 == PreEmph(out_buffer, (void *)preemph_buffer_tmp, ctx_header->frame_num_per_context * frame_length, context->vad)) {
         return -1;
     }
-    if (!context->vad)return 0;
-
-    if(context->frame_index == 0) {
-        if (logfbank_stream) cvector_destroy(logfbank_stream);
-        if (delta_stream ) cvector_destroy(delta_stream);
-        logfbank_stream = cvector_create(sizeof(float) * fb_order);
-        delta_stream = cvector_create(sizeof(float) * fb_order);
+    
+    if(context->vad == 0) {
         memcpy(preemph_buffer, &preemph_buffer_tmp[SHIFT_SIZE], sizeof(int) * (FRAME_SIZE - SHIFT_SIZE));
+#ifdef OPEN_DEBUG_PRINTF
+        float *_samples = &preemph_buffer[0];
+        printf ("\n==samples: %.7f  %.7f\n", _samples[0], _samples[1]);
+        printf ("samples: %.7f  %.7f\n", _samples[160+0], _samples[160+1]);
+        printf ("samples: %.7f  %.7f\n", _samples[160*2+0], _samples[160*2+1]);
+#endif
         return -1;
     }
-
+    
     for (int j = 0; j < ctx_header->frame_num_per_context; j++) {
         memcpy(&preemph_buffer[FRAME_SIZE - SHIFT_SIZE], &preemph_buffer_tmp[j * SHIFT_SIZE], sizeof(int) * SHIFT_SIZE);
+#ifdef OPEN_DEBUG_PRINTF
+        float *_samples = &preemph_buffer[0];
+        printf ("\nsamples: %.7f  %.7f\n", _samples[0], _samples[1]);
+        printf ("samples: %.7f  %.7f\n", _samples[160+0], _samples[160+1]);
+        printf ("samples: %.7f  %.7f\n", _samples[160*2+0], _samples[160*2+1]);
+#endif
         LogFbank((void *)preemph_buffer, &energy, logfbank, ctx_header->sample_rate, WIN_SIZE, FFT_SIZE, LOGFBANK_DIM);
         logfbank[fb_order - 1] = lognf(energy);
 #ifdef OPEN_DEBUG_PRINTF
         printf ("\nfbank:");
         for(int i = 0; i<fb_order; i++) {
             if(i%10==0) printf("\n");
-            printf("%16.5f", logfbank[i]);
+            printf("%10.7  f", logfbank[i]);
         }
 #endif
-        cvector_pushback(logfbank_stream, (void *)&logfbank[0]);
+        cvector_pushback(s_logfbank_stream, (void *)&logfbank[0]);
 
         // padding
-        if (cvector_length(logfbank_stream) == 1) {
-            cvector_pushback(logfbank_stream, (void *)&logfbank[0]);
-            cvector_pushback(logfbank_stream, (void *)&logfbank[0]);
+        if (cvector_length(s_logfbank_stream) == 1) {
+            cvector_pushback(s_logfbank_stream, (void *)&logfbank[0]);
+            cvector_pushback(s_logfbank_stream, (void *)&logfbank[0]);
         }
         
-        if (cvector_length(logfbank_stream) == 5) {
-            float *_logfbank0 = cvector_begin(logfbank_stream);
+        if (cvector_length(s_logfbank_stream) == 5) {
+            float *_logfbank0 = cvector_begin(s_logfbank_stream);
             float *_logfbank1 = _logfbank0 + 1 * fb_order;
             //float *_logfbank2 = _logfbank0 + 2 * fb_order;
             float *_logfbank3 = _logfbank0 + 3 * fb_order;
@@ -514,37 +523,37 @@ ATTRIBUTE_IRAM0_TEXT int VspDoLogFbank123(VSP_CONTEXT *context)
             printf ("\ndelta:");
             for(int i = 0; i<fb_order; i++) {
                 if(i%10==0) printf("\n");
-                printf("%16.5f", temp[i]);
+                printf("%10.7f  ", temp[i]);
             }
 #endif    
-            cvector_pushback(delta_stream, (void *)&temp[0]);
+            cvector_pushback(s_delta_stream, (void *)&temp[0]);
         
             // padding
-            if (cvector_length(delta_stream) == 1) {
-                cvector_pushback(delta_stream, (void *)&temp[0]);
-                cvector_pushback(delta_stream, (void *)&temp[0]);
+            if (cvector_length(s_delta_stream) == 1) {
+                cvector_pushback(s_delta_stream, (void *)&temp[0]);
+                cvector_pushback(s_delta_stream, (void *)&temp[0]);
             }
         }
 
-        if (cvector_length(delta_stream) == 5) {
-            float *_delta_stream0 = cvector_begin(delta_stream);
-            float *_delta_stream1 = _delta_stream0 + 1 * fb_order;
-            //float *_delta_stream2 = _delta_stream0 + 2 * fb_order;
-            float *_delta_stream3 = _delta_stream0 + 3 * fb_order;
-            float *_delta_stream4 = _delta_stream0 + 4 * fb_order;
+        if (cvector_length(s_delta_stream) == 5) {
+            float *_s_delta_stream0 = cvector_begin(s_delta_stream);
+            float *_s_delta_stream1 = _s_delta_stream0 + 1 * fb_order;
+            //float *_s_delta_stream2 = _s_delta_stream0 + 2 * fb_order;
+            float *_s_delta_stream3 = _s_delta_stream0 + 3 * fb_order;
+            float *_s_delta_stream4 = _s_delta_stream0 + 4 * fb_order;
             for (int k = 0; k < fb_order; k++) {
-                temp[k] = (-2 * _delta_stream0[k] - _delta_stream1[k] + _delta_stream3[k] + 2 * _delta_stream4[k]) / 10;
+                temp[k] = (-2 * _s_delta_stream0[k] - _s_delta_stream1[k] + _s_delta_stream3[k] + 2 * _s_delta_stream4[k]) / 10;
             }
 #ifdef OPEN_DEBUG_PRINTF
             printf ("\ndouble_delta:");
             for(int i = 0; i<fb_order; i++) {
                 if(i%10==0) printf("\n");
-                printf("%16.5f", temp[i]);
+                printf("%.7f\t", temp[i]);
             }
 #endif    
             int index = j * ctx_header->features_dim_per_frame;
-            cvector_val_at(logfbank_stream, 0, &features[index]);
-            cvector_val_at(delta_stream, 2, &features[index + fb_order]);
+            cvector_val_at(s_logfbank_stream, 0, &features[index]);
+            cvector_val_at(s_delta_stream, 2, &features[index + fb_order]);
             memcpy(&features[index + 2 * fb_order], &temp[0], sizeof(float)*fb_order);
 
 #ifdef OPEN_DEBUG_PRINTF
@@ -555,15 +564,15 @@ ATTRIBUTE_IRAM0_TEXT int VspDoLogFbank123(VSP_CONTEXT *context)
 #endif    
         }
         
-        if (cvector_length(logfbank_stream) == 5) cvector_rm_at(logfbank_stream, 0);
-        if (cvector_length(delta_stream) == 5) cvector_rm_at(delta_stream, 0);
+        if (cvector_length(s_logfbank_stream) == 5) cvector_rm_at(s_logfbank_stream, 0);
+        if (cvector_length(s_delta_stream) == 5) cvector_rm_at(s_delta_stream, 0);
         memcpy(preemph_buffer, &preemph_buffer[SHIFT_SIZE], sizeof(int) * (FRAME_SIZE - SHIFT_SIZE));
     }
 
     return 0;
 }
 
-ATTRIBUTE_IRAM0_TEXT int VspDoLogFbankM2N(VSP_CONTEXT *context)
+ATTRIBUTE_IRAM0_TEXT static int _VspDoLogFbankM2N(VSP_CONTEXT *context)
 {
     VSP_CONTEXT_HEADER *ctx_header  = context->ctx_header;
     int frame_num_per_context       = ctx_header->frame_num_per_context;
@@ -613,6 +622,81 @@ ATTRIBUTE_IRAM0_TEXT int VspDoLogFbankM2N(VSP_CONTEXT *context)
     return 0;
 }
 
+ATTRIBUTE_IRAM0_TEXT static int _CalcRollbackCtxIndex(VSP_CONTEXT *context)
+{
+    VSP_CONTEXT    *prev_context = NULL;
+    unsigned int roolback_ctx_index = context->ctx_index > CONFIG_VSP_VPA_EXAMPLE_VAD_LATENCY ? context->ctx_index - CONFIG_VSP_VPA_EXAMPLE_VAD_LATENCY : 0;
+   
+    // rollback the context when the vad is invalid
+    for (int i = roolback_ctx_index; i <= context->ctx_index; i++) {
+        prev_context = VspProcessGetContext(context, i);
+        if (prev_context->vad == 0) {
+            return i;
+        }
+    }
+
+    return 0;
+}
+
+//=================================================================================================
+
+ATTRIBUTE_IRAM0_TEXT int VspDoLogFbank(VSP_CONTEXT *context)
+{
+    int                  fb_order     = LOGFBANK_DIM + 1;//ctx_header->kws_input_dim;
+    VSP_CONTEXT         *prev_context = NULL;
+    static unsigned char last_vad     = 0;
+    
+#ifdef OPEN_PRINTF
+    printf(" | logfbank");
+#endif
+    // vad is low
+    if (!context->vad) {
+        last_vad = context->vad;
+        return 0;
+    }
+
+    if (context->ctx_index <= 1)return 0;
+    
+    if (!last_vad) { // the vad is just pulled up 
+        // initialize cvector
+        if (s_logfbank_stream) cvector_destroy(s_logfbank_stream);
+        if (s_delta_stream) cvector_destroy(s_delta_stream);
+        s_logfbank_stream = cvector_create(sizeof(float) * fb_order);
+        s_delta_stream = cvector_create(sizeof(float) * fb_order);
+        memset (s_features, 0 , sizeof(s_features));
+       
+        // Rollback several frames to calc logfbank
+        unsigned int start_ctx_index = context->ctx_index > CONFIG_VSP_VPA_EXAMPLE_VAD_LATENCY ? context->ctx_index - CONFIG_VSP_VPA_EXAMPLE_VAD_LATENCY : 0;
+        unsigned int roolback_ctx_index = _CalcRollbackCtxIndex(context);
+        if (start_ctx_index != roolback_ctx_index) start_ctx_index = roolback_ctx_index;
+        
+        prev_context = VspProcessGetContext(context, start_ctx_index);
+#ifdef OPEN_DEBUG_PRINTF
+        printf ("vad:%d, ctx:%d, cur_ctx:%d\n", prev_context->vad, start_ctx_index, context->ctx_index);
+#endif
+        prev_context->vad = 0; // tell preEmph need reset last_sample
+        _VspDoLogFbank123(prev_context);
+        _VspDoLogFbankM2N(prev_context);
+        for (int i = start_ctx_index + 1; i <= context->ctx_index; i++) {
+            prev_context = VspProcessGetContext(context, i);
+            prev_context->vad = 1;
+            _VspDoLogFbank123(prev_context);
+            _VspDoLogFbankM2N(prev_context);
+        }
+        last_vad = context->vad;
+    }
+    else {
+        if (!s_logfbank_stream) s_logfbank_stream = cvector_create(sizeof(float) * fb_order);
+        if (!s_delta_stream) s_delta_stream = cvector_create(sizeof(float) * fb_order);
+        
+        _VspDoLogFbank123(context);
+        _VspDoLogFbankM2N(context);
+    }
+
+    return 0;
+}
+
+
 //=================================================================================================
 
 int VspDoSnpuTask(VSP_CONTEXT *context)
@@ -629,22 +713,29 @@ int VspDoSnpuTask(VSP_CONTEXT *context)
     VSP_CONTEXT *prev_context;
     VSP_CONTEXT *curr_context;
 
-    if (!last_vad) { // the vad is just pulled up 
-        unsigned int start_ctx_index = context->ctx_index > CONFIG_VSP_VPA_EXAMPLE_VAD_LATENCY ? context->ctx_index - CONFIG_VSP_VPA_EXAMPLE_VAD_LATENCY : 1;
+    if (!last_vad) { // The vad is just pulled up 
+        // Rollback several frames to run snpu
+        unsigned int start_ctx_index = context->ctx_index > CONFIG_VSP_VPA_EXAMPLE_VAD_LATENCY ? context->ctx_index - CONFIG_VSP_VPA_EXAMPLE_VAD_LATENCY : 0;
+        unsigned int roolback_ctx_index = _CalcRollbackCtxIndex(context);
+        if (start_ctx_index != roolback_ctx_index) start_ctx_index = (context->ctx_index - roolback_ctx_index) < 4 ? context->ctx_index : roolback_ctx_index + 4;
+        else start_ctx_index = context->ctx_index > (start_ctx_index + 4) ? start_ctx_index + 4 : context->ctx_index;
+#ifdef OPEN_DEBUG_PRINTF
+        printf ("       ctx:%d, cur_ctx:%d\n", start_ctx_index - 1, context->ctx_index);
+#endif
         prev_context = VspProcessGetContext(context, start_ctx_index - 1);
 
         // Cleanup the LSTM State of the first context
         void * kws_state = OwlKwsGetSnpuStateBuffer(prev_context->snpu_buffer);
         unsigned int kws_state_dim = OwlKwsGetSnpuStateDim();
+        xthal_dcache_region_invalidate(kws_state, kws_state_dim * sizeof(SNPU_FLOAT));
         memset(kws_state, 0, sizeof(SNPU_FLOAT) * kws_state_dim);
+        xthal_dcache_region_writeback(kws_state, kws_state_dim * sizeof(SNPU_FLOAT));
 
         for (int i = start_ctx_index; i <= context->ctx_index; i++) {
             curr_context = VspProcessGetContext(context, i);
-            xthal_dcache_region_invalidate(context->snpu_buffer, context->ctx_header->snpu_buffer_size * sizeof(SNPU_FLOAT));
             OwlKwsInitSnpuTask(&s_snpu_task);
             s_snpu_task.input  = OwlKwsGetSnpuFeatsBuffer(prev_context->snpu_buffer);
             s_snpu_task.output = OwlKwsGetSnpuStateBuffer(curr_context->snpu_buffer);
-            xthal_dcache_region_writeback(context->snpu_buffer, context->ctx_header->snpu_buffer_size * sizeof(SNPU_FLOAT));
             SnpuRunTask(&s_snpu_task, (void *)curr_context);
             prev_context = curr_context;
         }
@@ -652,11 +743,9 @@ int VspDoSnpuTask(VSP_CONTEXT *context)
     } else {
         prev_context = VspProcessGetContext(context, context->ctx_index - 1);
         curr_context = context;
-        xthal_dcache_region_invalidate(context->snpu_buffer, context->ctx_header->snpu_buffer_size * sizeof(SNPU_FLOAT));
         OwlKwsInitSnpuTask(&s_snpu_task);
         s_snpu_task.input  = OwlKwsGetSnpuFeatsBuffer(prev_context->snpu_buffer);
         s_snpu_task.output = OwlKwsGetSnpuStateBuffer(curr_context->snpu_buffer);
-        xthal_dcache_region_writeback(context->snpu_buffer, context->ctx_header->snpu_buffer_size * sizeof(SNPU_FLOAT));
         SnpuRunTask(&s_snpu_task, (void *)curr_context);
     }
     

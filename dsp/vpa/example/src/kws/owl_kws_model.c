@@ -31,33 +31,61 @@ int OwlKwsInitSnpuTask(SNPU_TASK *snpu_task)
     snpu_task->data     = (void *)kws_cpu_content;
     snpu_task->cmd      = (void *)kws_npu_content;
     snpu_task->tmp_mem  = (void *)kws_tmp_content;
-    printf(LOG_TAG"kws_version: %s\n", kws_version);
 #endif
     return 0;
 }
 
+const char *OwlKwsGetKwsVersion()
+{
+#ifdef CONFIG_VSP_VPA_EXAMPLE_ENABLE_KWS
+    return kws_version;
+#else
+    return NULL;
+#endif
+}
+
 void *OwlKwsGetSnpuOutBuffer(void *snpu_buffer)
 {
+#ifdef CONFIG_VSP_VPA_EXAMPLE_ENABLE_KWS
     return (void *)((struct kws_in_out*)snpu_buffer)->Model_rnn_out;
+#else
+    return NULL;
+#endif
 }
 
 void *OwlKwsGetSnpuFeatsBuffer(void *snpu_buffer)
 {
+#ifdef CONFIG_VSP_VPA_EXAMPLE_ENABLE_KWS
     return (void *)((struct kws_in_out*)snpu_buffer)->Feats;
+#else
+    return NULL;
+#endif
 }
 
 void *OwlKwsGetSnpuStateBuffer(void *snpu_buffer)
 {
+#ifdef CONFIG_VSP_VPA_EXAMPLE_ENABLE_KWS
     return (void *)((struct kws_in_out*)snpu_buffer)->State_c0;
+#else
+    return NULL;
+#endif
 }
 
 unsigned int OwlKwsGetSnpuFeatsDim()
 {
+#if defined CONFIG_VSP_VPA_EXAMPLE_ENABLE_KWS
     return 984;
+#else
+    return 0;
+#endif
 }
 
 unsigned int OwlKwsGetSnpuStateDim()
 {
+#if defined CONFIG_VSP_VPA_EXAMPLE_ENABLE_KWS
     return 180*8;
+#else
+    return 0;
+#endif
 }
 

@@ -1,4 +1,0 @@
-config BOARD_GX8010_NRE_EST_V1_0
-    bool "GX8010 EST BOARD V1.0"
-    depends on GX8010NRE && BOARD_VENDOR_EST
-

@@ -1,4 +1,0 @@
-config BOARD_GX8008_NRE_POS_V1_0
-    bool "GX8008 Voice Controlled LED Board V1.0"
-    depends on GX8010NRE && BOARD_VENDOR_POWER_STRONIC
-

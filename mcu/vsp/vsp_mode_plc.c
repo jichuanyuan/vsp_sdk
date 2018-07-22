@@ -270,13 +270,15 @@ static int _PlcAudioInRecordCallback(int frame_index, void *priv)
 #else
         VspGetDDRContext(context_index, &ctx_addr, &ctx_size);
 #endif
-        ctx_addr->frame_index = context_index * CONFIG_VSP_FRAME_NUM_PER_CONTEXT;
-        ctx_addr->ctx_index = context_index;
-        ctx_addr->mic_mask = AudioInGetMicEnable();
-        ctx_addr->ref_mask = 0xFFFF;
-        ctx_addr->direction = -1;
-        ctx_addr->kws = 0;
-        ctx_addr->vad = 0;
+        ctx_addr->mic_mask      = AudioInGetMicEnable();
+        ctx_addr->ref_mask      = 0xFFFF;
+        ctx_addr->frame_index   = context_index * CONFIG_VSP_FRAME_NUM_PER_CONTEXT;
+        ctx_addr->ctx_index     = context_index;
+        ctx_addr->vad           = 0;
+        ctx_addr->kws           = 0;
+        ctx_addr->gain_current  = AudioInGetMicGain();
+        ctx_addr->gain_setting  = ctx_addr->gain_current;
+        ctx_addr->direction     = -1;
 
         // Send a context to DSP
         VSP_MSG_MCU_DSP message;
@@ -317,7 +319,8 @@ static int _PlcModeInit(VSP_MODE_TYPE prev_mode)
     // Prepare Buffer for DDR without Linux mode
     CpuWakeup();
     mdelay(1000);
-    VspInitStaticDDRBuffer(CONFIG_VSP_PLC_DDR_START_ADDR);
+    VspSetStaticDDRBuffer(CONFIG_VSP_PLC_DDR_START_ADDR);
+    VspInitDDRBuffer();
 #endif
 
     mdelay(50); // wait LOAD_DSP to initialize

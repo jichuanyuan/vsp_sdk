@@ -11,7 +11,7 @@
 
 //#define FIXED_POINT
 
-#ifndef FLOATING_POINT
+#ifndef FIXED_POINT
 #define FLOATING_POINT
 #endif
 

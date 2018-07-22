@@ -224,6 +224,9 @@ static inline void usb_ep_set_maxpacket_limit(struct usb_ep *ep,
 	{
 		int ret;
 	
+		if (!ep)
+			return -1;
+
 		if (ep->enabled)
 			return 0;
 	

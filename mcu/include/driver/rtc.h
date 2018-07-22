@@ -9,49 +9,71 @@
 #ifndef __RTC_H__
 #define __RTC_H__
 
-typedef struct {
-	int year;           // BCD Code
-	int month;          // BCD Code
-	int day;            // BCD Code
-	int week;           // BCD Code
-	int hour;           // BCD Code
-	int minute;         // BCD Code
-	int second;         // BCD Code
-	int millisecond;    // DEC Code
-	int microsecond;    // DEC Code
-} RTC_DATE_TIME;
+//=================================================================================================
 
 typedef struct {
-	unsigned char year;
-	unsigned char month;
-	unsigned char day;
-	unsigned char week;
-	unsigned char hour;
-	unsigned char minute;
-	unsigned char second;
-	unsigned char millisecond;
-	unsigned char microsecond;
+    // Date
+    unsigned short  year;
+    unsigned char   month;
+    unsigned char   month_day;
+    unsigned char   week_day;
+    // Time
+    unsigned char   hour;
+    unsigned char   minute;
+    unsigned char   second;
+    unsigned int    microsecond;
+} RTC_DATE_TIME;
+
+typedef enum {
+    RTC_ALARM_MASK_MICROSECOND  = 1 << 0,
+    RTC_ALARM_MASK_MILLISECOND  = 1 << 1,
+    RTC_ALARM_MASK_SECOND       = 1 << 2,
+    RTC_ALARM_MASK_MINUTE       = 1 << 3,
+    RTC_ALARM_MASK_HOUR         = 1 << 4,
+    RTC_ALARM_MASK_WEEK_DAY     = 1 << 5,
+    RTC_ALARM_MASK_MONTH_DAY    = 1 << 6,
+    RTC_ALARM_MASK_MONTH        = 1 << 7,
+    RTC_ALARM_MASK_YEAR         = 1 << 8,
 } RTC_ALARM_MASK;
+
+typedef enum {
+    RTC_ITEM_TICK1,
+    RTC_ITEM_TICK2,
+    RTC_ITEM_ALARM1,
+    RTC_ITEM_ALARM2,
+} RTC_ITEM;
+
+typedef int (*RTC_CALLBACK)(RTC_ITEM item, void *priv);
+typedef int (*RTC_ISR)(int irq, void *priv);
+
+//=================================================================================================
 
 void RtcInit(void);
 void RtcDone(void);
 
-void RtcTickStart(void);
-void RtcTickStop(void);
-void RtcTickSet(unsigned long time_duration_us);
-unsigned long RtcTickGet(void);
+void RtcReset(void);
 
-void RtcTimeStart(void);
-void RtcTimeStop(void);
-int  RtcTimeGet(RTC_DATE_TIME *date_time);
-int  RtcTimeSet(RTC_DATE_TIME *date_time);
+int RtcSetCallback(RTC_ITEM item, RTC_CALLBACK callback, void *priv);
+int RtcSetISR(RTC_ISR isr, void *priv);
 
-void RtcAlarmStart(void);
-void RtcAlarmStop(void);
-int  RtcAlarmGet(RTC_DATE_TIME *date_time);
-int  RtcAlarmSet(RTC_DATE_TIME *date_time);
-void RtcAlarmMask(RTC_ALARM_MASK *alarm_mask);
+//-------------------------------------------------------------------------------------------------
 
-void RtcTimePrint(RTC_DATE_TIME date_time);
+void RtcStartTime(const RTC_DATE_TIME *date_time);
+void RtcStopTime(void);
+void RtcGetTime(RTC_DATE_TIME *date_time);
+
+//-------------------------------------------------------------------------------------------------
+
+void RtcStartTick(RTC_ITEM tick, const unsigned int duration_us);
+void RtcStopTick(RTC_ITEM tick);
+
+//-------------------------------------------------------------------------------------------------
+
+void RtcStartAlarm(RTC_ITEM alarm, const RTC_DATE_TIME *date_time, RTC_ALARM_MASK mask);
+void RtcStopAlarm(RTC_ITEM alarm);
+
+void RtcGetAlarmTime(RTC_ITEM alarm, RTC_DATE_TIME *date_time, RTC_ALARM_MASK *mask);
+
+//=================================================================================================
 
 #endif  /* __RTC_H__ */

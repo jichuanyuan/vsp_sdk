@@ -15,11 +15,8 @@
 #include "../include/u_uac2.h"
 #include "../include/hid_gx.h"
 
-#if 0
-#define DBG(fmt, ...) printf (fmt, ##__VA_ARGS__)
-#else
+#define ERR(fmt, ...) printf (fmt, ##__VA_ARGS__)
 #define DBG(fmt, ...)
-#endif
 
 struct f_hidg_req_list {
 	struct usb_request	*req;
@@ -407,7 +404,7 @@ respond:
 	req->length = length;
 	status = usb_ep_queue(cdev->gadget->ep0, req);
 	if (status < 0)
-		DBG("usb_ep_queue error on ep0 %d\n", value);
+		ERR ("usb_ep_queue error on ep0 %d\n", value);
 	return status;
 }
 

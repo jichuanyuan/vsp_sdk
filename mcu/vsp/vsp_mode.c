@@ -13,12 +13,14 @@
 
 extern const VSP_MODE_INFO vsp_idle_mode_info;
 extern const VSP_MODE_INFO vsp_boot_mode_info;
-extern const VSP_MODE_INFO vsp_standby_mode_info;
 extern const VSP_MODE_INFO vsp_active_mode_info;
-extern const VSP_MODE_INFO vsp_codec_mode_info;
+extern const VSP_MODE_INFO vsp_standby_mode_info;
 extern const VSP_MODE_INFO vsp_bypass_mode_info;
 extern const VSP_MODE_INFO vsp_modem_mode_info;
 extern const VSP_MODE_INFO vsp_test_mode_info;
+
+// workmodes for GX8008
+extern const VSP_MODE_INFO vsp_codec_mode_info;
 extern const VSP_MODE_INFO vsp_uac_mode_info;
 extern const VSP_MODE_INFO vsp_plc_mode_info;
 
@@ -28,14 +30,11 @@ static const VSP_MODE_INFO *s_vsp_mode_list[] = {
 #ifdef CONFIG_VSP_HAS_BOOT_MODE
     &vsp_boot_mode_info,
 #endif
-#ifdef CONFIG_VSP_HAS_STANDBY_MODE
-    &vsp_standby_mode_info,
-#endif
 #ifdef CONFIG_VSP_HAS_ACTIVE_MODE
     &vsp_active_mode_info,
 #endif
-#ifdef CONFIG_VSP_HAS_CODEC_MODE
-    &vsp_codec_mode_info,
+#ifdef CONFIG_VSP_HAS_STANDBY_MODE
+    &vsp_standby_mode_info,
 #endif
 #ifdef CONFIG_VSP_HAS_MODEM_MODE
     &vsp_modem_mode_info,
@@ -46,6 +45,11 @@ static const VSP_MODE_INFO *s_vsp_mode_list[] = {
 #ifdef CONFIG_VSP_HAS_TEST_MODE
     &vsp_test_mode_info,
 #endif
+// workmodes for GX8008
+#ifdef CONFIG_VSP_HAS_CODEC_MODE
+    &vsp_codec_mode_info,
+#endif
+
 #ifdef CONFIG_VSP_HAS_UAC_MODE
     &vsp_uac_mode_info,
 #endif

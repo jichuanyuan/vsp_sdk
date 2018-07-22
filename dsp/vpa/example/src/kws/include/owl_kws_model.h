@@ -12,6 +12,7 @@
 #include <base/base_snpu.h>
 
 int OwlKwsInitSnpuTask(SNPU_TASK *snpu_task);
+const char *OwlKwsGetKwsVersion();
 void *OwlKwsGetSnpuOutBuffer(void *snpu_buffer);
 void *OwlKwsGetSnpuFeatsBuffer(void *snpu_buffer);
 void *OwlKwsGetSnpuStateBuffer(void *snpu_buffer);

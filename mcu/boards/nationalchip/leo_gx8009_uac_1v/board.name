@@ -1,0 +1,3 @@
+config BOARD_GX8009_NRE_UAC_V1_3
+    bool "GX8009 USB Audio Device Board V1.3"
+    depends on GX8010NRE && BOARD_VENDOR_NATIONALCHIP

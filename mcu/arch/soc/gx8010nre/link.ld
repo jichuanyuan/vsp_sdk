@@ -21,7 +21,6 @@ MEMORY
 
 SECTIONS
 {
-
 #ifdef CONFIG_MCU_ENABLE_JTAG_DEBUG
     .stage1_text :
 #else
@@ -100,5 +99,9 @@ SECTIONS
         *(COMMON)
         . = ALIGN(4);
         _end_bss_ = .;
+    } > stage2_dram
+    .dummy_for_stage2_stack_hold :
+    {
+        . += CONFIG_MCU_MAIN_STACK_SIZE * 1024;
     } > stage2_dram
 }

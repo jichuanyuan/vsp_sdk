@@ -51,10 +51,10 @@ int main(int argc, char **argv)
                 }
                 break;
             case 'v':   /* Version */
-                printf("vspdump version: 1.0.0\n");
+                printf("kws_test  version: 1.0.0\n");
                 return 0;
             case 'h':   /* Help */
-                printf("vspdump [-d <duration>][-b <active|uac|bypass>] <output file>\n");
+                printf("kws_test [-b <active|uac]\n");
                 return 0;
             case '?':
                 if (optopt == 'd')

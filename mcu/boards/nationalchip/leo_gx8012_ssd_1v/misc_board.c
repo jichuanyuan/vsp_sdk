@@ -6,6 +6,8 @@
  *
  */
 
+#include <autoconf.h>
+
 #include <string.h>
 #include <common.h>
 #include <errno.h>
@@ -81,16 +83,20 @@ void BoardSuspend(void)
     GpioSetDirection(32, GPIO_DIRECTION_OUTPUT);
     GpioSetLevel(32, GPIO_LEVEL_LOW);
 
+#ifdef CONFIG_MCU_POWER_OFF_CPU_WHILE_SUSPEND
     // Turn Down Core 1.1 Voltage
     GpioEnablePWM(4, 1000*1000, 60);
     GpioSetDirection(4, GPIO_DIRECTION_OUTPUT);
+#endif
 }
 
 void BoardResume(void)
 {
+#ifdef CONFIG_MCU_POWER_OFF_CPU_WHILE_SUSPEND
     // Recover Core 1.1 Voltage
     GpioSetDirection(4, GPIO_DIRECTION_INPUT);
     GpioDisablePWM(4);
+#endif
 
     // Turn on LED Output Enable
     GpioSetDirection(32, GPIO_DIRECTION_INPUT);

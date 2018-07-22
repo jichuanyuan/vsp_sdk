@@ -17,6 +17,9 @@ config SYS_CONFIG_NAME
 choice
     prompt "Microphone board selects: "
 
+    config BOARD_NRE_SSD_1V_AMIC_4_LINEAR_BOARD
+        bool "AMIC 4 Channels with 12 LEDs and 4 Buttons"
+
     config BOARD_NRE_SSD_1V_AMIC_6_LED_12_BUTTON_4
         bool "AMIC 6 Channels with 12 LEDs and 4 Buttons"
 
@@ -27,6 +30,11 @@ endchoice
 
 #-------------------------------------------------#
 # MIC Number Setting
+
+if BOARD_NRE_SSD_1V_AMIC_4_LINEAR_BOARD
+config BOARD_MIC_NUM
+    default 4
+endif
 
 if BOARD_NRE_SSD_1V_AMIC_6_LED_12_BUTTON_4
 config BOARD_MIC_NUM
@@ -40,6 +48,11 @@ endif
 
 #-------------------------------------------------#
 # LED Number Setting
+
+if BOARD_NRE_SSD_1V_AMIC_4_LINEAR_BOARD
+config BOARD_LED_NUM
+    default 12
+endif
 
 if BOARD_NRE_SSD_1V_AMIC_6_LED_12_BUTTON_4
 config BOARD_LED_NUM

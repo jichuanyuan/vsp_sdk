@@ -208,9 +208,19 @@ static struct {
 	void *pdata;
 } s_irq_info[NR_IRQS];
 
+void gx_enable_irq(void)
+{
+    writel(0x1, CK802_VIC_ISER);
+}
+
+void gx_disable_irq(void)
+{
+    writel(0x1, CK802_VIC_ICER);
+}
+
 int gx_irqenabled(void)
 {
-	return 0;
+    return readl(CK802_VIC_ISER) & 0x1;
 }
 
 void gx_request_irq(int irq, irq_handler_t handler, void *pdata)
@@ -250,7 +260,7 @@ void gx_irq_handler(void)
 	}
 
 	/* check status II for 64 INTs */
-	if (NR_IRQS<=32)
+	if (NR_IRQS <= 32)
 		return;
 
 	status = *(volatile unsigned int*)(MCU_REG_BASE_INTC + INTC_IRQ_STATUS_HI);
@@ -282,6 +292,7 @@ static struct {
 
 void gx_enable_fiq(void)
 {
+
 }
 
 void gx_disable_fiq(void)

@@ -135,7 +135,7 @@ static const VSP_UAC_HID_KWS_TABLE s_uac_hid_kws_table[] = {
 static void _UacSubModeVadProce(void)
 {
     // Send hid
-    for (int i = 0; i < sizeof(s_uac_hid_vad_table) / sizeof(VSP_UAC_HID_VAD_TABLE); ++i) {
+    for (unsigned int i = 0; i < sizeof(s_uac_hid_vad_table) / sizeof(VSP_UAC_HID_VAD_TABLE); ++i) {
         if(s_uac_state.vad_value == s_uac_hid_vad_table[i].vad) {
             s_uac_state.hid_key[2] = s_uac_hid_vad_table[i].key;
             HidWrite(s_uac_state.hid_handle, s_uac_state.hid_key, 8);
@@ -156,7 +156,7 @@ static void _UacSubModeKwsProce(void)
         IrrSendCode(0x12, 0x34);
 #else
         // Send hid
-        for (int i = 0; i < sizeof(s_uac_hid_kws_table) / sizeof(VSP_UAC_HID_KWS_TABLE); ++i) {
+        for (unsigned int i = 0; i < sizeof(s_uac_hid_kws_table) / sizeof(VSP_UAC_HID_KWS_TABLE); ++i) {
             if(s_uac_state.kws_value == s_uac_hid_kws_table[i].kws) {
                 s_uac_state.hid_key[2] = s_uac_hid_kws_table[i].key;
                 HidWrite(s_uac_state.hid_handle, s_uac_state.hid_key, 8);
@@ -313,13 +313,15 @@ static int _UacAudioInRecordCallback(int frame_index, void *priv)
 #else
         VspGetDDRContext(context_index, &ctx_addr, &ctx_size);
 #endif
-        ctx_addr->frame_index = context_index * CONFIG_VSP_FRAME_NUM_PER_CONTEXT;
-        ctx_addr->ctx_index = context_index;
-        ctx_addr->mic_mask = AudioInGetMicEnable();
-        ctx_addr->ref_mask = 0xFFFF;
-        ctx_addr->direction = -1;
-        ctx_addr->kws = 0;
-        ctx_addr->vad = 0;
+        ctx_addr->mic_mask      = AudioInGetMicEnable();
+        ctx_addr->ref_mask      = 0xFFFF;
+        ctx_addr->frame_index   = context_index * CONFIG_VSP_FRAME_NUM_PER_CONTEXT;
+        ctx_addr->ctx_index     = context_index;
+        ctx_addr->vad           = 0;
+        ctx_addr->kws           = 0;
+        ctx_addr->gain_current  = AudioInGetMicGain();
+        ctx_addr->gain_setting  = ctx_addr->gain_current;
+        ctx_addr->direction     = -1;
 
         // Send a context to DSP
         VSP_MSG_MCU_DSP message;
@@ -371,7 +373,11 @@ static int _UacModeInit(VSP_MODE_TYPE prev_mode)
     // Prepare Buffer for DDR without Linux mode
     CpuWakeup();
     mdelay(1000);
-    VspInitStaticDDRBuffer(CONFIG_VSP_UAC_DDR_START_ADDR);
+    VspSetStaticDDRBuffer(CONFIG_VSP_UAC_DDR_START_ADDR);
+    VspInitDDRBuffer();
+#endif
+#ifdef CONFIG_VSP_UAC_WORKS_ON_LINUX
+    VspInitDDRBuffer();
 #endif
 
     // UAC Buffer Initialization
@@ -536,7 +542,7 @@ static void _UacUpdateUI(void)
 
     int sub_mode_current_index = -1;
 
-    for (int i = 0; i < sizeof(s_uac_sub_mode_list) / sizeof(VSP_UAC_SUB_MODE_INFO); ++i) {
+    for (unsigned int i = 0; i < sizeof(s_uac_sub_mode_list) / sizeof(VSP_UAC_SUB_MODE_INFO); ++i) {
         if(usb_current_state == s_uac_sub_mode_list[i].state) {
             sub_mode_current_index = i;
             break;

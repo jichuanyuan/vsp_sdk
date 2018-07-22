@@ -26,7 +26,7 @@ config DSP_SRAM_SIZE_KB
     default 512 if !VSP_VPA_BINARY
     default VSP_VPA_SRAM_SIZE_KB if VSP_VPA_BINARY
     range 100 SOC_SRAM_SIZE_KB if !VSP_VPA_BINARY
-    range VSP_VPA_SRAM_SIZE_KB SOC_SRAM_SIZE_KB if VSP_VPA_BINARY
+    range VSP_VPA_SRAM_SIZE_KB VSP_VPA_SRAM_SIZE_KB if VSP_VPA_BINARY
 
 choice
     prompt "DSP Work Frequence:"
@@ -64,6 +64,8 @@ config DSP_EXTRA_COMPILE_FLAGS
     string "Extra Compile FLAGS"
     default ""
 
+comment ""
+
 config DSP_ENABLE_EXCEPTION_HANDLER
     bool "Enable Exception Handler"
     default n
@@ -76,6 +78,8 @@ config DSP_ENABLE_PROCESS_CYCLE_STATISTIC
     default n
     help
       If you say Y here, some functions will be enabled to get Process Cycle Count.
+
+comment ""
 
 config DSP_ENABLE_PRINTF
     bool "Enable printf(...) on DSP"
@@ -108,6 +112,12 @@ config DSP_PRINT_DSP_KEY
     help
       Print Private DSP KEY while DSP startup.
       Only for debug, don't turn on it in Product!
+
+config DSP_PRINT_SUSPEND_RESUME
+    bool "Print Suspend...Resume"
+    default n
+    help
+      Print Suspend...Resume
 
 endif
 

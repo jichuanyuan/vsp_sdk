@@ -67,7 +67,7 @@ dev_objs += drivers/pmu/pmu.o
 dev_objs += drivers/pmu/rt5037.o
 
 # RTC
-#dev_objs += drivers/rtc/rtc.o
+dev_objs += drivers/rtc/rtc.o
 
 # SNPU
 -include drivers/snpu/Makefile

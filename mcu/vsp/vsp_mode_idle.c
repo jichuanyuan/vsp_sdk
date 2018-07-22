@@ -77,6 +77,7 @@ static int _IdleModeProcLoadDSPFirmware(volatile VSP_MSG_CPU_MCU *request)
     dsp_config.sram_base = request->load_dsp.sram_base;
 
     printf(LOG_TAG"Load DSP Firmware from:\n");
+    printf(LOG_TAG"DSP SRAM base:      0x%08x\n", (unsigned int)dsp_config.sram_base);
     printf(LOG_TAG"DSP PTCM addr|size: 0x%08x|%d\n", (unsigned int)dsp_config.ptcm.addr, dsp_config.ptcm.size);
     printf(LOG_TAG"DSP DTCM addr|size: 0x%08x|%d\n", (unsigned int)dsp_config.dtcm.addr, dsp_config.dtcm.size);
     printf(LOG_TAG"DSP SRAM addr|size: 0x%08x|%d\n", (unsigned int)dsp_config.sram.addr, dsp_config.sram.size);
@@ -115,7 +116,7 @@ static int _IdleModeProcSetVspBuffer(volatile VSP_MSG_CPU_MCU *request)
     printf(LOG_TAG"LOG Buffer: 0x%08X\n", (unsigned int)buffer_config.log_buffer);
     printf(LOG_TAG"TMP Buffer: 0x%08X\n", (unsigned int)buffer_config.tmp_buffer);
 
-    if (VspInitDDRBuffer(&buffer_config)) {
+    if (VspSetDDRBuffer(&buffer_config)) {
         printf(LOG_TAG"Buffer is not accepted!\n");
         return -1;
     }

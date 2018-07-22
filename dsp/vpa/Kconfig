@@ -33,6 +33,7 @@ config VSP_VPA_EXT_BUFFER_SIZE
 
 choice
     prompt "Voice Process Algorithm select: "
+    default VSP_VPA_EXAMPLE
 
     source "dsp/vpa/*/vpa.name"
 

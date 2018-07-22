@@ -6,8 +6,8 @@
  *
  */
 
-#ifndef __LED_SN3193_H__
-#define __LED_SN3193_H__
+#ifndef __LED_SGM31324_H__
+#define __LED_SGM31324_H__
 
 #include "led.h"
 

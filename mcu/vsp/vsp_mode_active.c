@@ -36,11 +36,16 @@ static int _ActiveAudioInRecordCallback(int frame_index, void *priv)
         unsigned int ctx_size;
         unsigned context_index = frame_index - 1;
         VspGetDDRContext(context_index, &ctx_addr, &ctx_size);
-        ctx_addr->frame_index = context_index * CONFIG_VSP_FRAME_NUM_PER_CONTEXT;
-        ctx_addr->ctx_index = context_index;
-        ctx_addr->mic_mask = AudioInGetMicEnable();
-        ctx_addr->ref_mask = 0xFFFF;
-        ctx_addr->direction = -1;
+
+        ctx_addr->mic_mask      = AudioInGetMicEnable();
+        ctx_addr->ref_mask      = 0xFFFF;
+        ctx_addr->frame_index   = context_index * CONFIG_VSP_FRAME_NUM_PER_CONTEXT;
+        ctx_addr->ctx_index     = context_index;
+        ctx_addr->vad           = 0;
+        ctx_addr->kws           = 0;
+        ctx_addr->gain_current  = AudioInGetMicGain();
+        ctx_addr->gain_setting  = ctx_addr->gain_current;
+        ctx_addr->direction     = -1;
     
         // Send a context to DSP
         VSP_MSG_MCU_DSP message;
@@ -130,6 +135,11 @@ static int _ActiveModeInit(VSP_MODE_TYPE prev_mode)
 
     if (VspLedPlay(&s_active_led_task)) {
         printf(LOG_TAG"Failed to start LED Ring!\n");
+        return -1;
+    }
+
+    if (VspInitDDRBuffer()) {
+        printf(LOG_TAG"Failed to initialize Buffer!\n");
         return -1;
     }
 
