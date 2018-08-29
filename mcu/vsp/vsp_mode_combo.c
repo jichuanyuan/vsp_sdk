@@ -121,6 +121,7 @@ static int _ComboDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
                         // led for awake
                         VspLedPlay(&s_wake_led_task);
                     }
+#ifndef CONFIG_VSP_COMBO_MODE_KEEP_DATA_BEFORE_VAD
                     else if (context->vad) {
                         s_combo_state.count_down = VAD_TIMEOUT_COUNT;
                     }
@@ -130,6 +131,7 @@ static int _ComboDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
                             s_combo_state.state = VSP_COMBO_STATE_WAIT;
                         }
                     }
+#endif
                 }
                 s_combo_state.context_num_need_copy = context->ctx_index;
             }
@@ -144,10 +146,15 @@ static int _ComboDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
 static int _ComboAudioInRecordCallback(int frame_index, void *priv)
 {
     // Delay a frame to make sure REF is fullfilled or algorithm may visit data across context
+#if defined (CONFIG_VSP_COMBO_MODE_KEEP_DATA_CONTEXT_NUM)
+    if (frame_index > CONFIG_VSP_COMBO_MODE_KEEP_DATA_CONTEXT_NUM) {
+        unsigned ctx_index = frame_index - (CONFIG_VSP_COMBO_MODE_KEEP_DATA_CONTEXT_NUM + 1);
+#else
     if (frame_index > 0) {
+        unsigned ctx_index = frame_index - 1;
+#endif
         VSP_CONTEXT *ctx_addr;
         unsigned int ctx_size;
-        unsigned ctx_index          = frame_index - 1;
 
         if (s_combo_state.state == VSP_COMBO_STATE_ACTIVE) {
             VspGetDDRContext(ctx_index, &ctx_addr, &ctx_size);
@@ -171,7 +178,6 @@ static int _ComboAudioInRecordCallback(int frame_index, void *priv)
             message.process.context_addr = (void *)MCU_TO_DEV(ctx_addr);
             message.process.context_size = ctx_size;
             DspPostVspMessage((unsigned int *)&message, message.header.size + 1);
-
         }
 #ifdef CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_KWS
         else {
@@ -179,7 +185,7 @@ static int _ComboAudioInRecordCallback(int frame_index, void *priv)
             VspGetSRAMContext(ctx_index, &ctx_addr, &ctx_size);
 
             ctx_addr->mic_mask      = AudioInGetMicEnable();
-            ctx_addr->ref_mask      = 0xFFFF;
+            ctx_addr->ref_mask      = 0x0;
             ctx_addr->frame_index   = ctx_index * CONFIG_VSP_FRAME_NUM_PER_CONTEXT;
             ctx_addr->ctx_index     = ctx_index;
             ctx_addr->vad           = 0;
@@ -299,7 +305,7 @@ static int _ActiveModeInit(VSP_MODE_TYPE prev_mode)
         }
     }
     else if (prev_mode == VSP_MODE_STANDBY) {
-#if !defined(CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_KWS)
+#ifndef CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_KWS
         // If Wakeup by VAD is enabled, need init Vpa
         if (VspInitializeVpa(VspGetDDRContextHeader(), _ComboDspCallback, NULL)) {
             printf(LOG_TAG"Failed to initialize VPA!\n");
@@ -314,9 +320,8 @@ static int _ActiveModeInit(VSP_MODE_TYPE prev_mode)
 #endif
 #ifdef CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_KWS
         // Copy processed Contexts to DDR
-        int ctx_index = s_combo_state.context_num_need_copy > (CONFIG_VSP_SRAM_CONTEXT_NUM - CONFIG_VSP_CONTEXT_GAP) ?
-                        (CONFIG_VSP_SRAM_CONTEXT_NUM - CONFIG_VSP_CONTEXT_GAP) :
-        s_combo_state.context_num_need_copy - (CONFIG_VSP_SRAM_CONTEXT_NUM - CONFIG_VSP_CONTEXT_GAP);
+        int ctx_index = s_combo_state.context_num_need_copy > (CONFIG_VSP_SRAM_CONTEXT_NUM - CONFIG_VSP_CONTEXT_GAP) ?  \
+                        s_combo_state.context_num_need_copy - (CONFIG_VSP_SRAM_CONTEXT_NUM - CONFIG_VSP_CONTEXT_GAP) : 0;
         while(ctx_index < s_combo_state.context_num_need_copy) {
             VSP_CONTEXT *ctx_src;
             VSP_CONTEXT *ctx_dst;
@@ -324,6 +329,7 @@ static int _ActiveModeInit(VSP_MODE_TYPE prev_mode)
             VspGetSRAMContext(ctx_index, &ctx_src, &ctx_size);
             VspGetDDRContext(ctx_index, &ctx_dst, &ctx_size);
             memcpy(ctx_dst, ctx_src, ctx_size);
+            ctx_dst->ctx_header = MCU_TO_DEV(VspGetDDRContextHeader());
             ctx_index++;
         }
 #endif
@@ -338,6 +344,15 @@ static void _ActiveModeDone(VSP_MODE_TYPE next_mode)
     AudioInDone();
     VspCleanupVpa();
     VspLedStop();
+    if (next_mode == VSP_MODE_STANDBY) {
+        // Invalidate all DDR contexts;
+        for (int i = 0; i < CONFIG_VSP_DDR_CONTEXT_NUM; i++) {
+            VSP_CONTEXT *context_addr;
+            unsigned int context_size;
+            VspGetDDRContext(i, &context_addr, &context_size);
+            context_addr->ctx_header = NULL;
+        }
+    }
     printf(LOG_TAG"Exit COMBO[ACTIVE] mode\n");
 }
 
@@ -442,13 +457,22 @@ static int _StandbyModeInit(VSP_MODE_TYPE prev_mode)
     VspDumpContextHeader(VspGetSRAMContextHeader());
     VspInitializeVpa(VspGetSRAMContextHeader(), _ComboDspCallback, NULL);
 #endif
-#if defined(CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_KWS) || \
-    defined(CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_VAD)
+#if defined(CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_KWS) || defined(CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_VAD)
+#ifndef CONFIG_VSP_COMBO_MODE_KEEP_DATA_BEFORE_VAD
     if (_ComboInitAudioIn(1))
         return -1;
+#else
+    if (_ComboInitAudioIn(0))
+        return -1;
+#endif
 #endif
 
+#if defined(CONFIG_VSP_COMBO_MODE_KEEP_DATA_BEFORE_VAD) && defined(CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_KWS)
+    s_combo_state.state = VSP_COMBO_STATE_AVAD;
+#else
     s_combo_state.state = VSP_COMBO_STATE_WAIT;
+#endif
+
     s_combo_state.cpu_state = VSP_COMBO_CPU_STATE_RUNNING;
     return 0;
 }
@@ -489,6 +513,8 @@ static int _StandbyModeProc(volatile VSP_MSG_CPU_MCU *request)
 
 static void _StandbyModeTick(void)
 {
+    // Currently we can't turn off MCU clock while we need data before VAD.
+#ifndef CONFIG_VSP_COMBO_MODE_KEEP_DATA_BEFORE_VAD
     if (s_combo_state.state == VSP_COMBO_STATE_WAIT && s_combo_state.cpu_state == VSP_COMBO_CPU_STATE_STOPPED) {
         WAKEUP_SOURCE wakeup_source = 0;
 #ifdef CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_RTC
@@ -510,11 +536,15 @@ defined(CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_WIFI)
         ClockSleep(wakeup_source);
         printf("Wake!\n");
     }
+#endif
+
     if (s_combo_state.cpu_state == VSP_COMBO_CPU_STATE_SUSPENDED) {
         // Flush LED state before suspend
+        gx_disable_irq();
         VspLedFlush();
         CpuSuspend();
         s_combo_state.cpu_state = VSP_COMBO_CPU_STATE_STOPPED;
+        gx_enable_irq();
         printf(LOG_TAG"See you later, CPU!\n");
     }
 

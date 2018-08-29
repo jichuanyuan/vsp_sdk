@@ -72,11 +72,41 @@ int HidOpen(void);
 int HidClose(int handle);
 unsigned int HidWrite(int handle, const char *buffer, unsigned int count);
 
+// ------------------------------ gadget Serial --------------------------------------
 
 int GsOpen(void);
 void GsClose(int handle);
 int GsWrite(int handle, const char *buf, int count);
 int GsRead(int handle, char *buf, int count);
+
+// ------------------------------ Mass Storage --------------------------------------
+
+/*
+ * 作用：用于初始化 mass storage 所操作的 flash 空间
+ *
+ * partition_start             : 分区起始地址
+ * partition_size              : 分区总长度
+ * reserved_size_for_badblocks : 允许坏块占用的空间，nor flash 配置为 0, nand 根据需要分区大小进行配置
+ *
+ * 实际可用空间为 partition_size - reserved_size_for_badblocks
+ *
+ * return : 0 for success, other for faild
+ */
+int MassstorageInit(int partition_start, int partition_size, int reserved_size_for_badblocks);
+
+/*
+ * 释放 MassstorageInit 时创建的资源
+ */
+int MassstorageDone(void);
+
+/**
+ * 作用：处理 mass storage 的命令的交互
+ *
+ * 用法：可用于不能阻塞的上下文，但是需要经常调用该接口以完成命令交互
+ *
+ * 该函数在没有收到主机发送的命令时会立即返回，在收到命令时会在命令处理完返回
+ */
+void MassstorageProcess(void);
 
 //=================================================================================================
 

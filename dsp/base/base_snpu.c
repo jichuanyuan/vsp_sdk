@@ -22,13 +22,13 @@ int SnpuRunTask(SNPU_TASK *task, void *private_data)
     request.header.size = sizeof(request.run_snpu_task) / sizeof(unsigned int);
     request.header.param = 0;
     request.header.magic = 0;
-    request.run_snpu_task.version = task->version;
-    request.run_snpu_task.ops = task->ops;
-    request.run_snpu_task.data = task->data;
-    request.run_snpu_task.input = task->input;
-    request.run_snpu_task.output = task->output;
-    request.run_snpu_task.cmd = task->cmd;
-    request.run_snpu_task.tmp_mem = task->tmp_mem;
+    request.run_snpu_task.module_id = task->module_id;
+    request.run_snpu_task.ops       = task->ops;
+    request.run_snpu_task.data      = task->data;
+    request.run_snpu_task.input     = task->input;
+    request.run_snpu_task.output    = task->output;
+    request.run_snpu_task.cmd       = task->cmd;
+    request.run_snpu_task.tmp_mem   = task->tmp_mem;
     request.run_snpu_task.priv_data = private_data;
 
     return McuPostVspMessage((unsigned int *)&request, request.header.size + 1);

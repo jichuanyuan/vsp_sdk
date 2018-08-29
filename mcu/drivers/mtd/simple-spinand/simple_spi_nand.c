@@ -87,6 +87,9 @@ static struct nand_id_index id_table[] = {
 	{.id = 0x12c2, .info = nand_info,   .name = "MX35LF1GE4AB"    },
 	/* foresee spi nand flash */
 	{.id = 0xa1cd, .info = nand_info,   .name = "FS35ND01G-D1F1QWHI100"},
+	/* EtronTech spi nand flash */
+	{.id = 0x1cd5, .info = nand_info,   .name = "EM73C044VCD"     },
+	{.id = 0x1fd5, .info = nand_info+1, .name = "EM73D044VCG"     },
 	{.id = ~0,     .info = NULL,        .name = "NULL"            }
 };
 

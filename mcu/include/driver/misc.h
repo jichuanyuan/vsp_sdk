@@ -42,4 +42,9 @@ int LedSetPixel(unsigned int index, LED_PIXEL pixel);
 int LedFlush(void);
 int LedDone(void);
 
+//=================================================================================================
+// TPM
+
+int TPMGetAuthorizeKey(void *digest, void *cipher);
+
 #endif // __MISC_H__

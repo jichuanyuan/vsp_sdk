@@ -42,7 +42,7 @@ static int _BypassAudioInCallback(int frame_index, void *priv)
         ctx_addr->gain_current  = AudioInGetMicGain();
         ctx_addr->gain_setting  = ctx_addr->gain_current;
         ctx_addr->direction     = -1;
-        
+
         // Send a context to CPU
         VSP_MSG_MCU_CPU message;
         message.header.type = VMT_MC_PROCESS_DONE;
@@ -52,7 +52,7 @@ static int _BypassAudioInCallback(int frame_index, void *priv)
         message.process_done.context_size = ctx_size;
         CpuPostVspMessage((unsigned int *)&message, message.header.size + 1);
     }
-    
+
     return 0;
 }
 
@@ -70,14 +70,13 @@ static int _BypassModeInit(VSP_MODE_TYPE prev_mode)
         printf(LOG_TAG"Can't get Audio MIC Configuration!\n");
         return -1;
     }
-    
+
     audio_in_config.record_callback = _BypassAudioInCallback;
     audio_in_config.avad_callback = NULL;
     if (AudioInInit(&audio_in_config, 0)) {
         printf(LOG_TAG"Failed to initialize the Audio In Device!\n");
         return -1;
     }
-    
     return 0;
 }
 

@@ -3,6 +3,7 @@
  * ALL RIGHTS RESERVED
  *
  * audio_out.c: MCU AudioOut HAL
+ *              we use r0 to play PCM1IN, and r1 to play Buffer
  *
  */
 
@@ -73,10 +74,7 @@ void AudioRefDone(void)
 
 //=================================================================================================
 
-int AudioOutInit(const AUDIO_OUT_SAMPLE_RATE sample_rate,
-                 const AUDIO_OUT_CHANNEL_TYPE channel_type,
-                 const short *buffer,
-                 const uint32_t size)
+int AudioOutInit(const AUDIO_OUT_PCM1IN_CONFIG *pcm1in_config, const AUDIO_OUT_BUFFER_CONFIG *buffer_config)
 {
     ClockEnable(CLOCK_AUDIO_PLAY);
     volatile AUDIO_OUT_REGS *regs = (volatile AUDIO_OUT_REGS *)(MCU_REG_BASE_AOUT);
@@ -89,101 +87,55 @@ int AudioOutInit(const AUDIO_OUT_SAMPLE_RATE sample_rate,
     regs->audio_play_ctrl.bits.silent_end = 1;
 
     regs->audio_play_i2s_dacinfo.bits.play_channel_0_sel = 0;
-    if (channel_type == AUDIO_OUT_CHANNEL_MONO)
-        regs->audio_play_i2s_dacinfo.bits.play_channel_1_sel = 0;
-    else
-        regs->audio_play_i2s_dacinfo.bits.play_channel_1_sel = 1;
-
+    regs->audio_play_i2s_dacinfo.bits.play_channel_1_sel = 1;
     regs->audio_play_i2s_dacinfo.bits.mclk_sel = 0;
     regs->audio_play_i2s_dacinfo.bits.length_mode = 2;
     regs->audio_play_i2s_dacinfo.bits.data_format = 0;
-    // AudioOutSetupDAC();
 
     regs->audio_play_int.bits.cpu_reopen_aup  = 1;
     regs->audio_play_ctrl.bits.work_soft_rstn = 0;
 
-    if (channel_type == AUDIO_OUT_CHANNEL_MONO) {
-        regs->audio_play_channel_sel.bits.r1_channel_0_sel = 0;
-        regs->audio_play_channel_sel.bits.r1_channel_1_sel = 0;
+    // Route 0
+    if (pcm1in_config) {
+        regs->audio_play_i2s_in_info.bits.i2s_in_data_format = 0x0;
+        regs->audio_play_i2s_in_info.bits.i2s_in_bclk_inv_en = 0x0;
+        regs->audio_play_i2s_in_info.bits.i2s_in_lrclk_inv_en = 0x0;
+        regs->audio_play_i2s_in_info.bits.i2s_in_pcm_fs = (AUDIO_PLAY_SAMPLE_RATE)pcm1in_config->sample_rate;
+        regs->audio_play_i2s_in_info.bits.i2s_in_full_cap = 0x10;
+        regs->audio_play_i2s_in_info.bits.i2s_in_data_length = 0x0;
+
+        regs->audio_play_route[0].indata.bits.src_sel = 0;
+        regs->audio_play_route[0].vol_ctrl.bits.vol_level = 0x80;
     }
-    else {
-        regs->audio_play_channel_sel.bits.r1_channel_0_sel = 1;
-        regs->audio_play_channel_sel.bits.r1_channel_1_sel = 0;
+
+    // Route 1
+    if (buffer_config) {
+        if (buffer_config->channel_type == AUDIO_OUT_CHANNEL_MONO) {
+            regs->audio_play_channel_sel.bits.r2_channel_0_sel = 0;
+            regs->audio_play_channel_sel.bits.r2_channel_1_sel = 0;
+        }
+        else {
+            regs->audio_play_channel_sel.bits.r2_channel_0_sel = 1;
+            regs->audio_play_channel_sel.bits.r2_channel_1_sel = 0;
+        }
+
+        regs->audio_play_route[1].indata.bits.src_sel = 1;
+        regs->audio_play_route[1].indata.bits.pcm_bit_size = 0x4;
+        regs->audio_play_route[1].indata.bits.pcm_store_mode = 1;
+        regs->audio_play_route[1].indata.bits.pcm_endian = 0x0;
+        regs->audio_play_route[1].indata.bits.channel_sel = buffer_config->channel_type;
+        regs->audio_play_route[1].indata.bits.fs_mode = (AUDIO_PLAY_SAMPLE_RATE)buffer_config->sample_rate;
+        regs->audio_play_route[1].vol_ctrl.bits.vol_level = 0x80;
+
+        regs->audio_play_route[1].buffer_start_addr.value = (unsigned int)buffer_config->buffer_addr;
+        regs->audio_play_route[1].buffer_size.value = buffer_config->buffer_size;
+
+        regs->audio_play_ctrl.bits.r2_work_en = 1;
+        regs->audio_play_ctrl.bits.r2_mix_en = 1;
     }
 
-    // Setup Channel[0]
-    regs->audio_play_route[0].indata.bits.src_sel = 0;
-    regs->audio_play_route[0].indata.bits.pcm_bit_size = 0x4;
-    regs->audio_play_route[0].indata.bits.pcm_store_mode = 1;
-    regs->audio_play_route[0].indata.bits.pcm_endian = 0x0;
-    regs->audio_play_route[0].indata.bits.channel_sel = channel_type;
-    regs->audio_play_route[0].indata.bits.fs_mode = (AUDIO_PLAY_SAMPLE_RATE)sample_rate;
-    regs->audio_play_route[0].vol_ctrl.bits.vol_level = 0x80;
-
-    regs->audio_play_route[0].buffer_start_addr.value = (unsigned int)buffer;
-    regs->audio_play_route[0].buffer_size.value = size;
-
-    regs->audio_play_ctrl.bits.r1_work_en = 1;
-    regs->audio_play_ctrl.bits.r1_mix_en = 1;
-
-#ifdef CONFIG_GX8010NRE
     regs->audio_play_ctrl.bits.i2s_data_stop = 0;
-#endif
-
     AudioOutBoardInit();
-
-    return 0;
-}
-
-int AudioOutPlayBuffer(const short *frame, const uint32_t size)
-{
-    volatile AUDIO_OUT_REGS *regs = (volatile AUDIO_OUT_REGS *)(MCU_REG_BASE_AOUT);
-
-    regs->audio_play_route[0].new_frame_start_addr.value = (unsigned int)frame;
-    regs->audio_play_route[0].new_frame_end_addr.value = (unsigned int)frame + size - 1;
-    regs->audio_play_route[0].new_frame_pcm_len.value = size / sizeof(short) /    \
-                (regs->audio_play_route[0].indata.bits.channel_sel == AUDIO_OUT_CHANNEL_MONO ? 1 : 2);
-    regs->audio_play_route[0].set_newframe_ctrl.value = 2;
-
-    return 0;
-}
-
-int AudioOutGetRemainBufferSize(void)
-{
-    volatile AUDIO_OUT_REGS *regs = (volatile AUDIO_OUT_REGS *)(MCU_REG_BASE_AOUT);
-    int remain_buffer_size = regs->audio_play_route[0].playing_frame_end_addr.value - regs->audio_play_route[0].buffer_sdc_addr.value + 1;
-    if (regs->audio_play_route[0].new_frame_start_addr.value != regs->audio_play_route[0].playing_frame_start_addr.value)
-        remain_buffer_size += regs->audio_play_route[0].new_frame_pcm_len.value * sizeof(short);
-    else
-        remain_buffer_size = regs->audio_play_route[0].playing_frame_end_addr.value - regs->audio_play_route[0].buffer_sdc_addr.value + 1;
-    return remain_buffer_size;
-}
-
-unsigned int AudioOutGetSdcAddr(void)
-{
-    volatile AUDIO_OUT_REGS *regs = (volatile AUDIO_OUT_REGS *)(MCU_REG_BASE_AOUT);
-    return regs->audio_play_route[0].buffer_sdc_addr.value;
-}
-
-int AudioOutStop(void)
-{
-    volatile AUDIO_OUT_REGS *regs = (volatile AUDIO_OUT_REGS *)(MCU_REG_BASE_AOUT);
-
-    regs->audio_play_ctrl.bits.i2s_data_stop = 1;
-
-    if (!regs->audio_play_ctrl.bits.work_soft_rstn) {
-        // audio out is working
-        regs->audio_play_int.bits.cpu_stop_aup_req = 1;
-        while (!regs->audio_play_int.bits.axi_state_idle);
-        regs->audio_play_ctrl.bits.work_soft_rstn = 1;
-    }
-
-    regs->audio_play_route[0].new_frame_start_addr.value = 0x00;
-    regs->audio_play_route[0].new_frame_end_addr.value   = 0x00;
-
-    regs->audio_play_int.bits.cpu_reopen_aup  = 1;
-    regs->audio_play_ctrl.bits.work_soft_rstn = 0;
-    regs->audio_play_ctrl.bits.i2s_data_stop  = 0;
 
     return 0;
 }
@@ -202,19 +154,114 @@ int AudioOutDone()
     return 0;
 }
 
-int AudioOutSetVolume(unsigned int volume)
+//-------------------------------------------------------------------------------------------------
+
+int AudioOutPlay(const AUDIO_OUT_ROUTE route, const short *frame, const unsigned int size)
 {
+    AudioOutExternCodecInit();
     volatile AUDIO_OUT_REGS *regs = (volatile AUDIO_OUT_REGS *)(MCU_REG_BASE_AOUT);
-    regs->audio_play_route[0].vol_ctrl.bits.vol_level = volume;
+
+    if (route == AUDIO_OUT_ROUTE_PCM1IN) {
+        regs->audio_play_ctrl.bits.r1_mix_en  = 1;
+        regs->audio_play_ctrl.bits.r1_work_en = 1;
+        regs->audio_play_i2s_in_info.bits.i2s_in_work_en = 0x1;
+    }
+    else if (route == AUDIO_OUT_ROUTE_BUFFER) {
+        regs->audio_play_route[1].new_frame_start_addr.value = (unsigned int)frame;
+        regs->audio_play_route[1].new_frame_end_addr.value = (unsigned int)frame + size - 1;
+        regs->audio_play_route[1].new_frame_pcm_len.value = size / sizeof(short) /    \
+                                                            (regs->audio_play_route[1].indata.bits.channel_sel == AUDIO_OUT_CHANNEL_MONO ? 1 : 2);
+        regs->audio_play_route[1].set_newframe_ctrl.value = 2;
+    }
+
     return 0;
 }
 
-int AudioOutSetMute(unsigned int mute)
+// TODO: Need verify
+int AudioOutStop(const AUDIO_OUT_ROUTE route)
 {
     volatile AUDIO_OUT_REGS *regs = (volatile AUDIO_OUT_REGS *)(MCU_REG_BASE_AOUT);
-    regs->audio_play_ctrl.bits.r1_mix_en = mute ? 0 : 1;
+
+    regs->audio_play_ctrl.bits.i2s_data_stop = 1;
+
+    if (!regs->audio_play_ctrl.bits.work_soft_rstn) {
+        // audio out is working
+        regs->audio_play_int.bits.cpu_stop_aup_req = 1;
+        while (!regs->audio_play_int.bits.axi_state_idle);
+        regs->audio_play_ctrl.bits.work_soft_rstn = 1;
+    }
+
+    if (route == AUDIO_OUT_ROUTE_PCM1IN) {
+        regs->audio_play_ctrl.bits.r1_mix_en  = 0;
+        regs->audio_play_ctrl.bits.r1_work_en = 0;
+        regs->audio_play_i2s_in_info.bits.i2s_in_work_en = 0x0;
+    }
+    else if (route == AUDIO_OUT_ROUTE_BUFFER) {
+        regs->audio_play_route[1].new_frame_start_addr.value = 0x00;
+        regs->audio_play_route[1].new_frame_end_addr.value   = 0x00;
+    }
+
+    regs->audio_play_int.bits.cpu_reopen_aup  = 1;
+    regs->audio_play_ctrl.bits.work_soft_rstn = 0;
+    regs->audio_play_ctrl.bits.i2s_data_stop  = 0;
+
     return 0;
 }
+
+int AudioOutSetVolume(const AUDIO_OUT_ROUTE route, const unsigned int volume)
+{
+    volatile AUDIO_OUT_REGS *regs = (volatile AUDIO_OUT_REGS *)(MCU_REG_BASE_AOUT);
+
+    if (route == AUDIO_OUT_ROUTE_PCM1IN) {
+        regs->audio_play_route[0].vol_ctrl.bits.vol_level = volume;
+        return 0;
+    }
+    else if (route == AUDIO_OUT_ROUTE_BUFFER) {
+        regs->audio_play_route[1].vol_ctrl.bits.vol_level = volume;
+        return 0;
+    }
+    else
+        return -1;
+}
+
+int AudioOutSetMute(const AUDIO_OUT_ROUTE route, const unsigned int mute)
+{
+    volatile AUDIO_OUT_REGS *regs = (volatile AUDIO_OUT_REGS *)(MCU_REG_BASE_AOUT);
+
+    if (route == AUDIO_OUT_ROUTE_PCM1IN) {
+        regs->audio_play_ctrl.bits.r1_mix_en = mute ? 0 : 1;
+        return 0;
+    }
+    else if (route == AUDIO_OUT_ROUTE_BUFFER) {
+        regs->audio_play_ctrl.bits.r2_mix_en = mute ? 0 : 1;
+        return 0;
+    }
+    else
+        return -1;
+
+    return 0;
+}
+
+//-------------------------------------------------------------------------------------------------
+
+int AudioOutGetRemainBufferSize(void)
+{
+    volatile AUDIO_OUT_REGS *regs = (volatile AUDIO_OUT_REGS *)(MCU_REG_BASE_AOUT);
+    int remain_buffer_size = regs->audio_play_route[1].playing_frame_end_addr.value - regs->audio_play_route[0].buffer_sdc_addr.value + 1;
+    if (regs->audio_play_route[1].new_frame_start_addr.value != regs->audio_play_route[0].playing_frame_start_addr.value)
+        remain_buffer_size += regs->audio_play_route[1].new_frame_pcm_len.value * sizeof(short);
+    else
+        remain_buffer_size = regs->audio_play_route[1].playing_frame_end_addr.value - regs->audio_play_route[0].buffer_sdc_addr.value + 1;
+    return remain_buffer_size;
+}
+
+unsigned int AudioOutGetSdcAddr(void)
+{
+    volatile AUDIO_OUT_REGS *regs = (volatile AUDIO_OUT_REGS *)(MCU_REG_BASE_AOUT);
+    return regs->audio_play_route[1].buffer_sdc_addr.value;
+}
+
+//=================================================================================================
 
 int AudioOutSetupDAC(void)
 {

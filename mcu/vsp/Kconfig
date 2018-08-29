@@ -32,6 +32,24 @@ menuconfig VSP_HAS_BOOT_MODE
         default y
         depends on VSP_HAS_BOOT_MODE
 
+if VSP_BOOT_MODE_PLAY_MUSIC
+    choice
+        prompt "Load Boot Music From:"
+        default VSP_BOOT_LOAD_BOOT_MUSIC_FROM_SRAM
+        config VSP_BOOT_LOAD_BOOT_MUSIC_FROM_FLASH
+               bool "FLASH"
+
+        config VSP_BOOT_LOAD_BOOT_MUSIC_FROM_SRAM
+               bool "SRAM"
+    endchoice
+
+    if VSP_BOOT_LOAD_BOOT_MUSIC_FROM_FLASH
+        config VSP_BOOT_LOAD_BOOT_MUSIC_FROM
+            hex "Boot Music Position on Flash"
+            default 0x200000
+    endif
+endif
+
     config VSP_BOOT_MODE_CHECK_BATTERY
         bool "Check Battery Voltage"
         default n
@@ -87,13 +105,30 @@ if VSP_HAS_STANDBY_MODE
 
 endif
 
-config VSP_HAS_COMBO_MODE
+#--------------------------------------------#
+
+menuconfig VSP_HAS_COMBO_MODE
     bool "Has COMBO workmode"
     select VSP_HAS_ACTIVE_MODE
     select VSP_HAS_STANDBY_MODE
     select VSP_BUFFER_HAS_SRAM_MIC
     select VSP_BUFFER_HAS_SRAM_REF
     default n
+
+if VSP_HAS_COMBO_MODE
+
+    config VSP_COMBO_MODE_KEEP_DATA_BEFORE_VAD
+        bool "Keep Audio Data before VAD"
+        depends on VSP_STANDBY_MODE_ENABLE_WAKEUP_VAD || VSP_STANDBY_MODE_ENABLE_WAKEUP_KWS
+        default n
+
+    config VSP_COMBO_MODE_KEEP_DATA_CONTEXT_NUM
+        int "Context Num Kept"
+        depends on VSP_COMBO_MODE_KEEP_DATA_BEFORE_VAD
+        range 1 VSP_CONTEXT_GAP
+        default 2
+
+endif
 
 #--------------------------------------------#
 
@@ -123,7 +158,6 @@ menuconfig VSP_HAS_UAC_MODE
     bool "Has UAC workmode"
     default n
     select MCU_UDC_ENABLE_UAC2
-    select MCU_UDC_ENABLE_HID
     help
       If you need UAC workmode, say Y here!
 
@@ -146,6 +180,11 @@ if VSP_HAS_UAC_MODE
         default "88156088"
         help
           Serial Number
+
+    config VSP_UAC_MODE_ENABLE_SEND_HID
+        bool "Enable Send Hid"
+        default y
+        select MCU_UDC_ENABLE_HID
 
     config VSP_UAC_MODE_ENABLE_PLAYBACK
         bool "Enable UAC Playback"
@@ -215,6 +254,33 @@ if VSP_HAS_UAC_MODE
         help
           If you need Automatic Gain Control, say Y here!
 
+    config VSP_UAC_MODE_ENABLE_MASS_STORAGE
+        bool "Enable USB Mass Storage"
+        depends on !VSP_UAC_WORKS_ON_LINUX
+        select MCU_UDC_ENABLE_MS
+        default n
+
+    if VSP_UAC_MODE_ENABLE_MASS_STORAGE
+
+        config VSP_UAC_MODE_MASS_STORAGE_READ_ONLY
+            bool "Read Only"
+            select MCU_UDC_ENABLE_MS_RD_ONLY
+            default y
+
+        config VSP_UAC_MODE_MASS_STORAGE_PARTITION_ADDR
+            hex "Patition Start Address"
+            default 0x500000
+
+        config VSP_UAC_MODE_MASS_STORAGE_PARTITION_SIZE
+            hex "Patition Size"
+            default 0x200000
+
+        config VSP_UAC_MODE_MASS_STORAGE_RESERVED_SIZE_FOR_BADBLOCK
+            hex "Reserved Space for Bad Block"
+            default 0x0
+
+    endif
+
 endif
 
 #--------------------------------------------#
@@ -222,10 +288,39 @@ endif
 menuconfig VSP_HAS_PLC_MODE
     bool "Has PLC workmode"
     default n
+    select MCU_UDC_ENABLE_UAC2
     help
       If you need PLC workmode, say Y here!
 
 if VSP_HAS_PLC_MODE
+
+    config VSP_UAC_MANUFACTURER_NAME
+        string "Manufacturer Name"
+        default "NationalChip"
+        help
+          Manufacturer Name which displayed on USB device
+
+    config VSP_UAC_PRODUCT_NAME
+        string "Product Name"
+        default "GX8010 USB Dongle"
+        help
+          Product Name which displayed on USB device
+
+    config VSP_UAC_SERIAL_NUMBER
+        string "Serial Number"
+        default "88156088"
+        help
+          Serial Number
+
+    config VSP_PLC_MODE_ENABLE_SEND_HID
+        bool "Enable Send Hid"
+        default y
+        select MCU_UDC_ENABLE_HID
+
+    config VSP_PLC_MODE_ENABLE_CAPTURE
+        bool "Enable UAC Capture"
+        select  MCU_UDC_UAC2_ENABLE_CAPTURE
+        default y
 
     choice
         prompt "PLC Mode works on:"
@@ -242,17 +337,34 @@ if VSP_HAS_PLC_MODE
 
     endchoice
 
-    config VSP_PLC_LOAD_DSP_FROM
-        hex "DSP Firmware Position on Flash"
-        depends on VSP_PLC_WORKS_ON_SRAM || VSP_PLC_WORKS_ON_DDR
-        default 0x100000
-
     config VSP_PLC_DDR_START_ADDR
         hex "DDR Start Address"
         default 0x15000000
         depends on VSP_PLC_WORKS_ON_DDR
         help
-          Static DDR Start Address used by PLC mode
+          Static DDR Start Address used by PLC
+
+    config VSP_PLC_MODE_ENABLE_IRR
+        bool "Wakeup GPIO mode is IRR"
+        default n
+        depends on BOARD_HAS_IRR
+
+
+    config VSP_PLC_LOAD_DSP_FROM
+        hex "DSP Firmware Position on Flash"
+        default 0x100000
+
+    config VSP_PLC_LOAD_CONFIG_FROM
+        hex "Config Firmware Position on Flash"
+        default 0x300000
+
+    config VSP_PLC_CONFIG_SIZE
+        int "Config buffer size, do not edit ,unless you realy know about how to do!"
+        default 60
+
+    config VSP_PLC_WAV_SIZE
+        int "Each wav file size(Byte), do not edit ,unless you realy know about how to do!"
+        default 30000
 
     config VSP_PLC_CONTEXT_OFFSET_BETWEEN_MIC_AND_REF
         int "Context Offset between MIC and REF"
@@ -272,9 +384,30 @@ menuconfig VSP_HAS_CODEC_MODE
     default n
 
 if VSP_HAS_CODEC_MODE
+
+    choice
+        prompt "OUT route selects:"
+        default VSP_CODEC_OUT_ROUTE_I2S
+
+        config VSP_CODEC_OUT_ROUTE_I2S
+            bool "I2S/DAC"
+
+        config VSP_CODEC_OUT_ROUTE_UART
+            bool "UART"
+
+    endchoice
+
+    config VSP_CODEC_ENABLE_PCM1IN_PLAYER
+        bool "Enable PCM1IN Player (PCM1INBCLK, PCM1INLRCK, PCM1INDAT0)"
+        default y
+        depends on !VSP_CODEC_OUT_ROUTE_I2S
+        help
+          Enable it to play stream from PCM1IN (PCM1INBCLK, PCM1INLRCK and PCM1INDAT0).
+
     config VSP_CODEC_LOAD_DSP_FROM
         hex "DSP Firmware Position on Flash"
         default 0x100000
+
 endif
 
 #--------------------------------------------#

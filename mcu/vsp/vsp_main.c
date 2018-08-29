@@ -33,7 +33,6 @@
 #define LOG_TAG "[MAIN]"
 
 //=================================================================================================
-
 void _SystemInit(void)
 {
     BoardInit();
@@ -45,7 +44,7 @@ void _SystemInit(void)
     printf("Hello MCU! [%0X][%s]\n", VSP_MESSAGE_VERSION, CONFIG_BOARD_MODEL);
 
     OtpInit(OTP_MODE_READONLY);
-    unsigned char chip_name[OTP_CHIP_NAME_LENGTH + 1] = "GX8010/GX8008";
+    char chip_name[OTP_CHIP_NAME_LENGTH + 1] = {0};
     OtpGetChipName(chip_name, OTP_CHIP_NAME_LENGTH);
     printf("CHIP NAME: %s\n", chip_name);
 
@@ -64,7 +63,7 @@ void _SystemInit(void)
 
 void _SystemDone(void)
 {
-    //DspDone();
+    DspDone();
     CacheDone();
     TimerDone();
     BoardDone();
@@ -255,7 +254,6 @@ int main(int argc, char **argv)
     }
 
     CpuSetVspCallback(_CpuVspCallback, NULL);
-
     while(VspModeTick()) {
 //      Debug Example:
 //        CpuDumpRegs(0);
@@ -268,7 +266,6 @@ int main(int argc, char **argv)
 //        flags.detail = 1;
 //        AudioOutDumpRegs(flags);
     }
-
     _SystemDone();
     return 0;
 }

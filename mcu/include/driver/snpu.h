@@ -27,10 +27,10 @@ typedef enum {
     SNPU_STALL,
 } SNPU_STATE;
 
-typedef int (*SNPU_CALLBACK)(SNPU_STATE state, void *private_data);
+typedef int (*SNPU_CALLBACK)(int module_id, SNPU_STATE state, void *private_data);
 
 typedef struct {
-    const char *version;    // version in model.c
+    int module_id;          // module id defined by programmer
     void *ops;              // ops_content in model.c
     void *data;             // cpu_content in model.c
     void *input;            // input in model.c

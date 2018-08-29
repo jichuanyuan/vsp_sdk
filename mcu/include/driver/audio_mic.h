@@ -38,6 +38,21 @@ int AudioInBoardDone(void);
 void AudioInDone(void);
 
 //-------------------------------------------------------------------------------------------------
+// AUDIO_IN_IZCT_REG
+/**
+ * Set level of ZCR
+ * @param[in]   level (0: bypass)
+ * @return      0:success, other:failure
+ */
+int AudioInSetZcrLevel(uint32_t level);
+
+/**
+ * Get level of ZCR
+ * @return  level value
+ */
+uint32_t AudioInGetZcrLevel(void);
+
+//-------------------------------------------------------------------------------------------------
 // Agc
 
 typedef enum {
@@ -90,8 +105,8 @@ typedef enum {
 
 int AudioInSetPowerMode(AUDIO_IN_POWER_MODE power_mode);
 
+int AudioInSetAvadParamUsing(AUDIO_IN_READ_ITPARAM_TYPE type, uint32_t value);
 uint32_t AudioInGetAvadParamUsing(AUDIO_IN_READ_ITPARAM_SEL sel, AUDIO_IN_READ_ITPARAM_TYPE type);
-int AudioInSetAvadParam(void);
 
 uint8_t AudioInGetAvadState(void);
 
@@ -102,31 +117,44 @@ int AudioInSetMicEnable(unsigned char mask);
 unsigned char AudioInGetMicEnable(void);
 
 /**
+ * Set gain of PGA
+ * @param[in]   mic_gain   gain value(in dB, min: 0db)
+ * @return      0:success, other:failure
+ */
+int AudioInSetMicGain(unsigned char mic_gain);
+
+/**
  * Get gain of PGA
  * @return  gain value(in dB)
  */
 unsigned char AudioInGetMicGain(void);
 
 /**
- * Set gain of PGA
- * @param[in]   mic_gain    gain value(in dB)
+ * Set gain of Channel
+ * @param[in]   channel serial num (0 ~ 1)
  * @return      0:success, other:failure
  */
-int AudioInSetMicGain(unsigned char mic_gain);
+int AudioInSetMicChannelGain(int channel, unsigned int gain);
 
 /**
  * Get gain of Channel
  * @param[in]   channel serial num (0 ~ 1)
  * @return      gain value, -1:failure
  */
-uint32_t AudioInGetChannelGain(int channel);
+uint32_t AudioInGetMicChannelGain(int channel);
 
 /**
- * Set gain of Channel
- * @param[in]   channel serial num (0 ~ 1)
+ * Set enable of Mic DC
+ * @param[in]   0:disbale 1:enable
  * @return      0:success, other:failure
  */
-int AudioInSetChannelGain(int channel, unsigned int gain);
+int AudioInSetMicDcEnable(int enable);
+
+/**
+ * Get enable of Mic DC
+ * @return      0:disbale , 1:enable
+ */
+int AudioInGetMicDcEnable(void);
 
 int AudioInGetMicOverflow(void);
 
@@ -145,7 +173,7 @@ int AudioInSetRefSource(AUDIO_IN_REF_SOURCE source, int left_channel, int right_
 
 /**
  * Set gain of REF
- * @param[in]   ref_gain    gain value(in dB)
+ * @param[in]   ref_gain   gain value(in dB, min: 0db)
  * @return      0:success, other:failure
  */
 int AudioInSetRefGain(unsigned char ref_gain);
@@ -157,6 +185,14 @@ int AudioInSetRefGain(unsigned char ref_gain);
 unsigned char AudioInGetRefGain(void);
 
 /**
+ * Set gain of Ref Channel
+ * @param[in]   channel serial num (0 ~ 1)
+ *              gain value(0 ~ 4095)
+ * @return      0:success, other:failure
+ */
+int AudioInSetRefChannelGain(int channel, unsigned int gain);
+
+/**
  * Get gain of Ref Channel
  * @param[in]   channel serial num (0 ~ 1)
  * @return      gain value, -1:failure
@@ -164,12 +200,17 @@ unsigned char AudioInGetRefGain(void);
 uint32_t AudioInGetRefChannelGain(int channel);
 
 /**
- * Set gain of Ref Channel
- * @param[in]   channel serial num (0 ~ 1)
- *              gain value(0 ~ 4095)
+ * Set enable of Ref DC
+ * @param[in]   0:disbale 1:enable
  * @return      0:success, other:failure
  */
-int AudioInSetRefChannelGain(int channel, unsigned int gain);
+int AudioInSetRefDcEnable(int enable);
+
+/**
+ * Get enable of Ref DC
+ * @return      0:disbale , 1:enable
+ */
+int AudioInGetRefDcEnable(void);
 
 //=================================================================================================
 

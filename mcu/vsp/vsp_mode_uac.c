@@ -33,13 +33,13 @@
 #include <driver/misc.h>
 #include <driver/gpio.h>
 #include <driver/irr.h>
+#include <driver/uac_core.h>
 
 #include <vsp_firmware.h>
 
 #include "vsp_led_player.h"
 #include "vsp_mode.h"
 #include "vsp_buffer.h"
-#include "vsp_uac_core.h"
 #include "vsp_vpa.h"
 
 #define LOG_TAG "[UAC]"
@@ -98,7 +98,9 @@ static char s_audio_out_buffer[AUDIO_OUT_BUFFER_SIZE+256] __attribute__((aligned
 static struct {
     unsigned int    audio_in_handle;
     unsigned int    audio_out_handle;
+#ifdef CONFIG_VSP_UAC_MODE_ENABLE_SEND_HID
     int             hid_handle;
+#endif
     int             gs_handle;
     char            hid_key[8];
     unsigned char   mute_enable;
@@ -134,6 +136,7 @@ static const VSP_UAC_HID_KWS_TABLE s_uac_hid_kws_table[] = {
 
 static void _UacSubModeVadProce(void)
 {
+#ifdef CONFIG_VSP_UAC_MODE_ENABLE_SEND_HID
     // Send hid
     for (unsigned int i = 0; i < sizeof(s_uac_hid_vad_table) / sizeof(VSP_UAC_HID_VAD_TABLE); ++i) {
         if(s_uac_state.vad_value == s_uac_hid_vad_table[i].vad) {
@@ -145,7 +148,7 @@ static void _UacSubModeVadProce(void)
             break;
         }
     }
-
+#endif
     s_uac_state.vad_enable = 0;
 }
 
@@ -154,7 +157,9 @@ static void _UacSubModeKwsProce(void)
     if (s_uac_state.kws_value) {
 #ifdef CONFIG_VSP_UAC_MODE_ENABLE_IRR
         IrrSendCode(0x12, 0x34);
-#else
+#endif
+
+#ifdef CONFIG_VSP_UAC_MODE_ENABLE_SEND_HID
         // Send hid
         for (unsigned int i = 0; i < sizeof(s_uac_hid_kws_table) / sizeof(VSP_UAC_HID_KWS_TABLE); ++i) {
             if(s_uac_state.kws_value == s_uac_hid_kws_table[i].kws) {
@@ -167,7 +172,6 @@ static void _UacSubModeKwsProce(void)
             }
         }
 #endif
-
         s_uac_state.kws_value = 0;
     }
 }
@@ -248,25 +252,25 @@ static int _UacDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
 
 static int _UacUsbAudioPlayCallback(unsigned int read_addr, unsigned int size)
 {
-    AudioOutPlayBuffer((short *)read_addr, size);
+    AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, (short *)read_addr, size);
     return 0;
 }
 
 //-------------------------------------------------------------------------------------------------
 
-static int _UacVolumeCtrlCallback(unsigned int volume, void *private_data)
+static int _UacVolumeCtrlCallback(const unsigned int volume, void *private_data)
 {
     // 0 - 8192 => 0 - 128
-    AudioOutSetVolume(volume / 64);
+    AudioOutSetVolume(AUDIO_OUT_ROUTE_BUFFER, volume / 64);
     return 0;
 }
 
-static int _UacMuteCtrlCallback(unsigned int mute, void *private_data)
+static int _UacMuteCtrlCallback(const unsigned int mute, void *private_data)
 {
     printf(LOG_TAG"_UacMuteCtrlCallback %d\n", mute);
     //s_uac_state.mute_enable = !s_uac_state.mute_enable; // switch to sub-mute mode
 
-    AudioOutSetMute(mute);
+    AudioOutSetMute(AUDIO_OUT_ROUTE_BUFFER, mute);
     return 0;
 }
 
@@ -382,12 +386,16 @@ static int _UacModeInit(VSP_MODE_TYPE prev_mode)
 
     // UAC Buffer Initialization
     // Audio Play <- UAC Output, 2 Channels
-    short *music_buffer = (short *)(s_audio_out_buffer - 0x40000000);
-
     s_uac_state.audio_out_handle = AudioBuffMngrInit(s_audio_out_buffer, AUDIO_OUT_BUFFER_SIZE, 1, 16);
     AudioBuffConsumerRegister(s_uac_state.audio_out_handle, (RD_CALLBACK)_UacUsbAudioPlayCallback);
     s_uac2_callback.aout_buff_handle = s_uac_state.audio_out_handle;
-    AudioOutInit(AUDIO_OUT_SMAPLE_RATE_48000, AUDIO_OUT_CHANNEL_STEREO, music_buffer, AUDIO_OUT_BUFFER_SIZE);
+    AUDIO_OUT_BUFFER_CONFIG buffer_config = {
+        .sample_rate = AUDIO_OUT_SAMPLE_RATE_48000,
+        .channel_type = AUDIO_OUT_CHANNEL_STEREO,
+        .buffer_addr = (const short *)(s_audio_out_buffer - 0x40000000),
+        .buffer_size = AUDIO_OUT_BUFFER_SIZE
+    };
+    AudioOutInit(NULL, &buffer_config);
 
     // Audio Out -> UAC Input
 #ifdef CONFIG_VSP_UAC_WORKS_ON_SRAM
@@ -397,6 +405,13 @@ static int _UacModeInit(VSP_MODE_TYPE prev_mode)
 #endif
 
     s_uac2_callback.ain_buff_handle = s_uac_state.audio_in_handle;
+
+#ifdef CONFIG_VSP_UAC_MODE_ENABLE_MASS_STORAGE
+	// Mass storage init
+    MassstorageInit(CONFIG_VSP_UAC_MODE_MASS_STORAGE_PARTITION_ADDR,
+                    CONFIG_VSP_UAC_MODE_MASS_STORAGE_PARTITION_SIZE,
+                    CONFIG_VSP_UAC_MODE_MASS_STORAGE_RESERVED_SIZE_FOR_BADBLOCK);
+#endif
 
     // Start UAC
     UAC2_CHANNEL_CONFIG vsp_to_uac2_channel_config;
@@ -412,8 +427,10 @@ static int _UacModeInit(VSP_MODE_TYPE prev_mode)
              &_uac2_device_description, &s_uac2_callback,
              NULL);
 
+#ifdef CONFIG_VSP_UAC_MODE_ENABLE_SEND_HID
     // Start HID
     s_uac_state.hid_handle = HidOpen();
+#endif
 
 #ifdef CONFIG_VSP_UAC_MODE_ENABLE_LED_PLAYER
     s_uac_state.gs_handle = GsOpen();
@@ -463,12 +480,19 @@ static int _UacModeInit(VSP_MODE_TYPE prev_mode)
 
 static void _UacModeDone(VSP_MODE_TYPE next_mode)
 {
+#ifdef CONFIG_VSP_UAC_MODE_ENABLE_SEND_HID
     HidClose(s_uac_state.hid_handle);
+#endif
+
 #ifdef CONFIG_VSP_UAC_MODE_ENABLE_LED_PLAYER
     GsClose(s_uac_state.gs_handle);
 #endif
     Uac2Done();
     UdcDone();
+
+#ifdef CONFIG_VSP_UAC_MODE_ENABLE_MASS_STORAGE
+	MassstorageDone();
+#endif
 
     AudioInDone();
 
@@ -573,6 +597,10 @@ static void _UacUpdateUI(void)
 
 static void _UacModeTick(void)
 {
+#ifdef CONFIG_VSP_UAC_MODE_ENABLE_MASS_STORAGE
+	MassstorageProcess();
+#endif
+
     if (s_uac_state.uac_state && !s_uac_state.led_state) {
 #ifdef CONFIG_VSP_UAC_MODE_ENABLE_LED_PLAYER
         VspLedSetCpuQueue(&s_vsp_led_queue, (void *)s_vsp_led_frame);

@@ -93,23 +93,18 @@ int AudioInBoardInit()
     regs->channel_sel.value = _channel_sel.value;
     regs->avad_ctrl.value = _avad_ctrl.value;
 
-    // TODO: Experience Value, need tuning
-    regs->itl_reg.value = 0x5000;
-    regs->itu_reg.value = 0x5000;
+    regs->i2s_adcinfo.bits.second_sdata_en = 0;
 
+    // TODO: Experience Value, need tuning
+    AudioInSetAvadParamUsing(AUDIO_IN_READ_ITPARAM_ITL, 0x5000);
+    AudioInSetAvadParamUsing(AUDIO_IN_READ_ITPARAM_ITU, 0x5000);
+    AudioInSetMicDcEnable(1);
+    AudioInSetRefDcEnable(1);
+    AudioInSetMicEnable(0xff);
     AudioInSetMicGain(30);
 
-    // Set Audio Reference
-    regs->echo_source_ctrl.bits.echo_source_sel = AIN_ECHO_SOURCE_SEL_I2S;
-    regs->echo_source_ctrl.bits.echo_filter_mag_en = AIN_ECHO_FILTER_I2S;
-    regs->echo_source_ctrl.bits.echo_magnif_sel = 0;
-    regs->echo_source_ctrl.bits.echo_channel_0_sel = 0;
-    regs->echo_source_ctrl.bits.echo_channel_1_sel = 1;
-    regs->i2s_genclk.bits.adc_clk_mode     = AIN_I2S_ADC_CLK_MODE_MASTER;
-    regs->i2s_adcinfo.bits.data_format     = AIN_I2S_DATA_FORMAT_I2S;
-    regs->i2s_adcinfo.bits.pcm_length      = AIN_I2S_PCM_LENGTH_24BIT;
-    regs->i2s_adcinfo.bits.i2s_source_sel  = AIN_I2S_SOURCE_SEL_AUDIO_PLAY;
-    regs->i2s_adcinfo.bits.second_sdata_en = 0;
+    AudioInSetRefSource(AUDIO_IN_REF_SOURCE_INTERNAL_LOOP, 0, 1);
+    AudioInSetRefGain(0);
 
     return 0;
 }
@@ -153,7 +148,18 @@ const AUDIO_IN_CHANNEL_SEL _channel_sel = {
         .channel_5_sel = 0xf,
         .channel_6_sel = 5,
         .channel_7_sel = 4,
-#else
+#endif
+#if CONFIG_MIC_ARRAY_MIC_NUM == 3
+        .channel_0_sel = 0xf,
+        .channel_1_sel = 0xf,
+        .channel_2_sel = 0xf,
+        .channel_3_sel = 0xf,
+        .channel_4_sel = 0xf,
+        .channel_5_sel = 2,
+        .channel_6_sel = 6,
+        .channel_7_sel = 4,
+#endif
+#if CONFIG_MIC_ARRAY_MIC_NUM == 6
         .channel_0_sel = 0xf,
         .channel_1_sel = 0xf,
         .channel_2_sel = 3,
@@ -200,31 +206,24 @@ int AudioInBoardInit()
     regs->channel_sel.value = _channel_sel.value;
     regs->avad_ctrl.value = _avad_ctrl.value;
 
-    // TODO: Experience Value, need tuning
-    regs->itl_reg.value = 0x5000;
-    regs->itu_reg.value = 0x5000;
-
     regs->adc_ldo_pd.value      = 0x00000000;
     regs->adc_ldo_set.bits.ldo_voltage = 0x4;
 
     regs->adc_clk_inv.value     = 0x00000001;
     regs->adc_vad_sh.value      = 0x00000000;
 
-    AudioInSetMicEnable(0xff);
+    regs->i2s_adcinfo.bits.second_sdata_en = 0;
 
-    AudioInSetMicGain(24);
+    AudioInSetAvadParamUsing(AUDIO_IN_READ_ITPARAM_ITL, 0x5000);
+    AudioInSetAvadParamUsing(AUDIO_IN_READ_ITPARAM_ITU, 0x5000);
+    AudioInSetMicDcEnable(1);
+    AudioInSetRefDcEnable(1);
+    AudioInSetMicEnable(0xff);
+    AudioInSetMicGain(44);
 
     // Set Audio REF (Internal Loop)
-    regs->echo_source_ctrl.bits.echo_source_sel = AIN_ECHO_SOURCE_SEL_I2S;
-    regs->echo_source_ctrl.bits.echo_filter_mag_en = AIN_ECHO_FILTER_I2S;
-    regs->echo_source_ctrl.bits.echo_magnif_sel = 0;
-    regs->echo_source_ctrl.bits.echo_channel_0_sel = 0;
-    regs->echo_source_ctrl.bits.echo_channel_1_sel = 1;
-    regs->i2s_genclk.bits.adc_clk_mode     = AIN_I2S_ADC_CLK_MODE_MASTER;
-    regs->i2s_adcinfo.bits.data_format     = AIN_I2S_DATA_FORMAT_I2S;
-    regs->i2s_adcinfo.bits.pcm_length      = AIN_I2S_PCM_LENGTH_24BIT;
-    regs->i2s_adcinfo.bits.i2s_source_sel  = AIN_I2S_SOURCE_SEL_AUDIO_PLAY;
-    regs->i2s_adcinfo.bits.second_sdata_en = 0;
+    AudioInSetRefSource(AUDIO_IN_REF_SOURCE_INTERNAL_LOOP, 0, 1);
+    AudioInSetRefGain(6);
 
     return 0;
 }
@@ -315,31 +314,24 @@ int AudioInBoardInit()
     regs->channel_sel.value = _channel_sel.value;
     regs->avad_ctrl.value = _avad_ctrl.value;
 
-    // TODO: Experience Value, need tuning
-    regs->itl_reg.value = 0x5000;
-    regs->itu_reg.value = 0x5000;
-
     regs->adc_ldo_pd.value      = 0x00000000;
     regs->adc_ldo_set.bits.ldo_voltage = 0x4;
 
     regs->adc_clk_inv.value     = 0x00000001;
     regs->adc_vad_sh.value      = 0x00000000;
 
-    AudioInSetMicEnable(0xff);
+    regs->i2s_adcinfo.bits.second_sdata_en = 0;
 
-    AudioInSetMicGain(24);
+    AudioInSetAvadParamUsing(AUDIO_IN_READ_ITPARAM_ITL, 0x5000);
+    AudioInSetAvadParamUsing(AUDIO_IN_READ_ITPARAM_ITU, 0x5000);
+    AudioInSetMicDcEnable(1);
+    AudioInSetRefDcEnable(1);
+    AudioInSetMicEnable(0xff);
+    AudioInSetMicGain(44);
 
     // Set Audio REF (Internal Loop)
-    regs->echo_source_ctrl.bits.echo_source_sel = AIN_ECHO_SOURCE_SEL_I2S;
-    regs->echo_source_ctrl.bits.echo_filter_mag_en = AIN_ECHO_FILTER_I2S;
-    regs->echo_source_ctrl.bits.echo_magnif_sel = 0;
-    regs->echo_source_ctrl.bits.echo_channel_0_sel = 5;
-    regs->echo_source_ctrl.bits.echo_channel_1_sel = 6;
-    regs->i2s_genclk.bits.adc_clk_mode     = AIN_I2S_ADC_CLK_MODE_MASTER;
-    regs->i2s_adcinfo.bits.data_format     = AIN_I2S_DATA_FORMAT_I2S;
-    regs->i2s_adcinfo.bits.pcm_length      = AIN_I2S_PCM_LENGTH_24BIT;
-    regs->i2s_adcinfo.bits.i2s_source_sel  = AIN_I2S_SOURCE_SEL_AUDIO_PLAY;
-    regs->i2s_adcinfo.bits.second_sdata_en = 0;
+    AudioInSetRefSource(AUDIO_IN_REF_SOURCE_INTERNAL_LOOP, 5, 6);
+    AudioInSetRefGain(6);
 
     return 0;
 }
@@ -353,7 +345,7 @@ int AudioOutBoardInit()
     // Enable DAC Out
     AudioOutSetupDAC();
 
-    mdelay(1000);
+    mdelay(1000); // larger than 100ms
 
     // Turn on external amplifier
     GpioSetDirection(19, GPIO_DIRECTION_OUTPUT);
@@ -362,3 +354,7 @@ int AudioOutBoardInit()
     return 0;
 }
 
+int AudioOutExternCodecInit(void)
+{
+    return 0;
+}

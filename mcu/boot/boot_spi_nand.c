@@ -193,6 +193,9 @@ static struct nand_id_index id_table[] = {
     {.id = 0x12c2, .info = nand_info,   .name = "MX35LF1GE4AB"    },
     /* foresee spi nand flash */
     {.id = 0xa1cd, .info = nand_info,   .name = "FS35ND01G-D1F1QWHI100"},
+    /* EtronTech spi nand flash */
+    {.id = 0x1cd5, .info = nand_info,   .name = "EM73C044VCD"     },
+    {.id = 0x1fd5, .info = nand_info+1, .name = "EM73D044VCG"     },
     {.id = ~0,     .info = NULL,        .name = "NULL"            }
 };
 
@@ -451,34 +454,34 @@ static int snand_read(uint32_t offset, uint8_t *dest, uint32_t len)
 
         rtn = snand_read_skip_bad(offset - page_off, frist_page, page_sz);
         assert_param(rtn > 0, rtn);
-        
+
         my_memcpy(dest, frist_page + page_off, tmp_len);
-        
+
         dest   += tmp_len;
         offset += tmp_len;
         len    -= tmp_len;
         rsize  += tmp_len;
     }
-    
+
     if(len > 0){
         rtn = snand_read_skip_bad(offset, dest, len);
         if(rtn < 0) return rtn;
         rsize += rtn;
     }
-    
+
     return rsize;
 }
 
 static int snand_init(void)
 {
-    spl_spi_init(1, 0, 85000000, 0x800);
-    
+    spl_spi_init(2, 0, 85000000, 0x800);
+
     snand_read_id(&(nand_priv.id));
-    
+
     nand_priv.info = snand_get_info(nand_priv.id);
-    
+
     assert_param(nand_priv.info, -1);
-    
+
     return 0;
 }
 
@@ -488,7 +491,7 @@ int BootLoadSpiNandImage(void)
 {
     if(snand_init() < 0)
         return -1;
-    
+
     // Load Main
     uint32_t image_addr = CONFIG_STAGE1_DRAM_SIZE * 4;
     uint32_t image_size = CONFIG_STAGE2_DRAM_SIZE;
@@ -496,13 +499,74 @@ int BootLoadSpiNandImage(void)
     BootBoardGetImageInfo(&image_addr, &image_size);
 #endif
     snand_read(image_addr, (uint8_t *)CONFIG_STAGE2_DRAM_BASE, image_size);
-    
+
     // Load Uboot Stage1
 #ifdef CONFIG_MCU_ENABLE_BOOT_LOAD_UBOOT_STAGE1
     /* load uboot stage1 */
     snand_read(CONFIG_MCU_ENABLE_BOOT_LOAD_UBOOT_FROM,
                (void*)CONFIG_UBOOT_STAGE1_RAM_BASE, CONFIG_UBOOT_STAGE1_SIZE);
 #endif
+
+#ifdef CONFIG_VSP_BOOT_LOAD_BOOT_MUSIC_FROM_FLASH
+    /* load boot music */
+    extern int snand_load_boot_music(void);
+    snand_load_boot_music();
+#endif
     return 0;
 }
+
+//=================================================================================================
+#ifdef CONFIG_VSP_BOOT_LOAD_BOOT_MUSIC_FROM_FLASH
+typedef struct
+{
+    unsigned int riff_id;
+    unsigned int riff_size;
+    unsigned int riff_format;
+} RIFF_HEADER;
+
+typedef struct
+{
+    unsigned int    format_id;
+    unsigned int    format_size;
+    unsigned short  format_tag;
+    unsigned short  channels;
+    unsigned int    sample_rate;
+    unsigned int    bytes_rate;
+    unsigned short  block_align;
+    unsigned short  bits;
+} WAVE_FORMAT;
+
+typedef struct
+{
+    unsigned int data_tag;
+    unsigned int data_size;
+} WAVE_DATA_INFO;
+
+typedef struct
+{
+    RIFF_HEADER riff_header;
+    WAVE_FORMAT wave_format;
+    WAVE_DATA_INFO data_info;
+} WAVE_HEADER;
+
+int snand_load_boot_music(void)
+{
+    WAVE_HEADER wave_header;
+    if (sizeof(WAVE_HEADER) != snand_read(CONFIG_VSP_BOOT_LOAD_BOOT_MUSIC_FROM, (unsigned char*)&wave_header, sizeof(WAVE_HEADER))) {
+        return -1;
+    }
+    if (wave_header.riff_header.riff_id != 0x46464952) return -1; // RIFF
+    if (wave_header.wave_format.bits    != 0x10)       return -1; // 16bit
+    if (wave_header.data_info.data_tag  != 0x61746164) return -1; // data
+    if (wave_header.data_info.data_size  > 524288)     return -1; // size > 512K
+
+    int rsize = snand_read(CONFIG_VSP_BOOT_LOAD_BOOT_MUSIC_FROM, (unsigned char *)CONFIG_DSP_SRAM_BASE, wave_header.data_info.data_size + sizeof(WAVE_HEADER));
+    if (rsize != wave_header.data_info.data_size + sizeof(WAVE_HEADER)) {
+        return -1;
+    }
+
+    return 0;
+}
+
+#endif
 

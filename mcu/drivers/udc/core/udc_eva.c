@@ -2468,6 +2468,7 @@ unsigned long long dma_time_s, dma_time_e;
 static int evaudc_start_dma(struct evausb_ep *ep, dma_addr_t addr,u32 length,bool zero)
 {
     struct evausb_udc *udc = ep->udc;
+	unsigned int ctrl_value;
     int rc = 0;
 
     /*
@@ -2484,14 +2485,14 @@ static int evaudc_start_dma(struct evausb_ep *ep, dma_addr_t addr,u32 length,boo
     DBG("%s, ep name : %s is_in %d, dma_addr : 0x%x\n", __func__, ep->name, ep->is_in, addr);
     if (ep->is_in)
     {
-        ep->dma->dmatsize = length;
-        ep->dma->dmactrl = REG_DMACTRL_HSIZE_32;
-        /*If send0len=1, the device sends the short packet.*/
-        if ( length < ep->ep_usb.maxpacket)
-            ep->dma->dmactrl |= REG_DMACTRL_SEND_0_LEN;
+		ctrl_value = REG_DMACTRL_HSIZE_32;
+		/*If send0len=1, the device sends the short packet.*/
+		if ( length < ep->ep_usb.maxpacket)
+			ctrl_value |= REG_DMACTRL_SEND_0_LEN;
 
-        udc->dma->dmastart_in |= (0x01<<ep->epnumber);
-        ep->dma->dmactrl |= REG_DMACTRL_START_DMA;
+		ep->dma->dmatsize = length;
+		ep->dma->dmactrl = ctrl_value;
+		udc->dma->dmastart_in |= (0x01<<ep->epnumber);
 
 		if (ep->is_iso) {
 			dma_time_s = get_time_us();
@@ -2503,11 +2504,10 @@ static int evaudc_start_dma(struct evausb_ep *ep, dma_addr_t addr,u32 length,boo
     else
     {
         ep->dma->dmatsize = ep->ep_usb.maxpacket;
-        ep->dma->dmactrl = (REG_DMACTRL_START_DMA | REG_DMACTRL_HSIZE_32 /*| REG_DMACTRL_BIG_ENDIAN*//*REG_DMACTRL_HPROT_0*/);
+        ep->dma->dmactrl = REG_DMACTRL_HSIZE_32;
         udc->dma->dmastart_out |= (0x01<<ep->epnumber);
-        DBG ("ep(%s)->dma->dmaaddr(0x%x) ep->dma->dmatsize(0x%x)\n",ep->name,ep->dma->dmaaddr,ep->dma->dmatsize);
-        return -EINPROGRESS;
 
+        return -EINPROGRESS;
     }
 
     return rc;
@@ -3065,6 +3065,9 @@ static int __evaudc_ep0_queue(struct evausb_ep *ep0, struct evausb_req *req)
 
 	req->usb_req.status = -EINPROGRESS;
 	req->usb_req.actual = 0;
+
+	gx_disable_irq();
+
 	first = list_empty(&ep0->queue);
 
 	list_add_tail(&req->queue, &ep0->queue);
@@ -3086,6 +3089,8 @@ static int __evaudc_ep0_queue(struct evausb_ep *ep0, struct evausb_req *req)
 			list_del_init(&req->queue);
 		}
 	}
+
+	gx_enable_irq();
 
 	if (first && udc->setup.wLength)
 	{
@@ -3159,8 +3164,12 @@ static int evaudc_ep_queue(struct usb_ep *_ep, struct usb_request *_req)
 		req->usb_req.dma = (u32)req->usb_req.buf - 0x40000000;
 	}
 
-	//gx_mask_irq(IRQ_USB_SLAVE_DMA);
-	//gx_mask_irq(IRQ_USB_SLAVE_USB);
+	/*
+	 * iso 传输时，调用 ep_queue 的上下文是在中断中，现在没有类似 in_interrupt 的接口
+	 */
+	if (!ep->is_iso)
+		gx_disable_irq();
+
 	is_empty = list_empty(&ep->queue);
 	if (!is_empty)
 	{
@@ -3170,8 +3179,11 @@ static int evaudc_ep_queue(struct usb_ep *_ep, struct usb_request *_req)
 	}
 	list_add_tail(&req->queue, &ep->queue);
 
-	//gx_unmask_irq(IRQ_USB_SLAVE_USB);
-	//gx_unmask_irq(IRQ_USB_SLAVE_DMA);
+	/*
+	 * iso 传输时，调用 ep_queue 的上下文是在中断中，现在没有类似 in_interrupt 的接口
+	 */
+	if (!ep->is_iso)
+		gx_enable_irq();
 
 	if (is_empty) {
 		if (ep->is_in) {
@@ -4263,16 +4275,34 @@ static void evaudc_nonctrl_ep_dma_handler(struct evausb_udc *udc, u8 epnum,bool 
 		end_dma_count++;
 	}
 
-	if (list_empty(&ep->queue))
+	if (list_empty(&ep->queue)) {
+		printf ("%s, ep(%s) is already empty\n", __func__, ep->name);
 		return;
-
-	req = list_first_entry(&ep->queue, struct evausb_req, queue);
-	dma_cur_sz = ep->dma->dmatsize;
+	}
 
 	if (first_iso_send && is_in && ep->is_iso) {
 		first_iso_send = false;
 		transfer_stop_detect = true;
 	}
+
+	req = list_first_entry(&ep->queue, struct evausb_req, queue);
+	dma_cur_sz = ep->dma->dmatsize;
+
+	/*
+	 * ep(bulk) 开始 dma 后，会收到 dma 完成中断时，大部分情况下 dmastart 中对应 ep 的
+	 * dma start bit 会被清 0，但是有时会出现这个 dma start bit 没有被清，而如果在此期间
+	 * 收到主机端发送的 token in 时，就会发送一个 0 长度的包，这是我们不想看到的，我们肯
+	 * 定不愿意发任何多余的数据。所以在每次完成 dma 后，复位下该 ep 的 dma channel
+	 *
+	 * 复位 dma channel 的影响：
+	 * 	1. dma ctrl 寄存器被清 0，dma size 寄存器也被清 0
+	 * 	2. dma start(dmastart_in)中对应的 bit 被清 0
+	 */
+	if (ep->is_in)
+		udc->dma->dmasrst_in |= 1<<ep->epnumber;
+	else
+		udc->dma->dmasrst_out |= 1<<ep->epnumber;
+
 	if (is_in)
 		act_len =  req->real_dma_length - dma_cur_sz;
 	else
@@ -4307,9 +4337,11 @@ static void evaudc_nonctrl_ep_dma_handler(struct evausb_udc *udc, u8 epnum,bool 
 
 	req = list_first_entry(&ep->queue, struct evausb_req, queue);
 
-	if (is_in)
-		;//evaudc_write_fifo(ep, req);
-	else
+	if (is_in) {
+		// todo，下一个版本的 udc 设计要考虑这里
+		if (!ep->is_iso)
+			evaudc_write_fifo(ep, req);
+	} else
 		evaudc_read_fifo(ep, req);
 
 	

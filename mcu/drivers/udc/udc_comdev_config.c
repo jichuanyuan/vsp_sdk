@@ -9,6 +9,7 @@
 #include "include/uac.h"
 #include "include/hid.h"
 #include "include/gs.h"
+#include "include/ms.h"
 #include "include/ch9.h"
 #include "include/gadget.h"
 #include "include/usb.h"
@@ -82,6 +83,11 @@ static int comdev_do_config(struct usb_configuration *c)
     if (status < 0)
         return status;
 #endif
+#if defined(CONFIG_MCU_UDC_ENABLE_MS)
+    status = msg_do_config(c);
+    if (status < 0)
+        return status;
+#endif
     return status;
 }
 
@@ -122,6 +128,12 @@ int udc_comdev_bind(struct usb_composite_dev *cdev)
         goto gs_fail;
 
 #endif
+#if defined(CONFIG_MCU_UDC_ENABLE_MS)
+    status = msg_bind(cdev);
+    if (status < 0)
+        goto ms_fail;
+
+#endif
     status = usb_add_config(cdev, &comdev_config_driver, comdev_do_config);
     if (status < 0)
         goto fail;
@@ -129,6 +141,10 @@ int udc_comdev_bind(struct usb_composite_dev *cdev)
     return 0;
 
 fail:
+#if defined(CONFIG_MCU_UDC_ENABLE_MS)
+    msg_unbind(cdev);
+ms_fail:
+#endif	
 #ifdef CONFIG_MCU_UDC_ENABLE_GS
     gs_unbind(cdev);
 gs_fail:
@@ -156,6 +172,9 @@ int udc_comdev_unbind(struct usb_composite_dev *cdev)
 #ifdef CONFIG_MCU_UDC_ENABLE_GS
     gs_unbind(cdev);
 #endif
+#if defined(CONFIG_MCU_UDC_ENABLE_MS)
+    msg_unbind(cdev);
+#endif	
     return 0;
 }
 
@@ -209,6 +228,13 @@ int Uac2Init(const UAC2_CHANNEL_CONFIG *audio_in_config,
         goto gs_fail;
 
 #endif
+
+#if defined(CONFIG_MCU_UDC_ENABLE_MS)
+    ret = MsInit_impl();
+    if (ret < 0)
+        goto ms_fail;
+#endif
+
     ret = udc_comdev_init();
     if (ret < 0)
         goto init_fail;
@@ -227,6 +253,10 @@ hid_fail:
     Uac2Done_impl();
 uac_fail:
 #endif
+#if defined(CONFIG_MCU_UDC_ENABLE_MS)
+    MsDone_impl();
+ms_fail:
+#endif
     return ret;
 }
 
@@ -243,6 +273,9 @@ int Uac2Done(void)
 #endif
 #ifdef CONFIG_MCU_UDC_ENABLE_GS
     GsDone_impl();
+#endif
+#if defined(CONFIG_MCU_UDC_ENABLE_MS)
+    MsDone_impl();
 #endif
 
     return ret;

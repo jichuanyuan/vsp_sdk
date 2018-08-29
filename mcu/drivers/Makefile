@@ -96,16 +96,10 @@ dev_objs += drivers/uart/dw_uart.o
 
 # UDC/UAC2
 dev_objs += drivers/udc/core/udc_eva.o
-
-ifeq ($(CONFIG_MCU_UDC_ENABLE_UAC2), y)
-    dev_objs += drivers/udc/uac2/uac_gx.o
-endif
-ifeq ($(CONFIG_MCU_UDC_ENABLE_HID), y)
-    dev_objs += drivers/udc/hid/hid_gx.o
-endif
-ifeq ($(CONFIG_MCU_UDC_ENABLE_GS), y)
-    dev_objs += drivers/udc/gs/gs_gx.o
-endif
+-include drivers/udc/uac2/Makefile
+dev_objs += drivers/udc/hid/hid_gx.o
+dev_objs += drivers/udc/gs/gs_gx.o
+dev_objs += drivers/udc/ms/ms_gx.o
 
 dev_objs += drivers/udc/udc_comdev_config.o
 
@@ -122,3 +116,6 @@ endif
 
 # Watchdog
 dev_objs += drivers/watchdog/watchdog.o
+
+#MultiCore Lock
+dev_objs += drivers/multicore_lock/multicore_lock.o

@@ -81,6 +81,9 @@
 #define VSP_A7_CK_PM_REQUEST_TYPE       (MCU_REG_BASE_CONFIG + REG_OFFSET_COMMON_REG_DATA33)
 #define VSP_A7_CK_PM_RESUME_ADDR        (MCU_REG_BASE_CONFIG + REG_OFFSET_COMMON_REG_DATA32)
 
+#define MULTICORE_LOCK_MCU_LOCK         (MCU_REG_BASE_CONFIG + REG_OFFSET_COMMON_REG_DATA28)
+#define MULTICORE_LOCK_CPU_LOCK         (MCU_REG_BASE_CONFIG + REG_OFFSET_COMMON_REG_DATA29)
+
 //=================================================================================================
 
 typedef union {

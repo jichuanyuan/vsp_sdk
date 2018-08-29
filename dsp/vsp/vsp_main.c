@@ -123,7 +123,7 @@ static void _VspInstallExceptionHandler(void)
 
 //=================================================================================================
 
-#define TASK_QUEUE_BUFFER_SIZE 128
+#define TASK_QUEUE_BUFFER_SIZE 256
 
 static unsigned int s_task_queue_buffer[TASK_QUEUE_BUFFER_SIZE];
 static VSP_QUEUE s_task_queue;
@@ -137,6 +137,16 @@ static void _VspMcuMessageHandler()
         printf(LOG_TAG"VMT_MD_HALT\n");
         XT_WAITI(0);
     }
+#ifdef CONFIG_VSP_VPA_NEED_AUTHORIZE_KEY
+    else if (message_header.type == VMT_MD_REQUEST_AUTHORIZE_KEY_DONE) {
+        extern void VspRequestAuthorizeKeyDone(void);
+        VspRequestAuthorizeKeyDone();
+        MCU_DSP_INT mcu_dsp_clear = {.value = 0};
+        mcu_dsp_clear.vsp_flag = 1;
+        DspWriteReg(REG_MCU_DSP_CLEAR, mcu_dsp_clear.value);
+        return;
+    }
+#endif
 
     if ((message_header.size + 1) < VspQueueGetFreeSize(&s_task_queue)) {
         // Put Message to circular queue
@@ -184,6 +194,11 @@ static int _VspProcess(VSP_PROCESS_TYPE type, VSP_CONTEXT *context, unsigned int
 #endif
 
     xthal_dcache_region_invalidate(context, size);
+    if (!context->ctx_header) {
+        printf(LOG_TAG"ctx_header is NULL\n");
+        return -1;
+    }
+    xthal_dcache_region_invalidate(context->ctx_header, sizeof(VSP_CONTEXT_HEADER));
     int result = -1;
     switch (type)
     {
@@ -210,6 +225,13 @@ static int _VspProcess(VSP_PROCESS_TYPE type, VSP_CONTEXT *context, unsigned int
         s_dsp_cycles.max_cycles = s_dsp_cycles.cur_cycles;
     if (s_dsp_cycles.cur_cycles < s_dsp_cycles.min_cycles)
         s_dsp_cycles.min_cycles = s_dsp_cycles.cur_cycles;
+    
+    if (s_dsp_cycles.ctx_cycles) {
+        float max_load = 100.0f * s_dsp_cycles.max_cycles / s_dsp_cycles.ctx_cycles;
+        float min_load = 100.0f * s_dsp_cycles.min_cycles / s_dsp_cycles.ctx_cycles;
+        float cur_load = 100.0f * s_dsp_cycles.cur_cycles / s_dsp_cycles.ctx_cycles;
+        printf("Context Load: %.2f%% < %.2f%% < %.2f%%\n", min_load, cur_load, max_load);
+    }
 #endif
     return result;
 }
@@ -351,12 +373,14 @@ int main(int argc, char **argv)
 #ifdef CONFIG_VSP_VPA_NEED_SNPU
                 case VMT_MD_RUN_SNPU_TASK_DONE:
                 {
+                    unsigned int    module_id;
                     unsigned int    state;
                     unsigned int    private_data;
 
+                    VspQueueGet(&s_task_queue, &module_id);
                     VspQueueGet(&s_task_queue, &state);
                     VspQueueGet(&s_task_queue, &private_data);
-                    VspSnpuCallback(state, (void *)private_data);
+                    VspSnpuCallback(module_id, state, (void *)private_data);
                     break;
                 }
 #endif
@@ -372,14 +396,6 @@ int main(int argc, char **argv)
             }
         }
         else {
-#ifdef CONFIG_DSP_ENABLE_PROCESS_CYCLE_STATISTIC
-            if (s_dsp_cycles.ctx_cycles) {
-                float max_load = 100.0f * s_dsp_cycles.max_cycles / s_dsp_cycles.ctx_cycles;
-                float min_load = 100.0f * s_dsp_cycles.min_cycles / s_dsp_cycles.ctx_cycles;
-                float cur_load = 100.0f * s_dsp_cycles.cur_cycles / s_dsp_cycles.ctx_cycles;
-                printf("Context Load: %.2f%% < %.2f%% < %.2f%% ", min_load, cur_load, max_load);
-            }
-#endif
             // No task, we let dsp enter wait mode
             // DspWriteReg(CPU_INT_EN, 1 << 31);
 #ifdef CONFIG_DSP_PRINT_SUSPEND_RESUME

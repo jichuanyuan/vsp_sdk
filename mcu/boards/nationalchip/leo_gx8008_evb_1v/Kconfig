@@ -49,6 +49,21 @@ config BOARD_HAS_PMU
 config BOARD_HAS_MUTE_BTN
     default n
 
+#-------------------------------------------------#
+# Reference Source
+
+choice
+    prompt "REF Source selects:"
+    default BOARD_GX8008_NRE_EVB_V1_0_REF_SOURCE_LOOP
+
+    config BOARD_GX8008_NRE_EVB_V1_0_REF_SOURCE_ADC
+        bool "ADC"
+
+    config BOARD_GX8008_NRE_EVB_V1_0_REF_SOURCE_LOOP
+        bool "Internal Loop"
+
+endchoice
+
 endif
 
 #---------------------------------------------------------------------------------#

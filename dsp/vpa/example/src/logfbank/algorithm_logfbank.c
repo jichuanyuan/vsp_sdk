@@ -20,15 +20,15 @@
 
 #define QN    15
 
-#define M_2PI 6.2831853
+#define M_2PI 6.2831853f
 static int _Hamming(float *sample, int length)
 {
     float *p = malloc(length * sizeof(float));
     if (p == NULL) return -1;
-    
+
     float arg = M_2PI / (length - 1);
     for (int i = 0; i < length; i++) {
-        p[i] = 0.54 - 0.46 * scl_cosinef(i * arg);
+        p[i] = 0.54f - 0.46f * scl_cosinef(i * arg);
         sample[i] = sample[i] * p[i];
     }
 

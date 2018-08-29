@@ -172,3 +172,4 @@ int LedDone(void)
         LedIS31FL3236ASetSwitch(i, LED_SWITCH_OFF);
     return 0;
 }
+

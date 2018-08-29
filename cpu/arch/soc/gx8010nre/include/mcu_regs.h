@@ -51,8 +51,8 @@
 #define REG_OFFSET_COMMON_REG_DATA25    (0x02e4)
 #define REG_OFFSET_COMMON_REG_DATA26    (0x02e8)
 #define REG_OFFSET_COMMON_REG_DATA27    (0x02ec)
-#define REG_OFFSET_COMMON_REG_DATA28    (0x02f0)
-#define REG_OFFSET_COMMON_REG_DATA29    (0x02f4)
+#define REG_OFFSET_COMMON_REG_DATA28    (0x02f0)         // multicore lock for MCU
+#define REG_OFFSET_COMMON_REG_DATA29    (0x02f4)         // multicore lock for CPU
 #define REG_OFFSET_COMMON_REG_DATA30    (0x02f8)
 #define REG_OFFSET_COMMON_REG_DATA31    (0x02fc)
 

@@ -989,91 +989,101 @@ int VspCoreGetContext(VSP_HANDLE *handle, unsigned long arg)
                                      handle->timeout);
 
     if (handle->context_read_index <= handle->vsp_core->context_index) {
+
         unsigned int context_index = handle->context_read_index % handle->vsp_core->mcu_info.context_num;
         VSP_CONTEXT *current_context = (VSP_CONTEXT *)(handle->vsp_core->ctx_buffer.virt_addr + context_index * handle->vsp_core->mcu_info.context_size);
         VSP_CONTEXT_HEADER *context_header = (VSP_CONTEXT_HEADER *)handle->vsp_core->ctx_header.virt_addr;
-        unsigned int buffer_size = 0;
-        /* For Mic/Ref Buffer */
-        int mic_index = 0;
-        int ref_index = 0;
-        unsigned int mic_frame_index = current_context->frame_index % context_header->frame_num_per_channel;
-        unsigned int ref_frame_index = ((current_context->frame_index + context_header->ref_offset_to_mic * context_header->frame_num_per_context) + context_header->frame_num_per_channel) % context_header->frame_num_per_channel;
-        unsigned int input_frame_size = context_header->frame_num_per_context * context_header->sample_rate * context_header->frame_length / 1000 * sizeof(short);
-        
-        // Fill data to context
-        context.mic_mask    = current_context->mic_mask;
-        context.ref_mask    = current_context->ref_mask;
-        context.frame_index = current_context->frame_index;
-        context.ctx_index   = current_context->ctx_index;
-        context.vad         = current_context->vad;
-        context.kws         = current_context->kws;
-        context.direction   = current_context->direction;
-        
-        // features (inside context)
-        buffer_size = context_header->frame_num_per_context * context_header->features_dim_per_frame * sizeof(float);
-        if (context.features.addr && context.features.size >= buffer_size) {
-            gx_copy_to_user(context.features.addr, gx_phys_to_virt((unsigned long)current_context->features), buffer_size);
-            context.features.size = buffer_size;
-        }
 
-        // extra buffer (inside context)
-        buffer_size = handle->vsp_core->mcu_info.ext_buffer_size;
-        if (context.ext_buffer.addr && context.ext_buffer.size >= buffer_size) {
-            gx_copy_to_user(context.ext_buffer.addr, gx_phys_to_virt((unsigned long)current_context->ext_buffer), buffer_size);
-            context.ext_buffer.size = buffer_size;
-        }
+        // Validate the context
+        if ((unsigned int)current_context->ctx_header == handle->vsp_core->ctx_header.phys_addr &&
+            handle->context_read_index == current_context->ctx_index &&
+            current_context->ctx_index * context_header->frame_num_per_context == current_context->frame_index) {
 
-        // out buffer (inside context)
-        buffer_size = context_header->out_buffer_size;
-        if (context.out_buffer.addr && context.out_buffer.size >= buffer_size) {
-            gx_copy_to_user(context.out_buffer.addr, gx_phys_to_virt((unsigned long)current_context->out_buffer), buffer_size);
-            context.out_buffer.size = buffer_size;
-        }
-        
-        // mic buffer (outside context)
-        buffer_size = input_frame_size;
-        for (mic_index = 0; mic_index < context_header->mic_num; mic_index++) {
-            if (context.mic_buffer[mic_index].addr && context.mic_buffer[mic_index].size >= buffer_size) {
-                short *mic_buffer = handle->vsp_core->mic_buffer.virt_addr + mic_index * s_vsp_core.channel_size + mic_frame_index * s_vsp_core.frame_size;
-                // if mic is in sram, copy it from sram first
-                if ((unsigned int)context_header->mic_buffer != s_vsp_core.mic_buffer.phys_addr) {
-                    unsigned int sram_channel_size = context_header->frame_num_per_channel * s_vsp_core.frame_size;
-                    unsigned int sram_mic_buffer = (unsigned int)context_header->mic_buffer + mic_index * sram_channel_size + mic_frame_index * s_vsp_core.frame_size;
-                    gx_dma_sram2dram(mic_buffer, sram_mic_buffer, buffer_size);
-                    gx_dcache_inv_range((unsigned int)mic_buffer, buffer_size);
-                }
-                gx_copy_to_user(context.mic_buffer[mic_index].addr, mic_buffer, buffer_size);
-                context.mic_buffer[mic_index].size = buffer_size;
+            unsigned int buffer_size = 0;
+            /* For Mic/Ref Buffer */
+            int mic_index = 0;
+            int ref_index = 0;
+            unsigned int mic_frame_index = current_context->frame_index % context_header->frame_num_per_channel;
+            unsigned int ref_frame_index = ((current_context->frame_index + context_header->ref_offset_to_mic * context_header->frame_num_per_context) + context_header->frame_num_per_channel) % context_header->frame_num_per_channel;
+            unsigned int input_frame_size = context_header->frame_num_per_context * context_header->sample_rate * context_header->frame_length / 1000 * sizeof(short);
+
+            // Fill data to context
+            context.mic_mask    = current_context->mic_mask;
+            context.ref_mask    = current_context->ref_mask;
+            context.frame_index = current_context->frame_index;
+            context.ctx_index   = current_context->ctx_index;
+            context.vad         = current_context->vad;
+            context.kws         = current_context->kws;
+            context.direction   = current_context->direction;
+
+            // features (inside context)
+            buffer_size = context_header->frame_num_per_context * context_header->features_dim_per_frame * sizeof(float);
+            if (context.features.addr && context.features.size >= buffer_size) {
+                gx_copy_to_user(context.features.addr, gx_phys_to_virt((unsigned long)current_context->features), buffer_size);
+                context.features.size = buffer_size;
             }
-        }
 
-        // ref buffer (outside context)
-        buffer_size = input_frame_size;
-        for (ref_index = 0; ref_index < context_header->ref_num; ref_index++) {
-            if (context.ref_buffer[ref_index].addr && context.ref_buffer[ref_index].size >= buffer_size) {
-                short *ref_buffer = handle->vsp_core->ref_buffer.virt_addr + ref_index * s_vsp_core.channel_size + ref_frame_index * s_vsp_core.frame_size;
-                // if ref is in sram, copy it from sram first
-                if ((unsigned int)context_header->ref_buffer != s_vsp_core.ref_buffer.phys_addr) {
-                    unsigned int sram_channel_size = context_header->frame_num_per_channel * s_vsp_core.frame_size;
-                    unsigned int sram_ref_buffer = (unsigned int)context_header->ref_buffer + ref_index * sram_channel_size + ref_frame_index * s_vsp_core.frame_size;
-                    gx_dma_sram2dram(ref_buffer, sram_ref_buffer, buffer_size);
-                    gx_dcache_inv_range((unsigned int)ref_buffer, buffer_size);
-                }
-                gx_copy_to_user(context.ref_buffer[ref_index].addr, ref_buffer, buffer_size);
-                context.ref_buffer[ref_index].size = buffer_size;
+            // extra buffer (inside context)
+            buffer_size = handle->vsp_core->mcu_info.ext_buffer_size;
+            if (context.ext_buffer.addr && context.ext_buffer.size >= buffer_size) {
+                gx_copy_to_user(context.ext_buffer.addr, gx_phys_to_virt((unsigned long)current_context->ext_buffer), buffer_size);
+                context.ext_buffer.size = buffer_size;
             }
+
+            // out buffer (inside context)
+            buffer_size = context_header->out_buffer_size;
+            if (context.out_buffer.addr && context.out_buffer.size >= buffer_size) {
+                gx_copy_to_user(context.out_buffer.addr, gx_phys_to_virt((unsigned long)current_context->out_buffer), buffer_size);
+                context.out_buffer.size = buffer_size;
+            }
+
+            // mic buffer (outside context)
+            buffer_size = input_frame_size;
+            for (mic_index = 0; mic_index < context_header->mic_num; mic_index++) {
+                if (context.mic_buffer[mic_index].addr && context.mic_buffer[mic_index].size >= buffer_size) {
+                    short *mic_buffer = handle->vsp_core->mic_buffer.virt_addr + mic_index * s_vsp_core.channel_size + mic_frame_index * s_vsp_core.frame_size;
+                    // if mic is in sram, copy it from sram first
+                    if ((unsigned int)context_header->mic_buffer != s_vsp_core.mic_buffer.phys_addr) {
+                        unsigned int sram_channel_size = context_header->frame_num_per_channel * s_vsp_core.frame_size;
+                        unsigned int sram_mic_buffer = (unsigned int)context_header->mic_buffer + mic_index * sram_channel_size + mic_frame_index * s_vsp_core.frame_size;
+                        gx_dma_sram2dram(mic_buffer, sram_mic_buffer, buffer_size);
+                        gx_dcache_inv_range((unsigned int)mic_buffer, buffer_size);
+                    }
+                    gx_copy_to_user(context.mic_buffer[mic_index].addr, mic_buffer, buffer_size);
+                    context.mic_buffer[mic_index].size = buffer_size;
+                }
+            }
+
+            // ref buffer (outside context)
+            buffer_size = input_frame_size;
+            for (ref_index = 0; ref_index < context_header->ref_num; ref_index++) {
+                if (context.ref_buffer[ref_index].addr && context.ref_buffer[ref_index].size >= buffer_size) {
+                    short *ref_buffer = handle->vsp_core->ref_buffer.virt_addr + ref_index * s_vsp_core.channel_size + ref_frame_index * s_vsp_core.frame_size;
+                    // if ref is in sram, copy it from sram first
+                    if ((unsigned int)context_header->ref_buffer != s_vsp_core.ref_buffer.phys_addr) {
+                        unsigned int sram_channel_size = context_header->frame_num_per_channel * s_vsp_core.frame_size;
+                        unsigned int sram_ref_buffer = (unsigned int)context_header->ref_buffer + ref_index * sram_channel_size + ref_frame_index * s_vsp_core.frame_size;
+                        gx_dma_sram2dram(ref_buffer, sram_ref_buffer, buffer_size);
+                        gx_dcache_inv_range((unsigned int)ref_buffer, buffer_size);
+                    }
+                    gx_copy_to_user(context.ref_buffer[ref_index].addr, ref_buffer, buffer_size);
+                    context.ref_buffer[ref_index].size = buffer_size;
+                }
+            }
+
+            gx_copy_to_user((void *)arg, &context, sizeof(context));
+            result = 0;
         }
-        
-        gx_copy_to_user((void *)arg, &context, sizeof(context));
+        else {
+            result = -2;
+        }
         handle->context_read_index ++;
-        result = 0;
     }
     else {
         result = -1;
     }
 
     mutex_unlock(&handle->mutex);
-
     return result;
 
 }

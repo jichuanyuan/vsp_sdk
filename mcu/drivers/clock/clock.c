@@ -10,6 +10,7 @@
 
 #include <driver/clock.h>
 #include <driver/irq.h>
+#include <driver/multicore_lock.h>
 
 #define   CONFIG_BASE           0xa030a000
 #define   CLK_CONFIG_GATE_1     0x18
@@ -45,7 +46,14 @@ void ClockEnable(CLOCK_TYPE clock_type)
 void ClockDisable(CLOCK_TYPE clock_type)
 {
 #ifdef CONFIG_GX8010NRE
-    *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_GATE_1) |= clock_type;
+    if (CLOCK_AUDIO_IN == clock_type) {
+        if (0 == MultiCoreTryLock(MULTICORE_LOCK_OTP)) {
+            *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_GATE_1) |= clock_type;
+            MultiCoreUnlock(MULTICORE_LOCK_OTP);
+        }
+    } else {
+        *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_GATE_1) |= clock_type;
+    }
 #endif
 }
 

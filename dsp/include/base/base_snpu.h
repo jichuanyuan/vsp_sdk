@@ -12,7 +12,7 @@
 typedef short SNPU_FLOAT;
 
 typedef struct {
-    const char *version;    // version in model.c
+    int module_id;          // module_id defined by programmer
     void *ops;              // ops_content in model.c
     void *data;             // cpu_content in model.c
     void *input;            // input in model.c

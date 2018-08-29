@@ -26,11 +26,12 @@ int OwlKwsInitSnpuTask(SNPU_TASK *snpu_task)
         return -1;
     }
 
-    snpu_task->version  = compile_version;
-    snpu_task->ops      = (void *)kws_ops_content;
-    snpu_task->data     = (void *)kws_cpu_content;
-    snpu_task->cmd      = (void *)kws_npu_content;
-    snpu_task->tmp_mem  = (void *)kws_tmp_content;
+    snpu_task->module_id = 1;
+    snpu_task->ops       = (void *)kws_ops_content;
+    snpu_task->data      = (void *)kws_cpu_content;
+    snpu_task->cmd       = (void *)kws_npu_content;
+    snpu_task->tmp_mem   = (void *)kws_tmp_content;
+    printf(LOG_TAG"kws_version: %s\n", kws_version);
 #endif
     return 0;
 }

@@ -137,7 +137,7 @@ int VspProcessStandby(VSP_CONTEXT *context)
 
 //=================================================================================================
 
-int VspSnpuCallback(unsigned int state, void *private_data)
+int VspSnpuCallback(unsigned int module_id, unsigned int state, void *private_data)
 {
 #ifdef CONFIG_VSP_VPA_EXAMPLE_ENABLE_KWS
     VSP_CONTEXT *context = (VSP_CONTEXT *)private_data;

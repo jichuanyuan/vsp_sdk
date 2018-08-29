@@ -30,12 +30,15 @@ vsp_mode_$(CONFIG_VSP_HAS_BYPASS_MODE)  += vsp/vsp_mode_bypass.o
 vsp_mode_$(CONFIG_VSP_HAS_TEST_MODE)    += vsp/vsp_mode_test.o
 
 # Workmodes for GX8008
-vsp_mode_$(CONFIG_VSP_HAS_UAC_MODE)     += vsp/vsp_mode_uac.o
-vsp_mode_$(CONFIG_VSP_HAS_UAC_MODE)     += vsp/vsp_uac_core.o
-vsp_mode_$(CONFIG_VSP_HAS_UAC_MODE)     += vsp/vsp_uac_fifo.o
-vsp_mode_$(CONFIG_VSP_HAS_UAC_MODE)     += vsp/vsp_uac_fifo_manager.o
-vsp_mode_$(CONFIG_VSP_HAS_PLC_MODE)     += vsp/vsp_mode_plc.o
 vsp_mode_$(CONFIG_VSP_HAS_CODEC_MODE)   += vsp/vsp_mode_codec.o
 
-vsp_objs += $(vsp_mode_y)
+vsp_mode_$(CONFIG_VSP_HAS_PLC_MODE)     += vsp/vsp_mode_plc.o
+vsp_mode_$(CONFIG_VSP_HAS_PLC_MODE)     += vsp/vsp_uac_fifo.o
+vsp_mode_$(CONFIG_VSP_HAS_PLC_MODE)     += vsp/vsp_uac_fifo_manager.o
 
+
+vsp_mode_$(CONFIG_VSP_HAS_UAC_MODE)     += vsp/vsp_mode_uac.o
+vsp_mode_$(CONFIG_VSP_HAS_UAC_MODE)     += vsp/vsp_uac_fifo.o
+vsp_mode_$(CONFIG_VSP_HAS_UAC_MODE)     += vsp/vsp_uac_fifo_manager.o
+
+vsp_objs += $(vsp_mode_y)

@@ -111,7 +111,7 @@ include vsp/Makefile
 
 lib_objs        = $(dev_objs) $(base_objs) $(boot_objs)
 
-all_objs        = $(lib_objs) $(vsp_objs) $(snpu_objs) $(otp_objs)
+all_objs        = $(lib_objs) $(vsp_objs) $(snpu_objs) $(otp_objs) $(uac_objs)
 all_deps        = $(subst .o,.d,$(all_objs))
 
 #=================================================================================#
@@ -121,7 +121,7 @@ all_deps        = $(subst .o,.d,$(all_objs))
 
 all: build
 
-build: prepare lib/libsnpu.a lib/libotp.a output/libmcu.a output/mcu.elf output/mcu.info.txt output/mcu.dump.txt
+build: prepare lib/libsnpu.a lib/libotp.a lib/libuac.a output/libmcu.a output/mcu.elf output/mcu.info.txt output/mcu.dump.txt
 
 ifneq ($(CONFIG_MCU_ENABLE_JTAG_DEBUG), y)
 build: output/mcu.bin
@@ -142,6 +142,12 @@ endif
 
 ifdef otp_objs
 lib/libotp.a: $(otp_objs)
+	@echo [$(AR) archiving $@]
+	@$(AR) $(ARFLAGS) $@ $^
+endif
+
+ifdef uac_objs
+lib/libuac.a: $(uac_objs)
 	@echo [$(AR) archiving $@]
 	@$(AR) $(ARFLAGS) $@ $^
 endif

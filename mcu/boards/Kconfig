@@ -74,6 +74,9 @@ config BOARD_HAS_WAKEUP_WIFI_GPIO
 config BOARD_HAS_WAKEUP_CHARGE_GPIO
     bool
 
+config BOARD_HAS_TPM
+    bool
+
 #---------------------------------------------------------------------------------#
 
 choice

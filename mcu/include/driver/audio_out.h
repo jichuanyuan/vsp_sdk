@@ -10,12 +10,12 @@
 #define __AUDIO_OUT_H__
 
 #include <autoconf.h>
-#include <types.h>
 
-//-------------------------------------------------------------------------------------------------
+//=================================================================================================
+// For Life cycle
 
 typedef enum {
-    AUDIO_OUT_SMAPLE_RATE_48000 = 0x00,
+    AUDIO_OUT_SAMPLE_RATE_48000 = 0x00,
     AUDIO_OUT_SAMPLE_RATE_44100 = 0x01,
     AUDIO_OUT_SAMPLE_RATE_32000 = 0x02,
     AUDIO_OUT_SAMPLE_RATE_24000 = 0x03,
@@ -30,23 +30,54 @@ typedef enum {
     AUDIO_OUT_CHANNEL_STEREO    = 0x01,
 } AUDIO_OUT_CHANNEL_TYPE;
 
-// buffer should be align 8
-// size should be times of 1024
-int AudioOutInit(const AUDIO_OUT_SAMPLE_RATE sample_rate,
-                 const AUDIO_OUT_CHANNEL_TYPE channel_type,
-                 const short *buffer,
-                 const uint32_t size);
-int AudioOutPlayBuffer(const short *frame, const uint32_t size);
-int AudioOutGetRemainBufferSize(void);
-unsigned int AudioOutGetSdcAddr(void);
-int AudioOutStop(void);
+typedef struct {
+    AUDIO_OUT_SAMPLE_RATE sample_rate;
+    AUDIO_OUT_CHANNEL_TYPE channel_type;
+} AUDIO_OUT_PCM1IN_CONFIG;
+
+typedef struct {
+    AUDIO_OUT_SAMPLE_RATE sample_rate;
+    AUDIO_OUT_CHANNEL_TYPE channel_type;
+    const short *buffer_addr;                 // buffer should be align 8
+    unsigned int buffer_size;           // size should be times of 1024
+} AUDIO_OUT_BUFFER_CONFIG;
+
+int AudioOutInit(const AUDIO_OUT_PCM1IN_CONFIG *pcm1in_config,      // route 0
+                 const AUDIO_OUT_BUFFER_CONFIG *buffer_config);     // route 1
 int AudioOutDone(void);
 
-int AudioOutSetVolume(unsigned int volume);
-int AudioOutSetMute(unsigned int mute);
+//-------------------------------------------------------------------------------------------------
+// For VSP Calls
 
+typedef enum {
+    AUDIO_OUT_ROUTE_PCM1IN = 0x0,     // Route 0
+    AUDIO_OUT_ROUTE_BUFFER,
+} AUDIO_OUT_ROUTE;
+
+int AudioOutPlay(const AUDIO_OUT_ROUTE route, const short *frame, const unsigned int size);
+int AudioOutStop(const AUDIO_OUT_ROUTE route);
+
+int AudioOutSetVolume(const AUDIO_OUT_ROUTE route, const unsigned int volume);
+int AudioOutSetMute(const AUDIO_OUT_ROUTE route, const unsigned int mute);
+
+//-------------------------------------------------------------------------------------------------
+// For UAC sync (Route Buffer Only)
+
+int AudioOutGetRemainBufferSize(void);
+unsigned int AudioOutGetSdcAddr(void);
+
+//=================================================================================================
+// For Boards
+
+typedef struct {
+    AUDIO_OUT_CHANNEL_TYPE channel_type;
+
+} AUDIO_OUT_I2S_CONFIG;
+
+int AudioOutSetupI2S(const AUDIO_OUT_I2S_CONFIG *i2s_config);
 int AudioOutSetupDAC(void);
 int AudioOutBoardInit(void);
+int AudioOutExternCodecInit(void);
 
 //=================================================================================================
 

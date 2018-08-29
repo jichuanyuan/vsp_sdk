@@ -29,6 +29,10 @@ config VSP_VPA_SNPU_BUFFER_SIZE
 config VSP_VPA_EXT_BUFFER_SIZE
     int
 
+# whether VPA need Authorize Key
+config VSP_VPA_NEED_AUTHORIZE_KEY
+    bool
+
 #---------------------------------------------------------------------------------#
 
 choice

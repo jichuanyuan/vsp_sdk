@@ -171,6 +171,15 @@ static void _ActiveModeDone(VSP_MODE_TYPE next_mode)
     AudioInDone();
     VspCleanupVpa();
     VspLedStop();
+    if (next_mode == VSP_MODE_STANDBY) {
+        // Invalidate all DDR contexts;
+        for (int i = 0; i < CONFIG_VSP_DDR_CONTEXT_NUM; i++) {
+            VSP_CONTEXT *context_addr;
+            unsigned int context_size;
+            VspGetDDRContext(i, &context_addr, &context_size);
+            context_addr->ctx_header = NULL;
+        }
+    }
     printf(LOG_TAG"Exit ACTIVE mode\n");
 }
 

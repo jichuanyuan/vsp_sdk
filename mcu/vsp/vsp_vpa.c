@@ -17,6 +17,7 @@
 #include <driver/dsp.h>
 #include <driver/spi_flash.h>
 #include <driver/delay.h>
+#include <driver/misc.h>
 
 #include <vsp_firmware.h>
 #include <vsp_message.h>
@@ -32,13 +33,14 @@ static DSP_VSP_CALLBACK s_dsp_callback = NULL;
 //=================================================================================================
 
 #ifdef CONFIG_VSP_VPA_NEED_SNPU
-static int _SnpuCallback(SNPU_STATE state, void *priv)
+static int _SnpuCallback(int module_id, SNPU_STATE state, void *priv)
 {
     VSP_MSG_MCU_DSP response;
     response.header.type  = VMT_MD_RUN_SNPU_TASK_DONE;
     response.header.magic = 0;
     response.header.param = 0;
     response.header.size  = sizeof(response.run_snpu_task_done) / sizeof(unsigned int);
+    response.run_snpu_task_done.module_id    = module_id;
     response.run_snpu_task_done.state        = state;
     response.run_snpu_task_done.private_data = priv;
     return DspPostVspMessage((unsigned int *)&response, response.header.size + 1);
@@ -52,18 +54,36 @@ static int _DspDefaultCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
     if (request->header.type == VMT_DM_RUN_SNPU_TASK) {
 #ifdef CONFIG_VSP_VPA_NEED_SNPU
         SNPU_TASK run_snpu_task;
-        run_snpu_task.version = DEV_TO_MCU(request->run_snpu_task.version);
-        run_snpu_task.ops     = request->run_snpu_task.ops;
-        run_snpu_task.data    = request->run_snpu_task.data;
-        run_snpu_task.input   = request->run_snpu_task.input;
-        run_snpu_task.output  = request->run_snpu_task.output;
-        run_snpu_task.cmd     = request->run_snpu_task.cmd;
-        run_snpu_task.tmp_mem = request->run_snpu_task.tmp_mem;
+        run_snpu_task.module_id = request->run_snpu_task.module_id;
+        run_snpu_task.ops       = request->run_snpu_task.ops;
+        run_snpu_task.data      = request->run_snpu_task.data;
+        run_snpu_task.input     = request->run_snpu_task.input;
+        run_snpu_task.output    = request->run_snpu_task.output;
+        run_snpu_task.cmd       = request->run_snpu_task.cmd;
+        run_snpu_task.tmp_mem   = request->run_snpu_task.tmp_mem;
         return SnpuRunTask(&run_snpu_task, _SnpuCallback, request->run_snpu_task.priv_data);
 #else
         return 0;
 #endif
     }
+#ifdef CONFIG_DSP_ENABLE_HOST_PRINTF
+    else if (request->header.type == VMT_DM_LOG) {
+        printf(LOG_TAG"%s", DEV_TO_MCU(request->log.addr));
+        return 0;
+    }
+#endif
+#ifdef CONFIG_BOARD_HAS_TPM
+    else if (request->header.type == VMT_DM_REQUEST_AUTHORIZE_KEY) {
+        void *digest = (void *)DEV_TO_MCU(request->request_authorize_key.input_buffer);
+        void *cipher = (void *)DEV_TO_MCU(request->request_authorize_key.output_buffer);
+        if (0 == TPMGetAuthorizeKey(digest, cipher)) {
+            VSP_MSG_MCU_DSP message;
+            message.header.type = VMT_MD_REQUEST_AUTHORIZE_KEY_DONE;
+            DspPostVspMessage(&message.header.value, message.header.size + 1);
+        }
+    }
+#endif
+
     if (s_dsp_callback)
         return s_dsp_callback(request, priv);
     return 0;
@@ -127,8 +147,8 @@ static int _DspCleanupCallback(volatile VSP_MSG_DSP_MCU *response, void *priv)
 {
     VSP_MSG_MCU_DSP *request = (VSP_MSG_MCU_DSP *)priv;
     if (response->header.type != VMT_DM_CLEANUP_DONE) {
-        //printf(LOG_TAG"Mismatch Message Type: DSP %x, MCU %x\n", response->header.type, VMT_DM_CLEANUP_DONE);
-        return 0;
+        printf(LOG_TAG"Mismatch Message Type: DSP %x, MCU %x\n", response->header.type, VMT_DM_CLEANUP_DONE);
+        return -1;
     }
     if (response->header.magic != request->header.magic) {
         printf(LOG_TAG"Mismatch Magic Code: Request %x, Response %x\n", request->header.magic, response->header.magic);
@@ -141,6 +161,10 @@ int VspCleanupVpa(void)
 {
     int result = 0;
 
+#ifdef CONFIG_VSP_VPA_NEED_SNPU
+    result |= SnpuDone();
+#endif
+
     DspSetVspCallback(NULL, NULL);
     VSP_MSG_MCU_DSP message;
     message.header.type = VMT_MD_CLEANUP;
@@ -149,10 +173,6 @@ int VspCleanupVpa(void)
     message.header.size = 0;
     result |= DspSendVspMessage((unsigned int *)&message, message.header.size + 1,
                                 _DspCleanupCallback, &message, DSP_CALLBACK_TIMEOUT);
-
-#ifdef CONFIG_VSP_VPA_NEED_SNPU
-    result |= SnpuDone();
-#endif
 
     return result;
 }

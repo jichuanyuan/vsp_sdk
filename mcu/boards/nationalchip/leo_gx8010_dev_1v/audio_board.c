@@ -82,15 +82,17 @@ int AudioInBoardInit()
     regs->channel_sel.value = _channel_sel.value;
     regs->avad_ctrl.value = _avad_ctrl.value;
 
-    // TODO: Experience Value, need tuning
-    regs->itl_reg.value = 0x15000;
-    regs->itu_reg.value = 0x15000;
-
     regs->i2s_adcinfo.bits.second_sdata_en = 0;
 
+    AudioInSetAvadParamUsing(AUDIO_IN_READ_ITPARAM_ITL, 0x15000);
+    AudioInSetAvadParamUsing(AUDIO_IN_READ_ITPARAM_ITU, 0x15000);
+    AudioInSetMicDcEnable(1);
+    AudioInSetRefDcEnable(1);
+    AudioInSetMicEnable(0xff);
     AudioInSetMicGain(30);
 
     AudioInSetRefSource(AUDIO_IN_REF_SOURCE_INTERNAL_LOOP, 0, 1);
+    AudioInSetRefGain(0);
 
     return 0;
 }
@@ -175,10 +177,6 @@ int AudioInBoardInit()
     regs->channel_sel.value = _channel_sel.value;
     regs->avad_ctrl.value = _avad_ctrl.value;
 
-    // TODO: Experience Value, need tuning
-    regs->itl_reg.value = 0x15000;
-    regs->itu_reg.value = 0x15000;
-
     regs->adc_ldo_pd.value      = 0x00000000;
     regs->adc_ldo_set.bits.ldo_voltage = 0x4;
 
@@ -187,10 +185,15 @@ int AudioInBoardInit()
 
     regs->i2s_adcinfo.bits.second_sdata_en = 0;
 
+    AudioInSetAvadParamUsing(AUDIO_IN_READ_ITPARAM_ITL, 0x15000);
+    AudioInSetAvadParamUsing(AUDIO_IN_READ_ITPARAM_ITU, 0x15000);
+    AudioInSetMicDcEnable(1);
+    AudioInSetRefDcEnable(1);
     AudioInSetMicEnable(0xff);
     AudioInSetMicGain(24);
 
     AudioInSetRefSource(AUDIO_IN_REF_SOURCE_INTERNAL_LOOP, 0, 1);
+    AudioInSetRefGain(0);
 
     return 0;
 }
@@ -204,5 +207,10 @@ int AudioOutBoardInit()
     // Enable DAC Out
     AudioOutSetupDAC();
 
+    return 0;
+}
+
+int AudioOutExternCodecInit(void)
+{
     return 0;
 }

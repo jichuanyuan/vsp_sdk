@@ -105,7 +105,12 @@ static sflash_info sflash_data[] = {
 	/* issi */
 	{"ic25lp064",  0x009d6017,   64*1024,   128,  DUAL_READ  },   //ic25lp064  64 MBit devices.
 
-	{NULL,         0x00,         0x00,      0,    0 },             //end
+	/* 芯天下 */
+	{"xt25f04b",   0x000b4013,   4*1024,    128,  0 },            //xt25f04b  4 MBit devices.
+	{"xt25f08b",   0x000b4014,   4*1024,    256,  0 },            //xt25f08b  8 MBit devices.
+	{"xt25f16b",   0x000b4015,   4*1024,    512,  0 },            //xt25f16b  16 MBit devices.
+	{"xt25f32b",   0x000b4016,   4*1024,    1024, 0 },            //xt25f32b  32 MBit devices.
+	{NULL,         0x00,         0x00,      0,    0 },            //end
 };
 
 
@@ -319,7 +324,7 @@ static int sflash_detect(struct spi_device *spi,struct spi_flash *flash)
 			flash->size  = sflash_data[i].sector_size * sflash_data[i].n_sectors;
 			flash->info  = &sflash_data[i];
 			sflash_data[i].addr_width = (flash->size > 0x1000000) ?\
-						(set_4byte(spi,flash,1), 4) : 3;
+						    (set_4byte(spi,flash,1), 4) : 3;
 			break;
 		}
 	}

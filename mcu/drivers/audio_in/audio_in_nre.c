@@ -107,7 +107,8 @@ static int _AudioInISR(int irq, void *pdata)
                 s_audio_in_state.frame_index ++;
             }
         }
-        regs->int_state.bits.pcm_done_int = 1;  // clear
+
+        regs->int_state.value = (1 << 1); // clear pcm_done_int
     }
 
     if (regs->int_state.bits.avad_done_int){
@@ -119,23 +120,23 @@ static int _AudioInISR(int irq, void *pdata)
         regs->adc_set.value                = 0x44444444;
         regs->adc_ldo_set.bits.chopper_en  = (s_audio_in_state.mic_chopper_state | s_audio_in_state.ref_chopper_state);
 #endif
-        regs->int_state.bits.avad_done_int = 1; // clear
+
+        regs->int_state.value = (1 << 0); // clear avad_done_int
     }
 
     if (regs->int_state.bits.agc_down_done){
         if (s_audio_in_state.agc_callback)
             s_audio_in_state.agc_callback(AUDIO_IN_AGC_SOFT_STATE_DONE, regs->agc_eng.value);
 
-        regs->int_state.bits.agc_down_done = 1; // clear
+        regs->int_state.value = (1 << 3); // clear agc_down_done
     }
 
     if (regs->int_state.bits.agc_up_done){
         if (s_audio_in_state.agc_callback)
             s_audio_in_state.agc_callback(AUDIO_IN_AGC_SOFT_STATE_UP, regs->agc_eng.value);
 
-        regs->int_state.bits.agc_up_done = 1; // clear
+        regs->int_state.value = (1 << 4); // clear agc_up_done
     }
-
 
     return 0;
 }
@@ -291,6 +292,7 @@ int AudioInInit(const AUDIO_IN_CONFIG *config, int enable_avad)
     s_audio_in_state.avad_callback = config->avad_callback;
     s_audio_in_state.agc_callback = NULL;
     gx_request_irq(MCU_IRQ_AUDIO_IN, _AudioInISR, NULL);
+    regs->int_state.value = 0xffffffff;
     regs->int_en.bits.pcm_done_int = 1;
     regs->int_en.bits.avad_done_int = 1;
 
@@ -302,7 +304,6 @@ int AudioInInit(const AUDIO_IN_CONFIG *config, int enable_avad)
 
     return 0;
 }
-
 //-------------------------------------------------------------------------------------------------
 
 void AudioInDone(void)
@@ -430,6 +431,8 @@ int AudioInSetMicGain(unsigned char mic_gain)
         unsigned char adc_on  = 0;
         unsigned int channel_sel = ain_regs->channel_sel.value;
 
+        audio_in_gain = AUDIO_IN_INPUT_GAIN_2;
+
         for (int i = 0; i < 8; ++i) {
             // check each actived mic in channel_sel, and tune their gains
             unsigned char channel_index = (channel_sel >> (i * 4)) & 0xf;
@@ -444,7 +447,7 @@ int AudioInSetMicGain(unsigned char mic_gain)
 
             _AudioInUpdateADC();
 
-            ain_regs->source_ctrl.bits.magnif_sel  = audio_in_gain;
+            ain_regs->source_ctrl.bits.magnif_sel = audio_in_gain;
 
             return 0;
         }
@@ -476,7 +479,7 @@ int AudioInSetMicGain(unsigned char mic_gain)
             channel_pga_gain   = 0x0f;
             boost_gain_enable = 1;
 
-            audio_in_gain = (mic_gain + 3) / 6;
+            audio_in_gain += (mic_gain + 3) / 6;
             if (audio_in_gain > 9)
                 audio_in_gain = 9;
         }
@@ -497,6 +500,12 @@ int AudioInSetMicGain(unsigned char mic_gain)
 
         _AudioInUpdateADC();
 
+    } else if (ain_regs->source_ctrl.bits.source_sel == AUDIO_IN_INPUT_SOURCE_DMIC) {
+        audio_in_gain = AUDIO_IN_INPUT_GAIN_2;
+        audio_in_gain += (mic_gain + 3) / 6;
+        if (audio_in_gain > 9)
+            audio_in_gain = 9;
+
     } else {
         audio_in_gain = (mic_gain + 3) / 6;
         if (audio_in_gain > 9)
@@ -508,7 +517,7 @@ int AudioInSetMicGain(unsigned char mic_gain)
     return 0;
 }
 
-uint32_t AudioInGetChannelGain(int channel)
+uint32_t AudioInGetMicChannelGain(int channel)
 {
     volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
 
@@ -526,7 +535,7 @@ uint32_t AudioInGetChannelGain(int channel)
     return -1;
 }
 
-int AudioInSetChannelGain(int channel, unsigned int gain)
+int AudioInSetMicChannelGain(int channel, unsigned int gain)
 {
     volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
 
@@ -621,6 +630,8 @@ int AudioInSetRefGain(unsigned char ref_gain)
         unsigned char echo_channel_0_sel = ain_regs->echo_source_ctrl.bits.echo_channel_0_sel;
         unsigned char echo_channel_1_sel = ain_regs->echo_source_ctrl.bits.echo_channel_1_sel;
 
+        audio_in_gain = AUDIO_IN_INPUT_GAIN_2;
+
         if (echo_channel_0_sel < 0x8)
             adc_on |= 1 << echo_channel_0_sel;
 
@@ -666,7 +677,7 @@ int AudioInSetRefGain(unsigned char ref_gain)
             channel_pga_gain   = 0x0f;
             boost_gain_enable = 1;
 
-            audio_in_gain = (ref_gain + 3) / 6;
+            audio_in_gain += (ref_gain + 3) / 6;
             if (audio_in_gain > 9)
                 audio_in_gain = 9;
         }
@@ -690,6 +701,12 @@ int AudioInSetRefGain(unsigned char ref_gain)
 
         _AudioInUpdateADC();
 
+    } else if (ain_regs->echo_source_ctrl.bits.echo_source_sel == AIN_ECHO_SOURCE_SEL_DMIC) {
+        audio_in_gain = AUDIO_IN_INPUT_GAIN_2;
+        audio_in_gain += (ref_gain + 3) / 6;
+        if (audio_in_gain > 9)
+            audio_in_gain = 9;
+
     } else {
         audio_in_gain = (ref_gain + 3) / 6;
         if (audio_in_gain > 9)
@@ -706,7 +723,7 @@ uint32_t AudioInGetRefChannelGain(int channel)
     volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
 
     for (int i = 0, channel_seq = 0; i < 2; i++) {
-        unsigned int  channel_sel   = regs->channel_sel.value;
+        unsigned int  channel_sel   = (regs->echo_source_ctrl.value >> 16) & 0xff;
         unsigned char channel_index = (channel_sel >> (i * 4)) & 0xf;
 
         if (channel_index < 0x08) {
@@ -740,6 +757,62 @@ int AudioInSetRefChannelGain(int channel, unsigned int gain)
     return -1;
 }
 
+int AudioInSetMicDcEnable(int enable)
+{
+    volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
+
+    if (enable) {
+        regs->dc_ctrl.bits.dc_filter_sel     = AIN_DC_FILTER_SEL_INTERNAL;
+        regs->dc_ctrl.bits.post_dc_filter_en = 1;
+    } else {
+        regs->dc_ctrl.bits.dc_filter_sel     = AIN_DC_FILTER_SEL_BYPASS;
+        regs->dc_ctrl.bits.post_dc_filter_en = 0;
+    }
+
+    return 0;
+}
+
+int AudioInGetMicDcEnable(void)
+{
+    volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
+
+    return (regs->dc_ctrl.bits.dc_filter_sel != AIN_DC_FILTER_SEL_BYPASS) ? 1 : 0;
+}
+
+int AudioInSetRefDcEnable(int enable)
+{
+    volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
+
+    if (enable) {
+        regs->dc_ctrl.bits.echo_dc_filter_sel     = AIN_DC_ECHO_FILTER_SEL_INTERNAL;
+        regs->dc_ctrl.bits.echo_post_dc_filter_en = 1;
+    } else {
+        regs->dc_ctrl.bits.echo_dc_filter_sel     = AIN_DC_ECHO_FILTER_SEL_BYPASS;
+        regs->dc_ctrl.bits.echo_post_dc_filter_en = 0;
+    }
+
+    return 0;
+}
+
+int AudioInGetRefDcEnable(void)
+{
+    volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
+
+    return (regs->dc_ctrl.bits.echo_dc_filter_sel != AIN_DC_ECHO_FILTER_SEL_BYPASS) ? 1 : 0;
+}
+
+int AudioInSetAvadParamUsing(AUDIO_IN_READ_ITPARAM_TYPE type, uint32_t value)
+{
+    volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
+
+    if (AUDIO_IN_READ_ITPARAM_ITL == type)
+        regs->itl_reg.value = value;
+    else
+        regs->itu_reg.value = value;
+
+    return 0;
+}
+
 uint32_t AudioInGetAvadParamUsing(AUDIO_IN_READ_ITPARAM_SEL sel, AUDIO_IN_READ_ITPARAM_TYPE type)
 {
     volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
@@ -753,9 +826,30 @@ uint8_t AudioInGetAvadState(void)
     return regs->read_state.bits.avad_state;
 }
 
+int AudioInSetZcrLevel(uint32_t level)
+{
+    volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
+
+    if (level == 0) {
+        regs->avad_ctrl.bits.zcr_bypass = 1;
+        regs->izct_reg.value = 0;
+    } else {
+        regs->avad_ctrl.bits.zcr_bypass = 0;
+        regs->izct_reg.value = level;
+    }
+
+    return 0;
+}
+
+uint32_t AudioInGetZcrLevel(void)
+{
+    volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
+
+    return regs->izct_reg.value;
+}
+
 int AudioInGetMicOverflow(void)
 {
     volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
     return regs->agc_state.bits.filter_overflow;
 }
-

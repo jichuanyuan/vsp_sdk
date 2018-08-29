@@ -101,6 +101,16 @@ config MCU_UDC_ENABLE_GS
     bool
     default n
 
+config MCU_UDC_ENABLE_MS
+    select MCU_ENABLE_NEW_FLASH_DRIVER
+    bool
+    default n
+
+config MCU_UDC_ENABLE_MS_RD_ONLY
+    depends on MCU_UDC_ENABLE_MS
+    bool
+    default n
+
 #------------------------------------#
 
 endmenu # MCU settings

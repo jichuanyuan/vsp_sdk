@@ -46,6 +46,10 @@ static inline void put_unaligned_be32(u32 val, void *p)
 	__put_unaligned_be32(val, p);
 }
 
+static inline void put_unaligned_be16(u32 val, void *p)
+{
+	__put_unaligned_be16(val, p);
+}
 
 struct device {
 	struct device		*parent;

@@ -85,47 +85,6 @@ const AUDIO_IN_CHANNEL_SEL _channel_sel = {
     }
 };
 
-const AUDIO_IN_ADC_BIAS_GAIN _adc_bias_gain = {
-    .bits = {
-#if CONFIG_MIC_ARRAY_MIC_NUM == 2
-        .adc_cm_bias_pd = 0x00,
-        .adc_micbias_pd = 0x00,
-        .adc_boost_gain_pd = 0x00,
-        .adc_boost_gain_bypass = 0x00
-#else
-        .adc_cm_bias_pd = 0x00,
-        .adc_micbias_pd = 0x00,
-        .adc_boost_gain_pd = 0x00,
-        .adc_boost_gain_bypass = 0x00
-#endif
-    }
-};
-
-const AUDIO_IN_ADC_PGA_PD _adc_pga_pd = {
-    .bits = {
-#if CONFIG_MIC_ARRAY_MIC_NUM == 2
-        .adc_pga_pd = 0x00,
-        .adc_pga_all_bypass = 0x00,
-        .adc_pd = 0x00,
-        .adc_vad_pd = 0xff
-#else
-        .adc_pga_pd = 0x00,
-        .adc_pga_all_bypass = 0x00,
-        .adc_pd = 0x00,
-        .adc_vad_pd = 0xff
-#endif
-    }
-};
-
-const AUDIO_IN_GXADC_CTRL _gxadc_ctrl = {
-    .bits = {
-        .gxadc_mic_en_after_avad = 0xff,
-        .pga_gain_after_avad = 8,
-        .boost_gain_after_avad = 1,
-        .gxadc_open_auto = 1
-    }
-};
-
 int AudioInBoardInit()
 {
     volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
@@ -135,39 +94,29 @@ int AudioInBoardInit()
     regs->avad_ctrl.value = _avad_ctrl.value;
 
     // TODO: Experience Value, need tuning
-    regs->itl_reg.value = 0x5000;
-    regs->itu_reg.value = 0x5000;
+    AudioInSetAvadParamUsing(AUDIO_IN_READ_ITPARAM_ITL, 0x5000);
 
-    regs->adc_bias_gain.value   = _adc_bias_gain.value;
-    regs->adc_pga_pd.value      = _adc_pga_pd.value;
-    regs->adc_vad_restore.value = 0x00000000; // reset avad
-    regs->adc_boost_gain.value  = 0x00000000;
-    regs->adc_pga_gain.value    = 0x99999999;
+    AudioInSetAvadParamUsing(AUDIO_IN_READ_ITPARAM_ITU, 0x5000);
 
-    regs->adc_clk_inv.value     = 0x00000001;
-    regs->adc_vad_sh.value      = 0x0000ffff;
-    regs->adc_ldo_pd.value      = 0x00000000;
-    regs->adc_ldo_set.value     = 0x00000004;
-#if CONFIG_MIC_ARRAY_MIC_NUM == 2
-    regs->adc_ana_bias_pd.value = 0x00000000;
-#else
-    regs->adc_ana_bias_pd.value = 0x00000000;
-#endif
-    regs->adc_vad_restore.value = 0x000000ff;
+    AudioInSetMicDcEnable(1);
+
+    AudioInSetRefDcEnable(1);
+
+    AudioInSetMicEnable(0xff);
 
     AudioInSetMicGain(30);
 
+    // Set Audio Reference
+#ifdef CONFIG_BOARD_GX8008_NRE_EVB_V1_0_REF_SOURCE_ADC
     // Set Audio REF from ADC
-    regs->echo_source_ctrl.bits.echo_source_sel = AIN_ECHO_SOURCE_SEL_AMIC;
-    regs->echo_source_ctrl.bits.echo_filter_mag_en = AIN_ECHO_FILTER_AMIC;
-    regs->echo_source_ctrl.bits.echo_magnif_sel = 0;
-    regs->echo_source_ctrl.bits.echo_channel_0_sel = 4;
-    regs->echo_source_ctrl.bits.echo_channel_1_sel = 1;
-    regs->i2s_genclk.bits.adc_clk_mode     = AIN_I2S_ADC_CLK_MODE_MASTER;
-    regs->i2s_adcinfo.bits.data_format     = AIN_I2S_DATA_FORMAT_I2S;
-    regs->i2s_adcinfo.bits.pcm_length      = AIN_I2S_PCM_LENGTH_24BIT;
-    regs->i2s_adcinfo.bits.i2s_source_sel  = AIN_I2S_SOURCE_SEL_AUDIO_PLAY;
-    regs->i2s_adcinfo.bits.second_sdata_en = 0;
+    AudioInSetRefSource(AUDIO_IN_REF_SOURCE_AMIC, 4, 1);
+#endif
+#ifdef CONFIG_BOARD_GX8008_NRE_EVB_V1_0_REF_SOURCE_LOOP
+    // Set Audio REF from IIS (IIS->SPK->Internal Loop)
+    AudioInSetRefSource(AUDIO_IN_REF_SOURCE_INTERNAL_LOOP, 0, 1);
+#endif
+
+    AudioInSetRefGain(30);
 
     return 0;
 }
@@ -241,15 +190,6 @@ const AUDIO_IN_AVAD_CTRL _avad_ctrl = {
     }
 };
 
-const AUDIO_IN_GXADC_CTRL _gxadc_ctrl = {
-    .bits = {
-        .gxadc_mic_en_after_avad = 0xff,
-        .pga_gain_after_avad = 8,
-        .boost_gain_after_avad = 1,
-        .gxadc_open_auto = 1
-    }
-};
-
 int AudioInBoardInit()
 {
     volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
@@ -258,31 +198,30 @@ int AudioInBoardInit()
     regs->channel_sel.value = _channel_sel.value;
     regs->avad_ctrl.value = _avad_ctrl.value;
 
-    // TODO: Experience Value, need tuning
-    regs->itl_reg.value = 0x5000;
-    regs->itu_reg.value = 0x5000;
-
     regs->adc_ldo_pd.value      = 0x00000000;
     regs->adc_ldo_set.bits.ldo_voltage = 0x4;
 
     regs->adc_clk_inv.value     = 0x00000001;
     regs->adc_vad_sh.value      = 0x00000000;
 
+    // TODO: Experience Value, need tuning
+    AudioInSetAvadParamUsing(AUDIO_IN_READ_ITPARAM_ITL, 0x5000);
+    AudioInSetAvadParamUsing(AUDIO_IN_READ_ITPARAM_ITU, 0x5000);
+    AudioInSetMicDcEnable(1);
+    AudioInSetRefDcEnable(1);
     AudioInSetMicEnable(0xff);
-
     AudioInSetMicGain(24);
 
+    // Set Audio Reference
+#ifdef CONFIG_BOARD_GX8008_NRE_EVB_V1_0_REF_SOURCE_ADC
     // Set Audio REF from ADC
-    regs->echo_source_ctrl.bits.echo_source_sel = AIN_ECHO_SOURCE_SEL_AMIC;
-    regs->echo_source_ctrl.bits.echo_filter_mag_en = AIN_ECHO_FILTER_AMIC;
-    regs->echo_source_ctrl.bits.echo_magnif_sel = 0;
-    regs->echo_source_ctrl.bits.echo_channel_0_sel = 4;
-    regs->echo_source_ctrl.bits.echo_channel_1_sel = 1;
-    regs->i2s_genclk.bits.adc_clk_mode     = AIN_I2S_ADC_CLK_MODE_MASTER;
-    regs->i2s_adcinfo.bits.data_format     = AIN_I2S_DATA_FORMAT_I2S;
-    regs->i2s_adcinfo.bits.pcm_length      = AIN_I2S_PCM_LENGTH_24BIT;
-    regs->i2s_adcinfo.bits.i2s_source_sel  = AIN_I2S_SOURCE_SEL_AUDIO_PLAY;
-    regs->i2s_adcinfo.bits.second_sdata_en = 0;
+    AudioInSetRefSource(AUDIO_IN_REF_SOURCE_AMIC, 4, 1);
+#endif
+#ifdef CONFIG_BOARD_GX8008_NRE_EVB_V1_0_REF_SOURCE_LOOP
+    // Set Audio REF from IIS
+    AudioInSetRefSource(AUDIO_IN_REF_SOURCE_INTERNAL_LOOP, 0, 1);
+#endif
+    AudioInSetRefGain(0);
 
     return 0;
 }
@@ -296,6 +235,11 @@ int AudioOutBoardInit()
     // Enable DAC Out
     AudioOutSetupDAC();
 
+    return 0;
+}
+
+int AudioOutExternCodecInit(void)
+{
     return 0;
 }
 

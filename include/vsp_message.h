@@ -97,7 +97,7 @@ typedef enum {
     VMT_MD_HALT,                    // Halt DSP to waitmode (no need maybe)
     VMT_MD_SET_PARAM,               // Call DSP to set parameters
     VMT_MD_RUN_SNPU_TASK_DONE,      // Post result of SNPU task
-    VMT_MD_REQUEST_KEY_DONE,        // Post a key for algorithm
+    VMT_MD_REQUEST_AUTHORIZE_KEY_DONE,  // Post authorize for algorithm
 
     // DSP to MCU Message: Response 8
     VMT_DM_HELLO_DONE = 0x0,        // Feedback from DSP module Echo
@@ -107,7 +107,7 @@ typedef enum {
     VMT_DM_LOG,                     // Print DSP message in MCU or CPU
     VMT_DM_SET_PARAM_DONE,
     VMT_DM_RUN_SNPU_TASK,           // Run a SNPU Task
-    VMT_DM_REQUEST_KEY,             // Request a key for algorithm
+    VMT_DM_REQUEST_AUTHORIZE_KEY,       // Request authorize for algorithm
 
 } VSP_MSG_TYPE;
 
@@ -307,16 +307,17 @@ typedef struct {
 } VMB_MD_SET_PARAM;
 
 // VMT_MD_RUN_SNPU_TASK_DONE
-typedef struct {                    // 2 x 32bits
+typedef struct {                    // 3 x 32bits
+    unsigned int module_id;
     unsigned int state;
     void        *private_data;
 } VMB_MD_RUN_SNPU_TASK_DONE;
 
-// VMT_MD_REQUEST_KEY_DONE
+// VMT_MD_REQUEST_AUTHORIZE_KEY_DONE
 typedef struct {
     void        *key_addr;          // 4 x 32bits
     unsigned int key_size;
-} VMB_MD_REQUEST_KEY_DONE;
+} VMB_MD_REQUEST_AUTHORIZE_KEY_DONE;
 
 typedef struct {                    // 5 x 32bits
     VSP_MSG_HEADER header;
@@ -325,7 +326,7 @@ typedef struct {                    // 5 x 32bits
         VMB_MD_PROCESS process;
         VMB_MD_SET_PARAM set_param;
         VMB_MD_RUN_SNPU_TASK_DONE run_snpu_task_done;
-        VMB_MD_REQUEST_KEY_DONE request_key_done;
+        VMB_MD_REQUEST_AUTHORIZE_KEY_DONE request_authorize_key_done;
     };
 } VSP_MSG_MCU_DSP;
 
@@ -359,7 +360,7 @@ typedef struct {                    // 2 x 32bits
 
 // VMT_DM_RUN_SNPU_TASK
 typedef struct {                    // 8 x 32bits
-    const char  *version;           // version in model.c
+    unsigned int module_id;         // module_id defined by programmer
     void        *ops;               // ops_content in model.c
     void        *data;              // cpu_content in model.c
     void        *input;             // input in model.c
@@ -369,13 +370,13 @@ typedef struct {                    // 8 x 32bits
     void        *priv_data;
 } VMB_DM_RUN_SNPU_TASK;
 
-// VMT_DM_REQUEST_KEY
+// VMT_DM_REQUEST_AUTHORIZE_KEY
 typedef struct {                    // 4 x 32bits
     void        *input_buffer;
     unsigned int input_size;
     void        *output_buffer;
     unsigned int output_size;
-} VMB_DM_REQUEST_KEY;
+} VMB_DM_REQUEST_AUTHORIZE_KEY;
 
 typedef struct {                    // 9 x 32bits
     VSP_MSG_HEADER header;
@@ -385,7 +386,7 @@ typedef struct {                    // 9 x 32bits
         VMB_DM_LOG log;
         VMB_DM_SET_PARAM_DONE set_param_done;
         VMB_DM_RUN_SNPU_TASK run_snpu_task;
-        VMB_DM_REQUEST_KEY request_key;
+        VMB_DM_REQUEST_AUTHORIZE_KEY request_authorize_key;
     };
 } VSP_MSG_DSP_MCU;
 
