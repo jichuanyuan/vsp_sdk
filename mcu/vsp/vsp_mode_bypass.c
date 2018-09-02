@@ -39,8 +39,8 @@ static int _BypassAudioInCallback(int frame_index, void *priv)
         ctx_addr->ctx_index     = context_index;
         ctx_addr->vad           = 0;
         ctx_addr->kws           = 0;
-        ctx_addr->gain_current  = AudioInGetMicGain();
-        ctx_addr->gain_setting  = ctx_addr->gain_current;
+        ctx_addr->mic_gain      = AudioInGetMicGain();
+        ctx_addr->ref_gain      = AudioInGetRefGain();
         ctx_addr->direction     = -1;
 
         // Send a context to CPU

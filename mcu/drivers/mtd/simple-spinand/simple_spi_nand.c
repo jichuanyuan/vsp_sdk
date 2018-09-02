@@ -5,6 +5,7 @@
 #include "simple_spi.h"
 #include "../flash.h"
 
+#define PAGES_PER_BLOCK            64
 // #define SPINAND_DBG
 #ifdef  SPINAND_DBG
 #define SND_DBG_PHY    1
@@ -87,9 +88,17 @@ static struct nand_id_index id_table[] = {
 	{.id = 0x12c2, .info = nand_info,   .name = "MX35LF1GE4AB"    },
 	/* foresee spi nand flash */
 	{.id = 0xa1cd, .info = nand_info,   .name = "FS35ND01G-D1F1QWHI100"},
+	{.id = 0xb1cd, .info = nand_info,   .name = "FS35ND01G-S1F1QWFI000"},
 	/* EtronTech spi nand flash */
 	{.id = 0x1cd5, .info = nand_info,   .name = "EM73C044VCD"     },
 	{.id = 0x1fd5, .info = nand_info+1, .name = "EM73D044VCG"     },
+	/* dosilicon spi nand flash */
+	{.id = 0x71e5, .info = nand_info,   .name = "DS35Q1GA"        },
+	{.id = 0x72e5, .info = nand_info+1, .name = "DS35Q2GA"        },
+	/* HeYangTek spi nand flash */
+	{.id = 0x21c9, .info = nand_info,   .name = "HYF1GQ4UDACAE"   },
+	{.id = 0x5ac9, .info = nand_info,   .name = "HYF2GQ4UHCCAE"   },
+	{.id = 0x52c9, .info = nand_info,   .name = "HYF2GQ4UAACAE"   },
 	{.id = ~0,     .info = NULL,        .name = "NULL"            }
 };
 
@@ -297,6 +306,12 @@ static int32_t  snand_page_read(uint32_t page_id,                              \
 {
 	uint8_t  status = 0;
 
+	//针对Dosilicon的DS35Q2GA做特殊处理,DS35Q2GA只有一个die,每个die有两个plane.
+	//当block number为奇数,选择另外一个plane.
+	if((priv->id == 0x72e5) && ((page_id / PAGES_PER_BLOCK) % 2)){
+		offset |= (0x1 << 12);
+	}
+
 	snand_wait_ready(SFLASH_READY_TIMEOUT);
 
 	snand_read_page_to_cache(page_id);
@@ -304,7 +319,7 @@ static int32_t  snand_page_read(uint32_t page_id,                              \
 	while (1){
 		snand_read_status(&status);
 		if((status & STATUS_OIP_MASK) == STATUS_READY){
-			if(priv->id != 0xa1cd){
+			if((priv->id & 0xff) != 0xcd){
 				if((status & STATUS_COMMON_ECC_MASK) == STATUS_COMMON_ECC_ERROR)
 					return -1;
 			}else{ //处理 foresee spi nand ecc 错误标志位特异性
@@ -323,6 +338,12 @@ static int32_t  snand_page_program(uint32_t page_id,                           \
 	   uint16_t offset, uint16_t len, uint8_t* wbuf)
 {
 	uint8_t status;
+
+	//针对Dosilicon的DS35Q2GA做特殊处理,DS35Q2GA只有一个die,每个die有两个plane.
+	//当block number为奇数,选择另外一个plane.
+	if((priv->id == 0x72e5) && ((page_id / PAGES_PER_BLOCK) % 2)){
+		offset |= (0x1 << 12);
+	}
 
 	snand_wait_ready(SFLASH_READY_TIMEOUT);
 

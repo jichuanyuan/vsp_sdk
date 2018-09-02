@@ -78,11 +78,12 @@ static int snr_read_dma(ssize_t addr, ssize_t len, void *buf, void *dma_buf, int
 {
     xfer_cmd_t cmd;
     if(g_info->addr_width == 3){
-        cmd.cmd_len = 4,
-        cmd.cmd[0]  = GX_CMD_READ;
+        cmd.cmd_len = 5,
+        cmd.cmd[0]  = GX_CMD_FAST_READ;
         cmd.cmd[1]  = 0xff & (addr >> 16);
         cmd.cmd[2]  = 0xff & (addr >> 8 );
         cmd.cmd[3]  = 0xff & (addr >> 0 );
+        cmd.cmd[4]  = 0xff; //dummy byte for fast read
     }else{
         cmd.cmd_len = 5,
         cmd.cmd[0]  = GX_CMD_READ;
@@ -178,23 +179,23 @@ static spi_flash_dev_t  spi_flash_dev = {
 spi_flash_dev_t *snr_init(int bus, int cs, int speed, int mode)
 {
     spi_flash_dev_t *sf = &spi_flash_dev;
-    
+
     simple_spi_init(speed > 40000000 ? 1 : 0, cs, speed, mode, SPI_FLASH_NOR);
-    
+
     g_info = snr_get_info(snr_readid());
-    
+
     if(!g_info)
         return NULL;
-    
+
     sf->name       = g_info->name;
     sf->flags      = g_info->flag;
     sf->block_size = g_info->sector_size;
     sf->page_size  = 0;
     sf->size       = g_info->sector_size * g_info->n_sectors;
     g_info->addr_width = set_4byte(g_info, (sf->size > 0x1000000) ? 1 : 0);
-    
+
     printf("SPI NOR: %s size %dM, id = 0x%x, addr_width = %d.\n",
            sf->name, sf->size>>20, g_info->jedec_id, g_info->addr_width);
-    
+
     return sf;
 }

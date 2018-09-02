@@ -13,7 +13,7 @@
 #ifndef __VSP_CONTEXT_H__
 #define __VSP_CONTEXT_H__
 
-#define VSP_CONTEXT_VERSION 0x20180528
+#define VSP_CONTEXT_VERSION 0x20180902
 
 //=================================================================================================
 // Audio Process Context shared with MCU, DSP and CPU
@@ -65,8 +65,8 @@ typedef struct {
     unsigned int        ctx_index;              // CONTEXT index from 0 - (2^32 - 1)
     unsigned int        vad:8;
     unsigned int        kws:8;
-    unsigned int        gain_current:8;
-    unsigned int        gain_setting:8;
+    unsigned int        mic_gain:8;
+    unsigned int        ref_gain:8;
     int                 direction;
     short              *out_buffer;             // DEVICE ADDRESS
     void               *features;               // DEVICE ADDRESS

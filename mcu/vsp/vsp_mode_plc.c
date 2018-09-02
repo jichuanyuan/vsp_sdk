@@ -171,7 +171,7 @@ static void _UacSubModeVadProce(void)
 static void _UacSubModeKwsProce(void)
 {
     if (s_uac_state.kws_value) {
-#ifdef CONFIG_VSP_UAC_MODE_ENABLE_IRR
+#ifdef CONFIG_VSP_PLC_MODE_ENABLE_IRR
         IrrSendCode(0x12, 0x34);
 #endif
 
@@ -435,8 +435,8 @@ static int _PlcAudioInRecordCallback(int frame_index, void *priv)
         ctx_addr->ctx_index     = context_index;
         ctx_addr->vad           = 0;
         ctx_addr->kws           = 0;
-        ctx_addr->gain_current  = AudioInGetMicGain();
-        ctx_addr->gain_setting  = ctx_addr->gain_current;
+        ctx_addr->mic_gain      = AudioInGetMicGain();
+        ctx_addr->ref_gain      = AudioInGetRefGain();
         ctx_addr->direction     = -1;
 
         // Send a context to DSP
@@ -463,7 +463,7 @@ static int _PlcModeInit(VSP_MODE_TYPE prev_mode)
     memset(&s_uac_state, 0, sizeof(s_uac_state));
 
 #ifdef CONFIG_VSP_PLC_MODE_ENABLE_IRR
-    IrrSendInit(CONFIG_BOARD_GPIO_IRR);
+    IrrSendInit(CONFIG_BOARD_GPIO_IRR, 0);
 #endif
 
 #if defined(CONFIG_VSP_PLC_WORKS_ON_SRAM) || defined(CONFIG_VSP_PLC_WORKS_ON_DDR)

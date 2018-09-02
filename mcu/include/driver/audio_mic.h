@@ -143,18 +143,15 @@ int AudioInSetMicChannelGain(int channel, unsigned int gain);
  */
 uint32_t AudioInGetMicChannelGain(int channel);
 
-/**
- * Set enable of Mic DC
- * @param[in]   0:disbale 1:enable
- * @return      0:success, other:failure
- */
-int AudioInSetMicDcEnable(int enable);
+typedef enum {
+    AUDIO_IN_MIC_PRE_DC_FILTER_ENABLE   = (1 << 0),
+    AUDIO_IN_MIC_PRE_DC_FILTER_DISABLE  = (1 << 1),
+    AUDIO_IN_MIC_POST_DC_FILTER_ENABLE  = (1 << 2),
+    AUDIO_IN_MIC_POST_DC_FILTER_DISABLE = (1 << 3),
+} AUDIO_IN_MIC_DC_FILTER_ENABLE;
 
-/**
- * Get enable of Mic DC
- * @return      0:disbale , 1:enable
- */
-int AudioInGetMicDcEnable(void);
+int  AudioInSetMicDcEnable(AUDIO_IN_MIC_DC_FILTER_ENABLE enable);
+AUDIO_IN_MIC_DC_FILTER_ENABLE AudioInGetMicDcEnable(void);
 
 int AudioInGetMicOverflow(void);
 
@@ -199,18 +196,14 @@ int AudioInSetRefChannelGain(int channel, unsigned int gain);
  */
 uint32_t AudioInGetRefChannelGain(int channel);
 
-/**
- * Set enable of Ref DC
- * @param[in]   0:disbale 1:enable
- * @return      0:success, other:failure
- */
-int AudioInSetRefDcEnable(int enable);
-
-/**
- * Get enable of Ref DC
- * @return      0:disbale , 1:enable
- */
-int AudioInGetRefDcEnable(void);
+typedef enum {
+    AUDIO_IN_REF_PRE_DC_FILTER_ENABLE   = (1 << 0),
+    AUDIO_IN_REF_PRE_DC_FILTER_DISABLE  = (1 << 1),
+    AUDIO_IN_REF_POST_DC_FILTER_ENABLE  = (1 << 2),
+    AUDIO_IN_REF_POST_DC_FILTER_DISABLE = (1 << 3),
+} AUDIO_IN_REF_DC_FILTER_ENABLE;
+int AudioInSetRefDcEnable(AUDIO_IN_REF_DC_FILTER_ENABLE enable);
+AUDIO_IN_REF_DC_FILTER_ENABLE AudioInGetRefDcEnable(void);
 
 //=================================================================================================
 

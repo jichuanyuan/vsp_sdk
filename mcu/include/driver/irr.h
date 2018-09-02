@@ -9,7 +9,7 @@
 #ifndef __IRR_H__
 #define __IRR_H__
 
-void IrrSendInit(unsigned int port);
+void IrrSendInit(unsigned int port, unsigned int carrier_frequency);
 void IrrSendCode(unsigned char addr, unsigned char code);
 void IrrSendRepeat(void);
 

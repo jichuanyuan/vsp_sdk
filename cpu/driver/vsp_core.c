@@ -1024,7 +1024,7 @@ int VspCoreGetContext(VSP_HANDLE *handle, unsigned long arg)
             }
 
             // extra buffer (inside context)
-            buffer_size = handle->vsp_core->mcu_info.ext_buffer_size;
+            buffer_size = handle->vsp_core->mcu_info.ext_buffer_size * 1024;
             if (context.ext_buffer.addr && context.ext_buffer.size >= buffer_size) {
                 gx_copy_to_user(context.ext_buffer.addr, gx_phys_to_virt((unsigned long)current_context->ext_buffer), buffer_size);
                 context.ext_buffer.size = buffer_size;
@@ -1305,7 +1305,7 @@ int VspCoreGetInfo(VSP_HANDLE *handle, unsigned long info_arg)
     info.frame_num = vsp_core->mcu_info.frame_num_per_context;
     /* Result related */
     info.features_dim = vsp_core->mcu_info.features_dim;
-    info.ext_buffer_size = vsp_core->mcu_info.ext_buffer_size;
+    info.ext_buffer_size = vsp_core->mcu_info.ext_buffer_size * 1024;
     info.led_num = vsp_core->mcu_info.led_number;
 
     gx_copy_to_user((void *)info_arg, &info, sizeof(info));

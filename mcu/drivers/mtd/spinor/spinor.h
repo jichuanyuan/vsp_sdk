@@ -35,6 +35,8 @@
 #define GX_CMD_READID_BAK     0x90      // read ID for WinBond
 #define GX_CMD_WREAR          0xC5      //Write Extended Address Register
 
+// dummy clock
+#define FAST_READ_DUMMY_CLOCK  8         //fast read dummy clock size
 
 /* Used for Macronix and Winbond flashes. */
 #define GX_CMD_EN4B     0xb7    /* Enter 4-byte mode */

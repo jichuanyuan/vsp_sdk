@@ -492,7 +492,7 @@ static int sflash_fread(unsigned int from, unsigned char *buf,unsigned int len)
 	memset(t, 0, (sizeof t));
 
 	t[0].tx_buf = flash->command;
-	t[0].len = sflash_cmdsz(flash);
+	t[0].len = sflash_cmdsz(flash) + FAST_READ_DUMMY_CLOCK / 8;
 	spi_message_add_tail(&t[0], &m);
 
 	t[1].rx_buf = buf;
@@ -505,7 +505,7 @@ static int sflash_fread(unsigned int from, unsigned char *buf,unsigned int len)
 	/* NOTE:  OPCODE_FAST_READ (if available) is faster... */
 
 	/* Set up the write data buffer. */
-	flash->command[0] = GX_CMD_READ;
+	flash->command[0] = GX_CMD_FAST_READ;
 	sflash_addr2cmd(flash, from, flash->command);
 
 	spi_async(spi, &m);

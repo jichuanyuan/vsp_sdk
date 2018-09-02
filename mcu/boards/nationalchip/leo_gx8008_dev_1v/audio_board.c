@@ -86,8 +86,8 @@ int AudioInBoardInit()
 
     AudioInSetAvadParamUsing(AUDIO_IN_READ_ITPARAM_ITL, 0x15000);
     AudioInSetAvadParamUsing(AUDIO_IN_READ_ITPARAM_ITU, 0x15000);
-    AudioInSetMicDcEnable(1);
-    AudioInSetRefDcEnable(1);
+    AudioInSetMicDcEnable(AUDIO_IN_MIC_PRE_DC_FILTER_ENABLE | AUDIO_IN_MIC_POST_DC_FILTER_ENABLE);
+    AudioInSetRefDcEnable(AUDIO_IN_REF_PRE_DC_FILTER_ENABLE | AUDIO_IN_REF_POST_DC_FILTER_ENABLE);
     AudioInSetMicEnable(0xff);
     AudioInSetMicGain(30);
 
@@ -192,8 +192,8 @@ int AudioInBoardInit()
 
     AudioInSetAvadParamUsing(AUDIO_IN_READ_ITPARAM_ITL, 0x5000);
     AudioInSetAvadParamUsing(AUDIO_IN_READ_ITPARAM_ITU, 0x5000);
-    AudioInSetMicDcEnable(1);
-    AudioInSetRefDcEnable(1);
+    AudioInSetMicDcEnable(AUDIO_IN_MIC_PRE_DC_FILTER_ENABLE | AUDIO_IN_MIC_POST_DC_FILTER_ENABLE);
+    AudioInSetRefDcEnable(AUDIO_IN_REF_PRE_DC_FILTER_ENABLE | AUDIO_IN_REF_POST_DC_FILTER_ENABLE);
     AudioInSetMicEnable(0xff);
     AudioInSetMicGain(24);
 

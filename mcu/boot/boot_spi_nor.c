@@ -16,7 +16,8 @@
 #include "boot.h"
 #include "boot_spi.h"
 
-#define SPI_FLASH_READ_CMD       0x3
+#define SPI_FLASH_READ_CMD       0x03
+#define SPI_FLASH_FAST_READ_CMD  0x0b
 #define SPIFLASH_MAGIC_NUM       0XAA55AA55
 #define Tranverse32(x)  ((0x00ff & (x   >> 24)) | ((0xff0000 & (x)) >> 8 )    |\
 ((0xff00 & (x)) << 8 )  | ((0x0000ff & (x)) << 24))
@@ -42,9 +43,9 @@ static void s_flash_read(char *buf, unsigned int addr, unsigned int len)
 {
     uint32_t temp;
     xfer_cmd_t cmd = {
-        .cmd_len   = 4,
-        .cmd       = { SPI_FLASH_READ_CMD, 0,0,0,0 },
-        .xfer_len  = 4,
+        .cmd_len   = 5,
+        .cmd       = { SPI_FLASH_FAST_READ_CMD, 0,0,0,0 },
+        .xfer_len  = 5,
         .tx        = NULL,
         .rx        = (uint8_t*)&temp,
     };

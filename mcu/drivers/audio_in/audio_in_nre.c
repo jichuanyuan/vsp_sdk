@@ -757,48 +757,60 @@ int AudioInSetRefChannelGain(int channel, unsigned int gain)
     return -1;
 }
 
-int AudioInSetMicDcEnable(int enable)
+int AudioInSetMicDcEnable(AUDIO_IN_MIC_DC_FILTER_ENABLE enable)
 {
     volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
 
-    if (enable) {
-        regs->dc_ctrl.bits.dc_filter_sel     = AIN_DC_FILTER_SEL_INTERNAL;
+    if ((enable & AUDIO_IN_MIC_PRE_DC_FILTER_ENABLE) == AUDIO_IN_MIC_PRE_DC_FILTER_ENABLE)
+        regs->dc_ctrl.bits.dc_filter_sel = AIN_DC_FILTER_SEL_INTERNAL;
+    else if ((enable & AUDIO_IN_MIC_PRE_DC_FILTER_DISABLE) == AUDIO_IN_MIC_PRE_DC_FILTER_DISABLE)
+        regs->dc_ctrl.bits.dc_filter_sel = AIN_DC_FILTER_SEL_BYPASS;
+
+    if ((enable & AUDIO_IN_MIC_POST_DC_FILTER_ENABLE) == AUDIO_IN_MIC_POST_DC_FILTER_ENABLE)
         regs->dc_ctrl.bits.post_dc_filter_en = 1;
-    } else {
-        regs->dc_ctrl.bits.dc_filter_sel     = AIN_DC_FILTER_SEL_BYPASS;
+    else if ((enable & AUDIO_IN_MIC_POST_DC_FILTER_DISABLE) == AUDIO_IN_MIC_POST_DC_FILTER_DISABLE)
         regs->dc_ctrl.bits.post_dc_filter_en = 0;
-    }
 
     return 0;
 }
 
-int AudioInGetMicDcEnable(void)
+AUDIO_IN_MIC_DC_FILTER_ENABLE AudioInGetMicDcEnable(void)
 {
-    volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
+    volatile AUDIO_IN_REGS *regs         = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
+    AUDIO_IN_MIC_DC_FILTER_ENABLE enable = 0;
 
-    return (regs->dc_ctrl.bits.dc_filter_sel != AIN_DC_FILTER_SEL_BYPASS) ? 1 : 0;
+    enable |= (regs->dc_ctrl.bits.dc_filter_sel != AIN_DC_FILTER_SEL_BYPASS) ? AUDIO_IN_MIC_PRE_DC_FILTER_ENABLE : AUDIO_IN_MIC_PRE_DC_FILTER_DISABLE;
+    enable |= regs->dc_ctrl.bits.post_dc_filter_en ? AUDIO_IN_MIC_POST_DC_FILTER_ENABLE : AUDIO_IN_MIC_POST_DC_FILTER_DISABLE;
+
+    return enable;
 }
 
-int AudioInSetRefDcEnable(int enable)
+int AudioInSetRefDcEnable(AUDIO_IN_REF_DC_FILTER_ENABLE enable)
 {
     volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
 
-    if (enable) {
-        regs->dc_ctrl.bits.echo_dc_filter_sel     = AIN_DC_ECHO_FILTER_SEL_INTERNAL;
+    if ((enable & AUDIO_IN_REF_PRE_DC_FILTER_ENABLE) == AUDIO_IN_REF_PRE_DC_FILTER_ENABLE)
+        regs->dc_ctrl.bits.echo_dc_filter_sel = AIN_DC_ECHO_FILTER_SEL_INTERNAL;
+    else if ((enable & AUDIO_IN_REF_PRE_DC_FILTER_DISABLE) == AUDIO_IN_REF_PRE_DC_FILTER_DISABLE)
+        regs->dc_ctrl.bits.echo_dc_filter_sel = AIN_DC_ECHO_FILTER_SEL_BYPASS;
+
+    if ((enable & AUDIO_IN_REF_POST_DC_FILTER_ENABLE) == AUDIO_IN_REF_POST_DC_FILTER_ENABLE)
         regs->dc_ctrl.bits.echo_post_dc_filter_en = 1;
-    } else {
-        regs->dc_ctrl.bits.echo_dc_filter_sel     = AIN_DC_ECHO_FILTER_SEL_BYPASS;
+    else if ((enable & AUDIO_IN_REF_POST_DC_FILTER_DISABLE) == AUDIO_IN_REF_POST_DC_FILTER_DISABLE)
         regs->dc_ctrl.bits.echo_post_dc_filter_en = 0;
-    }
 
     return 0;
 }
 
-int AudioInGetRefDcEnable(void)
+AUDIO_IN_REF_DC_FILTER_ENABLE AudioInGetRefDcEnable(void)
 {
-    volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
+    volatile AUDIO_IN_REGS *regs         = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
+    AUDIO_IN_REF_DC_FILTER_ENABLE enable = 0;
 
-    return (regs->dc_ctrl.bits.echo_dc_filter_sel != AIN_DC_ECHO_FILTER_SEL_BYPASS) ? 1 : 0;
+    enable |= (regs->dc_ctrl.bits.echo_dc_filter_sel != AIN_DC_ECHO_FILTER_SEL_BYPASS) ? AUDIO_IN_REF_PRE_DC_FILTER_ENABLE : AUDIO_IN_REF_PRE_DC_FILTER_DISABLE;
+    enable |= regs->dc_ctrl.bits.echo_post_dc_filter_en ? AUDIO_IN_REF_POST_DC_FILTER_ENABLE : AUDIO_IN_REF_POST_DC_FILTER_DISABLE;
+
+    return enable;
 }
 
 int AudioInSetAvadParamUsing(AUDIO_IN_READ_ITPARAM_TYPE type, uint32_t value)

@@ -74,7 +74,7 @@ typedef struct {
     SNPU_FLOAT snpu_buffer[CONFIG_VSP_VPA_SNPU_BUFFER_SIZE];
 #endif
 #ifdef CONFIG_VSP_VPA_EXT_BUFFER_SIZE
-    unsigned int ext_buffer[((CONFIG_VSP_VPA_EXT_BUFFER_SIZE + 3) / 4)];
+    unsigned int ext_buffer[(CONFIG_VSP_VPA_EXT_BUFFER_SIZE * 1024) / 4];
 #endif
 } __attribute__ ((aligned (8))) VSP_CONTEXT_BUFFER;
 

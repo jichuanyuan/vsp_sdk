@@ -345,8 +345,8 @@ if VSP_HAS_PLC_MODE
           Static DDR Start Address used by PLC
 
     config VSP_PLC_MODE_ENABLE_IRR
-        bool "Wakeup GPIO mode is IRR"
-        default n
+        bool "Enable IRR"
+        default y
         depends on BOARD_HAS_IRR
 
 

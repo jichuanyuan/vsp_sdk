@@ -381,7 +381,7 @@ int VspInitDDRBuffer(void)
     ctx_header->snpu_buffer_size = 0;
 #endif
 #ifdef CONFIG_VSP_VPA_EXT_BUFFER_SIZE
-    ctx_header->ext_buffer_size = CONFIG_VSP_VPA_EXT_BUFFER_SIZE;
+    ctx_header->ext_buffer_size = CONFIG_VSP_VPA_EXT_BUFFER_SIZE * 1024;
 #else
     ctx_header->ext_buffer_size = 0;
 #endif
@@ -545,7 +545,7 @@ void VspDumpContext(VSP_CONTEXT *context)
     printf(       "| Index: %u:%u ", context->frame_index, context->ctx_index);
     printf(       "| VAD: %d ", context->vad);
     printf(       "| KWS: %d ", context->kws);
-    printf(       "| GAIN: %d|%d ", context->gain_current, context->gain_setting);
+    printf(       "| GAIN: %d|%d ", context->mic_gain, context->ref_gain);
     printf(       "| DIR: %d ", context->direction);
     printf(       "|\n");
 }

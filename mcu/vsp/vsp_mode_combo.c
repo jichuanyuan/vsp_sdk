@@ -78,7 +78,6 @@ static const VSP_LED_TASK s_wake_led_task = {
     .frames = (void *)vsp_wake_led_buffer,
 };
 
-
 //=================================================================================================
 // Combo Common Routine
 static int _ComboDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
@@ -165,8 +164,8 @@ static int _ComboAudioInRecordCallback(int frame_index, void *priv)
             ctx_addr->ctx_index     = ctx_index;
             ctx_addr->vad           = 0;
             ctx_addr->kws           = 0;
-            ctx_addr->gain_current  = AudioInGetMicGain();
-            ctx_addr->gain_setting  = ctx_addr->gain_current;
+            ctx_addr->mic_gain      = AudioInGetMicGain();
+            ctx_addr->ref_gain      = AudioInGetRefGain();
             ctx_addr->direction     = -1;
 
             // Send a context to DSP
@@ -190,8 +189,8 @@ static int _ComboAudioInRecordCallback(int frame_index, void *priv)
             ctx_addr->ctx_index     = ctx_index;
             ctx_addr->vad           = 0;
             ctx_addr->kws           = 0;
-            ctx_addr->gain_current  = AudioInGetMicGain();
-            ctx_addr->gain_setting  = ctx_addr->gain_current;
+            ctx_addr->mic_gain      = AudioInGetMicGain();
+            ctx_addr->ref_gain      = AudioInGetRefGain();
             ctx_addr->direction     = -1;
 
             // Send a context to DSP

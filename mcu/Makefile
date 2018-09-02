@@ -156,7 +156,7 @@ output/libmcu.a: $(lib_objs)
 	@echo [$(AR) archiving $@]
 	@$(AR) $(ARFLAGS) $@ $^
 
-output/mcu.elf : output/mcu.ld $(all_objs) lib/libsnpu.a lib/libotp.a
+output/mcu.elf : output/mcu.ld $(all_objs) lib/libsnpu.a lib/libotp.a lib/libuac.a
 	@echo [$(LD) linking $@]
 	@$(LD) -o $@ -T $^ $(LDFLAGS)
 	@size $@

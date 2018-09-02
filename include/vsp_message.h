@@ -9,7 +9,7 @@
 #ifndef __VSP_MESSAGE_H__
 #define __VSP_MESSAGE_H__
 
-#define VSP_MESSAGE_VERSION 0x20180517
+#define VSP_MESSAGE_VERSION 0x20180902
 
 //=================================================================================================
 
@@ -211,23 +211,23 @@ typedef struct {                    // 8 x 32bits (FULL)
 // VMT_MC_MCU_INFO
 typedef struct {                    // 7 x 32bits
     unsigned message_version:32;        // Message Version
-    
+
     unsigned mic_num:4;                 // 1 -   8 channels
     unsigned ref_num:3;                 // 0 -   2 channels
     unsigned out_interlaced:1;          // 1: interlace, 0: non-interlace
     unsigned out_num:8;                 // 0 - 128 channels
     unsigned frame_length:6;            // 10ms, 16ms
     unsigned frame_num:10;              // 0 - 1023 units       (enough)
-    
+
     unsigned sample_rate:16;            // 8000, 16000, 48000 Hz
     unsigned :16;                       // 8000, 16000, 48000 Hz
 
     unsigned context_size:20;           // 0 - 1048575 bytes    (enough)
     unsigned context_num:12;            // 0 - 4095 contexts    (enough)
-    
+
     unsigned frame_num_per_context:4;   // 0 - 10 frames        (enough)
     unsigned features_dim:12;           // 0 - 2048 dims        (enough)
-    unsigned ext_buffer_size:16;        // 0 - 65535 bytes
+    unsigned ext_buffer_size:16;        // extra buffer size in KBytes;
 
     unsigned log_buffer_size:16;        // bytes
     unsigned tmp_buffer_size:16;        // temparory buffer size in KBytes;

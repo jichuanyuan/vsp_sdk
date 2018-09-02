@@ -34,7 +34,7 @@ static int _ActiveAudioInRecordCallback(int frame_index, void *priv)
     if (frame_index > 0) {
         VSP_CONTEXT *ctx_addr;
         unsigned int ctx_size;
-        unsigned context_index = frame_index - 1;
+        unsigned context_index = frame_index - 1; // prev_context
         VspGetDDRContext(context_index, &ctx_addr, &ctx_size);
 
         ctx_addr->mic_mask      = AudioInGetMicEnable();
@@ -43,10 +43,10 @@ static int _ActiveAudioInRecordCallback(int frame_index, void *priv)
         ctx_addr->ctx_index     = context_index;
         ctx_addr->vad           = 0;
         ctx_addr->kws           = 0;
-        ctx_addr->gain_current  = AudioInGetMicGain();
-        ctx_addr->gain_setting  = ctx_addr->gain_current;
+        ctx_addr->mic_gain      = AudioInGetMicGain();
+        ctx_addr->ref_gain      = AudioInGetRefGain();
         ctx_addr->direction     = -1;
-    
+
         // Send a context to DSP
         VSP_MSG_MCU_DSP message;
         message.header.type = VMT_MD_PROCESS;
