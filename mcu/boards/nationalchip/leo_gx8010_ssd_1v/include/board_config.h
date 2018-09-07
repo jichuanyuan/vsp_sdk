@@ -33,7 +33,7 @@
 
 /* BUTTON GPIO PORT */
 // GPIO can't be shared between Button, WiFi, Power Charger
-#define CONFIG_BOARD_WAKEUP_BUTTON_GPIO 14
+#define CONFIG_BOARD_WAKEUP_BUTTON_GPIO 17
 #define CONFIG_BOARD_WAKEUP_WIFI_GPIO   24
 //#define CONFIG_BOARD_WAKEUP_CHARGE_GPIO
 
