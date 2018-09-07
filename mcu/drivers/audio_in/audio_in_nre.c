@@ -56,13 +56,11 @@ static void _AudioInReset(void) {
 
     regs->int_en.bits.avad_done_int = 0;
     regs->int_en.bits.pcm_done_int = 0;
-    //    regs->int_state.bits.avad_done_int = 1;
-    //    regs->int_state.bits.pcm_done_int = 1;
     regs->int_en.bits.agc_down_done = 0;
     regs->int_en.bits.agc_up_done = 0;
 
     // Reset PCM Record
-    regs->int_state.bits.cpu_stop_ain_req = 1;
+    regs->int_state.value = (1 << 9); //cpu request ain to stop
     //while(!regs->int_state.bits.axi_idle_int)
     //    udelay(1);
 
@@ -271,7 +269,7 @@ int AudioInInit(const AUDIO_IN_CONFIG *config, int enable_avad)
     regs->source_ctrl.bits.i2s_channel_sel = config->ref_channel_num ? config->ref_channel_num - 1 : 0;
 
     // Refresh Audio In Device
-    regs->int_state.bits.reg_info_fresh = 1;
+    regs->int_state.value = (1 << 8);
 
     regs->avad_ctrl.bits.avad_bypass = (!enable_avad) ? 1 : 0;
 
@@ -292,7 +290,7 @@ int AudioInInit(const AUDIO_IN_CONFIG *config, int enable_avad)
     s_audio_in_state.avad_callback = config->avad_callback;
     s_audio_in_state.agc_callback = NULL;
     gx_request_irq(MCU_IRQ_AUDIO_IN, _AudioInISR, NULL);
-    regs->int_state.value = 0xffffffff;
+    regs->int_state.value = 0x3b;
     regs->int_en.bits.pcm_done_int = 1;
     regs->int_en.bits.avad_done_int = 1;
 
@@ -300,7 +298,7 @@ int AudioInInit(const AUDIO_IN_CONFIG *config, int enable_avad)
     regs->source_ctrl.bits.i2s_soft_rstn = 0;
     regs->avad_ctrl.bits.avad_soft_rstn = 0;
     regs->w_pcm_ctrl.bits.write_soft_rstn = 0;
-    regs->int_state.bits.cpu_rerun_ain_req = 1;
+    regs->int_state.value = (1 << 10); //cpu request ain to run
 
     return 0;
 }
