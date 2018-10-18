@@ -1,18 +1,20 @@
 1、配置文件使用方法
 
     shell脚本：
+        *久未维护，已不可用，需用再议*
         将flash.sh脚本、wav文件、配置文件ctrl_config和输出文件ctrl_bin置于同一个文件夹下
         运行flash.sh脚本
-        将ctrl_bin烧录到norflash的0x40000位置（nandfla没用过
-    python脚本：
-        将build.py脚本、wav文件、配置文件plc_json和输出文件config.bin置于同一文件夹下
-        运行build.py脚本
-        将config.bin烧录到norflash的0x40000位置（nandfla没用过
+        将ctrl_bin烧录到norflash的0x300000位置（nandfla没用过
+    python脚本(推荐)：
+        进入./Python/
+        将build.py脚本、配置文件plc_json和输出文件output_config.bin置于同一文件夹下;wav文件置于"./resource/wav/"
+        $python build 运行build.py脚本
+        将output_config.bin烧录到norflash的VSP_PLC_LOAD_CONFIG_FROM位置,VSP_PLC_LOAD_CONFIG_FROM在vsp工程的make menuconfig中配置
 
 2、编译与烧录
-    配置文件configs/leo_nre_plc_defconfig
-    编译命令make DSP_USE_3RD=3rd/aispeech-nre;make bin
-    将mcu_nor.bin 和dsp.bin 分别烧录到0和0x100000位置
+    配置文件leo_nre_plc_defconfig(20180724随版本迭代，可能失效)
+    编译命令在vsp/路径下执行make ;make bin
+    将output/mcu_nor.bin 和output/dsp.fw 分别烧录到0和0x100000位置
 3、使用说明
     配置文件中event与关键词的对应与算法版本有关，例如：
     100, // 你好小乐

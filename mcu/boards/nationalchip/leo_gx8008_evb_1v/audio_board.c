@@ -51,7 +51,7 @@ const AUDIO_IN_AVAD_CTRL _avad_ctrl = {
         .zcr_bypass = 0,
         .read_itpara_sel = 0,
         .set_itpara_sel = 0,
-        .ch_avad_en = 0xFF,
+        .ch_avad_en = 0x00,
         .echo_ch_avad_en = 0,
         .echo_avad_mode = AIN_AVAD_ECHO_AVAD_MODE_INTERNAL,
         .avad_mode = AIN_AVAD_AVAD_MODE_INTERNAL,
@@ -108,7 +108,7 @@ int AudioInBoardInit()
 #endif
 #ifdef CONFIG_BOARD_GX8008_NRE_EVB_V1_0_REF_SOURCE_LOOP
     // Set Audio REF from IIS (IIS->SPK->Internal Loop)
-    AudioInSetRefSource(AUDIO_IN_REF_SOURCE_INTERNAL_LOOP, 0, 1);
+    AudioInSetRefSource(AUDIO_IN_REF_SOURCE_I2S_MASTER, 0, 1);
 #endif
 
     AudioInSetRefGain(30);
@@ -196,7 +196,7 @@ int AudioInBoardInit()
     regs->adc_ldo_pd.value      = 0x00000000;
     regs->adc_ldo_set.bits.ldo_voltage = 0x4;
 
-    regs->adc_clk_inv.value     = 0x00000001;
+    regs->adc_clk_inv.value     = 0x00000000;
     regs->adc_vad_sh.value      = 0x00000000;
 
     // TODO: Experience Value, need tuning
@@ -214,7 +214,7 @@ int AudioInBoardInit()
 #endif
 #ifdef CONFIG_BOARD_GX8008_NRE_EVB_V1_0_REF_SOURCE_LOOP
     // Set Audio REF from IIS
-    AudioInSetRefSource(AUDIO_IN_REF_SOURCE_INTERNAL_LOOP, 0, 1);
+    AudioInSetRefSource(AUDIO_IN_REF_SOURCE_I2S_MASTER, 0, 1);
 #endif
     AudioInSetRefGain(0);
 

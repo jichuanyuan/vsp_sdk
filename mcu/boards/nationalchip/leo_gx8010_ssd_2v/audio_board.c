@@ -74,15 +74,6 @@ const AUDIO_IN_AVAD_CTRL _avad_ctrl = {
     }
 };
 
-const AUDIO_IN_GXADC_CTRL _gxadc_ctrl = {
-    .bits = {
-        .gxadc_mic_en_after_avad = 0xff,
-        .pga_gain_after_avad = 8,
-        .boost_gain_after_avad = 1,
-        .gxadc_open_auto = 1
-    }
-};
-
 int AudioInBoardInit()
 {
     volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
@@ -94,7 +85,7 @@ int AudioInBoardInit()
     regs->adc_ldo_pd.value      = 0x00000000;
     regs->adc_ldo_set.bits.ldo_voltage = 0x4;
 
-    regs->adc_clk_inv.value     = 0x00000001;
+    regs->adc_clk_inv.value     = 0x00000000;
     regs->adc_vad_sh.value      = 0x00000000;
 
     regs->i2s_adcinfo.bits.second_sdata_en = 0;

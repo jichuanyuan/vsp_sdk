@@ -26,4 +26,4 @@ test_bin += rtc_test
 test_bin += vspdump
 test_bin += vspfeed
 test_bin += loaddsp
-test_bin += active_led_test
+test_bin += upgrade

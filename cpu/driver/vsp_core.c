@@ -269,17 +269,17 @@ static int _VspCoreCheckMCU(VSP_CORE *vsp_core)
     request.header.type = VMT_CM_HELLO;
     request.header.param = 0;
     request.header.size = sizeof(VMB_CM_HELLO) / sizeof(unsigned int);
-    request.hello.message_version = VSP_MESSAGE_VERSION;
+    request.hello.message_version = VSP_MESSAGE_VERSION_BTW_MCU_CPU;
 
     if (_VspSendMcuRequest(vsp_core, &request, &response)) {
         LogFormat(ERROR, "Request HELLO Failed!\n");
         return -1;
     }
 
-    if (response.mcu_info.message_version != VSP_MESSAGE_VERSION) {
+    if (response.mcu_info.message_version != VSP_MESSAGE_VERSION_BTW_MCU_CPU) {
         LogFormat(ERROR, "The MCU's Message Version is %0X, but we use %X!\n",
                   response.mcu_info.message_version,
-                  VSP_MESSAGE_VERSION);
+                  VSP_MESSAGE_VERSION_BTW_MCU_CPU);
         return -1;
     }
 
@@ -325,14 +325,14 @@ static int _VspCoreInitilizeBuffer(VSP_CORE *vsp_core)
     request.header.type = VMT_CM_HELLO;
     request.header.param = 0;
     request.header.size = sizeof(VMB_CM_HELLO) / sizeof(unsigned int);
-    request.hello.message_version = VSP_MESSAGE_VERSION;
+    request.hello.message_version = VSP_MESSAGE_VERSION_BTW_MCU_CPU;
 
     if (_VspSendMcuRequest(vsp_core, &request, &response)) {
         LogFormat(ERROR, "Request Hello Failed! %s %d\n", __FUNCTION__, __LINE__);
         return -1;
     }
 
-    if (response.mcu_info.message_version != VSP_MESSAGE_VERSION) {
+    if (response.mcu_info.message_version != VSP_MESSAGE_VERSION_BTW_MCU_CPU) {
         LogFormat(ERROR, "The MCU firmware is not compatiable with us! %s %d\n", __FUNCTION__, __LINE__);
         return -1;
     }
@@ -707,7 +707,7 @@ static int _VspCoreSetup(void)
     LogFormat(INFO, "Voice Signal Preprocess\n");
     LogFormat(INFO, "Copyright (C) 2001-2018 NationalChip Co., Ltd\n");
     LogFormat(INFO, "ALL RIGHTS RESERVED!\n");
-    LogFormat(INFO, "Hello CPU! [%0X]\n", VSP_MESSAGE_VERSION);
+    LogFormat(INFO, "Hello CPU! [Mcu<->Cpu MsgVer: %0X]\n", VSP_MESSAGE_VERSION_BTW_MCU_CPU);
 
     // Enable VSP Interrupt
     s_vsp_core.mcu_int_regs->ck_a7_enable.bits.vsp_flag = 1;
@@ -1255,6 +1255,33 @@ int VspCoreLoadDsp(VSP_HANDLE *handle, unsigned long firmware_arg)
     return result;
 }
 
+int VspCoreEnterUpgrade(VSP_HANDLE *handle, unsigned long info_arg)
+{
+
+    VSP_CORE             *vsp_core = handle->vsp_core;
+    VSP_MSG_CPU_MCU       request;
+    VSP_MSG_MCU_CPU       response;
+
+    if (_VspCoreCheckHandle(handle))
+        return -1;
+
+    // Switch Mode to IDLE
+    if (_VspCoreSwitchMode(&s_vsp_core, VSP_MODE_IDLE)) {
+        LogFormat(ERROR, "Failed to switch MCU to IDLE mode\n");
+        return -1;
+    }
+
+    request.header.type  = VMT_CM_ENTER_UPGRADE;
+    request.header.param = 0;
+    request.header.size  = 0;
+    if (_VspSendMcuRequest(vsp_core, &request, &response)) {
+        LogFormat(ERROR, "Request VMT_CM_ENTER_UPGRADE Failed! \n");
+        return -1;
+    }
+
+    return 0;
+}
+
 int VspCoreSwitchMode(VSP_HANDLE *handle, VSP_IOC_MODE_TYPE type)
 {
     if (_VspCoreCheckHandle(handle))
@@ -1371,9 +1398,9 @@ int VspCorePutLedFrame(VSP_HANDLE *handle, unsigned long info_arg)
             result = -1;
             break;
         }
-        
+
         _VspCoreLedQueuePutFrame(vsp_core, led_frame_data, led_frame_size);
-        
+
         break;
     }
     kfree(led_frame_data);
@@ -1449,7 +1476,6 @@ int VspCoreSetParam(VSP_HANDLE *handle, unsigned long info_arg)
     gx_free(param_buffer.virt_addr);
     return response.header.param;
 }
-
 //=================================================================================================
 
 int VspCoreGetRawContext(VSP_HANDLE *handle, VSP_CONTEXT *context)

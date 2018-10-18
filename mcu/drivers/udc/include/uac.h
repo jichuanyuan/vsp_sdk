@@ -1,4 +1,4 @@
-#include <driver/udc_uac2.h>
+#include <driver/usb_gadget.h>
 #include "composite.h"
 
 int Uac2Init_impl(const UAC2_CHANNEL_CONFIG *audio_in_config,

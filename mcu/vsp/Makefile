@@ -28,6 +28,7 @@ endif
 vsp_mode_$(CONFIG_VSP_HAS_MODEM_MODE)   += vsp/vsp_mode_modem.o
 vsp_mode_$(CONFIG_VSP_HAS_BYPASS_MODE)  += vsp/vsp_mode_bypass.o
 vsp_mode_$(CONFIG_VSP_HAS_TEST_MODE)    += vsp/vsp_mode_test.o
+vsp_mode_$(CONFIG_VSP_HAS_UPGRADE_MODE) += vsp/vsp_mode_upgrade.o
 
 # Workmodes for GX8008
 vsp_mode_$(CONFIG_VSP_HAS_CODEC_MODE)   += vsp/vsp_mode_codec.o

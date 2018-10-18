@@ -137,6 +137,7 @@ typedef struct {
 #define VSP_IOC_PUT_CONTEXT         (0x0109)    /* VSP_IOC_CONTEXT */
 #define VSP_IOC_SET_PARAM           (0x010A)    /* VSP_IOC_PARAM */
 #define VSP_IOC_EXIT_VSP            (0x010B)    /* VSP_IOC_EXIT_VSP */
+#define VSP_IOC_ENTER_UPGRADE       (0x010C)    /* VSP_IOC_ENTER_UPGRADE */
 
 // For LED
 #define VSP_IOC_PUT_LED_FRAME       (0x0201)    /* VSP_IOC_LED_FRAME */

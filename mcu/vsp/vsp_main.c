@@ -24,16 +24,18 @@
 #include <driver/clock.h>
 #include <driver/rtc.h>
 #include <driver/otp.h>
+#include <framework/xfer.h>
 
 #include <vsp_message.h>
 
 #include "vsp_mode.h"
 #include "vsp_buffer.h"
+#include "vsp_upgrade.h"
 
 #define LOG_TAG "[MAIN]"
 
 //=================================================================================================
-void _SystemInit(void)
+static void _SystemInit(void)
 {
     BoardInit();
     UartInit();
@@ -41,7 +43,9 @@ void _SystemInit(void)
     printf("Voice Signal Preprocess\n");
     printf("Copyright (C) 2001-2018 NationalChip Co., Ltd\n");
     printf("ALL RIGHTS RESERVED!\n");
-    printf("Hello MCU! [%0X][%s]\n", VSP_MESSAGE_VERSION, CONFIG_BOARD_MODEL);
+    printf("Hello MCU! [Mcu<->Cpu MsgVer: %0X]\n", VSP_MESSAGE_VERSION_BTW_MCU_CPU);
+    printf("           [Mcu<->Dsp MsgVer: %0X]\n", VSP_MESSAGE_VERSION_BTW_MCU_DSP);
+    printf("Board Model [%s]\n", CONFIG_BOARD_MODEL);
 
     OtpInit(OTP_MODE_READONLY);
     char chip_name[OTP_CHIP_NAME_LENGTH + 1] = {0};
@@ -57,12 +61,14 @@ void _SystemInit(void)
     DelayInit();
     TimerInit(10);
     CacheInit();
+    XferInit();
 }
 
 //-------------------------------------------------------------------------------------------------
 
-void _SystemDone(void)
+static void _SystemDone(void)
 {
+    XferDone();
     DspDone();
     CacheDone();
     TimerDone();
@@ -81,9 +87,9 @@ static void _VspProcessHelloRequest(volatile VSP_MSG_CPU_MCU *request)
     response.header.magic = request->header.magic;
     response.header.param = 0;
 
-    response.mcu_info.message_version = VSP_MESSAGE_VERSION;
+    response.mcu_info.message_version = VSP_MESSAGE_VERSION_BTW_MCU_CPU;
 
-    if (request->hello.message_version == VSP_MESSAGE_VERSION) {
+    if (request->hello.message_version == VSP_MESSAGE_VERSION_BTW_MCU_CPU) {
         const VSP_BUFFER_SPEC *ddr_buffer_spec = VspGetDDRBufferSpec();
 
         response.mcu_info.mic_num = ddr_buffer_spec->mic_num;
@@ -161,7 +167,7 @@ static void _VspProcessBatteryVoltageRequest(volatile VSP_MSG_CPU_MCU *request)
 
 //-------------------------------------------------------------------------------------------------
 
-void _CpuVspCallback(volatile unsigned int *body, void *priv)
+static void _CpuVspCallback(volatile unsigned int *body, void *priv)
 {
     volatile VSP_MSG_CPU_MCU *request = (volatile VSP_MSG_CPU_MCU *)body;
     if (VspModeTaskProcess(request)) {
@@ -180,7 +186,7 @@ void _CpuVspCallback(volatile unsigned int *body, void *priv)
                 break;
 
             case VMT_CM_LOAD_MCU:
-                VspExit();
+                VspExit(VSP_EXIT_TO_LOAD_MCU);
                 break;
 
             case VMT_CM_PM_REQUEST:
@@ -267,5 +273,11 @@ int main(int argc, char **argv)
 //        AudioOutDumpRegs(flags);
     }
     _SystemDone();
+
+#ifdef CONFIG_VSP_HAS_UPGRADE_MODE
+    if (VspGetExitReason() == VSP_EXIT_TO_ENTER_UPGRADE)
+        VspUpgrade();
+#endif
+
     return 0;
 }

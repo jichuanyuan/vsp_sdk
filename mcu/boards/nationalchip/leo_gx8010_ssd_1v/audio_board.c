@@ -51,7 +51,7 @@ const AUDIO_IN_AVAD_CTRL _avad_ctrl = {
         .zcr_bypass = 0,
         .read_itpara_sel = 0,
         .set_itpara_sel = 0,
-        .ch_avad_en = 0xFF,
+        .ch_avad_en = 0x00,
         .echo_ch_avad_en = 0,
         .echo_avad_mode = AIN_AVAD_ECHO_AVAD_MODE_INTERNAL,
         .avad_mode = AIN_AVAD_AVAD_MODE_INTERNAL,
@@ -189,15 +189,6 @@ const AUDIO_IN_AVAD_CTRL _avad_ctrl = {
     }
 };
 
-const AUDIO_IN_GXADC_CTRL _gxadc_ctrl = {
-    .bits = {
-        .gxadc_mic_en_after_avad = 0xff,
-        .pga_gain_after_avad = 8,
-        .boost_gain_after_avad = 1,
-        .gxadc_open_auto = 1
-    }
-};
-
 int AudioInBoardInit()
 {
     volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
@@ -209,21 +200,21 @@ int AudioInBoardInit()
     regs->adc_ldo_pd.value      = 0x00000000;
     regs->adc_ldo_set.bits.ldo_voltage = 0x4;
 
-    regs->adc_clk_inv.value     = 0x00000001;
+    regs->adc_clk_inv.value     = 0x00000000;
     regs->adc_vad_sh.value      = 0x00000000;
 
     regs->i2s_adcinfo.bits.second_sdata_en = 0;
 
-    AudioInSetAvadParamUsing(AUDIO_IN_READ_ITPARAM_ITL, 0x5000);
-    AudioInSetAvadParamUsing(AUDIO_IN_READ_ITPARAM_ITU, 0x5000);
+    AudioInSetAvadParamUsing(AUDIO_IN_READ_ITPARAM_ITL, 0x20000);
+    AudioInSetAvadParamUsing(AUDIO_IN_READ_ITPARAM_ITU, 0x20000);
     AudioInSetMicDcEnable(AUDIO_IN_MIC_PRE_DC_FILTER_ENABLE | AUDIO_IN_MIC_POST_DC_FILTER_ENABLE);
     AudioInSetRefDcEnable(AUDIO_IN_REF_PRE_DC_FILTER_ENABLE | AUDIO_IN_REF_POST_DC_FILTER_ENABLE);
     AudioInSetMicEnable(0xff);
-    AudioInSetMicGain(44);
+    AudioInSetMicGain(36);
 
     // Set Audio REF (Internal Loop)
     AudioInSetRefSource(AUDIO_IN_REF_SOURCE_INTERNAL_LOOP, 0, 1);
-    AudioInSetRefGain(6);
+    AudioInSetRefGain(12);
 
     return 0;
 }

@@ -55,6 +55,9 @@ config BOARD_HAS_WAKEUP_BUTTON_GPIO
     bool
     default y
 
+config BOARD_HAS_WAKEUP_WIFI_GPIO
+    bool
+    default y
 #-------------------------------------------------#
 # Board Support Standby
 

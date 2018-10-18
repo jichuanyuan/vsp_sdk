@@ -102,8 +102,8 @@ static int _DspInitializeCallback(volatile VSP_MSG_DSP_MCU *response, void *priv
         printf(LOG_TAG"Mismatch Magic Code: Request %x, Response %x\n", request->header.magic, response->header.magic);
         return -1;
     }
-    if (response->hello_done.message_version != VSP_MESSAGE_VERSION) {
-        printf(LOG_TAG"Mismatch Message Version: DSP %x, MCU %x\n", response->hello_done.message_version, VSP_MESSAGE_VERSION);
+    if (response->hello_done.message_version != VSP_MESSAGE_VERSION_BTW_MCU_DSP) {
+        printf(LOG_TAG"Mismatch Message Version: DSP %x, MCU %x\n", response->hello_done.message_version, VSP_MESSAGE_VERSION_BTW_MCU_DSP);
         return -3;
     }
     if (response->header.param != 0) {
@@ -128,7 +128,7 @@ int VspInitializeVpa(VSP_CONTEXT_HEADER *ctx_header, DSP_VSP_CALLBACK callback, 
     message.header.magic = get_time_ms();
     message.header.param = 0;
     message.header.size = sizeof(VMB_MD_HELLO) / sizeof(unsigned int);
-    message.hello.message_version = VSP_MESSAGE_VERSION;
+    message.hello.message_version = VSP_MESSAGE_VERSION_BTW_MCU_DSP;
     message.hello.context_header_addr = MCU_TO_DEV(ctx_header);
     message.hello.context_header_size = sizeof(VSP_CONTEXT_HEADER);
     if (DspSendVspMessage((unsigned int *)&message, message.header.size + 1,
@@ -197,7 +197,7 @@ int VspLoadVpaFromFlash(unsigned int offset, void *dma_buffer, unsigned int dma_
     printf(LOG_TAG" dsp_header.sram_size = %d\n", dsp_header.sram_size);
     printf(LOG_TAG" dsp_header.sram_base = %x\n", dsp_header.sram_base);
 
-    if (dsp_header.message_version != VSP_MESSAGE_VERSION)
+    if (dsp_header.message_version != VSP_MESSAGE_VERSION_BTW_MCU_DSP)
     {
         printf(LOG_TAG"The VPA is not compatiale with us!\n");
         return -1;
@@ -217,8 +217,8 @@ int VspLoadVpaFromFlash(unsigned int offset, void *dma_buffer, unsigned int dma_
     SpiFlashRead(offset + sizeof(VSP_FIRMWARE_DSP_HEADER) + dsp_config.ptcm.size, (unsigned char *)dsp_config.dtcm.addr, dsp_config.dtcm.size);
     SpiFlashRead(offset + sizeof(VSP_FIRMWARE_DSP_HEADER) + dsp_config.ptcm.size + dsp_config.dtcm.size, (unsigned char *)dsp_config.sram.addr, dsp_config.sram.size);
     SpiFlashDone();
-    
+
     DspInit(&dsp_config);
-    
+
     return 0;
 }

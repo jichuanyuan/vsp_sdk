@@ -14,6 +14,10 @@ typedef enum {
     OTP_MODE_READWRITE,
 } OTP_MODE;
 
+#define CHIP_VERSION_A 'A'
+#define CHIP_VERSION_B 'B'
+#define CHIP_VERSION_C 'C'
+
 int OtpInit(OTP_MODE mode);
 int OtpDone(void);
 
@@ -21,6 +25,7 @@ int OtpDone(void);
 #define OTP_CHIP_NAME_LENGTH (12)
 int OtpGetChipName(char *chip_name, unsigned int buf_len);
 int OtpGetPublicID(unsigned long long *public_id);
+int OtpGetChipVersion(void);
 
 // Section 1
 // Section 2

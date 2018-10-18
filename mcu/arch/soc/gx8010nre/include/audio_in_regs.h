@@ -555,19 +555,6 @@ typedef union {
 //-------------------------------------------------------------------------------------------------
 
 typedef enum {
-    AIN_AGC_CH_0   = 0,
-    AIN_AGC_CH_1   = 1,
-    AIN_AGC_CH_2   = 2,
-    AIN_AGC_CH_3   = 3,
-    AIN_AGC_CH_4   = 4,
-    AIN_AGC_CH_5   = 5,
-    AIN_AGC_CH_6   = 6,
-    AIN_AGC_CH_7   = 7,
-    AIN_AGC_ECHO_0 = 8,
-    AIN_AGC_ECHO_1 = 9,
-} AIN_AGC_CH_SEL;
-
-typedef enum {
     AIN_AGC_SOFT,
     AIN_AGC_HARD,
 } AIN_AGC_UPDATA_MODE;
@@ -585,7 +572,7 @@ typedef enum {
 typedef union {
     uint32_t value;
     struct {
-        AIN_AGC_CH_SEL agc_ch_sel:4;
+        unsigned agc_ch_sel:4;
         AIN_AGC_UPDATA_MODE agc_updata_mode:1;
         unsigned :3;
         unsigned min_agc:8;

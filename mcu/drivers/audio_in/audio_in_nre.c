@@ -323,15 +323,15 @@ void AudioInDone(void)
 //=================================================================================================
 // Agc
 
-int AudioInAgcConfig(AUDIO_IN_AGC_CONFIG_STATE state, AUDIO_IN_AGC_CB callback)
+int AudioInAgcConfig(const AUDIO_IN_AGC_CONFIG *config)
 {
-    if (state & AUDIO_IN_AGC_CONFIG_STATE_DISABLE) {
-        volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
+    volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
+
+    if (config->mode & AUDIO_IN_AGC_MODE_DISABLE) {
         regs->agc_ctrl.bits.agc_sys_gate_enable = 0;
         return 0;
 
-    } else if (state & AUDIO_IN_AGC_CONFIG_STATE_ENABLE) {
-        volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
+    } else if (config->mode & AUDIO_IN_AGC_MODE_ENABLE) {
         int para_a, para_n;
         int a = 6, n = 6; //recommend value
 
@@ -342,37 +342,86 @@ int AudioInAgcConfig(AUDIO_IN_AGC_CONFIG_STATE state, AUDIO_IN_AGC_CB callback)
 
         AUDIO_IN_AGC_CTRL agc_ctrl = regs->agc_ctrl;
 
-        agc_ctrl.bits.agc_ch_sel = AIN_AGC_CH_7;
-        if ((state & AUDIO_IN_AGC_CONFIG_STATE_SOFTWARE) && callback != NULL) {
-            agc_ctrl.bits.agc_updata_mode = AIN_AGC_SOFT;
-            regs->int_en.bits.agc_down_done = 1;
-            regs->int_en.bits.agc_up_done = 1;
-            s_audio_in_state.agc_callback = callback;
-
+        agc_ctrl.bits.agc_ch_sel = config->channel_sel;
+        if ((config->mode & AUDIO_IN_AGC_MODE_SOFTWARE) == AUDIO_IN_AGC_MODE_SOFTWARE) {
+            agc_ctrl.bits.agc_updata_mode   = AIN_AGC_SOFT;
+            regs->int_en.bits.agc_up_done   = config->int_en_up;
+            regs->int_en.bits.agc_down_done = config->int_en_down;
+            s_audio_in_state.agc_callback   = config->agc_callback;
         } else {
-            agc_ctrl.bits.agc_updata_mode = AIN_AGC_HARD;
-            s_audio_in_state.agc_callback = NULL;
+            agc_ctrl.bits.agc_updata_mode   = AIN_AGC_HARD;
+            s_audio_in_state.agc_callback   = NULL;
+
+            regs->agc_update_ctrl.bits.agc_updata_group_en = 0x3;
+
+            if ((regs->source_ctrl.bits.source_sel == AUDIO_IN_INPUT_SOURCE_AMIC) ||
+                    (regs->echo_source_ctrl.bits.echo_source_sel == AIN_ECHO_SOURCE_SEL_AMIC)) {
+                agc_ctrl.bits.amic_agc_step = AIN_AGC_AMIC_AGC_STEP_6DB;
+                agc_ctrl.bits.min_agc = 2;
+                agc_ctrl.bits.max_agc = 46;
+                regs->agc_update_ctrl.bits.agc_updata_amic_en = 0xff;
+            } else {
+                agc_ctrl.bits.min_agc = 0;
+                agc_ctrl.bits.max_agc = 54;
+                regs->agc_update_ctrl.bits.agc_updata_amic_en = 0x00;
+            }
         }
 
-        regs->agc_sample_num.bits.agc_sample_num  = (s_audio_in_state.frame_size / 128 * 32) / (s_audio_in_state.sample_rate / 1000);
-        regs->agc_eng_low.bits.agc_eng_low    = 0x300;
-        regs->agc_eng_high.bits.agc_eng_high  = 0x10000;
-
-        if (regs->source_ctrl.bits.source_sel == AUDIO_IN_INPUT_SOURCE_AMIC) {
-            agc_ctrl.bits.min_agc = 2;
-            agc_ctrl.bits.max_agc = 46;
-            regs->agc_update_ctrl.bits.agc_updata_amic_en = 0xff;
-        } else {
-            agc_ctrl.bits.min_agc = 0;
-            agc_ctrl.bits.max_agc = 54;
-            regs->agc_update_ctrl.bits.agc_updata_group_en = 1;
-        }
+        regs->agc_eng_low.bits.agc_eng_low       = config->eng_low;
+        regs->agc_eng_high.bits.agc_eng_high     = config->eng_high;
+        regs->agc_sample_num.bits.agc_sample_num = config->sample_num;
 
         agc_ctrl.bits.agc_soft_rstn = 0;
         regs->agc_ctrl.value = agc_ctrl.value; // Run it
     }
 
     return 0;
+}
+
+int AudioInSetAgcEnergyThreshold(AUDIO_IN_AGC_ENERGY_THRESHOLD_TYPE type, unsigned int value)
+{
+    volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
+
+    if (type == AUDIO_IN_AGC_ENERGY_THRESHOLD_LOW)
+        regs->agc_eng_low.value = value;
+
+    else if (type == AUDIO_IN_AGC_ENERGY_THRESHOLD_HIGH)
+        regs->agc_eng_high.value = value;
+
+    return 0;
+}
+
+unsigned int AudioInGetAgcEnergyThreshold(AUDIO_IN_AGC_ENERGY_THRESHOLD_TYPE type)
+{
+    volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
+
+    if (type == AUDIO_IN_AGC_ENERGY_THRESHOLD_LOW)
+        return regs->agc_eng_low.value;
+
+    else if (type == AUDIO_IN_AGC_ENERGY_THRESHOLD_HIGH)
+        return regs->agc_eng_high.value;
+
+    return -1;
+}
+
+int AudioInSetAgcSampleNum(unsigned int sample_num)
+{
+    volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
+    regs->agc_sample_num.value = sample_num;
+
+    return 0;
+}
+
+unsigned int AudioInGetAgcSampleNum(void)
+{
+    volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
+    return regs->agc_sample_num.value;
+}
+
+unsigned int AudioInGetAgcEnergy(void)
+{
+    volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
+    return regs->agc_eng.value;
 }
 
 //=================================================================================================

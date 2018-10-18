@@ -16,6 +16,7 @@
 #include <driver/gpio.h>
 #include <driver/misc.h>
 #include <driver/watchdog.h>
+#include <driver/otp.h>
 
 #ifndef CONFIG_MCU_ENABLE_BOOT_LOAD_UBOOT_STAGE1
 #include <u-boot-spl.bin.h>
@@ -154,13 +155,13 @@ int CpuSuspend(void)
     udelay(1);
     a7_power_ctl->bits.pd2_power_ctrl = 1;
 
-#ifdef CONFIG_MCU_POWER_OFF_CPU_WHILE_SUSPEND
-    // TODO: Need check chip version, and decice whether we could turn off A7 power.
-    udelay(1);
-    volatile LOW_POWER *low_power = (volatile LOW_POWER *)(MCU_REG_BASE_CONFIG + REG_OFFSET_LOW_POWER);
-    low_power->bits.arm_power_config = 1;
-    udelay(200);    //硬件给出的时间是 60us
-#endif
+    if (CHIP_VERSION_C <= OtpGetChipVersion()){
+        // TODO: Need check chip version, and decice whether we could turn off A7 power.
+        udelay(1);
+        volatile LOW_POWER *low_power = (volatile LOW_POWER *)(MCU_REG_BASE_CONFIG + REG_OFFSET_LOW_POWER);
+        low_power->bits.arm_power_config = 1;
+        udelay(200);    //硬件给出的时间是 60us
+    }
 #ifdef CONFIG_BOARD_SUPPORT_STANDBY
     BoardSuspend();
 #endif
@@ -176,11 +177,11 @@ int CpuResume(VSP_CPU_WAKE_UP_REASON reason)
 #ifdef CONFIG_BOARD_SUPPORT_STANDBY
     BoardResume();
 #endif
-#ifdef CONFIG_MCU_POWER_OFF_CPU_WHILE_SUSPEND
-    volatile LOW_POWER *low_power = (volatile LOW_POWER *)(MCU_REG_BASE_CONFIG + REG_OFFSET_LOW_POWER);
-    low_power->bits.arm_power_config = 0;
-    udelay(2000);
-#endif
+    if (CHIP_VERSION_C <= OtpGetChipVersion()){
+        volatile LOW_POWER *low_power = (volatile LOW_POWER *)(MCU_REG_BASE_CONFIG + REG_OFFSET_LOW_POWER);
+        low_power->bits.arm_power_config = 0;
+        udelay(2000);
+    }
 
     volatile A7_POWER_CTRL *a7_power_ctl = (volatile A7_POWER_CTRL *)(MCU_REG_BASE_CONFIG + REG_OFFSET_A7_POWER_CTRL);
     volatile A7_ENABLE *a7_enable = (volatile A7_ENABLE *)(MCU_REG_BASE_CONFIG + REG_OFFSET_A7_ENABLE);

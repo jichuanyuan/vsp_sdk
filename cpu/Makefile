@@ -157,7 +157,7 @@ endif
 
 $(test_bin):%:test/%.c
 	@echo [$(CC) compiling $@]
-	@$(CC) $(CCFLAGS) -static $< -o output/$@ -lpthread
+	@$(CC) $(CCFLAGS) -static $< -o output/$@
 
 %.o:%.S
 	@echo [$(CC) assembling $@]

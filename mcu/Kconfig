@@ -111,6 +111,10 @@ config MCU_UDC_ENABLE_MS_RD_ONLY
     bool
     default n
 
+config MCU_UDC_ENABLE_NAKED
+    bool
+    default n
+
 #------------------------------------#
 
 endmenu # MCU settings

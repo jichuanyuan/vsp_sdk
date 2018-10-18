@@ -2,7 +2,7 @@
 #define U_UAC2_H
 
 #include "../include/composite.h"
-#include <driver/udc_uac2.h>
+#include <driver/usb_gadget.h>
 
 #define UAC2_DEF_PCHMASK 0x3
 #define UAC2_DEF_PSRATE 48000

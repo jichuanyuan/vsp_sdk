@@ -225,7 +225,7 @@ static int _VspProcess(VSP_PROCESS_TYPE type, VSP_CONTEXT *context, unsigned int
         s_dsp_cycles.max_cycles = s_dsp_cycles.cur_cycles;
     if (s_dsp_cycles.cur_cycles < s_dsp_cycles.min_cycles)
         s_dsp_cycles.min_cycles = s_dsp_cycles.cur_cycles;
-    
+
     if (s_dsp_cycles.ctx_cycles) {
         float max_load = 100.0f * s_dsp_cycles.max_cycles / s_dsp_cycles.ctx_cycles;
         float min_load = 100.0f * s_dsp_cycles.min_cycles / s_dsp_cycles.ctx_cycles;
@@ -250,15 +250,15 @@ int main(int argc, char **argv)
     }
     _VspInstallExceptionHandler();
 #endif
-    
+
     printf("Voice Signal Preprocess\n");
     printf("Copyright (C) 2001-2018 NationalChip Co., Ltd\n");
     printf("ALL RIGHTS RESERVED!\n");
-    printf("Hello DSP! [%0X]\n", VSP_MESSAGE_VERSION);
-    
+    printf("Hello DSP! [Mcu<->Dsp MsgVer: %0X]\n", VSP_MESSAGE_VERSION_BTW_MCU_DSP);
+
     // Initialize the task queue
     VspQueueInit(&s_task_queue, s_task_queue_buffer, TASK_QUEUE_BUFFER_SIZE);
-    
+
     // Register the task message interrupt handler and enable the interrupt
     McuSetVspCallback(_VspMcuMessageHandler);
     McuEnableVspCallback(1);
@@ -297,9 +297,9 @@ int main(int argc, char **argv)
                     response.header.type = VMT_DM_HELLO_DONE;
                     response.header.magic = request.header.magic;
                     response.header.size = 1;
-                    response.hello_done.message_version = VSP_MESSAGE_VERSION;
+                    response.hello_done.message_version = VSP_MESSAGE_VERSION_BTW_MCU_DSP;
 
-                    if (request.hello.message_version != VSP_MESSAGE_VERSION)
+                    if (request.hello.message_version != VSP_MESSAGE_VERSION_BTW_MCU_DSP)
                         response.header.param = 1;
                     else if (request.hello.context_header_size != sizeof(VSP_CONTEXT_HEADER))
                         response.header.param = 2;
@@ -407,6 +407,6 @@ int main(int argc, char **argv)
 #endif
         }
     }
-    
+
     return 0;
 }

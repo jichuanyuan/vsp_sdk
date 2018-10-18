@@ -60,6 +60,7 @@ static const VSP_MODE_INFO *s_vsp_mode_list[] = {
 
 static int s_current_index;
 static int s_vsp_loop;
+static VSP_EXIT_REASON vsp_exit_reason;
 
 //=================================================================================================
 
@@ -130,9 +131,15 @@ int VspModeTick(void)
     return s_vsp_loop;
 }
 
-void VspExit()
+void VspExit(VSP_EXIT_REASON reason)
 {
     s_vsp_mode_list[s_current_index]->done(VSP_MODE_IDLE);
     s_current_index = 0;
     s_vsp_loop = 0;
+    vsp_exit_reason = reason;
+}
+
+VSP_EXIT_REASON VspGetExitReason(void)
+{
+    return vsp_exit_reason;
 }

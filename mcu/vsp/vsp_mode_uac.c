@@ -27,13 +27,13 @@
 #include <driver/dsp.h>
 #include <driver/delay.h>
 #include <driver/udc.h>
-#include <driver/udc_uac2.h>
+#include <driver/usb_gadget.h>
 #include <driver/vsp_uac_fifo_manager.h>
 #include <driver/spi_flash.h>
 #include <driver/misc.h>
 #include <driver/gpio.h>
 #include <driver/irr.h>
-#include <driver/uac_core.h>
+#include <driver/uac2_core.h>
 
 #include <vsp_firmware.h>
 
@@ -41,6 +41,8 @@
 #include "vsp_mode.h"
 #include "vsp_buffer.h"
 #include "vsp_vpa.h"
+
+#include <framework/xfer.h>
 
 #define LOG_TAG "[UAC]"
 
@@ -57,6 +59,16 @@
 #error "UAC Context Offset is great than Context Num"
 #endif
 
+#endif
+
+#ifdef CONFIG_VSP_UAC_MODE_CAPTURE_SAMPLE_RATE_16K
+#define VSP_UAC_MODE_CAPTURE_SAMPLE_RATE 16000
+#elif defined (CONFIG_VSP_UAC_MODE_CAPTURE_SAMPLE_RATE_32K)
+#define VSP_UAC_MODE_CAPTURE_SAMPLE_RATE 32000
+#elif defined (CONFIG_VSP_UAC_MODE_CAPTURE_SAMPLE_RATE_48K)
+#define VSP_UAC_MODE_CAPTURE_SAMPLE_RATE 48000
+#else
+#define VSP_UAC_MODE_CAPTURE_SAMPLE_RATE 16000
 #endif
 
 //=================================================================================================
@@ -343,9 +355,16 @@ static int _UacAudioInRecordCallback(int frame_index, void *priv)
 
 //=================================================================================================
 
+#ifdef CONFIG_VSP_UAC_MODE_ENABLE_UPGRADE
+static u8 xfer_buff[64];
+static int xfer_fd;
+#endif
+
 static int _UacModeInit(VSP_MODE_TYPE prev_mode)
 {
     printf(LOG_TAG"Init UAC mode\n");
+
+    unsigned int playback_enable, capture_enable;
 
     unsigned int start = get_time_ms();
     memset(&s_uac_state, 0, sizeof(s_uac_state));
@@ -407,20 +426,21 @@ static int _UacModeInit(VSP_MODE_TYPE prev_mode)
     s_uac2_callback.ain_buff_handle = s_uac_state.audio_in_handle;
 
 #ifdef CONFIG_VSP_UAC_MODE_ENABLE_MASS_STORAGE
-	// Mass storage init
     MassstorageInit(CONFIG_VSP_UAC_MODE_MASS_STORAGE_PARTITION_ADDR,
                     CONFIG_VSP_UAC_MODE_MASS_STORAGE_PARTITION_SIZE,
                     CONFIG_VSP_UAC_MODE_MASS_STORAGE_RESERVED_SIZE_FOR_BADBLOCK);
 #endif
 
     // Start UAC
+#define UAC_CAPTURE_CHANNEL_NUM ((CONFIG_VSP_OUT_NUM * 16000) / VSP_UAC_MODE_CAPTURE_SAMPLE_RATE)
+#define UAC_PLAYBACK_CHANNEL_NUM 2
     UAC2_CHANNEL_CONFIG vsp_to_uac2_channel_config;
-    vsp_to_uac2_channel_config.channel_mask = (1 << CONFIG_VSP_OUT_NUM) - 1;
-    vsp_to_uac2_channel_config.sample_rate = 16000;
+    vsp_to_uac2_channel_config.sample_rate = VSP_UAC_MODE_CAPTURE_SAMPLE_RATE;
+    vsp_to_uac2_channel_config.channel_mask = (1 << UAC_CAPTURE_CHANNEL_NUM) - 1;
 
     UAC2_CHANNEL_CONFIG uac2_to_ref_channel_config;
-    uac2_to_ref_channel_config.channel_mask = UAC2_CHANNEL_STEREO;
     uac2_to_ref_channel_config.sample_rate = 48000;
+    uac2_to_ref_channel_config.channel_mask = (1 << UAC_PLAYBACK_CHANNEL_NUM) - 1;
 
     UdcInit();
     Uac2Init(&vsp_to_uac2_channel_config, &uac2_to_ref_channel_config,
@@ -470,7 +490,26 @@ static int _UacModeInit(VSP_MODE_TYPE prev_mode)
 
     s_uac_state.uac_state = 1;
 
-	uac_core_init(s_audio_out_buffer);
+    playback_enable = capture_enable = 0;
+#ifdef CONFIG_VSP_UAC_MODE_ENABLE_PLAYBACK
+    playback_enable = 1;
+#endif
+#ifdef CONFIG_VSP_UAC_MODE_ENABLE_CAPTURE
+    capture_enable  = 1;
+#endif
+    uac_core_init(s_audio_out_buffer,
+            playback_enable, uac2_to_ref_channel_config.sample_rate, UAC_PLAYBACK_CHANNEL_NUM, 16,
+            capture_enable,  vsp_to_uac2_channel_config.sample_rate, UAC_CAPTURE_CHANNEL_NUM,  16);
+
+#ifdef CONFIG_VSP_UAC_MODE_ENABLE_UPGRADE
+    UsbslaveInit();
+
+    xfer_fd = XferOpen(XFER_MEDIUM_USB, XFER_FLAGS_DEFAULT | XFER_FLAGS_NONLOCK);
+    if (xfer_fd < 0) {
+        printf (LOG_TAG"Xfer Open Failed\n");
+        return -1;
+    }
+#endif
 
     printf(LOG_TAG"Init UAC mode done with %d ms\n", get_time_ms() - start);
     return 0;
@@ -480,6 +519,11 @@ static int _UacModeInit(VSP_MODE_TYPE prev_mode)
 
 static void _UacModeDone(VSP_MODE_TYPE next_mode)
 {
+#ifdef CONFIG_VSP_UAC_MODE_ENABLE_UPGRADE
+    XferClose(xfer_fd);
+    UsbslaveDestroy();
+#endif
+
 #ifdef CONFIG_VSP_UAC_MODE_ENABLE_SEND_HID
     HidClose(s_uac_state.hid_handle);
 #endif
@@ -491,7 +535,7 @@ static void _UacModeDone(VSP_MODE_TYPE next_mode)
     UdcDone();
 
 #ifdef CONFIG_VSP_UAC_MODE_ENABLE_MASS_STORAGE
-	MassstorageDone();
+    MassstorageDone();
 #endif
 
     AudioInDone();
@@ -597,8 +641,21 @@ static void _UacUpdateUI(void)
 
 static void _UacModeTick(void)
 {
+#ifdef CONFIG_VSP_UAC_MODE_ENABLE_UPGRADE
+    int  len;
+
+    memset(xfer_buff, 0, sizeof(xfer_buff));
+    len = XferRead(xfer_fd, xfer_buff, sizeof(xfer_buff));
+    if (len > 0) {
+        if (strcmp((char *)xfer_buff, "upgrade") == 0) {
+            printf ("Received upgrade request\n");
+            VspExit(VSP_EXIT_TO_ENTER_UPGRADE);
+        }
+    }
+#endif
+
 #ifdef CONFIG_VSP_UAC_MODE_ENABLE_MASS_STORAGE
-	MassstorageProcess();
+    MassstorageProcess();
 #endif
 
     if (s_uac_state.uac_state && !s_uac_state.led_state) {
@@ -622,7 +679,7 @@ static void _UacModeTick(void)
         s_uac_state.led_state = 0;
     }
 
-	uac_core_task();
+    uac_core_task();
 }
 
 //=================================================================================================

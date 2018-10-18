@@ -150,6 +150,11 @@ config VSP_HAS_TEST_MODE
     bool "Has TEST workmode"
     default n
 
+config VSP_HAS_UPGRADE_MODE
+    bool "Has UPGRADE workmode"
+    default n
+    select MCU_UDC_ENABLE_NAKED
+
 #---------------------------------------------------------------------------------#
 
 comment "--- GX8008 ---"
@@ -195,6 +200,22 @@ if VSP_HAS_UAC_MODE
         bool "Enable UAC Capture"
         select  MCU_UDC_UAC2_ENABLE_CAPTURE
         default y
+
+    if VSP_UAC_MODE_ENABLE_CAPTURE
+        choice
+            prompt "Capture Sample Rate :"
+            default VSP_UAC_MODE_CAPTURE_SAMPLE_RATE_16K
+
+            config VSP_UAC_MODE_CAPTURE_SAMPLE_RATE_16K
+                bool "16KHz"
+
+            config VSP_UAC_MODE_CAPTURE_SAMPLE_RATE_32K
+                bool "32KHz"
+
+            config VSP_UAC_MODE_CAPTURE_SAMPLE_RATE_48K
+                bool "48KHz"
+        endchoice
+    endif
 
     choice
         prompt "UAC Mode works on:"
@@ -281,6 +302,12 @@ if VSP_HAS_UAC_MODE
 
     endif
 
+    config VSP_UAC_MODE_ENABLE_UPGRADE
+        bool "Enable Upgrade Function"
+        depends on VSP_HAS_UPGRADE_MODE
+        select MCU_UDC_ENABLE_NAKED
+        default n
+
 endif
 
 #--------------------------------------------#
@@ -314,13 +341,21 @@ if VSP_HAS_PLC_MODE
 
     config VSP_PLC_MODE_ENABLE_SEND_HID
         bool "Enable Send Hid"
-        default y
+        default n
         select MCU_UDC_ENABLE_HID
 
-    config VSP_PLC_MODE_ENABLE_CAPTURE
-        bool "Enable UAC Capture"
-        select  MCU_UDC_UAC2_ENABLE_CAPTURE
-        default y
+    config VSP_PLC_MODE_ENABLE_STANDBY
+        bool "Enable Standby"
+        default n
+        help
+          If you select Y to enable standby here, It will not support uac_capture
+
+    if !VSP_PLC_MODE_ENABLE_STANDBY
+        config VSP_PLC_MODE_ENABLE_CAPTURE
+            bool "Enable UAC Capture"
+            select  MCU_UDC_UAC2_ENABLE_CAPTURE
+            default y
+    endif
 
     choice
         prompt "PLC Mode works on:"
@@ -349,6 +384,18 @@ if VSP_HAS_PLC_MODE
         default y
         depends on BOARD_HAS_IRR
 
+    choice
+
+    prompt "ESR [Embedded speech recognition] Settings:"
+        default VSP_PLC_ESR_WAKEUP_AFTER_KWS
+
+    config VSP_PLC_ESR_WAKEUP_AFTER_KWS
+        bool "ESR wakeup after keyword spotting"
+
+    config VSP_PLC_ESR_WAKEUP_AS_KWS
+        bool "ESR wakeup as keyword spotting"
+
+    endchoice
 
     config VSP_PLC_LOAD_DSP_FROM
         hex "DSP Firmware Position on Flash"

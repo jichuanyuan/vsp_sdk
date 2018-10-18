@@ -34,6 +34,7 @@
 /* BUTTON GPIO PORT */
 // GPIO can't be shared between Button, WiFi, Power Charger
 #define CONFIG_BOARD_WAKEUP_BUTTON_GPIO 0
-#define CONFIG_BOARD_GPIO_MUTE_BTN  31
+#define CONFIG_BOARD_GPIO_MUTE_BTN      31
+#define CONFIG_BOARD_WAKEUP_WIFI_GPIO   24
 
 #endif  /* __BOARD_CONFIG_H__ */

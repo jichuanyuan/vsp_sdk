@@ -13,6 +13,10 @@ config VSP_VPA_BINARY
 config VSP_VPA_SRAM_SIZE_KB
     int
 
+# the KWS Value
+config VSP_VPA_KWS_VALUE
+    int
+
 # whether VPA need SNPU
 config VSP_VPA_NEED_SNPU
     bool

@@ -1,5 +1,0 @@
-    {"index":0,"event":100,"led":1,"wav":"open.wav"}
-    {"index":1,"event":102,"led":0,"wav":"close.wav"}
-    {"index":2,"event":103,"led":1,"wav":"close.wav"}
-    {"index":2,"event":106,"led":3,"wav":"open.wav"}
-    {"index":2,"event":107,"led":2,"wav":"open.wav"}

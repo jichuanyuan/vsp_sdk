@@ -16,6 +16,24 @@
 #include <driver/gpio.h>
 
 //=================================================================================================
+// GPIO For LED
+#ifdef CONFIG_BOARD_GX8008_NRE_UAC_1V3
+
+#define UAC_LED_PORT_R 6
+#define UAC_LED_PORT_G 7
+#define UAC_LED_PORT_B 5
+
+#endif
+
+#if defined (CONFIG_BOARD_GX8008_NRE_UAC_1V0) || defined (CONFIG_BOARD_GX8008_NRE_UAC_1V2)
+
+#define UAC_LED_PORT_R 32
+#define UAC_LED_PORT_G 29
+#define UAC_LED_PORT_B 31
+
+#endif
+
+//=================================================================================================
 // The table is for GX8008
 #ifdef CONFIG_BOARD_GX8008_NRE_UAC_1V3
 static const PADMUX_PAD_CONFIG _pad_configs[] = {
@@ -89,25 +107,30 @@ void BoardDone(void)
 {
 
 }
+//-------------------------------------------------------------------------------------------------
 
+void BoardSuspend(void)
+{
+    // Turn off External Amplifier
+    GpioSetDirection(31, GPIO_DIRECTION_INPUT);
+
+    // Turn off LED Output Enable
+    GpioSetDirection(UAC_LED_PORT_R, GPIO_DIRECTION_OUTPUT);
+    GpioSetDirection(UAC_LED_PORT_G, GPIO_DIRECTION_OUTPUT);
+    GpioSetDirection(UAC_LED_PORT_B, GPIO_DIRECTION_OUTPUT);
+    GpioSetLevel(UAC_LED_PORT_R, GPIO_LEVEL_HIGH);
+    GpioSetLevel(UAC_LED_PORT_G, GPIO_LEVEL_HIGH);
+    GpioSetLevel(UAC_LED_PORT_B, GPIO_LEVEL_HIGH);
+}
+
+void BoardResume(void)
+{
+    // Turn on External Amplifier
+    GpioSetDirection(31, GPIO_DIRECTION_OUTPUT);
+    GpioSetLevel(31, GPIO_LEVEL_LOW);
+}
 //=================================================================================================
 // LED
-#ifdef CONFIG_BOARD_GX8008_NRE_UAC_1V3
-
-#define UAC_LED_PORT_R 6
-#define UAC_LED_PORT_G 7
-#define UAC_LED_PORT_B 5
-
-#endif
-
-#if defined (CONFIG_BOARD_GX8008_NRE_UAC_1V0) || defined (CONFIG_BOARD_GX8008_NRE_UAC_1V2)
-
-#define UAC_LED_PORT_R 32
-#define UAC_LED_PORT_G 29
-#define UAC_LED_PORT_B 31
-
-#endif
-
 int LedInit(void)
 {
     GpioSetDirection(UAC_LED_PORT_R, GPIO_DIRECTION_OUTPUT);

@@ -189,6 +189,20 @@ static int _IdleModeProcSetParam(volatile VSP_MSG_CPU_MCU *request)
     return 0;
 }
 
+static int _IdleModeProcEnterUpgrade(volatile VSP_MSG_CPU_MCU *request)
+{
+    VSP_MSG_MCU_CPU response;
+
+    response.header.type  = VMT_CM_ENTER_UPGRADE_DONE;
+    response.header.size  = 0;
+    response.header.magic = request->header.magic;
+    response.header.param = request->header.param;
+
+    CpuPostVspMessage((const unsigned int *)&response, response.header.size + 1);
+
+    VspExit(VSP_EXIT_TO_ENTER_UPGRADE);
+    return 0;
+}
 //=================================================================================================
 
 static const VSP_LED_TASK s_idle_led_task = {
@@ -232,6 +246,8 @@ static int _IdleModeProc(volatile VSP_MSG_CPU_MCU *request)
         case VMT_CM_SET_PARAM:
             return _IdleModeProcSetParam(request);
 
+        case VMT_CM_ENTER_UPGRADE:
+            return _IdleModeProcEnterUpgrade(request);
         default:
             return -1;
     }

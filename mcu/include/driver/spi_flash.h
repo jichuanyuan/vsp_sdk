@@ -14,6 +14,8 @@ int SpiFlashRead(unsigned int addr, unsigned char *data, unsigned int len);
 int SpiFlashWrite(unsigned int addr, unsigned char *data, unsigned int len);
 int SpiFlashLock(void);
 int SpiFlashUnlock(void);
+int SpiFlashErase(unsigned int addr, unsigned int len);
+int SpiFlashChiperase(void);
 int SpiFlashDone(void);
 
 #endif  /* __SPI_FLASH_H__ */

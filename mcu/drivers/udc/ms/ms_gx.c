@@ -25,8 +25,10 @@
 #define DBG(fmt, ...)
 #endif
 
+#if 0
 u16 vendor_id  = 0xa700;
 u16 product_id = 0x0001;
+#endif
 
 //#define FSG_VENDOR_ID	0xa700	/* NetChip */
 //#define FSG_PRODUCT_ID	0x0001	/* Linux-USB File-backed Storage Gadget */
@@ -118,7 +120,7 @@ struct fsg_dev {
  * interrupt-in.
  */
 
-struct usb_interface_descriptor fsg_intf_desc = {
+static struct usb_interface_descriptor fsg_intf_desc = {
 	.bLength =		sizeof fsg_intf_desc,
 	.bDescriptorType =	USB_DT_INTERFACE,
 
@@ -129,7 +131,7 @@ struct usb_interface_descriptor fsg_intf_desc = {
 	.iInterface =		FSG_STRING_INTERFACE,
 };
 
-struct usb_endpoint_descriptor fsg_fs_bulk_in_desc = {
+static struct usb_endpoint_descriptor fsg_fs_bulk_in_desc = {
     .bLength =      USB_DT_ENDPOINT_SIZE,
     .bDescriptorType =  USB_DT_ENDPOINT,
 
@@ -138,7 +140,7 @@ struct usb_endpoint_descriptor fsg_fs_bulk_in_desc = {
     /* wMaxPacketSize set by autoconfiguration */
 };
 
-struct usb_endpoint_descriptor fsg_fs_bulk_out_desc = {
+static struct usb_endpoint_descriptor fsg_fs_bulk_out_desc = {
     .bLength =      USB_DT_ENDPOINT_SIZE,
     .bDescriptorType =  USB_DT_ENDPOINT,
 
@@ -147,14 +149,14 @@ struct usb_endpoint_descriptor fsg_fs_bulk_out_desc = {
     /* wMaxPacketSize set by autoconfiguration */
 };
 
-struct usb_descriptor_header *fsg_fs_function[] = {
+static struct usb_descriptor_header *fsg_fs_function[] = {
     (struct usb_descriptor_header *) &fsg_intf_desc,
     (struct usb_descriptor_header *) &fsg_fs_bulk_in_desc,
     (struct usb_descriptor_header *) &fsg_fs_bulk_out_desc,
     NULL,
 };
 
-struct usb_endpoint_descriptor fsg_hs_bulk_in_desc = {
+static struct usb_endpoint_descriptor fsg_hs_bulk_in_desc = {
 	.bLength =		USB_DT_ENDPOINT_SIZE,
 	.bDescriptorType =	USB_DT_ENDPOINT,
 
@@ -163,7 +165,7 @@ struct usb_endpoint_descriptor fsg_hs_bulk_in_desc = {
 	.wMaxPacketSize =	cpu_to_le16(512),
 };
 
-struct usb_endpoint_descriptor fsg_hs_bulk_out_desc = {
+static struct usb_endpoint_descriptor fsg_hs_bulk_out_desc = {
 	.bLength =		USB_DT_ENDPOINT_SIZE,
 	.bDescriptorType =	USB_DT_ENDPOINT,
 
@@ -173,67 +175,12 @@ struct usb_endpoint_descriptor fsg_hs_bulk_out_desc = {
 	.bInterval =		1,	/* NAK every 1 uframe */
 };
 
-struct usb_descriptor_header *fsg_hs_function[] = {
+static struct usb_descriptor_header *fsg_hs_function[] = {
 	(struct usb_descriptor_header *) &fsg_intf_desc,
 	(struct usb_descriptor_header *) &fsg_hs_bulk_in_desc,
 	(struct usb_descriptor_header *) &fsg_hs_bulk_out_desc,
 	NULL,
 };
-
-
-static struct usb_device_descriptor msg_device_desc = {
-	.bLength =		sizeof msg_device_desc,
-	.bDescriptorType =	USB_DT_DEVICE,
-
-	.bcdUSB =		cpu_to_le16(0x0200),
-	.bDeviceClass =		USB_CLASS_PER_INTERFACE,
-
-#if 0
-	/* Vendor and product id can be overridden by module parameters.  */
-	.idVendor =		cpu_to_le16(vendor_id),
-	.idProduct =		cpu_to_le16(product_id),
-#endif
-	.bNumConfigurations =	1,
-};
-
-static struct usb_string strings_dev[] = {
-	[USB_GADGET_MANUFACTURER_IDX].s = "",
-	[USB_GADGET_PRODUCT_IDX].s = DRIVER_DESC,
-	[USB_GADGET_SERIAL_IDX].s = "",
-	{  } /* end of list */
-};
-
-
-#if 0
-static struct usb_gadget_strings stringtab_dev = {
-	.language       = 0x0409,       /* en-us */
-	.strings        = strings_dev,
-};
-
-static struct usb_gadget_strings *dev_strings[] = {
-	&stringtab_dev,
-	NULL,
-};
-#endif
-static const char fsg_string_interface[] = "Mass Storage";
-
-/* Static strings, in UTF-8 (for simplicity we use only ASCII characters) */
-static struct usb_string		fsg_strings[] = {
-	{FSG_STRING_INTERFACE,		fsg_string_interface},
-	{}
-};
-
-static struct usb_gadget_strings	fsg_stringtab = {
-	.language	= 0x0409,		/* en-us */
-	.strings	= fsg_strings,
-};
-
-
-static struct usb_gadget_strings *fsg_strings_array[] = {
-	&fsg_stringtab,
-	NULL,
-};
-
 
 static struct fsg_module_parameters mod_data = {
 	.file[0] = "fuke_dev",
@@ -241,15 +188,7 @@ static struct fsg_module_parameters mod_data = {
 	.luns = 1,
 	.stall = 0// 1
 };
-#if 0
-static struct usb_configuration msg_config_driver = {
-	.label			= "Linux File-Backed Storage",
-	.bConfigurationValue	= 1,
-//	.bmAttributes           = USB_CONFIG_ATT_SELFPOWER,
-	.bmAttributes           = 0,
-	.bMaxPower          = 250,
-};
-#endif
+
 /* structure for GET_INFO CMD */
 struct system_info {
 	__le32 info_version;
@@ -267,19 +206,14 @@ typedef void (*buff_handle_func)(unsigned char *buff, unsigned int len);
 
 static struct usb_function_instance *fi_msg;
 static struct usb_function *f_msg;
-struct fsg_common *g_fsg_common;
-struct fsg_common g_common;
+static struct fsg_common *g_fsg_common;
+static struct fsg_common g_common;
 
 #define G_BUFFHD_NUM 2
 static struct fsg_buffhd g_buffhds[G_BUFFHD_NUM];
-#if 0
-static u8 g_buffhd_buf0[FSG_BUFLEN] __attribute__ ((section (".usb_device_dma"))) __attribute__((aligned(64)));
-static u8 g_buffhd_buf1[FSG_BUFLEN] __attribute__ ((section (".usb_device_dma"))) __attribute__((aligned(64)));
-#else
 #define FSG_BUF_LEN  (4*1024)
-static u8 g_buffhd_buf0[FSG_BUF_LEN]__attribute__ ((aligned(64)));
-static u8 g_buffhd_buf1[FSG_BUF_LEN]__attribute__ ((aligned(64)));
-#endif
+static u8 g_buffhd_buf0[FSG_BUF_LEN] __attribute__ ((aligned(64)));
+static u8 g_buffhd_buf1[FSG_BUF_LEN] __attribute__ ((aligned(64)));
 
 static struct fsg_opts g_opts;
 
@@ -301,44 +235,7 @@ typedef struct flash_info
 static FLASH flash;
 static int read_only = 0;
 
-#if 0
-static struct flash_dev *flash;
-static u32 num_blks;
-static u32 page_size = 2048;//should fix, should read from flash device
-static u32 page_bit = 11;//should fix, should read from flash device
-static u32 blk_size = 128*1024;//should fix, should read from flash device
-static u32 blk_bit = 17;//should fix, should read from flash device
 
-//the partition start offset
-//assume the partition start at 48M
-static u32 partition_start = 0x3000000;//should fix, should set accroding to requirement
-static u32 partition_len = 0xa00000;//should fix, should set accroding to requirement
-#endif
-
-// action
-#define AC_DO_NOTHING  0
-#define AC_DO_CMD      1
-#define AC_DO_EXIT     2
-#define AC_SEND_STRING 3
-#define AC_RUN_STAGE2  4
-#if 0
-#define MSG_BUFF_SIZE 128
-static u8 msg_buff1[MSG_BUFF_SIZE];
-static u8 msg_buff2[MSG_BUFF_SIZE];
-
-static char *sta = "~sta~";
-static char *fin = "~fin~";
-static int action = AC_DO_NOTHING;
-static int need_do_extra = 0;
-
-static unsigned int stage2_crc_result = 0;
-
-#define SYSINFO_VERSION 0x00000001
-static struct system_info sys_info = {
-        .info_version = cpu_to_le32(SYSINFO_VERSION),
-        .len          = cpu_to_le32(sizeof(struct system_info)),
-};
-#endif
 /*                 global data structure end                 */
 
 
@@ -386,13 +283,13 @@ static void _fsg_common_free_buffers(struct fsg_buffhd *buffhds, unsigned n)
 #endif
 }
 
-void fsg_common_free_buffers(struct fsg_common *common)
+static void fsg_common_free_buffers(struct fsg_common *common)
 {
 	_fsg_common_free_buffers(common->buffhds, common->fsg_num_buffers);
 	common->buffhds = NULL;
 }
 
-int fsg_common_set_num_buffers(struct fsg_common *common, unsigned int n)
+static int fsg_common_set_num_buffers(struct fsg_common *common, unsigned int n)
 {
 	struct fsg_buffhd *bh, *buffhds;
 	int rc;
@@ -453,7 +350,7 @@ static int wedge_bulk_in_endpoint(struct fsg_dev *fsg)
 	DBG("bulk-in set wedge\n");
 	rc = usb_ep_set_wedge(fsg->bulk_in);
 	if (rc == -EAGAIN)
-		DBG("delayed bulk-in endpoint wedge\n");
+		printf ("delayed bulk-in endpoint wedge\n");
 	while (rc != 0) {
 		if (rc != -EAGAIN) {
 			DBG("usb_ep_set_wedge -> %d\n", rc);
@@ -548,7 +445,7 @@ static void start_transfer(struct fsg_dev *fsg, struct usb_ep *ep,
 	 * submissions if DMA is enabled.
 	 */
 	if (rc != -ESHUTDOWN && !(rc == -EOPNOTSUPP && req->length == 0))
-		DBG("error in submission: %s --> %d\n", ep->name, rc);
+		printf ("error in submission: %s --> %d\n", ep->name, rc);
 }
 
 static bool start_in_transfer(struct fsg_common *common, struct fsg_buffhd *bh)
@@ -588,7 +485,7 @@ static int halt_bulk_in_endpoint(struct fsg_dev *fsg)
 
 	rc = fsg_set_halt(fsg, fsg->bulk_in);
 	if (rc == -EAGAIN)
-		DBG("delayed bulk-in endpoint halt\n");
+		printf ("delayed bulk-in endpoint halt\n");
 	while (rc != 0) {
 		if (rc != -EAGAIN) {
 			DBG("usb_ep_set_halt -> %d\n", rc);
@@ -949,7 +846,7 @@ static int do_read(struct fsg_common *common)
 		if (nread < 0) {
 			DBG("error in file read: %d\n", (int)nread);
 			nread = 0;
-		} else if (nread < amount) {
+		} else if ((unsigned int)nread < amount) {
 			DBG("partial file read: %d/%u\n",
 			     (int)nread, amount);
 			nread = round_down(nread, flash.blk_size);
@@ -999,7 +896,7 @@ static int do_write(struct fsg_common *common)
 	struct fsg_buffhd	*bh;
 	int			get_some_more;
 	u32			amount_left_to_req, amount_left_to_write;
-	loff_t			usb_offset, file_offset, file_offset_tmp;
+	unsigned int		usb_offset, file_offset, file_offset_tmp;
 	unsigned int		amount;
 	ssize_t			nwritten;
 	//int			rc;
@@ -1178,7 +1075,7 @@ static int do_write(struct fsg_common *common)
 				DBG("error in file write: %d\n",
 				     (int)nwritten);
 				nwritten = 0;
-			} else if (nwritten < amount) {
+			} else if ((unsigned int)nwritten < amount) {
 				DBG("partial file write: %d/%u\n",
 				     (int)nwritten, amount);
 				nwritten = round_down(nwritten, flash.blk_size);
@@ -1216,14 +1113,6 @@ static int do_write(struct fsg_common *common)
 }
 
 
-#if 0
-static void stage2_crc_func(unsigned char *buff, unsigned int len)
-{
-	int i;
-	for (i = 0; i < len; i++)
-		stage2_crc_result += buff[i];
-}
-#endif
 static int do_inquiry(struct fsg_common *common, struct fsg_buffhd *bh)
 {
 	//struct fsg_lun *curlun = common->curlun;
@@ -1488,9 +1377,9 @@ static int check_command(struct fsg_common *common, int cmnd_size,
 	if (common->data_dir != DATA_DIR_UNKNOWN)
 		sprintf(hdlen, ", H%c=%u", dirletter[(int) common->data_dir],
 			common->data_size);
-#if 1	
+#if 0
 	if(strcmp(name, "TEST UNIT READY")!=0)
-	   DBG("SCSI command: %s;  Dc=%d, D%c=%u;  Hc=%d%s\n",
+	   printf ("SCSI command: %s;  Dc=%d, D%c=%u;  Hc=%d%s\n",
 	     name, cmnd_size, dirletter[(int) data_dir],
 	     common->data_size_from_cmnd, common->cmnd_size, hdlen);
 #endif
@@ -2097,15 +1986,21 @@ void MassstorageProcess(void)
 			//udelay(1);
 			return;
 	}
+
+	DBG ("[ms] : goto get next cmd---->\n");
+
 	if(get_next_command(g_fsg_common)==0)
 	{
-		//printf("get scsi command\n");
+		DBG ("[ms] : get command\n");
+
 		if (do_scsi_command(g_fsg_common) || finish_reply(g_fsg_common))
 		{
 		}
 		else
 		{
+			DBG ("[ms] : handle cmd fin\n");
 			send_status(g_fsg_common);
+			DBG ("[ms] : goto send status\n");
 		}
 	}
 }
@@ -2139,10 +2034,13 @@ static struct fsg_common *fsg_common_setup(struct fsg_common *common)
 static int do_set_interface(struct fsg_common *common, struct fsg_dev *new_fsg)
 {
 	struct fsg_dev *fsg;
-	int i, rc = 0;
+	int rc = 0;
+	unsigned int i;
 
+#if 0
 	if (common->running)
 		DBG("reset interface\n");
+#endif
 
 reset:
 	/* Deallocate the requests */
@@ -2236,7 +2134,7 @@ static int fsg_set_alt(struct usb_function *f, unsigned intf, unsigned alt)
 	struct fsg_dev *fsg = fsg_from_func(f);
 	struct fsg_common	*common = fsg->common;
 	struct fsg_buffhd *bh;
-	int i;
+	unsigned int i;
 
 	fsg->common->new_fsg = fsg;
 	//printf("fsg_set_alt\n");
@@ -2261,8 +2159,10 @@ static int fsg_set_alt(struct usb_function *f, unsigned intf, unsigned alt)
 static void fsg_disable(struct usb_function *f)
 {
 	struct fsg_dev *fsg = fsg_from_func(f);
+
 	fsg->common->new_fsg = NULL;
 
+	fsg->common->running = 0;
 }
 
 /*-------------------------------------------------------------------------*/
@@ -2335,6 +2235,37 @@ void fsg_common_set_inquiry_string(struct fsg_common *common, const char *vn,
 		 /* Assume product name dependent on the first LUN */
 		 "File-Stor Gadget",
 		 i);
+}
+
+static int fsg_common_set_cdev(struct fsg_common *common,
+			 struct usb_composite_dev *cdev, bool can_stall)
+{
+#if 0
+	struct usb_string *us;
+#endif
+
+	common->gadget = cdev->gadget;
+	common->ep0 = cdev->gadget->ep0;
+	common->ep0req = cdev->req;
+	common->cdev = cdev;
+
+#if 0
+	us = usb_gstrings_attach(cdev, fsg_strings_array,
+				 ARRAY_SIZE(fsg_strings));
+	if (!us)
+		return -1;
+
+	fsg_intf_desc.iInterface = us[FSG_STRING_INTERFACE].id;
+#endif
+
+	/*
+	 * Some peripheral controllers are known not to be able to
+	 * halt bulk endpoints correctly.  If one of them is present,
+	 * disable stalls.
+	 */
+	common->can_stall = can_stall;
+
+	return 0;
 }
 
 static int fsg_bind(struct usb_configuration *c, struct usb_function *f)
@@ -2502,39 +2433,14 @@ static struct usb_function *fsg_alloc(struct usb_function_instance *fi)
 	return &fsg->function;
 }
 
+#define USB_FUNC_NAME "mass_storage"
 static struct usb_function_driver msg_usb_func = {
-	.name = "mass_storage",
+	.name = USB_FUNC_NAME,
 	.alloc_inst = fsg_alloc_inst,
 	.alloc_func = fsg_alloc,
 
 };
 
-int fsg_common_set_cdev(struct fsg_common *common,
-			 struct usb_composite_dev *cdev, bool can_stall)
-{
-	struct usb_string *us;
-
-	common->gadget = cdev->gadget;
-	common->ep0 = cdev->gadget->ep0;
-	common->ep0req = cdev->req;
-	common->cdev = cdev;
-
-	us = usb_gstrings_attach(cdev, fsg_strings_array,
-				 ARRAY_SIZE(fsg_strings));
-	if (!us)
-		return -1;
-
-	fsg_intf_desc.iInterface = us[FSG_STRING_INTERFACE].id;
-
-	/*
-	 * Some peripheral controllers are known not to be able to
-	 * halt bulk endpoints correctly.  If one of them is present,
-	 * disable stalls.
-	 */
-	common->can_stall = can_stall;
-
-	return 0;
-}
 //////////////////////////////msg driver///////////////////////////////////////////////
 
 int msg_do_config(struct usb_configuration *c)
@@ -2567,13 +2473,11 @@ int msg_bind(struct usb_composite_dev *cdev)
 	int can_stall;
 	int status;
 
-	fi_msg = usb_get_function_instance("mass_storage"); // fsg_alloc_inst
+	fi_msg = usb_get_function_instance(USB_FUNC_NAME); // fsg_alloc_inst
 
 	opts = fsg_opts_from_func_inst(fi_msg);
 
 	opts->no_configfs = true;
-
-	//fsg_common_set_ops(opts->common, &ops);
 
 	can_stall = mod_data.stall;
 	status = fsg_common_set_cdev(opts->common, cdev, can_stall);
@@ -2583,18 +2487,6 @@ int msg_bind(struct usb_composite_dev *cdev)
 	/*fsg_common_set_inquiry_string(opts->common, config.vendor_name,
 				      config.product_name);*/
 
-	status = usb_string_ids_tab(cdev, strings_dev);
-	if (status < 0)
-		goto fail_set_cdev;
-
-	msg_device_desc.idVendor  = cpu_to_le16(vendor_id);
-	msg_device_desc.idProduct = cpu_to_le16(product_id);
-	msg_device_desc.iProduct = strings_dev[USB_GADGET_PRODUCT_IDX].id;
-#if 0
-	status = usb_add_config(cdev, &msg_config_driver, msg_do_config);
-	if (status < 0)
-		goto fail_set_cdev;
-#endif
 	//usb_composite_overwrite_options(cdev, &coverwrite);
 	DBG(DRIVER_DESC ", version: " DRIVER_VERSION "\n");
 	return 0;
@@ -2610,21 +2502,6 @@ int msg_unbind(struct usb_composite_dev *cdev)
 	usb_put_function_instance(fi_msg);
 	return 0;
 }
-#if 0
-static struct usb_composite_driver msg_driver = {
-	.name		= "g_mass_storage",
-	.dev		= &msg_device_desc,
-#if 0
-	.max_speed	= USB_SPEED_R,
-#else
-	.max_speed	= USB_SPEED_HIGH,
-#endif
-	//.needs_serial	= 1,
-	.strings	= dev_strings,
-	.bind		= msg_bind,
-	.unbind		= msg_unbind,
-};
-#endif
 
 int  msg_mod_init(void)
 {
@@ -2683,22 +2560,9 @@ int partition_init(int partition_start, int partition_len, int reserver_for_badb
 			break;
 	}
 	
-#if 0
-#if 0
-	flash.partition_start = 0x3000000;//should fix, should set accroding to requirement
-	flash.partition_len = 0xa00000;//should fix, should set accroding to requirement
-	flash.partition_blks = (flash.partition_len-0x100000)/flash.blk_size;// 1M for bad block
-	
-#else
-	flash.partition_start = 0x5500000;//should fix, should set accroding to requirement
-	flash.partition_len = 0x200000;//should fix, should set accroding to requirement
-	flash.partition_blks = (flash.partition_len-0x80000)/flash.blk_size;// 1M for bad block
-#endif
-#else
 	flash.partition_start = partition_start;
 	flash.partition_len = partition_len;
 	flash.partition_blks = (flash.partition_len-reserver_for_badblocks)/flash.blk_size;
-#endif
 	flash.patition_pages = flash.partition_blks *(flash.blk_size/flash.page_size);
 
 	DBG("partition start is %x have %u blocks\n",flash.partition_start,flash.partition_blks);

@@ -106,6 +106,7 @@ include arch/Makefile
 include boot/Makefile
 include base/Makefile
 include drivers/Makefile
+include framework/Makefile
 include boards/Makefile
 include vsp/Makefile
 

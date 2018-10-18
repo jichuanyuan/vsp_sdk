@@ -96,10 +96,15 @@ dev_objs += drivers/uart/dw_uart.o
 
 # UDC/UAC2
 dev_objs += drivers/udc/core/udc_eva.o
--include drivers/udc/uac2/Makefile
+
+-include drivers/udc/uac2/core/Makefile
+dev_objs += drivers/udc/uac2/uac2_gx.o
+
 dev_objs += drivers/udc/hid/hid_gx.o
 dev_objs += drivers/udc/gs/gs_gx.o
 dev_objs += drivers/udc/ms/ms_gx.o
+dev_objs += drivers/udc/naked/pseudo_msg.o
+dev_objs += drivers/udc/naked/crc32.o
 
 dev_objs += drivers/udc/udc_comdev_config.o
 

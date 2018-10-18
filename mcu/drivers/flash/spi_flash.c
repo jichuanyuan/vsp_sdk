@@ -70,6 +70,16 @@ int SpiFlashUnlock(void)
     return -1;
 }
 
+int SpiFlashErase(unsigned int addr, unsigned int len)
+{
+    return spi_flash_erase(s_flash_dev, addr, len);
+}
+
+int SpiFlashChiperase(void)
+{
+    return spi_flash_erase_chip(s_flash_dev);
+}
+
 int SpiFlashDone(void)
 {
     return 0;

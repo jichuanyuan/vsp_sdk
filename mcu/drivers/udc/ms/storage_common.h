@@ -187,12 +187,11 @@ enum {
 	FSG_STRING_INTERFACE
 };
 
+#if 0
 extern struct usb_interface_descriptor fsg_intf_desc;
-
-
-
 extern struct usb_endpoint_descriptor fsg_hs_bulk_in_desc;
 extern struct usb_endpoint_descriptor fsg_hs_bulk_out_desc;
 extern struct usb_descriptor_header *fsg_hs_function[];
+#endif
 
 #endif /* USB_STORAGE_COMMON_H */

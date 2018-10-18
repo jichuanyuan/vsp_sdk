@@ -58,6 +58,8 @@ typedef struct {
     UAC2_AOUTGETSDCADDR_CALLBACK audio_out_get_sdc_addr_callback;
 } UAC2_CALLBACKS;
 
+// uac 下集成的功能
+
 int Uac2Init(const UAC2_CHANNEL_CONFIG *audio_in_config,
              const UAC2_CHANNEL_CONFIG *audio_out_config,
              const UAC2_DEVICE_DESCRIPTION *device_description,
@@ -107,6 +109,32 @@ int MassstorageDone(void);
  * 该函数在没有收到主机发送的命令时会立即返回，在收到命令时会在命令处理完返回
  */
 void MassstorageProcess(void);
+
+// ------------------------------ Upgrade dedicated --------------------------------------
+
+/*
+ * 如下 Init 是提供了一个单独的 Configuration （一个 Configuration 是很多接口的集合），
+ * 跟 UAC2 这个 configuration 独立
+ */
+int UsbslaveDownloaderInit(void);
+int UsbslaveDownloaderDone(void);
+
+/*
+ * usb dma buff 的配置
+ *
+ * 要求：
+ *   地址要求：至少 4 字节对齐
+ *   长度要求：至少 512 字节，并且是 512 字节的整数倍
+ */
+int UsbslaveInit(void);
+int UsbslaveDestroy(void);
+
+// 用于模拟 rom 从 usb 接收 boot 文件的 stage1
+int UsbslaveEnterDownloadMode(void);
+
+// 无协议的 usb 读写，上层可基于如下两个 api 去封装协议
+int UsbslaveRead (void *buff, unsigned int len);
+int UsbslaveWrite(void *buff, unsigned int len);
 
 //=================================================================================================
 

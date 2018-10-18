@@ -56,19 +56,59 @@ uint32_t AudioInGetZcrLevel(void);
 // Agc
 
 typedef enum {
+    AUDIO_IN_AGC_ENERGY_THRESHOLD_LOW,
+    AUDIO_IN_AGC_ENERGY_THRESHOLD_HIGH,
+} AUDIO_IN_AGC_ENERGY_THRESHOLD_TYPE;
+
+typedef enum {
     AUDIO_IN_AGC_SOFT_STATE_DONE,
     AUDIO_IN_AGC_SOFT_STATE_UP,
 } AUDIO_IN_AGC_SOFT_STATE;
 
-typedef int (*AUDIO_IN_AGC_CB)(AUDIO_IN_AGC_SOFT_STATE state, unsigned int agc_eng);
+typedef enum {
+    AUDIO_IN_AGC_MODE_ENABLE   = 0x01,
+    AUDIO_IN_AGC_MODE_DISABLE  = 0x02,
+    AUDIO_IN_AGC_MODE_SOFTWARE = 0x04,
+} AUDIO_IN_AGC_MODE;
 
 typedef enum {
-    AUDIO_IN_AGC_CONFIG_STATE_ENABLE   = 0x01,
-    AUDIO_IN_AGC_CONFIG_STATE_DISABLE  = 0x02,
-    AUDIO_IN_AGC_CONFIG_STATE_SOFTWARE = 0x04
-} AUDIO_IN_AGC_CONFIG_STATE;
+    AIN_AGC_CH_0   = 0,
+    AIN_AGC_CH_1   = 1,
+    AIN_AGC_CH_2   = 2,
+    AIN_AGC_CH_3   = 3,
+    AIN_AGC_CH_4   = 4,
+    AIN_AGC_CH_5   = 5,
+    AIN_AGC_CH_6   = 6,
+    AIN_AGC_CH_7   = 7,
+    AIN_AGC_ECHO_0 = 8,
+    AIN_AGC_ECHO_1 = 9,
+} AUDIO_IN_AGC_CH_SEL;
 
-int AudioInAgcConfig(AUDIO_IN_AGC_CONFIG_STATE state, AUDIO_IN_AGC_CB callback);
+typedef enum {
+    AUDIO_IN_AGC_INT_EN_DISABLE,
+    AUDIO_IN_AGC_INT_EN_ENABLE,
+} AUDIO_IN_AGC_INTEN;
+
+typedef int (*AUDIO_IN_AGC_CB)(AUDIO_IN_AGC_SOFT_STATE state, unsigned int agc_eng);
+
+typedef struct {
+    unsigned int              eng_low;
+    unsigned int              eng_high;
+    unsigned int              sample_num;
+    AUDIO_IN_AGC_INTEN        int_en_up;
+    AUDIO_IN_AGC_INTEN        int_en_down;
+    AUDIO_IN_AGC_CH_SEL       channel_sel;
+    AUDIO_IN_AGC_MODE         mode;
+    AUDIO_IN_AGC_CB           agc_callback;
+} AUDIO_IN_AGC_CONFIG;
+
+int AudioInAgcConfig(const AUDIO_IN_AGC_CONFIG *config);
+
+int AudioInSetAgcEnergyThreshold(AUDIO_IN_AGC_ENERGY_THRESHOLD_TYPE type, unsigned int value);
+unsigned int AudioInGetAgcEnergyThreshold(AUDIO_IN_AGC_ENERGY_THRESHOLD_TYPE type);
+int AudioInSetAgcSampleNum(unsigned int sample_num);
+unsigned int AudioInGetAgcSampleNum(void);
+unsigned int AudioInGetAgcEnergy(void);
 
 //-------------------------------------------------------------------------------------------------
 // AUDIO_IN_ITL_USING & AUDIO_IN_ITU_USING

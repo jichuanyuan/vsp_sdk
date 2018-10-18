@@ -47,7 +47,7 @@ struct aud_buff_mngr {
 
 static struct aud_buff_mngr s_ain_buf_mngr;
 static unsigned int s_audio_in_start_addr = 0;
-static unsigned int ain_buff_usedinfo;
+static unsigned int ain_buff_used_size;
 
 static inline unsigned int
 num_ones(unsigned int num)
@@ -95,8 +95,6 @@ unsigned int AudioBuffMngrInit(void *aud_buff,unsigned int aud_buff_size,bool ao
         s_ain_buf_mngr.cur_write_segment = 0;
         s_ain_buf_mngr.used_segment_bits = 0;
         s_ain_buf_mngr.ain_start      = false;
-        printf("AudioBuffMngrInit, [audio in] buff addr : 0x%08x call_interval %d size %d\n",\
-				s_ain_buf_mngr.start_addr, call_interval, aud_buff_size);
         s_audio_in_start_addr = (unsigned int)aud_buff;
 
         return (unsigned int)&s_ain_buf_mngr;
@@ -152,11 +150,9 @@ void * AudioBuffProduce(unsigned int handle,void *buff,unsigned int size)
         return (void *)(s_ain_buf_mngr.start_addr + gxfifo_wptr(&(s_ain_buf_mngr.fifo)));
 #else
 		cur_seg = ((unsigned int)buff - s_ain_buf_mngr.start_addr) / s_ain_buf_mngr.call_interval;
-//		printf ("%s, buff : %p, size : %d, cur_seg : %d\n", __func__, buff, size, cur_seg);
         s_ain_buf_mngr.wr_rd_ptr.wr_ptr = (unsigned int)buff + size;
         s_ain_buf_mngr.cur_write_segment = cur_seg;
 
-#if 1
 		// 从这个的角度去看读写之间的差距，粒度会比较小
 		if (s_ain_buf_mngr.ain_start && !s_ain_buf_mngr.ain_first_read) {
 #define HIGH_GATE ((AIN_BUFFER_NUM) / 2 + 1)
@@ -170,14 +166,8 @@ void * AudioBuffProduce(unsigned int handle,void *buff,unsigned int size)
 					(cur_seg + AIN_BUFFER_NUM - s_ain_buf_mngr.cur_read_segment) * (s_ain_buf_mngr.call_interval - s_ain_buf_mngr.size);
 			}
 
-			if (distance > HIGH_GATE * s_ain_buf_mngr.size)
-				ain_buff_usedinfo = UAC_BUFF_SIZE_BIG;
-			else if (distance < LOW_GATE * s_ain_buf_mngr.size)
-				ain_buff_usedinfo = UAC_BUFF_SIZE_SMALL;
-			else
-				ain_buff_usedinfo = UAC_BUFF_SIZE_NORMAL;
+			ain_buff_used_size = distance;
 		}
-#endif
 
         if (s_ain_buf_mngr.used_segment_bits & (1 << cur_seg)){
 			if (s_ain_buf_mngr.ain_start && !s_ain_buf_mngr.ain_first_read)
@@ -298,12 +288,13 @@ int AudioBuffConsumerRegister(unsigned int handle,RD_CALLBACK aud_consumer)
 
 void AudioBuffConsumeStart(unsigned int handle)
 {
-    if (handle == (unsigned int)&s_ain_buf_mngr)
-    {
+    if (handle == (unsigned int)&s_ain_buf_mngr) {
         s_ain_buf_mngr.ain_start      = true;
         s_ain_buf_mngr.ain_first_read = true;
         s_ain_buf_mngr.wr_rd_ptr.rd_ptr = s_audio_in_start_addr;
         s_ain_buf_mngr.cur_read_segment = 0;
+
+        ain_buff_used_size = 0;
     }
 }
 
@@ -324,7 +315,7 @@ unsigned int AudioBuffTotalLen(unsigned int handle)
 
 	return 0;
 #else
-		return s_ain_buf_mngr.size * AIN_BUFFER_NUM;
+    return s_ain_buf_mngr.size * AIN_BUFFER_NUM;
 #endif
 }
 
@@ -333,43 +324,5 @@ unsigned int AudioBuffTotalLen(unsigned int handle)
  */
 unsigned int AudioBuffUsedLen(unsigned int handle)
 {
-#if 0
-    if (handle == (unsigned int)&s_ain_buf_mngr)
-		return num_ones(s_ain_buf_mngr.used_segment_bits) * s_ain_buf_mngr.size;
-	
-	return 0;
-#else
-	return num_ones(s_ain_buf_mngr.used_segment_bits) * s_ain_buf_mngr.size;
-#endif
-}
-
-/*
- * only for audio in now
- */
-int AudioBuffUsedInfo(unsigned int handle)
-{
-	// buff 还没准备好，此时不调整
-	if (!s_ain_buf_mngr.ain_start || s_ain_buf_mngr.ain_first_read)
-		return UAC_BUFF_SIZE_INVALID;
-
-#if 1
-	return ain_buff_usedinfo;
-#else
-	return UAC_BUFF_SIZE_NORMAL;
-#endif
-}
-
-/*
- * only for audio in now
- */
-int AudioBuffConsumeCheck(unsigned int handle, unsigned int want_len)
-{
-	unsigned int left_len;
-
-	left_len = s_ain_buf_mngr.start_addr + s_ain_buf_mngr.size + s_ain_buf_mngr.cur_read_segment * s_ain_buf_mngr.call_interval - s_ain_buf_mngr.wr_rd_ptr.rd_ptr;
-
-	if (left_len >= want_len)
-		return 1;
-	else
-		return 0;
+    return ain_buff_used_size;
 }

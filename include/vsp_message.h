@@ -3,59 +3,18 @@
  * ALL RIGHTS RESERVED!
  *
  * vsp_message.h: Message Definition
- *                This header file is shared between MCU, DSP and CPU
+ *                This header file is shared between MCU, DSP and CPU,
+ *                So you need to be very careful when making changes.
  */
 
 #ifndef __VSP_MESSAGE_H__
 #define __VSP_MESSAGE_H__
 
-#define VSP_MESSAGE_VERSION 0x20180902
+// Note: If you modify the message type or message structure between mcu and cpu, you must update this version.
+#define VSP_MESSAGE_VERSION_BTW_MCU_CPU 0x20180903
 
-//=================================================================================================
-
-typedef enum {
-    VSP_MODE_IDLE,
-    VSP_MODE_BOOT,
-    VSP_MODE_STANDBY,
-    VSP_MODE_ACTIVE,
-    VSP_MODE_MODEM,
-    VSP_MODE_BYPASS,
-    VSP_MODE_TEST,
-    VSP_MODE_UAC,
-    VSP_MODE_FACTORY,
-    VSP_MODE_PLC,
-    VSP_MODE_CODEC
-} VSP_MODE_TYPE;
-
-typedef enum {
-    VSP_RPOCESS_CALIBRATION,        // do micphone calibration while booting
-    VSP_PROCESS_ACTIVE,
-    VSP_PROCESS_STANDBY,
-    VSP_PROCESS_CTC,
-    VSP_PROCESS_MODEM,
-} VSP_PROCESS_TYPE;
-
-typedef enum {
-    VSP_BUFFER_VSP,                 // VSP Buffer
-    VSP_BUFFER_LED,                 // LED Buffer
-} VSP_BUFFER_TYPE;
-
-typedef enum {
-    VSP_CPU_WAKEUP_REASON_COLD = 0,
-    VSP_CPU_WAKEUP_REASON_BUTTON,   // User press button
-    VSP_CPU_WAKEUP_REASON_KEYWORD,  // User Speak a keyword
-    VSP_CPU_WAKEUP_REASON_WIFI,     // WiFi Module
-    VSP_CPU_WAKEUP_REASON_RTC,      // RTC
-    VSP_CPU_WAKEUP_REASON_CHARGER,  // Wall plug
-    VSP_CPU_WAKEUP_REASON_ILLEGAL,  // A7 illegal operation of standby
-    VSP_CPU_WAKEUP_REASON_OTHER,    // Other cases
-} VSP_CPU_WAKE_UP_REASON;
-
-typedef enum {
-    VSP_PM_REQUEST_REBOOT,
-    VSP_PM_REQUEST_POWEROFF,
-    VSP_PM_REQUEST_SUSPEND,
-} VSP_PM_REQUEST_TYPE;
+// Note: If you modify the message type or message structure between mcu and dsp, you must update this version.
+#define VSP_MESSAGE_VERSION_BTW_MCU_DSP 0x20180517
 
 //=================================================================================================
 
@@ -73,6 +32,7 @@ typedef enum {
     VMT_CM_PM_REQUEST,              // Power Management Request: power off, reboot, suspend
     VMT_CM_SET_WAKEUP_MASK,         // Set wakeup mask
     VMT_CM_EXIT_VSP,
+    VMT_CM_ENTER_UPGRADE,
 
     // MCU to CPU Message: Response 10
     VMT_MC_MCU_INFO = 0x0,
@@ -87,6 +47,7 @@ typedef enum {
     VMT_MC_GET_BATTERY_INFO_DONE,   // Battery VOLTAGE
     VMT_MC_SET_WAKEUP_MASK_DONE,
     VMT_MC_EXIT_VSP_DONE,
+    VMT_CM_ENTER_UPGRADE_DONE,
 
     //--------------------------------------------------------------------------
 
@@ -122,6 +83,45 @@ typedef union {
         unsigned param:16;          // some message can contain a small parameter in header
     };
 } VSP_MSG_HEADER;
+
+//=================================================================================================
+// Enumeration definition MCU <--> CPU
+
+typedef enum {
+    VSP_MODE_IDLE,
+    VSP_MODE_BOOT,
+    VSP_MODE_STANDBY,
+    VSP_MODE_ACTIVE,
+    VSP_MODE_MODEM,
+    VSP_MODE_BYPASS,
+    VSP_MODE_TEST,
+    VSP_MODE_UAC,
+    VSP_MODE_FACTORY,
+    VSP_MODE_PLC,
+    VSP_MODE_CODEC
+} VSP_MODE_TYPE;
+
+typedef enum {
+    VSP_BUFFER_VSP,                 // VSP Buffer
+    VSP_BUFFER_LED,                 // LED Buffer
+} VSP_BUFFER_TYPE;
+
+typedef enum {
+    VSP_CPU_WAKEUP_REASON_COLD = 0,
+    VSP_CPU_WAKEUP_REASON_BUTTON,   // User press button
+    VSP_CPU_WAKEUP_REASON_KEYWORD,  // User Speak a keyword
+    VSP_CPU_WAKEUP_REASON_WIFI,     // WiFi Module
+    VSP_CPU_WAKEUP_REASON_RTC,      // RTC
+    VSP_CPU_WAKEUP_REASON_CHARGER,  // Wall plug
+    VSP_CPU_WAKEUP_REASON_ILLEGAL,  // A7 illegal operation of standby
+    VSP_CPU_WAKEUP_REASON_OTHER,    // Other cases
+} VSP_CPU_WAKE_UP_REASON;
+
+typedef enum {
+    VSP_PM_REQUEST_REBOOT,
+    VSP_PM_REQUEST_POWEROFF,
+    VSP_PM_REQUEST_SUSPEND,
+} VSP_PM_REQUEST_TYPE;
 
 //=================================================================================================
 // Message Body, CPU -> MCU, Request
@@ -282,6 +282,17 @@ typedef struct {                    // 8 x 32bits
 } VSP_MSG_MCU_CPU;
 
 //=================================================================================================
+// Enumeration definition MCU <--> DSP
+
+typedef enum {
+    VSP_RPOCESS_CALIBRATION,        // do micphone calibration while booting
+    VSP_PROCESS_ACTIVE,
+    VSP_PROCESS_STANDBY,
+    VSP_PROCESS_CTC,
+    VSP_PROCESS_MODEM,
+} VSP_PROCESS_TYPE;
+
+//-------------------------------------------------------------------------------------------------
 // Message Body, MCU -> DSP, Request
 
 // VMT_MD_HELLO
