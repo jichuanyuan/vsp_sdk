@@ -59,7 +59,7 @@ int main(int argc, char **argv)
     VSP_FIRMWARE_MCU_HEADER header;
     memset(&header, 0, sizeof(header));
     memcpy(&header.magic, VSP_FIRMWARE_MAGIC_MCU, sizeof(header.magic));
-    header.message_version = VSP_MESSAGE_VERSION;
+    header.message_version = VSP_MESSAGE_VERSION_BTW_MCU_CPU;
     header.size = sizeof(mcu_main_bin);
 
     fwrite(&header, sizeof(header), 1, pFile);

@@ -1,3 +1,0 @@
-config BOARD_GX8012_NRE_SSD_V1_0
-    bool "GX8012 Smart Speaker Demo Board V1.0"
-    depends on GX8010NRE && BOARD_VENDOR_NATIONALCHIP

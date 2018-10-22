@@ -1,4 +1,6 @@
 if VSP_VPA_BYPASS
 
+config VSP_VPA_FEATURES_DIM
+    default 40
 
 endif

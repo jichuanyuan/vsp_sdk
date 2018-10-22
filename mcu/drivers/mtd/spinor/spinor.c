@@ -229,15 +229,17 @@ static int sflash_readid(struct spi_device *spi, int * jedec)
 		if(!(sr & GX_STAT_WIP))
 			break;
 
-		if((get_time_us() - time_start) >= SFLASH_READY_TIMEOUT)
-			break;
+		if((get_time_us() - time_start) >= SFLASH_READY_TIMEOUT){
+			printf("waitting timeout in sflash_readid()\n");
+			return -1;
+		}
 	}
 
 	tmp = spi_write_then_read(spi, &code, 1, id, 3);
 	if (tmp < 0) {
 		printf( "spi bus_num=%d: error %d reading JEDEC ID\n",
 				spi->master->bus_num, tmp);
-		return -1;
+		return -2;
 	}
 	*jedec = id[0];
 	*jedec = *jedec << 8;
@@ -316,7 +318,8 @@ static int sflash_detect(struct spi_device *spi,struct spi_flash *flash)
 	int  jedec    = 0;
 	flash->index  = -1;
 
-	sflash_readid(spi, &jedec);
+	if(sflash_readid(spi, &jedec) != 0)
+		return -1;
 
 	for(i = 0; sflash_data[i].jedec_id; i++){
 		if(jedec == sflash_data[i].jedec_id){
@@ -344,10 +347,10 @@ static int sflash_detect(struct spi_device *spi,struct spi_flash *flash)
 		printf("\r\n Warning Spi Flash unsupported, please info nationalchip\r\n");
 		printf("\r\n jedec_id = %x\r\n", jedec);
 #endif
-		return 0;
+		return -2;
 	}
 
-	return 1;
+	return 0;
 }
 
 
@@ -676,7 +679,7 @@ static struct flash_dev * sflash_init(int bus_num,int cs, int speed, int mode)
 		return NULL;
 
 	spi_setup(&g_sflash_master.spi);
-	if (sflash_detect(&g_sflash_master.spi,&g_flash_info) == 0)
+	if (sflash_detect(&g_sflash_master.spi,&g_flash_info) != 0)
 		return NULL;
 	sflash_otp_probe(&g_flash_info, g_flash_info.info->jedec_id);
 

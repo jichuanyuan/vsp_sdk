@@ -71,7 +71,7 @@
 #define FAST_ERASE            0X1000
 #define DUAL_ERASE            0X2000
 
-#define SFLASH_READY_TIMEOUT  200000    // 0.2S
+#define SFLASH_READY_TIMEOUT  5000000    // 5S
 
 typedef struct {
 	char               *name;
