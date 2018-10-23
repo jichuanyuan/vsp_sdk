@@ -57,6 +57,10 @@ static struct snr_info g_snr_info[] = {
     SNR_INFO_FILL("pm25lq032", 0x007f9d46, 64*1024, 64,  DUAL_READ, 0),     // pm25lq032  32 MBit devices.
     SNR_INFO_FILL("pn25f32",   0x00e04016, 64*1024, 64,  DUAL_READ, 0),     // pm25f32  32 MBit devices.
     SNR_INFO_FILL("ic25lp064", 0x009d6017, 64*1024, 128, DUAL_READ, 0),     // ic25lp064  64 MBit devices.
+
+    SNR_INFO_FILL("by25q32bs", 0x00684016, 64*1024, 64,  0,         0),     // by25q32bs 32 Mbit devices.
+    SNR_INFO_FILL("by25q64as", 0x00684017, 64*1024, 128, 0,         0),     // by25q64as 64 Mbit devices.
+
     SNR_INFO_FILL(NULL,        0x00,       0x00,    0,   0,         0),     // end
 };
 

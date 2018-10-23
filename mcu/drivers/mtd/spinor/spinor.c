@@ -110,7 +110,12 @@ static sflash_info sflash_data[] = {
 	{"xt25f08b",   0x000b4014,   4*1024,    256,  0 },            //xt25f08b  8 MBit devices.
 	{"xt25f16b",   0x000b4015,   4*1024,    512,  0 },            //xt25f16b  16 MBit devices.
 	{"xt25f32b",   0x000b4016,   4*1024,    1024, 0 },            //xt25f32b  32 MBit devices.
-	{NULL,         0x00,         0x00,      0,    0 },            //end
+
+	/* Boya Microelectronics */
+	{"by25q32bs",  0x00684016,   64*1024,   64,   0 },            // by25q32bs 32 Mbit devices.
+	{"by25q64as",  0x00684017,   64*1024,   128,  0 },            // by25q64as 64 Mbit devices.
+
+	{NULL,         0x00,         0x00,      0,    0 },            // end
 };
 
 
