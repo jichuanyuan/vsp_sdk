@@ -12,6 +12,7 @@
 int SpiFlashInit(void *dma_buffer, int dma_bufsize);
 int SpiFlashRead(unsigned int addr, unsigned char *data, unsigned int len);
 int SpiFlashWrite(unsigned int addr, unsigned char *data, unsigned int len);
+int SpiFlashProgram(unsigned int addr, unsigned char *data, unsigned int len);
 int SpiFlashLock(void);
 int SpiFlashUnlock(void);
 int SpiFlashErase(unsigned int addr, unsigned int len);

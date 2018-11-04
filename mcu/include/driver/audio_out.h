@@ -35,11 +35,15 @@ typedef struct {
     AUDIO_OUT_CHANNEL_TYPE channel_type;
 } AUDIO_OUT_PCM1IN_CONFIG;
 
+typedef int (*AUDIO_OUT_PLAY_CB)(unsigned int sdc_addr, void *priv);
+
 typedef struct {
     AUDIO_OUT_SAMPLE_RATE sample_rate;
     AUDIO_OUT_CHANNEL_TYPE channel_type;
-    const short *buffer_addr;                 // buffer should be align 8
+    const short *buffer_addr;           // buffer should be align 8
     unsigned int buffer_size;           // size should be times of 1024
+
+    AUDIO_OUT_PLAY_CB play_callback;
 } AUDIO_OUT_BUFFER_CONFIG;
 
 int AudioOutInit(const AUDIO_OUT_PCM1IN_CONFIG *pcm1in_config,      // route 0
@@ -56,6 +60,7 @@ typedef enum {
 
 int AudioOutPlay(const AUDIO_OUT_ROUTE route, const short *frame, const unsigned int size);
 int AudioOutStop(const AUDIO_OUT_ROUTE route);
+int AudioOutRefresh(const AUDIO_OUT_ROUTE route);
 
 int AudioOutSetVolume(const AUDIO_OUT_ROUTE route, const unsigned int volume);
 int AudioOutSetMute(const AUDIO_OUT_ROUTE route, const unsigned int mute);

@@ -6,8 +6,8 @@
 
 #ifndef __BOOTLOADER_SFLASH_H
 #define __BOOTLOADER_SFLASH_H
-#include "../spi/spi.h"
-#include "../spi/spi_device.h"
+
+#include "types.h"
 
 #ifndef NULL
 #define NULL 0
@@ -26,6 +26,7 @@
 #define GX_CMD_DREAD          0x3B      // read data dual output
 #define GX_CMD_QREAD          0x6B      // read data quad output
 #define GX_CMD_PP             0x02      // page program
+#define GX_CMD_PP4            0x12      // page program with 4-Byte Address
 #define GX_CMD_SE             0x20      // sector erase
 #define GX_CMD_BE             0xd8      // block erase
 #define GX_CMD_CE             0xc7      // chip erase
@@ -76,8 +77,8 @@
 typedef struct {
 	char               *name;
 	int                jedec_id;
-	unsigned int       sector_size; // size of  sector.
-	unsigned int       n_sectors;   // Number of sectors on device.  int size;
+	unsigned int       block_size; // size of  sector.
+	unsigned int       n_blocks;   // Number of sectors on device.  int size;
 	unsigned int       flag;
 	unsigned char      addr_width;
 } sflash_info;
@@ -92,4 +93,12 @@ typedef struct sflash_otp{
 	unsigned int   flags;
 } sflash_otp;
 
-#endif
+typedef struct{
+	uint8_t  cmd_len;
+	uint8_t  cmd[6];
+	uint32_t xfer_len;
+	uint8_t  *tx;
+	uint8_t  *rx;
+} xfer_cmd_t;
+
+#endif // __BOOTLOADER_SFLASH_H

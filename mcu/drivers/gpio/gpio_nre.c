@@ -146,6 +146,18 @@ typedef struct {
 
 static GPIO_TRIGGER_GROUP s_gpio_trigger_groups[GPIO_GROUP_NUM] = {{NULL}};
 
+void GpioMaskTrigger(unsigned int port)
+{
+    volatile GPIO_REGS *regs = (volatile GPIO_REGS *)_GpioGetRegsBase(port);
+    regs->INTC_MASK |= 1 << port % 32;
+}
+
+void GpioUnmaskTrigger(unsigned int port)
+{
+    volatile GPIO_REGS *regs = (volatile GPIO_REGS *)_GpioGetRegsBase(port);
+    regs->INTC_MASK &= ~(1 << port % 32);
+}
+
 static int _GpioTriggerISR(int irq, void *pdata)
 {
     if (pdata == NULL)

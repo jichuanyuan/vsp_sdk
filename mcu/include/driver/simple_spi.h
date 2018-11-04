@@ -79,7 +79,7 @@
 #define GXSCPU_DMA_BASE   0xa0800000
 #define SPI_CHAN_TX       0x00
 #define SPI_CHAN_RX       0x01
-#define BLOCK_TS          0XFFE
+#define BLOCK_TS          (0XFFF & ~0x3)
 
 #define DW_DMAC_MAX_CH 	8
 #define DW_REG(_name)   volatile unsigned int _name[2]
@@ -161,7 +161,8 @@ typedef struct spi_xfer{
 	volatile uint32_t *cs_regs;
 	uint32_t freq;
 	uint32_t mode;
-	int32_t  fifo_len;
+	int32_t  tx_fifo_len;
+	int32_t  rx_fifo_len;
 	uint32_t BAUDR_DIV;
 
 	uint32_t len;

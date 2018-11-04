@@ -76,6 +76,8 @@ typedef struct {
     unsigned int    ctx_index;              /* output */
     unsigned        vad;                    /* output */
     unsigned int    kws;                    /* output */
+    unsigned int    mic_gain;               /* input */
+    unsigned int    ref_gain;               /* input */
     unsigned int    direction;              /* 0 - 360 degree */
     VSP_IOC_BUFFER  features;
     VSP_IOC_BUFFER  out_buffer;             /* only 1 channel */

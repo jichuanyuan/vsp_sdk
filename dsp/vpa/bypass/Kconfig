@@ -1,5 +1,8 @@
 if VSP_VPA_BYPASS
 
+config VSP_VPA_KWS_VALUE
+    default 100
+
 config VSP_VPA_FEATURES_DIM
     default 40
 

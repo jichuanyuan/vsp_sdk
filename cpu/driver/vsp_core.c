@@ -1111,6 +1111,7 @@ int VspCorePutContext(VSP_HANDLE *handle, unsigned long arg)
     {
         unsigned int context_index = handle->context_write_index % handle->vsp_core->mcu_info.context_num;
         unsigned int frame_index = (handle->context_write_index * handle->vsp_core->mcu_info.frame_num_per_context) % handle->vsp_core->mcu_info.frame_num;
+        VSP_CONTEXT *current_context = (VSP_CONTEXT *)(handle->vsp_core->ctx_buffer.virt_addr + context_index * handle->vsp_core->mcu_info.context_size);
         VSP_CONTEXT_HEADER *context_header = (VSP_CONTEXT_HEADER *)handle->vsp_core->ctx_header.virt_addr;
         unsigned int buffer_size = 0;
         /* For Mic/Ref Buffer */
@@ -1119,7 +1120,8 @@ int VspCorePutContext(VSP_HANDLE *handle, unsigned long arg)
         unsigned int input_frame_size = context_header->frame_num_per_context * context_header->sample_rate * context_header->frame_length / 1000 * sizeof(short);
 
         // Fill data to context
-        //current_context->ctx_index = handle->context_write_index;
+        current_context->mic_gain = context.mic_gain;
+        current_context->ref_gain = context.ref_gain;
 
         // mic buffer (out context)
         buffer_size = input_frame_size;

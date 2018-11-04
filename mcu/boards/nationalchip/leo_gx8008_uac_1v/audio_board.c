@@ -108,6 +108,8 @@ int AudioOutBoardInit()
 {
     AudioOutSetupDAC();
 
+    mdelay(200); // larger than 100ms
+
     GpioSetDirection(31, GPIO_DIRECTION_OUTPUT);
     GpioSetLevel(31, GPIO_LEVEL_LOW);
     return 0;

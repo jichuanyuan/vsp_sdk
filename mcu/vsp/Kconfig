@@ -19,6 +19,10 @@ config VSP_INIT_WORKMODE_PLC
     bool "PLC"
     depends on VSP_HAS_PLC_MODE
 
+config VSP_INIT_WORKMODE_FACTORY
+    bool "FACTORY"
+    depends on VSP_HAS_FACTORY_MODE
+
 endchoice
 
 #--------------------------------------------#
@@ -454,6 +458,25 @@ if VSP_HAS_CODEC_MODE
     config VSP_CODEC_LOAD_DSP_FROM
         hex "DSP Firmware Position on Flash"
         default 0x100000
+
+endif
+
+#--------------------------------------------#
+
+menuconfig VSP_HAS_FACTORY_MODE
+    bool "Has FACTORY workmode"
+    select VSP_BUFFER_HAS_SRAM_MIC
+    select VSP_BUFFER_HAS_SRAM_REF
+    select VSP_BUFFER_HAS_SRAM_CTX
+    default n
+    help
+      If you need FACTORY workmode, say Y here!
+
+if VSP_HAS_FACTORY_MODE
+
+    config VSP_FACTORY_LOAD_DSP_FROM
+        hex "DSP Firmware Position on Flash"
+        default 0x230000
 
 endif
 

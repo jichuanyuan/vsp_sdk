@@ -1,0 +1,60 @@
+#----------------------------------------------#
+
+if BOARD_GX8010_NRE_SSD_V3_0
+
+config BOARD_MODEL
+    default "leo_gx8010_ssd_3v"
+
+config BOARD_VENDOR
+    default "nationalchip"
+
+config SYS_CONFIG_NAME
+    default "leo_gx8010_ssd_3v"
+
+
+#-------------------------------------------------#
+# Board Version
+
+choice
+    prompt "Board version selects: "
+
+config BOARD_NRE_SSD_3V_AMIC_4_BUTTON_4
+    bool "AMIC 4 Channels with 12 LEDs and 4 Buttons"
+endchoice
+#-------------------------------------------------#
+
+
+# MIC Number Setting
+if BOARD_SSD_3V_0
+config BOARD_MIC_NUM
+    default 4
+endif
+
+#-------------------------------------------------#
+# Has Mute Button
+config BOARD_GPIO_MUTE_BTN
+    default y
+
+#-------------------------------------------------#
+
+# Button Gpio Port Setting
+config BOARD_HAS_WAKEUP_BUTTON_GPIO
+    bool
+    default y
+
+#-------------------------------------------------#
+
+# LED Number Setting
+
+if BOARD_SSD_3V_0
+config BOARD_LED_NUM
+    default 0
+endif
+
+config BOARD_CODEC_AD82584F
+    bool
+    default y
+
+endif
+
+#-------------------------------------------------#

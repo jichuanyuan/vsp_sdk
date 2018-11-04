@@ -50,6 +50,7 @@ dev_objs += drivers/intc/drv_intc.o
 dev_objs += drivers/led/led_is31fl3236a.o
 dev_objs += drivers/led/led_sn3193.o
 dev_objs += drivers/led/led_sgm31324.o
+dev_objs += drivers/led/led_aw9523b.o
 
 # Misc
 dev_objs += drivers/misc/drv_misc.o
@@ -74,13 +75,10 @@ dev_objs += drivers/rtc/rtc.o
 
 # SPI Flash
 ifeq ($(CONFIG_MCU_ENABLE_NEW_FLASH_DRIVER), y)
-dev_objs += drivers/mtd/spi/spi.o
-dev_objs += drivers/mtd/spi/spi_device.o
-dev_objs += drivers/mtd/spi/dw_spi/dw_spim.o
 dev_objs += drivers/mtd/flash.o
 dev_objs += drivers/mtd/spi_flash.o
-dev_objs += drivers/mtd/spinor/spinor.o
-dev_objs += drivers/mtd/simple-spinand/simple_spi.o
+dev_objs += drivers/mtd/simple_spi.o
+dev_objs += drivers/mtd/simple-spinor/simple_spi_nor.o
 dev_objs += drivers/mtd/simple-spinand/simple_spi_nand.o
 else
 dev_objs += drivers/flash/simple-spinor/simple_spi_nor.o
@@ -109,8 +107,12 @@ dev_objs += drivers/udc/naked/crc32.o
 dev_objs += drivers/udc/udc_comdev_config.o
 
 # CODEC
+ifeq ($(CONFIG_BOARD_CODEC_AD82584F), y)
+dev_objs += drivers/codec/codec_ad82584f/codec_ad82584f.o
 #dev_objs += drivers/codec/codec_nau8822/codec_nau8822.o
+else
 dev_objs += drivers/codec/codec_npcp215x/codec_npcp215x.o
+endif
 
 # Debug
 ifeq ($(CONFIG_MCU_ENABLE_DEBUG), y)

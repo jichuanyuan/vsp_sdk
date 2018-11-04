@@ -14,6 +14,9 @@ config VSP_VPA_NEED_SNPU
 
 config VSP_VPA_SRAM_SIZE_KB
     default 1280
+    
+config VSP_VPA_KWS_VALUE
+    default 100
 
 #----------------------------------------------#
 

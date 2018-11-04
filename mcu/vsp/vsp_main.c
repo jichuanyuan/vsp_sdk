@@ -254,6 +254,8 @@ int main(int argc, char **argv)
         VspInitMode(VSP_MODE_CODEC);
 #elif defined(CONFIG_VSP_INIT_WORKMODE_PLC)
         VspInitMode(VSP_MODE_PLC);
+#elif defined(CONFIG_VSP_INIT_WORKMODE_FACTORY)
+        VspInitMode(VSP_MODE_FACTORY);
 #else
         VspInitMode(VSP_MODE_IDLE);
 #endif

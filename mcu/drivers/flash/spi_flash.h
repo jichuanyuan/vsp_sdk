@@ -1,3 +1,11 @@
+/* Voice Signal Preprocess
+ * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * ALL RIGHTS RESERVED!
+ *
+ * spi_flash.h
+ *
+ */
+
 #ifndef __SPI_FLASH_H__
 #define __SPI_FLASH_H__
 #include <common.h>

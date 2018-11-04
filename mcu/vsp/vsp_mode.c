@@ -23,6 +23,7 @@ extern const VSP_MODE_INFO vsp_test_mode_info;
 extern const VSP_MODE_INFO vsp_codec_mode_info;
 extern const VSP_MODE_INFO vsp_uac_mode_info;
 extern const VSP_MODE_INFO vsp_plc_mode_info;
+extern const VSP_MODE_INFO vsp_factory_mode_info;
 
 static const VSP_MODE_INFO *s_vsp_mode_list[] = {
     // IDLE mode should be always put at the first position
@@ -55,6 +56,9 @@ static const VSP_MODE_INFO *s_vsp_mode_list[] = {
 #endif
 #ifdef CONFIG_VSP_HAS_PLC_MODE
     &vsp_plc_mode_info,
+#endif
+#ifdef CONFIG_VSP_HAS_FACTORY_MODE
+    &vsp_factory_mode_info,
 #endif
 };
 

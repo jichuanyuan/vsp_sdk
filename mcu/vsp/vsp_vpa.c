@@ -205,7 +205,7 @@ int VspLoadVpaFromFlash(unsigned int offset, void *dma_buffer, unsigned int dma_
 
     DSP_CONFIG dsp_config;
     // TODO: Error
-    dsp_config.ptcm.addr = DEV_TO_MCU(0X80000);
+    dsp_config.ptcm.addr = DEV_TO_MCU(dsp_header.sram_base);
     dsp_config.ptcm.size = dsp_header.ptcm_size;
     dsp_config.dtcm.addr = (void *)((unsigned int)dsp_config.ptcm.addr + dsp_header.ptcm_size);
     dsp_config.dtcm.size = dsp_header.dtcm_size;

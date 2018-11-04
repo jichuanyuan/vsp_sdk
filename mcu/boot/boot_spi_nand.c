@@ -499,7 +499,7 @@ static int snand_read(uint32_t offset, uint8_t *dest, uint32_t len)
 
 static int snand_init(void)
 {
-    spl_spi_init(2, 0, 85000000, 0x800);
+    spl_spi_init(CONFIG_SF_SAMPLE_DELAY, 0, CONFIG_SF_DEFAULT_SPEED, 0x800);
 
     snand_read_id(&(nand_priv.id));
 

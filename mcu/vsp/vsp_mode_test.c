@@ -70,8 +70,8 @@ static int _TestModeProcProcess(volatile VSP_MSG_CPU_MCU *request)
     ctx_addr->ctx_index     = context_index;
     ctx_addr->vad           = 0;
     ctx_addr->kws           = 0;
-    ctx_addr->mic_gain      = 0;
-    ctx_addr->ref_gain      = 0;
+    ctx_addr->mic_gain      = ctx_addr->mic_gain;
+    ctx_addr->ref_gain      = ctx_addr->ref_gain;
     ctx_addr->direction     = -1;
 
     // Send a context to DSP

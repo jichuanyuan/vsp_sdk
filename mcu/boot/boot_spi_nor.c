@@ -75,7 +75,7 @@ static void s_flash_read(char *buf, unsigned int addr, unsigned int len)
 /* NOR SPL functions */
 int BootLoadSpiNorImage(void)
 {
-    spl_spi_init(1, 0, 85000000, 0x800);
+    spl_spi_init(CONFIG_SF_SAMPLE_DELAY, 0, CONFIG_SF_DEFAULT_SPEED, 0x800);
 
     // Load Main
     uint32_t image_addr = CONFIG_STAGE1_DRAM_SIZE;

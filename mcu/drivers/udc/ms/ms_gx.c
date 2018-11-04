@@ -11,7 +11,7 @@
 #include <board_config.h>
 
 #include "f_mass_storage.h"
-#include "../../mtd/flash.h"
+#include "driver/flash.h"
 
 #define FSG_DRIVER_DESC		"Mass Storage Function"
 #define FSG_DRIVER_VERSION	"2009/09/11"
@@ -2529,7 +2529,7 @@ int partition_init(int partition_start, int partition_len, int reserver_for_badb
 	read_only = r_only;
 	spi_init();
 	spi_probe();
-	flash.dev = spi_flash_probe(CONFIG_SF_DEFAULT_BUS,\
+	flash.dev = spi_flash_probe(CONFIG_SF_SAMPLE_DELAY,\
 			CONFIG_SF_DEFAULT_CS, CONFIG_SF_DEFAULT_SPEED, CONFIG_SF_DEFAULT_MODE);
 	if (!flash.dev) {
 		printf ("%s, spi flash probe failed\n", __func__);

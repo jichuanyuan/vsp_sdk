@@ -1,27 +1,17 @@
-#include "simple_spi.h"
-#include "simple_spi_nand.h"
-
-/* todo, 部分系统宏的定义不应该定义在当前文件，但是 vsp 中尚未有这些宏，所以以后要去除这些宏 */
-// ------------------------ 开始 ----------------------------
-//mpw
-//#define SCPU_SYSTEM_CLOCK   99000000
-// nre
-#define SCPU_SYSTEM_CLOCK   170000000
-// fpga
-//#define SCPU_SYSTEM_CLOCK   12000000
-
-// ------------------------ 结束 ----------------------------
-
+#include <board_config.h>
+#include "driver/simple_spi.h"
+#include "driver/simple_spi_nand.h"
 
 #define SPI_SPEED_LEVEL  40000000
 
 static spi_xfer_t spi_priv = {
 	.regs     = SPI_BASE_ADDR,
 	.cs_regs  = (volatile uint32_t *)SPI_CS_ADDR,
-	.fifo_len = -1,
+	.tx_fifo_len = -1,
+	.rx_fifo_len = -1,
 };
 
-#ifdef  CONFIG_DW_DMA
+#ifdef  CONFIG_MCU_FLASH_DMA
 
 #define cpu_addr_to_dma(_addr) ({\
 	uint32_t __addr = (uint32_t)(_addr);\
@@ -62,16 +52,12 @@ static uint32_t get_dma_ctrl(void *src, void *dest)
 static void dw_dmac_cfg(void *dst, void *src, uint32_t len, bool is_rx)
 {
 	dw_dma_regs_t  *dma = spl_priv.dw_dmac;
-	static dw_lli_t tmp[2];
 	void *tx_src, *tx_dst, *rx_src, *rx_dst;
 	u32 tx_ctl, rx_ctl;
 
 	spl_priv.dw_dmac->CFG[0] = 0;
 	dw_chan_clean(SPI_CHAN_TX);
 	dw_chan_clean(SPI_CHAN_RX);
-
-	spl_priv.lli_tx = tmp;
-	spl_priv.lli_rx = tmp + 1;
 
 	if(is_rx){
 		tx_src = &spl_priv.temp;
@@ -90,60 +76,35 @@ static void dw_dmac_cfg(void *dst, void *src, uint32_t len, bool is_rx)
 	}
 
 	/* config for tx */
-	spl_priv.lli_tx->sar = cpu_addr_to_dma(tx_src);
-	spl_priv.lli_tx->dar = cpu_addr_to_dma(tx_dst);
-	spl_priv.lli_tx->ctl[0] = get_dma_ctrl(tx_src, tx_dst) | tx_ctl;
-	spl_priv.lli_tx->ctl[1] = len >> 2;
-
-	dma->CHAN[SPI_CHAN_TX].SAR[0] = spl_priv.lli_tx->sar;
-	dma->CHAN[SPI_CHAN_TX].DAR[0] = spl_priv.lli_tx->dar;
-	dma->CHAN[SPI_CHAN_TX].CTL[0] = spl_priv.lli_tx->ctl[0];
-	dma->CHAN[SPI_CHAN_TX].CTL[1] = spl_priv.lli_tx->ctl[1];
-	dma->CHAN[SPI_CHAN_TX].LLP[0] = cpu_addr_to_dma(spl_priv.lli_tx);
-	spl_priv.lli_tx->ctl[0] &= ~(0x03 << 27);
-	spl_priv.lli_tx->llp = 0;
+	dma->CHAN[SPI_CHAN_TX].SAR[0] = cpu_addr_to_dma(tx_src);
+	dma->CHAN[SPI_CHAN_TX].DAR[0] = cpu_addr_to_dma(tx_dst);
+	dma->CHAN[SPI_CHAN_TX].CTL[0] = (get_dma_ctrl(tx_src, tx_dst) | tx_ctl) & (~(0x03 << 27));
+	dma->CHAN[SPI_CHAN_TX].CTL[1] = len >> 2;
+	dma->CHAN[SPI_CHAN_TX].LLP[0] = 0;	
 
 	/* config for rx */
-	spl_priv.lli_rx->sar    = cpu_addr_to_dma(rx_src);
-	spl_priv.lli_rx->dar    = cpu_addr_to_dma(rx_dst);
-	spl_priv.lli_rx->ctl[0] = get_dma_ctrl(rx_src, rx_dst) | rx_ctl;
-	spl_priv.lli_rx->ctl[1] = len ;
-
-	dma->CHAN[SPI_CHAN_RX].SAR[0] = spl_priv.lli_rx->sar;
-	dma->CHAN[SPI_CHAN_RX].DAR[0] = spl_priv.lli_rx->dar;
-	dma->CHAN[SPI_CHAN_RX].CTL[0] = spl_priv.lli_rx->ctl[0];
-	dma->CHAN[SPI_CHAN_RX].CTL[1] = spl_priv.lli_rx->ctl[1];
-	dma->CHAN[SPI_CHAN_RX].LLP[0] = cpu_addr_to_dma(spl_priv.lli_rx);
-	spl_priv.lli_rx->ctl[0] &= ~(0x03 << 27);
-	spl_priv.lli_rx->llp = 0;
+	dma->CHAN[SPI_CHAN_RX].SAR[0] = cpu_addr_to_dma(rx_src);
+	dma->CHAN[SPI_CHAN_RX].DAR[0] = cpu_addr_to_dma(rx_dst);
+	dma->CHAN[SPI_CHAN_RX].CTL[0] = get_dma_ctrl(rx_src, rx_dst) | rx_ctl;
+	dma->CHAN[SPI_CHAN_RX].CTL[1] = len;
+	dma->CHAN[SPI_CHAN_RX].LLP[0] = 0;
 }
 
-static int simple_dma_send(uint8_t *dest, uint8_t *src, uint32_t len)
+/* 发送最多BLOCK_TS个字节数据 */
+static inline int simple_dma_send_block(uint8_t *dest, uint8_t *src, uint32_t len)
 {
-#ifdef   CONFIG_SPINAND_SPEED
-	uint32_t temp = get_counter_us(0);
-#endif
+	dw_writel(spi_priv.regs, SPIM_DMACR,   0x00);
+	dw_writel(spi_priv.regs, SPIM_ENR, 0);
+	dw_writel(spi_priv.regs, SPIM_DMACR,   0x03);
+	dw_writel(spi_priv.regs, SPIM_ENR, 1);
 
-	dw_writel(spi_priv.regs, SPIM_DMACR, 0x03);
 	dw_dmac_cfg(dest, src, len, 0);
-
-#ifdef   CONFIG_SPINAND_SPEED
-	dma_config_time += get_counter_us(temp);
-#endif
 
 	spl_priv.dw_dmac->CFG[0]   = 1;
 	spl_priv.dw_dmac->CH_EN[0] = 0x303;
 
-#ifdef   CONFIG_SPINAND_SPEED
-	temp = get_counter_us(0);
-#endif
-
 	while((spl_priv.dw_dmac->RAW.XFER[0] & (0X01 << SPI_CHAN_TX)) == 0);
 	while((spl_priv.dw_dmac->RAW.XFER[0] & (0X01 << SPI_CHAN_RX)) == 0);
-
-#ifdef   CONFIG_SPINAND_SPEED
-	spi_xfer_time += get_counter_us(temp);
-#endif
 
 	spl_priv.dw_dmac->CFG[0]   = 0;
 	spl_priv.dw_dmac->CH_EN[0] = 0;
@@ -151,44 +112,68 @@ static int simple_dma_send(uint8_t *dest, uint8_t *src, uint32_t len)
 	return len;
 }
 
-static int simple_dma_recv(unsigned char *dest, unsigned char *src, unsigned len)
+static int simple_dma_send(uint8_t *dest, uint8_t *src, uint32_t len)
 {
-#ifdef   CONFIG_SPINAND_SPEED
-	uint32_t temp = get_counter_us(0);
-#endif
+	uint32_t left = 0;
+	uint32_t size;
+	uint8_t *src_pos;
 
+	src_pos = src;
+	left = len;
+	while (0 != left) {
+		size = min(BLOCK_TS, left);
+		simple_dma_send_block(dest, src_pos, size);
+		left -= size;
+		src_pos += size;
+	}
+	return len;
+}
+
+/* 接收最多BLOCK_TS个字节数据 */
+static inline int simple_dma_recv_block(uint8_t *dest, uint8_t *src, uint32_t len)
+{
+	dw_writel(spi_priv.regs, SPIM_DMACR,   0x00);
+	dw_writel(spi_priv.regs, SPIM_ENR, 0);
 	dw_writel(spi_priv.regs, SPIM_DMACR,   0x03);
-	dw_dmac_cfg(dest, src, len, 1);
+	dw_writel(spi_priv.regs, SPIM_ENR, 1);
 
-#ifdef   CONFIG_SPINAND_SPEED
-	dma_config_time += get_counter_us(temp);
-#endif
+	dw_dmac_cfg(dest, src, len, 1);
 
 	spl_priv.dw_dmac->CFG[0]   = 1;
 	spl_priv.dw_dmac->CH_EN[0] = 0x303;
 
-#ifdef   CONFIG_SPINAND_SPEED
-	temp = get_counter_us(0);
-#endif
-
 	while((spl_priv.dw_dmac->RAW.XFER[0] & (0X01 << SPI_CHAN_TX)) == 0);
 	while((spl_priv.dw_dmac->RAW.XFER[0] & (0X01 << SPI_CHAN_RX)) == 0);
 
-#ifdef   CONFIG_SPINAND_SPEED
-	spi_xfer_time += get_counter_us(temp);
-#endif
-
 	spl_priv.dw_dmac->CFG[0]   = 0;
 	spl_priv.dw_dmac->CH_EN[0] = 0;
+	return 0;
+}
 
+static int simple_dma_recv(unsigned char *dest, unsigned char *src, unsigned len)
+{
+	uint32_t left = 0;
+	uint32_t size;
+	uint8_t *dst_pos;
+
+	dst_pos = dest;
+	left = len;
+	while (0 != left) {
+		size = min(BLOCK_TS, left);
+		simple_dma_recv_block(dst_pos, src, size);
+		left -= size;
+		dst_pos += size;
+	}
 	return len;
 }
 #endif
 
 
 #define tx_max(_pf) ({\
-	uint32_t fifo_left = (_pf)->fifo_len - dw_readl((_pf)->regs, SPIM_TXFLR);\
+	uint32_t fifo_left = (_pf)->tx_fifo_len - dw_readl((_pf)->regs, SPIM_TXFLR);\
+	uint32_t rx_fifo_left = (_pf)->rx_fifo_len - dw_readl((_pf)->regs, SPIM_RXFLR);\
 	uint32_t xfer_left = (_pf)->tx_end - (_pf)->tx;\
+	fifo_left = min(fifo_left, rx_fifo_left);\
 	(fifo_left < xfer_left) ? fifo_left : xfer_left;\
 })
 
@@ -234,10 +219,10 @@ int simple_xfer(uint8_t *tx, uint8_t *rx, uint32_t len, uint32_t flags)
 	if(flags & SPI_XFER_BEGIN)
 		CS_ENABLE(0);
 
-#ifdef CONFIG_DW_DMA
+#ifdef CONFIG_MCU_FLASH_DMA
 	u32 tmp_len = len & ~0x03;
 
-	if((spi_priv.mode >> 11 == 0x1) && len >= 1024){
+	if((spi_priv.mode >> 11 == 0x1) && len >= 64){
 		if(rx)
 			ret = simple_dma_recv(rx, (u8*)(spi_priv.regs + SPIM_RXDR), tmp_len);
 
@@ -276,7 +261,7 @@ int simple_xfer(uint8_t *tx, uint8_t *rx, uint32_t len, uint32_t flags)
 	poll_spi_wait += get_counter_us(temp1);
 #endif
 
-#ifdef CONFIG_DW_DMA
+#ifdef CONFIG_MCU_FLASH_DMA
 out:
 #endif
 
@@ -287,14 +272,13 @@ out:
 }
 
 
-void simple_spi_init(int bus, int cs, int speed, int mode)
+void simple_spi_init(int sample, int cs, int speed, int mode)
 {
-	spi_priv.freq = speed;
+	uint32_t div = CONFIG_DESIGNWARE_SPI_CLK / speed;
 	spi_priv.mode = mode;
 
-	uint32_t div = SCPU_SYSTEM_CLOCK / speed;
-
 	spi_priv.BAUDR_DIV = div < 2 ? 2 : div;
+	spi_priv.freq = CONFIG_DESIGNWARE_SPI_CLK / spi_priv.BAUDR_DIV;
 
 	dw_writel(spi_priv.regs, SPIM_ENR, 0);
 
@@ -305,31 +289,45 @@ void simple_spi_init(int bus, int cs, int speed, int mode)
 		(SPI_DFS_8BIT << SPI_DFS_OFFSET) | (SPI_TMOD_TR  << SPI_TMOD_OFFSET));
 	dw_writel(spi_priv.regs, SPIM_CTRLR1,  0);
 
-	if (spi_priv.fifo_len < 0) {
+	if (spi_priv.tx_fifo_len < 0) {
 		uint32_t fifo;
 		for (fifo = 1; fifo < 256; fifo++) {
 			dw_writel(spi_priv.regs, SPIM_TXFTLR, fifo);
 			if (fifo != dw_readl(spi_priv.regs, SPIM_TXFTLR))
 				break;
 		}
-		spi_priv.fifo_len = (fifo == 1) ? 0 : fifo;
+		spi_priv.tx_fifo_len = (fifo == 1) ? 0 : fifo;
 		dw_writel(spi_priv.regs, SPIM_TXFTLR, 0);
 	}
 
-	dw_writel(spi_priv.regs, SPIM_RX_SAMPLE_DLY, speed > SPI_SPEED_LEVEL ? 2 : 0);
-	dw_writel(spi_priv.regs, SPIM_RXFTLR,  RX_FIFO_LEN);
+	if (spi_priv.tx_fifo_len < 0) {
+		uint32_t fifo;
+		for (fifo = 1; fifo < 256; fifo++) {
+			dw_writel(spi_priv.regs, SPIM_RXFTLR, fifo);
+			if (fifo != dw_readl(spi_priv.regs, SPIM_RXFTLR))
+				break;
+		}
+		spi_priv.rx_fifo_len = (fifo == 1) ? 0 : fifo;
+		dw_writel(spi_priv.regs, SPIM_RXFTLR, 0);
+	}
+
+
+	dw_writel(spi_priv.regs, SPIM_RX_SAMPLE_DLY, sample);
 	dw_writel(spi_priv.regs, SPIM_SER,     1);
 
-	#ifdef  CONFIG_DW_DMA
+	#ifdef  CONFIG_MCU_FLASH_DMA
 		dw_writel(spi_priv.regs, SPIM_DMATDLR, 0x08);
 		dw_writel(spi_priv.regs, SPIM_DMARDLR, 0x07);
-		dw_writel(spi_priv.regs, SPIM_DMACR,   0x03);
 
 		spl_priv.dw_dmac = (dw_dma_regs_t*)GXSCPU_DMA_BASE;
 		spl_priv.dw_dmac->CHAN[SPI_CHAN_TX].CFG[1] = 0x02;
 		spl_priv.dw_dmac->CHAN[SPI_CHAN_TX].CFG[0] = 0;
 		spl_priv.dw_dmac->CHAN[SPI_CHAN_RX].CFG[1] = 0x882;
 		spl_priv.dw_dmac->CHAN[SPI_CHAN_RX].CFG[0] = 0;
+	#else
+		dw_writel(spi_priv.regs, SPIM_DMATDLR, 0x08);
+		dw_writel(spi_priv.regs, SPIM_DMARDLR, 0x07);
+
 	#endif
 
 	dw_writel(spi_priv.regs, SPIM_ENR, 1);

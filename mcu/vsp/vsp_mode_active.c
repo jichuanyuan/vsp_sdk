@@ -89,7 +89,7 @@ static int _ActiveDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
         message.set_param_done.param_size = request->set_param_done.param_size;
         CpuPostVspMessage(&message.header.value, message.header.size + 1);
     }
-    
+
     return 0;
 }
 

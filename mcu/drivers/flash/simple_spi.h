@@ -1,3 +1,11 @@
+/* Voice Signal Preprocess
+ * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * ALL RIGHTS RESERVED!
+ *
+ * simple_spi.h
+ *
+ */
+
 #ifndef __SIMPLE_SPI_H__
 #define __SIMPLE_SPI_H__
 

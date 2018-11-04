@@ -55,8 +55,17 @@ config MCU_ENABLE_NEW_FLASH_DRIVER
     bool "Enable New Flash Driver"
     default n
     help
-      New Flash Driver supports NAND, but no DMA,
-      Old Flash Driver supports DMA, but no NAND!
+      New Flash Driver supports NAND, NOR FLASH with DMA,
+      Old Flash Driver supports DMA but only NOR flash!
+
+config MCU_FLASH_DMA
+    bool "Enable DMA for Flash Driver"
+    depends on MCU_ENABLE_NEW_FLASH_DRIVER
+    default y
+    help
+      speed up FLASH read or write operations
+
+comment ""
 
 config MCU_MAIN_STACK_SIZE
     int "MAIN Stack Size (KBytes)"

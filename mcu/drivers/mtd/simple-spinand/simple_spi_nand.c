@@ -1,9 +1,9 @@
 #include <common.h>
 #include <driver/delay.h>
 #include <string.h>
-#include "simple_spi_nand.h"
-#include "simple_spi.h"
-#include "../flash.h"
+#include "driver/simple_spi_nand.h"
+#include "driver/simple_spi.h"
+#include "driver/flash.h"
 
 #define PAGES_PER_BLOCK            64
 // #define SPINAND_DBG

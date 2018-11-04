@@ -1,10 +1,8 @@
 #include <stdio.h>
-#include <driver/spi_flash.h>
-#include "spinor/spinor.h"
-#include "spi/spi_device.h"
-#include "spi/spi.h"
 #include "autoconf.h"
-#include "flash.h"
+#include <driver/spi_flash.h>
+#include "driver/simple_spi_nor.h"
+#include "driver/flash.h"
 
 #ifdef CONFIG_GX8010NRE
 #include <misc_regs.h>
@@ -15,7 +13,7 @@
 extern struct flash_dev spi_nor_flash_dev;
 extern struct flash_dev spi_nand_flash_dev;
 
-struct flash_dev *spi_flash_probe(unsigned int busnum, unsigned int cs,
+struct flash_dev *spi_flash_probe(unsigned int sample, unsigned int cs,
 		unsigned int max_hz, unsigned int spi_mode)
 {
 	struct flash_dev *spi_flash_dev = NULL;
@@ -24,17 +22,17 @@ struct flash_dev *spi_flash_probe(unsigned int busnum, unsigned int cs,
 	volatile BOOT_MODE *mode;
 	mode = (volatile BOOT_MODE *)GXSCPU_COMMON_BOOT_MODE;
 	if(mode->boot_spi == BOOT_MODE_SPI_NAND){
-		return spi_nand_flash_dev.init(busnum, cs, max_hz, spi_mode);
+		return spi_nand_flash_dev.init(sample, cs, max_hz, spi_mode);
 	}else if(mode->boot_spi == BOOT_MODE_SPI_NOR_3B ||
 		mode->boot_spi == BOOT_MODE_SPI_NOR_4B){
-		return spi_nor_flash_dev.init(busnum, cs, max_hz, spi_mode);
+		return spi_nor_flash_dev.init(sample, cs, max_hz, spi_mode);
 	}
 #endif
 
-	spi_flash_dev = spi_nor_flash_dev.init(busnum, cs, max_hz, spi_mode);
+	spi_flash_dev = spi_nor_flash_dev.init(sample, cs, max_hz, spi_mode);
 	if (spi_flash_dev != NULL)
 		return spi_flash_dev;
-	spi_flash_dev = spi_nand_flash_dev.init(busnum, cs, max_hz, spi_mode);
+	spi_flash_dev = spi_nand_flash_dev.init(sample, cs, max_hz, spi_mode);
 	if (spi_flash_dev != NULL)
 		return spi_flash_dev;
 

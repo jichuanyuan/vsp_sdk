@@ -19,7 +19,31 @@
 #include <driver/delay.h>
 #include <driver/clock.h>
 
+typedef struct {
+    AUDIO_OUT_PLAY_CB play_callback;
+
+    void *priv;
+} AUDIO_OUT_STATE;
+
+static AUDIO_OUT_STATE s_audio_out_state;
+
 //=================================================================================================
+int _AudioOutISR(int irq, void *pdata)
+{
+    if (irq != MCU_IRQ_AUDIO_OUT)
+        return -1;
+
+    volatile AUDIO_OUT_REGS *regs = (volatile AUDIO_OUT_REGS *)(MCU_REG_BASE_AOUT);
+
+    if (regs->audio_play_int.bits.r2_set_newpcm_int) {
+        if (regs->audio_play_int_en.bits.r2_set_newpcm_int_en && s_audio_out_state.play_callback)
+            s_audio_out_state.play_callback(regs->audio_play_route[1].buffer_sdc_addr.value, s_audio_out_state.priv);
+
+        regs->audio_play_int.value = (1 << 1); // clear route[1] int
+    }
+
+    return 0;
+}
 
 int AudioRefInit(const AUDIO_REF_CONFIG *config)
 {
@@ -59,7 +83,7 @@ int AudioRefInit(const AUDIO_REF_CONFIG *config)
     regs->audio_play_pcm_w_buffer_saddr.value = (uint32_t)(config->buffer_addr);
     regs->audio_play_pcm_w_buffer_size.value = config->channel_size;
     regs->audio_play_ctrl.bits.pcm_w_en = 1;
-    regs->audio_play_int.bits.reg_info_fresh = 1;
+    regs->audio_play_int.value = (1 << 16); // reg info fresh
 
     return 0;
 }
@@ -92,7 +116,7 @@ int AudioOutInit(const AUDIO_OUT_PCM1IN_CONFIG *pcm1in_config, const AUDIO_OUT_B
     regs->audio_play_i2s_dacinfo.bits.length_mode = 2;
     regs->audio_play_i2s_dacinfo.bits.data_format = 0;
 
-    regs->audio_play_int.bits.cpu_reopen_aup  = 1;
+    regs->audio_play_int.value = (1 << 21); // cpu reopen audio play
     regs->audio_play_ctrl.bits.work_soft_rstn = 0;
 
     // Route 0
@@ -132,10 +156,16 @@ int AudioOutInit(const AUDIO_OUT_PCM1IN_CONFIG *pcm1in_config, const AUDIO_OUT_B
 
         regs->audio_play_ctrl.bits.r2_work_en = 1;
         regs->audio_play_ctrl.bits.r2_mix_en = 1;
+
+        if (buffer_config->play_callback) {
+            regs->audio_play_int_en.bits.r2_set_newpcm_int_en = 1;
+            s_audio_out_state.play_callback = buffer_config->play_callback;
+        }
     }
 
     regs->audio_play_ctrl.bits.i2s_data_stop = 0;
     AudioOutBoardInit();
+    gx_request_irq(MCU_IRQ_AUDIO_OUT, _AudioOutISR, NULL);
 
     return 0;
 }
@@ -146,7 +176,9 @@ int AudioOutDone()
 
     if (!regs->audio_play_ctrl.bits.work_soft_rstn) {
         // audio out is working
-        regs->audio_play_int.bits.cpu_stop_aup_req = 1;
+        if (s_audio_out_state.play_callback)
+            regs->audio_play_int.value = (1 << 1); // clear route[1] int
+        regs->audio_play_int.value = (1 << 22); // cpu stop audio play request
         while (!regs->audio_play_int.bits.axi_state_idle);
         regs->audio_play_ctrl.bits.work_soft_rstn = 1;
     }
@@ -177,6 +209,16 @@ int AudioOutPlay(const AUDIO_OUT_ROUTE route, const short *frame, const unsigned
     return 0;
 }
 
+int AudioOutRefresh(const AUDIO_OUT_ROUTE route)
+{
+    volatile AUDIO_OUT_REGS *regs = (volatile AUDIO_OUT_REGS *)(MCU_REG_BASE_AOUT);
+
+    if (route == AUDIO_OUT_ROUTE_BUFFER)
+        regs->audio_play_route[1].set_newframe_ctrl.value = 2;
+
+    return 0;
+}
+
 // TODO: Need verify
 int AudioOutStop(const AUDIO_OUT_ROUTE route)
 {
@@ -186,7 +228,7 @@ int AudioOutStop(const AUDIO_OUT_ROUTE route)
 
     if (!regs->audio_play_ctrl.bits.work_soft_rstn) {
         // audio out is working
-        regs->audio_play_int.bits.cpu_stop_aup_req = 1;
+        regs->audio_play_int.value = (1 << 22); // cpu stop audio play request
         while (!regs->audio_play_int.bits.axi_state_idle);
         regs->audio_play_ctrl.bits.work_soft_rstn = 1;
     }
@@ -199,9 +241,10 @@ int AudioOutStop(const AUDIO_OUT_ROUTE route)
     else if (route == AUDIO_OUT_ROUTE_BUFFER) {
         regs->audio_play_route[1].new_frame_start_addr.value = 0x00;
         regs->audio_play_route[1].new_frame_end_addr.value   = 0x00;
+        regs->audio_play_int_en.bits.r2_set_newpcm_int_en    = 0;
     }
 
-    regs->audio_play_int.bits.cpu_reopen_aup  = 1;
+    regs->audio_play_int.value = (1 << 21); // cpu reopen audio play
     regs->audio_play_ctrl.bits.work_soft_rstn = 0;
     regs->audio_play_ctrl.bits.i2s_data_stop  = 0;
 

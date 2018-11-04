@@ -1,8 +1,15 @@
+/* Voice Signal Preprocess
+ * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * ALL RIGHTS RESERVED!
+ *
+ * spi_flash.c
+ *
+ */
 
 #include "spi_flash.h"
 #include "simple-spinor/simple_spi_nor.h"
-
 #include <driver/spi_flash.h>
+#include <board_config.h>
 
 int spi_flash_sync_(spi_flash_dev_t *sf)
 {
@@ -36,7 +43,7 @@ static spi_flash_dev_t *s_flash_dev = NULL;
 
 int SpiFlashInit(void *dma_buffer, int dma_bufsize)
 {
-    s_flash_dev = spi_flash_probe(SPI_FLASH_NOR, 0, 0, 49500000, SPI_XFER_DMA);
+    s_flash_dev = spi_flash_probe(SPI_FLASH_NOR, 0, 0, CONFIG_SF_DEFAULT_SPEED, SPI_XFER_DMA);
     if (s_flash_dev) {
         s_dma_buffer = dma_buffer;
         s_dma_bufsize = dma_bufsize;

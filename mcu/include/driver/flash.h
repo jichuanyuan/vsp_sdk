@@ -34,7 +34,7 @@ enum spi_flash_info {
  * flash ops function
  */
 struct flash_dev {
-	struct flash_dev*  (*init) (int bus, int cs, int speed, int mode);
+	struct flash_dev*  (*init) (int sample, int cs, int speed, int mode);
 	int  (*readdata)(unsigned int addr, unsigned char *data, unsigned int len);
 	int  (*chiperase) (void);
 	int  (*erasedata)(unsigned int addr, unsigned int len);
@@ -72,7 +72,7 @@ struct flash_dev {
 /*
  * flash_ops interface function
  */
-struct flash_dev *spi_flash_probe(unsigned int busnum, unsigned int cs,
+struct flash_dev *spi_flash_probe(unsigned int sample, unsigned int cs,
 		unsigned int max_hz, unsigned int spi_mode);
 int spi_flash_readdata(struct flash_dev *devp, unsigned int addr, unsigned char *data, unsigned int len);
 int spi_flash_chiperase (struct flash_dev *devp);

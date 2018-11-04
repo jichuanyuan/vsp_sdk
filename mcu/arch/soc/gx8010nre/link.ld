@@ -83,7 +83,7 @@ SECTIONS
 #ifdef CONFIG_MCU_ENABLE_JTAG_DEBUG
     .stage2_data :
 #else
-    .stage2_data : AT(LENGTH(stage1_dram)-4+SIZEOF(.stage2_text))
+    .stage2_data ALIGN(4) : AT(LENGTH(stage1_dram)-4+SIZEOF(.stage2_text))
 #endif
     {
         _stage2_start_data_ = .;

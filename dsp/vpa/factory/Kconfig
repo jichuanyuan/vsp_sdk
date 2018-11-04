@@ -1,0 +1,9 @@
+if VSP_VPA_FACTORY
+
+config VSP_VPA_KWS_VALUE
+    default 100
+
+config VSP_VPA_FEATURES_DIM
+    default 40
+
+endif

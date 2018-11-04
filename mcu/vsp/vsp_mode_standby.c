@@ -236,9 +236,8 @@ static int _StandbyWakeupGpioCallback(unsigned int port, void *pdata)
 
 //=================================================================================================
 
-static int _StandbyModeInit(VSP_MODE_TYPE prev_mode)
+static int _StandbyRegisterWakeupSource(void)
 {
-    printf(LOG_TAG"Enter STANDBY mode\n");
 #ifdef CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_RTC
     RTC_DATE_TIME date_time;
     RtcGetTime(&date_time);
@@ -276,12 +275,18 @@ static int _StandbyModeInit(VSP_MODE_TYPE prev_mode)
 #endif  /* CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_BUTTON */
 
 #ifdef CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_WIFI
-    if (GpioEnableTrigger(CONFIG_BOARD_WAKEUP_WIFI_GPIO, GPIO_TRIGGER_EDGE_FALLING,
+    if (GpioEnableTrigger(CONFIG_BOARD_WAKEUP_WIFI_GPIO, GPIO_TRIGGER_LEVEL_LOW,
                           _StandbyWakeupGpioCallback, (void *)VSP_CPU_WAKEUP_REASON_WIFI)) {
         printf(LOG_TAG"Failed to register Wi-Fi GPIO trigger!\n");
         return -1;
     }
 #endif  /* CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_WIFI */
+    return 0;
+}
+
+static int _StandbyModeInit(VSP_MODE_TYPE prev_mode)
+{
+    printf(LOG_TAG"Enter STANDBY mode\n");
 
 #ifdef CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_KWS
     VspInitSRAMBuffer();
@@ -371,9 +376,12 @@ static void _StandbyModeTick(void)
     }
     if (s_standby_state.cpu_state == VSP_STANDBY_CPU_STATE_SUSPENDED) {
         // Flush LED state before suspend
+        gx_disable_irq();
         VspLedFlush();
         CpuSuspend();
         s_standby_state.cpu_state = VSP_STANDBY_CPU_STATE_STOPPED;
+        _StandbyRegisterWakeupSource();
+        gx_enable_irq();
         printf(LOG_TAG"See you later, CPU!\n");
     }
 

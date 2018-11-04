@@ -6,14 +6,17 @@
  *
  */
 
+#include <stdio.h>
+#include <string.h>
+#include <board_config.h>
 #include <driver/spi_flash.h>
+#include "driver/simple_spi.h"
+#include "driver/simple_spi_nand.h"
+#include <string.h>
 
-#include "flash.h"
-#include "spi/spi.h"
-#include "spi/spi_device.h"
+#include "driver/flash.h"
 
-#define FLASH_BUS_NUM 0
-#define FLASH_CS 0
+#define FLASH_SAMPLE 2
 #define FLASH_MAX_HZ 85000000
 #define FLASH_SPI_MODE 0x800
 
@@ -21,9 +24,7 @@ static struct flash_dev *fdev = NULL;
 
 int SpiFlashInit(void *dma_buffer, int dma_bufsize)
 {
-    spi_init();
-    spi_probe();
-    fdev = spi_flash_probe(FLASH_BUS_NUM, FLASH_CS, FLASH_MAX_HZ, FLASH_SPI_MODE);
+    fdev = spi_flash_probe(CONFIG_SF_SAMPLE_DELAY, 0, CONFIG_SF_DEFAULT_SPEED, 0x800);
 
     if (fdev == NULL)
         return -1;
@@ -41,14 +42,19 @@ int SpiFlashWrite(unsigned int addr, unsigned char *data, unsigned int len)
     return spi_flash_pageprogram(fdev, addr, data, len);
 }
 
+int SpiFlashProgram(unsigned int addr, unsigned char *data, unsigned int len)
+{
+    return spi_flash_pageprogram(fdev, addr, data, len);
+}
+
 int SpiFlashLock(void)
 {
-    return 0;
+    return spi_flash_write_protect_lock(fdev, 0);
 }
 
 int SpiFlashUnlock(void)
 {
-    return 0;
+    return spi_flash_write_protect_unlock(fdev);
 }
 
 int SpiFlashErase(unsigned int addr, unsigned int len)
