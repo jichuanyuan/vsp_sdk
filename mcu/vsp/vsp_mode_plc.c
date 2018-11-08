@@ -523,7 +523,6 @@ static int _StandbyInitAudioIn(void)
 {
     AUDIO_IN_CONFIG audio_in_config;
     VspGetSRAMAudioInConfig(&audio_in_config);
-    audio_in_config.ref_channel_num = 0;
     audio_in_config.record_callback = _PlcAudioInRecordCallback;
     audio_in_config.avad_callback = _StandbyAudioInAvadCallback;
     if (AudioInInit(&audio_in_config, 1)) {
@@ -708,6 +707,7 @@ static void _PlcModeTick(void)
         Uac2Done();
         UdcDone();
         AudioInDone();
+        mdelay(100);
         _StandbyInitAudioIn();
 
         wakeup_source |= WAKEUP_SOURCE_AVAD;
