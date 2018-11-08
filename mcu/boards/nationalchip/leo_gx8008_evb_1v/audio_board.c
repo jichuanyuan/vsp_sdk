@@ -111,6 +111,7 @@ int AudioInBoardInit()
     AudioInSetRefSource(AUDIO_IN_REF_SOURCE_I2S_MASTER, 0, 1);
 #endif
 
+    AudioInSetRefEnable(0xff);
     AudioInSetRefGain(30);
 
     return 0;
@@ -216,6 +217,7 @@ int AudioInBoardInit()
     // Set Audio REF from IIS
     AudioInSetRefSource(AUDIO_IN_REF_SOURCE_I2S_MASTER, 0, 1);
 #endif
+    AudioInSetRefEnable(0xff);
     AudioInSetRefGain(0);
 
     return 0;

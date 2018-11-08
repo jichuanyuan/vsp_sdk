@@ -114,6 +114,7 @@ static int _AudioInISR(int irq, void *pdata)
             s_audio_in_state.avad_callback(regs->read_state.bits.avad_state, s_audio_in_state.priv);
 
         AudioInSetMicEnable(0xff);
+        AudioInSetRefEnable(0xff);
 #ifdef CONFIG_BOARD_ANALOG_VAD
         regs->adc_set.value                = 0x44444444;
         regs->adc_ldo_set.bits.chopper_en  = (s_audio_in_state.mic_chopper_state | s_audio_in_state.ref_chopper_state);
@@ -246,7 +247,7 @@ int AudioInInit(const AUDIO_IN_CONFIG *config, int enable_avad)
     s_audio_in_state.frame_size = config->frame_size;
     regs->pcm_num.value = config->frame_size / 128 * 32;
 
-    regs->w_pcm_ctrl.bits.w_echo_channel_max_sel = config->ref_channel_num;
+    regs->w_pcm_ctrl.bits.w_echo_channel_max_sel = 2;
     regs->w_pcm_ctrl.bits.write_channel_max_sel  = 7;
 
     s_audio_in_state.sample_rate = config->sample_rate;
@@ -265,7 +266,6 @@ int AudioInInit(const AUDIO_IN_CONFIG *config, int enable_avad)
     s_audio_in_state.channel_size = config->channel_size;
 
     // Set Audio Reference Channel
-    regs->echo_source_ctrl.bits.echo_work_en = (1 << config->ref_channel_num) - 1;
     regs->source_ctrl.bits.i2s_channel_sel = config->ref_channel_num ? config->ref_channel_num - 1 : 0;
 
     // Refresh Audio In Device
@@ -275,6 +275,7 @@ int AudioInInit(const AUDIO_IN_CONFIG *config, int enable_avad)
 
     if (enable_avad) {
         AudioInSetMicEnable(regs->avad_ctrl.bits.ch_avad_en >> (8 - CONFIG_MIC_ARRAY_MIC_NUM));
+        AudioInSetRefEnable(0);
 #ifdef CONFIG_BOARD_ANALOG_VAD
         regs->adc_pga_pd.bits.adc_pd      = 0xff;
         regs->adc_ldo_set.bits.chopper_en = 0;
@@ -608,12 +609,6 @@ int AudioInSetRefSource(AUDIO_IN_REF_SOURCE source, int left_channel, int right_
     volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
 
     if (source == AUDIO_IN_REF_SOURCE_AMIC) {
-        unsigned char adc_on = ((1<<left_channel) | (1<<right_channel)) & 0xff;
-
-        s_audio_in_state.ref_mask = adc_on;
-
-        _AudioInUpdateADC();
-
         regs->echo_source_ctrl.bits.echo_source_sel    = AIN_ECHO_SOURCE_SEL_AMIC;
         regs->echo_source_ctrl.bits.echo_filter_mag_en = AIN_ECHO_FILTER_AMIC;
     } else if (source == AUDIO_IN_REF_SOURCE_DMIC) {
@@ -654,6 +649,38 @@ int AudioInSetRefSource(AUDIO_IN_REF_SOURCE source, int left_channel, int right_
     regs->echo_source_ctrl.bits.echo_magnif_sel    = 0;
     regs->echo_source_ctrl.bits.echo_channel_0_sel = left_channel;
     regs->echo_source_ctrl.bits.echo_channel_1_sel = right_channel;
+
+    return 0;
+}
+
+unsigned char AudioInGetRefEnable(void)
+{
+    volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
+    return regs->echo_source_ctrl.bits.echo_work_en;
+}
+
+int AudioInSetRefEnable(unsigned char mask)
+{
+    volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
+
+    if (regs->echo_source_ctrl.bits.echo_source_sel ==  AIN_ECHO_SOURCE_SEL_AMIC) {
+        unsigned char adc_on = 0;
+        unsigned char channel_work_en    = mask & ((1 << CONFIG_VSP_REF_NUM) - 1) & 0x03;
+        unsigned char echo_channel_0_sel = regs->echo_source_ctrl.bits.echo_channel_0_sel;
+        unsigned char echo_channel_1_sel = regs->echo_source_ctrl.bits.echo_channel_1_sel;
+
+        if ((channel_work_en >> 0) & 0x01)
+            adc_on |= (1 << echo_channel_0_sel) & 0xff;
+
+        if ((channel_work_en >> 1) & 0x01)
+            adc_on |= (1 << echo_channel_1_sel) & 0xff;
+
+        s_audio_in_state.ref_mask = adc_on;
+
+        _AudioInUpdateADC();
+    }
+
+    regs->echo_source_ctrl.bits.echo_work_en = mask & ((1 << CONFIG_VSP_REF_NUM) - 1);
 
     return 0;
 }

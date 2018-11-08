@@ -104,6 +104,7 @@ int AudioInBoardInit()
     AudioInSetMicGain(30);
 
     AudioInSetRefSource(AUDIO_IN_REF_SOURCE_INTERNAL_LOOP, 0, 1);
+    AudioInSetRefEnable(0xff);
     AudioInSetRefGain(0);
 
     return 0;
@@ -214,6 +215,7 @@ int AudioInBoardInit()
 
     // Set Audio REF (Internal Loop)
     AudioInSetRefSource(AUDIO_IN_REF_SOURCE_INTERNAL_LOOP, 0, 1);
+    AudioInSetRefEnable(0xff);
     AudioInSetRefGain(12);
 
     return 0;
@@ -321,7 +323,8 @@ int AudioInBoardInit()
     AudioInSetMicGain(44);
 
     // Set Audio REF (Internal Loop)
-    AudioInSetRefSource(AUDIO_IN_REF_SOURCE_INTERNAL_LOOP, 5, 6);
+    AudioInSetRefSource(AUDIO_IN_REF_SOURCE_INTERNAL_LOOP, 0, 1);
+    AudioInSetRefEnable(0xff);
     AudioInSetRefGain(6);
 
     return 0;

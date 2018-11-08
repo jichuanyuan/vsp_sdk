@@ -208,6 +208,8 @@ typedef enum {
 
 int AudioInSetRefSource(AUDIO_IN_REF_SOURCE source, int left_channel, int right_channel);
 
+unsigned char AudioInGetRefEnable(void);
+int AudioInSetRefEnable(unsigned char mask);
 /**
  * Set gain of REF
  * @param[in]   ref_gain   gain value(in dB, min: 0db)

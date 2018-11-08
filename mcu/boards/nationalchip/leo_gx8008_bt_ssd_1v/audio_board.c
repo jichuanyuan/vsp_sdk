@@ -94,6 +94,7 @@ int AudioInBoardInit()
 
     // Set Audio REF from ADC
     AudioInSetRefSource(AUDIO_IN_REF_SOURCE_AMIC, 5, 6);
+    AudioInSetRefEnable(0xff);
     AudioInSetRefGain(6);
 
     return 0;

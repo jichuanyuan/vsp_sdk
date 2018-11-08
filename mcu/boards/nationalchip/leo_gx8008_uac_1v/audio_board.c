@@ -97,6 +97,7 @@ int AudioInBoardInit()
 
     // Set Audio REF (Internal Loop)
     AudioInSetRefSource(AUDIO_IN_REF_SOURCE_INTERNAL_LOOP, 0, 1);
+    AudioInSetRefEnable(0xff);
     AudioInSetRefGain(6);
 
     return 0;
