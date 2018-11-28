@@ -71,6 +71,13 @@ config BOARD_SUPPORT_STANDBY
     default y
 
 #-------------------------------------------------#
+# Support Vad Wakeup
+
+config BOARD_SUPPORT_VAD_WAKEUP
+    depends on VSP_HAS_STANDBY_MODE
+    default y
+
+#-------------------------------------------------#
 
 endif
 

@@ -209,6 +209,9 @@ static struct nand_id_index id_table[] = {
     {.id = 0x21c9, .info = nand_info,   .name = "HYF1GQ4UDACAE"   },
     {.id = 0x5ac9, .info = nand_info,   .name = "HYF2GQ4UHCCAE"   },
     {.id = 0x52c9, .info = nand_info,   .name = "HYF2GQ4UAACAE"   },
+    /* Fudan Microelectronics */
+    {.id = 0xa1a1, .info = nand_info,   .name = "FM25S01"         },
+    {.id = 0xf2a1, .info = nand_info+1, .name = "FM25S02"         },
     {.id = ~0,     .info = NULL,        .name = "NULL"            }
 };
 

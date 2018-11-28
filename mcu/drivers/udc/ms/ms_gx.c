@@ -2443,7 +2443,7 @@ static struct usb_function_driver msg_usb_func = {
 
 //////////////////////////////msg driver///////////////////////////////////////////////
 
-int msg_do_config(struct usb_configuration *c)
+int MsgDoConfig(struct usb_configuration *c)
 {
 	struct fsg_opts *opts;
 	int ret;
@@ -2452,7 +2452,7 @@ int msg_do_config(struct usb_configuration *c)
 
 	f_msg = usb_get_function(fi_msg);
 	if (!f_msg){
-		DBG("msg_do_config f_msg mem fail\n");
+		DBG("%s f_msg mem fail\n", __func__);
 		return 0;
 	}
 	ret = usb_add_function(c, f_msg);
@@ -2467,7 +2467,7 @@ put_func:
 }
 
 /****************************** Gadget Bind ******************************/
-int msg_bind(struct usb_composite_dev *cdev)
+int MsgBind(struct usb_composite_dev *cdev)
 {
 	struct fsg_opts *opts;
 	int can_stall;
@@ -2497,7 +2497,7 @@ fail_set_cdev:
 	return status;
 }
 
-int msg_unbind(struct usb_composite_dev *cdev)
+int MsgUnbind(struct usb_composite_dev *cdev)
 {
 	usb_put_function_instance(fi_msg);
 	return 0;
@@ -2521,14 +2521,11 @@ int  msg_mod_uninit(void)
 	return 0;
 }
 
-extern void spi_init(void);
-extern void spi_probe(void);
 int partition_init(int partition_start, int partition_len, int reserver_for_badblocks, int r_only)
 {
 	int ret;
 	read_only = r_only;
-	spi_init();
-	spi_probe();
+
 	flash.dev = spi_flash_probe(CONFIG_SF_SAMPLE_DELAY,\
 			CONFIG_SF_DEFAULT_CS, CONFIG_SF_DEFAULT_SPEED, CONFIG_SF_DEFAULT_MODE);
 	if (!flash.dev) {
@@ -2605,7 +2602,7 @@ int MassstorageDone(void)
 	return 0;
 }
 
-int MsInit_impl(void)
+int MsInit(void)
 {
     int ret;
     //ret = flash_init();	
@@ -2614,7 +2611,7 @@ int MsInit_impl(void)
     return ret;
 }
 
-int MsDone_impl(void)
+int MsDone(void)
 {
     int ret;
     ret = msg_mod_uninit();

@@ -10,7 +10,10 @@
 MainEntry:
     br      main_start
     .space  2
-    .space  124
+    .rept   31
+    .long   sys_exception
+    .endr
+
     .long   vec80
     .long   vec84
     .long   vec88
@@ -67,6 +70,9 @@ main_stack_set:
     ldw     lr, (sp, 24)    # r15
     addi    sp, 28
 .endm
+
+sys_exception:
+    br .
 
 vec80:                      #  tcim
     push_stack

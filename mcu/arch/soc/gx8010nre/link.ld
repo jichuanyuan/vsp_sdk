@@ -9,7 +9,7 @@
 #include <autoconf.h>
 #include <board_config.h>
 
-ENTRY(ResetEntry);
+ENTRY(boot_start);
 
 MEMORY
 {

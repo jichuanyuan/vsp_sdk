@@ -35,6 +35,7 @@
 #include "vsp_mode.h"
 #include "vsp_buffer.h"
 #include "vsp_vpa.h"
+#include "vsp_plc_event.h"
 
 #define LOG_TAG "[PLC]"
 
@@ -57,9 +58,9 @@
 
 #ifdef CONFIG_VSP_PLC_MODE_ENABLE_STANDBY
 // Timeout Count
-#define AVAD_TIMEOUT_COUNT      (20)
-#define DVAD_TIMEOUT_COUNT      (20)
-#define KWS_TIMEOUT_COUNT       (100)
+#define AVAD_TIMEOUT_COUNT      (2000) // The unit is milliseconds
+#define DVAD_TIMEOUT_COUNT      (2000) // The unit is milliseconds
+#define KWS_TIMEOUT_COUNT       (9000) // The unit is milliseconds
 
 typedef enum {
     VSP_STANDBY_STATE_WAIT,         // AudioIn wait for the AVAD signal
@@ -79,8 +80,8 @@ static struct {
 
 #ifdef CONFIG_VSP_PLC_ESR_WAKEUP_AFTER_KWS
 // Esr timeout count
-#define ESR_TIMEOUT_COUNT    (10000)
-#define ESR_GOODBYE_EVENT_ID (99)
+#define ESR_TIMEOUT_COUNT    (10000) // The unit is milliseconds
+#define ESR_GOODBYE_EVENT_ID (99)    // It defined in the plc_json
 
 static struct {
     unsigned char process_flag;       // 1: open esr; 0: close esr
@@ -89,7 +90,6 @@ static struct {
 #endif
 
 //=================================================================================================
-static unsigned char s_wav_buff[CONFIG_VSP_PLC_WAV_SIZE + 256] __attribute__((aligned(8))); // Need 8 byte aligned
 
 typedef struct {
     unsigned char vad;
@@ -165,20 +165,6 @@ static const VSP_UAC_HID_KWS_TABLE s_uac_hid_kws_table[] = {
 };
 
 //=================================================================================================
-// Read from flash
-typedef struct {
-    unsigned char event_id;
-    unsigned char led_user_defined_behavior;
-    unsigned char wav_index;
-} PLC_EVENT_INFO;
-
-static struct {
-    PLC_EVENT_INFO event_info[CONFIG_VSP_PLC_CONFIG_SIZE / sizeof(PLC_EVENT_INFO)];
-    void          *wav_addr;
-    int            event_id;
-} s_plc_event = {.event_id = 0};
-
-//=================================================================================================
 
 static void _UacSubModeVadProce(void)
 {
@@ -231,75 +217,6 @@ static const VSP_UAC_SUB_MODE_INFO s_uac_sub_mode_list[] = {
 };
 
 //=================================================================================================
-static int _PlcLoadEventConfig(void)
-{
-    printf("_PlcLoadEventConfig\n");
-    ssize_t offset = CONFIG_VSP_PLC_LOAD_CONFIG_FROM;
-    if (SpiFlashInit(s_audio_out_buffer, AUDIO_OUT_BUFFER_SIZE) != 0) {
-        printf(LOG_TAG"Flash init error!\n");
-        return -1;
-    }
-
-    int ret = 0;
-    ret = SpiFlashRead(offset, (unsigned char *)(s_plc_event.event_info), CONFIG_VSP_PLC_CONFIG_SIZE);
-    return 0;
-}
-
-static int _PlcLoadWav(int index)
-{
-    ssize_t offset = CONFIG_VSP_PLC_LOAD_CONFIG_FROM;
-    if (SpiFlashInit(s_audio_out_buffer, AUDIO_OUT_BUFFER_SIZE) != 0) {
-        printf(LOG_TAG"Flash init error!\n");
-        return -1;
-    }
-    s_plc_event.wav_addr = s_wav_buff;
-
-    int ret = 0;
-    ret = SpiFlashRead(offset + CONFIG_VSP_PLC_CONFIG_SIZE + CONFIG_VSP_PLC_WAV_SIZE * index, (unsigned char *)(s_plc_event.wav_addr), CONFIG_VSP_PLC_WAV_SIZE);
-
-    return 0;
-}
-
-static int _PlcEventProcLed(unsigned char led_behavior)
-{
-    LED_PIXEL led_user_defined_behavior = {
-        .value = led_behavior };
-    LedSetPixel(0xff, led_user_defined_behavior);
-
-    return 0;
-}
-
-static int _PlcEventProcWav(unsigned char wav_num)
-{
-    _PlcLoadWav(wav_num);
-    AUDIO_OUT_BUFFER_CONFIG buffer_config = {
-        .sample_rate = AUDIO_OUT_SAMPLE_RATE_16000,
-        .channel_type = AUDIO_OUT_CHANNEL_MONO,
-        .buffer_addr = (const short *)(((unsigned int)s_plc_event.wav_addr) - 0x40000000 + 48),
-        .buffer_size = (CONFIG_VSP_PLC_WAV_SIZE - 48) / 1024 * 1024
-    };
-    AudioOutInit(NULL, &buffer_config);
-    AudioOutSetVolume(AUDIO_OUT_ROUTE_BUFFER, 128);
-    AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, 0, ((CONFIG_VSP_PLC_WAV_SIZE - 48) / 1024 * 1024));
-
-    return 0;
-}
-
-static int _PlcResponseEvent(unsigned char event_id)
-{
-    if (event_id == 0) return 0;
-    for (int i = 0; i < CONFIG_VSP_PLC_CONFIG_SIZE / sizeof(PLC_EVENT_INFO); i++) {
-        if (s_plc_event.event_info[i].event_id == event_id) {
-            _PlcEventProcLed(s_plc_event.event_info[i].led_user_defined_behavior);
-            _PlcEventProcWav(s_plc_event.event_info[i].wav_index);
-            break;
-        }
-    }
-    s_plc_event.event_id = 0;
-    return 0;
-}
-
-//=================================================================================================
 
 static int _PlcDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
 {
@@ -331,10 +248,12 @@ static int _PlcDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
 #endif
 
 #ifdef CONFIG_VSP_PLC_MODE_ENABLE_STANDBY
+            VSP_CONTEXT_HEADER *ctx_header = VspGetSRAMContextHeader();
+            int context_length = ctx_header->frame_length * ctx_header->frame_num_per_context;
             if (s_standby_state.state == VSP_STANDBY_STATE_AVAD) {
                 if (context->vad) { // if VAD, switch to DVAD
                     s_standby_state.state = VSP_STANDBY_STATE_DVAD;
-                    s_standby_state.count_down = DVAD_TIMEOUT_COUNT;
+                    s_standby_state.count_down = DVAD_TIMEOUT_COUNT / context_length;
                 }
                 else {  // Count down
                     s_standby_state.count_down--;
@@ -345,7 +264,7 @@ static int _PlcDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
             }
             else if (s_standby_state.state == VSP_STANDBY_STATE_DVAD) {
                 if (context->vad) {
-                    s_standby_state.count_down = DVAD_TIMEOUT_COUNT;
+                    s_standby_state.count_down = DVAD_TIMEOUT_COUNT / context_length;
                     if (context->kws) {
                         s_standby_state.state = VSP_STANDBY_STATE_WAKUP;
                     }
@@ -354,20 +273,20 @@ static int _PlcDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
                     s_standby_state.count_down--;
                     if (!s_standby_state.count_down) {
                         s_standby_state.state = VSP_STANDBY_STATE_AVAD;
-                        s_standby_state.count_down = AVAD_TIMEOUT_COUNT;
+                        s_standby_state.count_down = AVAD_TIMEOUT_COUNT / context_length;
                     }
                 }
             }
             else if (s_standby_state.state == VSP_STANDBY_STATE_WAKUP) {
                 if (context->vad) {
-                    s_standby_state.count_down = KWS_TIMEOUT_COUNT;
+                    s_standby_state.count_down = KWS_TIMEOUT_COUNT / context_length;
                     s_standby_state.state = VSP_STANDBY_STATE_WAKUP;
                 }
                 else {  // Count down
                     s_standby_state.count_down--;
                     if (!s_standby_state.count_down) {
                         s_standby_state.state = VSP_STANDBY_STATE_AVAD;
-                        s_standby_state.count_down = AVAD_TIMEOUT_COUNT;
+                        s_standby_state.count_down = AVAD_TIMEOUT_COUNT / context_length;
                     }
                 }
             }
@@ -392,17 +311,17 @@ static int _PlcDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
                     s_esr_state.process_count_down = 0;
 
                     s_uac_state.kws_value = context->kws;
-                    s_uac_state.kws_enable = 5; // Control led blink duration of 5 * 30ms
+                    s_uac_state.kws_enable = 10; // Control led blink duration of 10 * 30ms
 
-                    s_plc_event.event_id = s_uac_state.kws_value;
+                    VspTriggerPlcEvent(s_uac_state.kws_value);
                 }
             }
 #else
             if (context->kws) {
                 s_uac_state.kws_value = context->kws;
-                s_uac_state.kws_enable = 5; // Control led blink duration of 5 * 30ms
+                s_uac_state.kws_enable = 10; // Control led blink duration of 10 * 30ms
 
-                s_plc_event.event_id = s_uac_state.kws_value;
+                VspTriggerPlcEvent(s_uac_state.kws_value);
             }
 #endif
         }
@@ -486,7 +405,7 @@ static int _UacInit(void)
     uac2_to_ref_channel_config.sample_rate = 48000;
 
     UdcInit();
-    Uac2Init(&vsp_to_uac2_channel_config, &uac2_to_ref_channel_config,
+    UsbCompositeInit(&vsp_to_uac2_channel_config, &uac2_to_ref_channel_config,
              &_uac2_device_description, &s_uac2_callback,
              NULL);
 
@@ -513,9 +432,11 @@ static int _UacInit(void)
 #ifdef CONFIG_VSP_PLC_MODE_ENABLE_STANDBY
 static int _StandbyAudioInAvadCallback(uint8_t state, void *priv)
 {
+    VSP_CONTEXT_HEADER *ctx_header = VspGetSRAMContextHeader();
+    int context_length = ctx_header->frame_length * ctx_header->frame_num_per_context;
     BoardResume();
     s_standby_state.state      = VSP_STANDBY_STATE_AVAD;
-    s_standby_state.count_down = AVAD_TIMEOUT_COUNT;
+    s_standby_state.count_down = AVAD_TIMEOUT_COUNT / context_length;
     return 0;
 }
 
@@ -542,9 +463,6 @@ static int _PlcModeInit(VSP_MODE_TYPE prev_mode)
     unsigned int start = get_time_ms();
     memset(&s_uac_state, 0, sizeof(s_uac_state));
 
-#ifdef CONFIG_VSP_PLC_MODE_ENABLE_IRR
-    IrrSendInit(CONFIG_BOARD_GPIO_IRR, 0);
-#endif
 
 #if defined(CONFIG_VSP_PLC_WORKS_ON_SRAM) || defined(CONFIG_VSP_PLC_WORKS_ON_DDR)
     // Load VPA from Flash
@@ -608,11 +526,12 @@ static int _PlcModeInit(VSP_MODE_TYPE prev_mode)
         printf(LOG_TAG"Failed to initialize the Audio In Device!\n");
         return -1;
     }
+    printf ("Mic Gain is %d dB\n", AudioInGetMicGain());
+    printf ("Ref Gain is %d dB\n", AudioInGetRefGain());
 
     s_uac_state.uac_state = 1;
 
-    _PlcLoadEventConfig();
-
+    VspInitializePlcEvent();
 #ifdef CONFIG_VSP_PLC_MODE_ENABLE_STANDBY
     s_standby_state.state = VSP_STANDBY_STATE_WAIT;
 #endif
@@ -628,7 +547,7 @@ static void _PlcModeDone(VSP_MODE_TYPE next_mode)
     HidClose(s_uac_state.hid_handle);
 #endif
 
-    Uac2Done();
+    UsbCompositeDone();
     UdcDone();
 
     AudioInDone();
@@ -686,6 +605,8 @@ static void _UacUpdateUI(void)
 
 static void _PlcModeTick(void)
 {
+    VspPlcEventTick();
+
 #ifdef CONFIG_VSP_PLC_ESR_WAKEUP_AFTER_KWS
     VSP_CONTEXT_HEADER *ctx_header = VspGetSRAMContextHeader();
     int context_length = ctx_header->frame_length * ctx_header->frame_num_per_context;
@@ -693,8 +614,7 @@ static void _PlcModeTick(void)
         s_esr_state.process_flag       = 0;
         s_esr_state.process_count_down = 0;
 
-        s_plc_event.event_id = ESR_GOODBYE_EVENT_ID;
-        _PlcResponseEvent(s_plc_event.event_id);
+        VspTriggerPlcEvent(ESR_GOODBYE_EVENT_ID);
     }
 #endif
 #ifdef CONFIG_VSP_PLC_MODE_ENABLE_STANDBY
@@ -704,7 +624,7 @@ static void _PlcModeTick(void)
 #ifdef CONFIG_VSP_PLC_MODE_ENABLE_SEND_HID
         HidClose(s_uac_state.hid_handle);
 #endif
-        Uac2Done();
+        UsbCompositeDone();
         UdcDone();
         AudioInDone();
         mdelay(100);
@@ -727,7 +647,6 @@ static void _PlcModeTick(void)
     }
 
     _UacUpdateUI();
-    _PlcResponseEvent(s_plc_event.event_id);
 
     if (!s_uac_state.uac_state && s_uac_state.led_state) {
         LedDone();

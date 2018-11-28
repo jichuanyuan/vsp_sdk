@@ -443,7 +443,7 @@ static int _UacModeInit(VSP_MODE_TYPE prev_mode)
     uac2_to_ref_channel_config.channel_mask = (1 << UAC_PLAYBACK_CHANNEL_NUM) - 1;
 
     UdcInit();
-    Uac2Init(&vsp_to_uac2_channel_config, &uac2_to_ref_channel_config,
+    UsbCompositeInit(&vsp_to_uac2_channel_config, &uac2_to_ref_channel_config,
              &_uac2_device_description, &s_uac2_callback,
              NULL);
 
@@ -531,7 +531,7 @@ static void _UacModeDone(VSP_MODE_TYPE next_mode)
 #ifdef CONFIG_VSP_UAC_MODE_ENABLE_LED_PLAYER
     GsClose(s_uac_state.gs_handle);
 #endif
-    Uac2Done();
+    UsbCompositeDone();
     UdcDone();
 
 #ifdef CONFIG_VSP_UAC_MODE_ENABLE_MASS_STORAGE

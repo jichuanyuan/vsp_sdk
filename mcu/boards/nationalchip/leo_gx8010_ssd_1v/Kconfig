@@ -107,6 +107,15 @@ config BOARD_GX8010_NRE_SSD_V1_0_SECOND_IMAGE_SIZE_KB
 config BOARD_SUPPORT_STANDBY
     default y
 
+#-------------------------------------------------#
+# Support Vad Wakeup
+
+config BOARD_SUPPORT_VAD_WAKEUP
+    depends on VSP_HAS_STANDBY_MODE
+    default y
+
+#-------------------------------------------------#
+
 endif
 
 #---------------------------------------------------------------------------------#

@@ -949,31 +949,31 @@ int  gs_mod_uninit(void)
 	return 0;
 }
 
-int gs_do_config(struct usb_configuration *c)
+int GsDoConfig(struct usb_configuration *c)
 {
-    int status;
+	int status;
 
-    f_serial[0] = usb_get_function(fi_serial[0]);
-    status = usb_add_function(c, f_serial[0]);
-    if (status < 0)
-    {
-        usb_put_function(f_serial[0]);
-    }
+	f_serial[0] = usb_get_function(fi_serial[0]);
+	status = usb_add_function(c, f_serial[0]);
+	if (status < 0)
+	{
+		usb_put_function(f_serial[0]);
+	}
 
-    return status;
+	return status;
 }
 
-int gs_bind(struct usb_composite_dev *cdev)
+int GsBind(struct usb_composite_dev *cdev)
 {
-    fi_serial[0] = usb_get_function_instance("gser");
+	fi_serial[0] = usb_get_function_instance("gser");
 	if (!fi_serial[0]) {
 		return -ENODEV;
 	}
-    
-    return 0;
+
+	return 0;
 }
 
-int gs_unbind(struct usb_composite_dev *cdev)
+int GsUnbind(struct usb_composite_dev *cdev)
 {
     if (f_serial[0])
 		usb_put_function(f_serial[0]);
@@ -983,7 +983,7 @@ int gs_unbind(struct usb_composite_dev *cdev)
 	return 0;
 }
 
-int GsInit_impl(void)
+int GsInit(void)
 {
     int ret;
     ret = gs_mod_init();
@@ -991,7 +991,7 @@ int GsInit_impl(void)
     return ret;
 }
 
-int GsDone_impl(void)
+int GsDone(void)
 {
     int ret;
     ret = gs_mod_uninit();

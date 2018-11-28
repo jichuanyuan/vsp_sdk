@@ -1,12 +1,21 @@
+/* Voice Signal Preprocess
+ * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * ALL RIGHTS RESERVED!
+ *
+ * ms.h : mass storage
+ *
+ */
+
+#ifndef __MS_H__
+#define __MS_H__
+
 #include "composite.h"
 
-int msg_do_config(struct usb_configuration *c);
+int MsInit(void);
+int MsDone(void);
 
-int msg_bind(struct usb_composite_dev *cdev);
+int MsgBind(struct usb_composite_dev *cdev);
+int MsgUnbind(struct usb_composite_dev *cdev);
+int MsgDoConfig(struct usb_configuration *c);
 
-int msg_unbind(struct usb_composite_dev *cdev);
-
-int MsInit_impl(void);
-
-int MsDone_impl(void);
-
+#endif

@@ -64,8 +64,13 @@ const AUDIO_IN_AVAD_CTRL _avad_ctrl = {
         .set_itpara_sel = 0,
         .ch_avad_en = 0x80,
         .echo_ch_avad_en = 0,
+#ifdef CONFIG_BOARD_ANALOG_VAD
+        .echo_avad_mode = AIN_AVAD_ECHO_AVAD_MODE_EXTERNAL,
+        .avad_mode = AIN_AVAD_AVAD_MODE_EXTERNAL,
+#else
         .echo_avad_mode = AIN_AVAD_ECHO_AVAD_MODE_INTERNAL,
         .avad_mode = AIN_AVAD_AVAD_MODE_INTERNAL,
+#endif
         .avad_bypass = 0,
         .amic_avad_rstn_inv_en = 0,
         .avad_soft_rstn = 1,
@@ -84,7 +89,7 @@ int AudioInBoardInit()
     regs->adc_ldo_set.bits.ldo_voltage = 0x4;
 
     regs->adc_clk_inv.value     = 0x00000000;
-    regs->adc_vad_sh.value      = 0x00000000;
+    regs->adc_vad_sh.value      = 0x0000ffff;
 
     regs->i2s_adcinfo.bits.second_sdata_en = 0;
 
@@ -109,10 +114,11 @@ int AudioOutBoardInit()
 {
     AudioOutSetupDAC();
 
-    mdelay(200); // larger than 100ms
-
     GpioSetDirection(31, GPIO_DIRECTION_OUTPUT);
     GpioSetLevel(31, GPIO_LEVEL_LOW);
+
+    mdelay(200);
+
     return 0;
 }
 #endif

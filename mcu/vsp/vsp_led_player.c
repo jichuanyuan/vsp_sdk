@@ -135,7 +135,8 @@ static int _LedTimerCallback(void *data)
             }
             else {
                 _LedPlayerSetCurrentFrame(s_player_state.playing_queue->read);
-                s_player_state.playing_queue->read = (s_player_state.playing_queue->read + 1) % s_player_state.playing_queue->frame_num;
+                if (s_player_state.playing_queue->read != s_player_state.playing_queue->write)
+                    s_player_state.playing_queue->read = (s_player_state.playing_queue->read + 1) % s_player_state.playing_queue->frame_num;
             }
         }
     }

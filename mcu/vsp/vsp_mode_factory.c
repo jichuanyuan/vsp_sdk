@@ -126,7 +126,7 @@ static int _TestMicDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
     if (request->header.type == VMT_DM_PROCESS_DONE) {
         if (request->header.param == VSP_PROCESS_ACTIVE) {
             VSP_CONTEXT *context = DEV_TO_MCU(request->process_done.context_addr);
-            if (context->ctx_index % 10 == 0) g_context_index++;
+            if (context->ctx_index % FACTORY_TEST_MIC_PREFORMANCE_MAX_COUNT == 0) g_context_index++;
         }
     }
 
@@ -161,6 +161,8 @@ static void _TestMicFunction(void)
 {
     printf (LOG_TAG"Test Mic Function\n");
     int k = 1; // Need initialize 1
+    int test_result = 1;
+
     VSP_FACTORY_MIC_PERFORMANCE mic_performance[CONFIG_MIC_ARRAY_MIC_NUM];
 
     while (k < FACTORY_TEST_MIC_PREFORMANCE_MAX_COUNT) {
@@ -168,7 +170,7 @@ static void _TestMicFunction(void)
             for (; k < g_context_index; k++) {
                 VSP_CONTEXT *ctx_addr = NULL;
                 unsigned int ctx_size = 0;
-                VspGetSRAMContext(k*10, &ctx_addr, &ctx_size);
+                VspGetSRAMContext(k * FACTORY_TEST_MIC_PREFORMANCE_MAX_COUNT, &ctx_addr, &ctx_size);
                 float *features = DEV_TO_MCU(ctx_addr->features);
                 for (int i = 0; i < CONFIG_MIC_ARRAY_MIC_NUM; i++) {
                     int level     = features[i * 3 + 0];
@@ -190,6 +192,7 @@ static void _TestMicFunction(void)
                     }
                     else {
                         printf (LOG_TAG" Test Mic%d and Mic%d consistency -------------> Failed\n", i - 1, i);
+                        test_result = 0;
                     }
                 }
                 printf ("\n");
@@ -197,6 +200,8 @@ static void _TestMicFunction(void)
         }
         mdelay(VSP_FRAME_LENGTH);
     }
+
+    printf("Test_Result : %s\n", test_result ? "Pass" : "Failed");
 
     g_context_index = 0;
 }

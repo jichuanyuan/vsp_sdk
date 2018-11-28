@@ -32,6 +32,7 @@
 #define MISC_REG_PLL3_CONFIG               (MCU_REG_BASE_CONFIG + 0xC8) // DTO PLL
 #define MISC_REG_PLL4_CONFIG               (MCU_REG_BASE_CONFIG + 0xCC) // ARM
 #define MISC_REG_PLL9_CONFIG               (MCU_REG_BASE_CONFIG + 0xE0) // DDR
+#define MISC_REG_USB4_CONFIG               (MCU_REG_BASE_CONFIG + 0x110) // USB SLAVE
 
 #define MISC_REG_PIN_FUNCTION_SEL_0    (MCU_REG_BASE_CONFIG + 0x140)
 #define MISC_REG_PIN_FUNCTION_SEL_1    (MCU_REG_BASE_CONFIG + 0x144)
@@ -304,6 +305,18 @@ typedef union {
 
 //=================================================================================================
 
+typedef union {
+    uint32_t value;
+    struct {
+        unsigned :6;               //  0 ~  5
+        unsigned usb_pll_en:1;     //  6
+        unsigned :21;              //  7 ~ 27
+        unsigned usb_phy_reset:1;  // 28
+        unsigned :3;               // 29 ~ 31
+    } bits;
+} USB4_CONFIG;
+
+//=================================================================================================
 enum {
     BOOT_MODE_UART       = 0x01,
     BOOT_MODE_USB_HIGH   = 0x01,

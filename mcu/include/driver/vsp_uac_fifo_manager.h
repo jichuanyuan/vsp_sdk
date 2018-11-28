@@ -1,5 +1,13 @@
-#ifndef AUD_BUFF_MNGR_H
-#define AUD_BUFF_MNGR_H
+/* Voice Signal Preprocess
+ * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * ALL RIGHTS RESERVED!
+ *
+ * vsp_uac_fifo_manager.h : uac fifo manage
+ *
+ */
+
+#ifndef __VSP_UAC_FIFO_MANAGER_H__
+#define __VSP_UAC_FIFO_MANAGER_H__
 
 #include <types.h>
 #include <autoconf.h>

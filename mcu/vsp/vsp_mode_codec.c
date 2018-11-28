@@ -140,6 +140,7 @@ static int _CodecModeInit(VSP_MODE_TYPE prev_mode)
     // Initialize Audio Playback
 #ifdef CONFIG_VSP_CODEC_OUT_ROUTE_I2S
     AUDIO_OUT_BUFFER_CONFIG buffer_config;
+    memset((void *)&buffer_config, 0, sizeof(AUDIO_OUT_BUFFER_CONFIG));
 #if defined(CONFIG_VSP_SAMPLE_RATE_8K)
     buffer_config.sample_rate = AUDIO_OUT_SAMPLE_RATE_8000;
 #elif defined(CONFIG_VSP_SAMPLE_RATE_16K)

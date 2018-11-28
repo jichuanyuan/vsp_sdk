@@ -260,7 +260,7 @@ if VSP_HAS_UAC_MODE
     config VSP_UAC_MODE_ENABLE_IRR
         bool "Wakeup GPIO mode is IRR"
         default n
-        depends on BOARD_HAS_IRR
+        depends on BOARD_HAS_IRR_RESPONSE
 
     config VSP_UAC_MODE_ENABLE_MUTE_BTN
         bool "Enable Mute Button"
@@ -383,10 +383,6 @@ if VSP_HAS_PLC_MODE
         help
           Static DDR Start Address used by PLC
 
-    config VSP_PLC_MODE_ENABLE_IRR
-        bool "Enable IRR"
-        default y
-        depends on BOARD_HAS_IRR
 
     choice
 
@@ -405,17 +401,50 @@ if VSP_HAS_PLC_MODE
         hex "DSP Firmware Position on Flash"
         default 0x100000
 
-    config VSP_PLC_LOAD_CONFIG_FROM
-        hex "Config Firmware Position on Flash"
+    config VSP_PLC_MODE_ENABLE_LED_RESPONSE
+        bool "Enable Led Response"
+        default y
+        depends on BOARD_HAS_LED_RESPONSE
+
+    config VSP_PLC_MODE_ENABLE_IRR_RESPONSE
+        bool "Enable IRR Response"
+        default y
+        depends on BOARD_HAS_IRR_RESPONSE
+
+    config VSP_PLC_MODE_ENABLE_UART_RESPONSE
+        bool "Enable Uart Response"
+        default y
+        depends on BOARD_HAS_UART_RESPONSE
+
+    config VSP_PLC_MODE_ENABLE_VOICE_BROADCAST
+        bool "Enable Voice Broadcast"
+        default n
+
+    config VSP_PLC_MODE_ENABLE_VOICE_BROADCAST_FROM_HOST
+        bool "Enable Voice Broadcast From Host(Uart Cmd)"
+        select VSP_PLC_MODE_ENABLE_VOICE_BROADCAST
+        default y
+        depends on BOARD_HAS_VOICE_BROADCAST_FROM_HOST
+
+    config VSP_PLC_LOAD_EVENT_CONFIG_FROM
+        hex "Event config Firmware Position on Flash"
+        depends on VSP_PLC_MODE_ENABLE_VOICE_BROADCAST
         default 0x300000
 
-    config VSP_PLC_CONFIG_SIZE
-        int "Config buffer size, do not edit ,unless you realy know about how to do!"
-        default 60
+    config VSP_PLC_EVENT_CONFIG_NUM
+        int "Event config num: It's always equal to number of items in resource/json/plc_json, Need be carefull to edit!"
+        depends on VSP_PLC_MODE_ENABLE_VOICE_BROADCAST
+        default 20
 
-    config VSP_PLC_WAV_SIZE
-        int "Each wav file size(Byte), do not edit ,unless you realy know about how to do!"
-        default 30000
+    config VSP_PLC_EVENT_CONFIG_ITEM_SIZE
+        int
+        depends on VSP_PLC_MODE_ENABLE_VOICE_BROADCAST
+        default 12
+
+    config VSP_PLC_WAV_FRAME_SIZE
+        int "Each frame size(Byte) for audio out, multiple of 1024! Generally do not have to modify it!"
+        depends on VSP_PLC_MODE_ENABLE_VOICE_BROADCAST
+        default 1024
 
     config VSP_PLC_CONTEXT_OFFSET_BETWEEN_MIC_AND_REF
         int "Context Offset between MIC and REF"

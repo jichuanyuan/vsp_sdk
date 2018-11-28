@@ -1961,7 +1961,7 @@ static int  uac2_mod_uninit(void)
 	return 0;
 }
 
-int audio_do_config(struct usb_configuration *c)
+int Uac2DoConfig(struct usb_configuration *c)
 {
 	int status;
 
@@ -1986,7 +1986,7 @@ unsigned int Uac2GetState(void)
 		return 0;
 }
 
-int audio_bind(struct usb_composite_dev *cdev)
+int Uac2Bind(struct usb_composite_dev *cdev)
 {
 	struct f_uac2_opts	*uac2_opts;
 	fi_uac2 = usb_get_function_instance("uac2");
@@ -2003,7 +2003,7 @@ int audio_bind(struct usb_composite_dev *cdev)
 	return 0;
 }
 
-int audio_unbind(struct usb_composite_dev *cdev)
+int Uac2Unbind(struct usb_composite_dev *cdev)
 {
 	if (f_uac2)
 		usb_put_function(f_uac2);
@@ -2014,7 +2014,7 @@ int audio_unbind(struct usb_composite_dev *cdev)
 	return 0;
 }
 
-int Uac2Init_impl(const UAC2_CHANNEL_CONFIG *audio_in_config,
+int Uac2Init(const UAC2_CHANNEL_CONFIG *audio_in_config,
              const UAC2_CHANNEL_CONFIG *audio_out_config,
              const UAC2_DEVICE_DESCRIPTION *device_description,
              const UAC2_CALLBACKS *callbacks,
@@ -2039,7 +2039,7 @@ int Uac2Init_impl(const UAC2_CHANNEL_CONFIG *audio_in_config,
 	return 0;
 }
 
-int Uac2Done_impl(void)
+int Uac2Done(void)
 {
 	uac2_mod_uninit();
 	return 0;

@@ -45,6 +45,8 @@ void GpioMaskTrigger(unsigned int port);
 void GpioUnmaskTrigger(unsigned int port);
 int GpioEnableTrigger(unsigned int port, GPIO_TRIGGER_EDGE edge, GPIO_CALLBACK callback, void *pdata);
 int GpioDisableTrigger(unsigned int port);
+void GpioSuspend(void);
+void GpioResume(void);
 
 //-------------------------------------------------------------------------------------------------
 // GPIO PWM function

@@ -1,11 +1,21 @@
+/* Voice Signal Preprocess
+ * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * ALL RIGHTS RESERVED!
+ *
+ * naked.h : usb read/write without protocol
+ *
+ */
+
+#ifndef __NAKED_H__
+#define __NAKED_H__
+
 #include "composite.h"
 
-int NakedInit_impl(void);
+int NakedInit(void);
+int NakedDone(void);
 
-int NakedDone_impl(void);
+int NakedBind(struct usb_composite_dev *cdev);
+int NakedUnbind(struct usb_composite_dev *cdev);
+int NakedDoConfig(struct usb_configuration *c);
 
-int naked_bind(struct usb_composite_dev *cdev);
-
-int naked_unbind(struct usb_composite_dev *cdev);
-
-int naked_do_config(struct usb_configuration *c);
+#endif

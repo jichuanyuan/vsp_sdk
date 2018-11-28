@@ -206,8 +206,5 @@ spi_flash_dev_t *snr_init(int bus, int cs, int speed, int mode)
     sf->size       = g_info->sector_size * g_info->n_sectors;
     g_info->addr_width = set_4byte(g_info, (sf->size > 0x1000000) ? 1 : 0);
 
-    printf("SPI NOR: %s size %dM, id = 0x%x, addr_width = %d.\n",
-           sf->name, sf->size>>20, g_info->jedec_id, g_info->addr_width);
-
     return sf;
 }

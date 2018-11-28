@@ -22,7 +22,7 @@
 #include <base_addr.h>
 #include <driver/delay.h>
 #include <driver/clock.h>
-
+#include <misc_regs.h>
 
 ////////////////////udc-core////////////////////////
 
@@ -2840,10 +2840,6 @@ static int __evaudc_ep_enable(struct evausb_ep *ep,
 		/* NON- ISO */
 		ep->is_iso = 0;
 		ep->is_int = true;
-		if (maxpacket > 64) {
-			DBG ("bogus maxpacket %d\n", maxpacket);
-			return -EINVAL;
-		}
 		break;
 	case USB_ENDPOINT_XFER_BULK:
 		/* NON- ISO */
@@ -3779,6 +3775,14 @@ static void evaudc_startup_handler(struct evausb_udc *udc, u32 intrstatus)
 			udc->driver->suspend(&udc->gadget);
 		}
 
+		/*
+		 * 按照 otg 控制器手册中说明的配置（2.10.2），这个操作会关闭 clkusb
+		 * 时钟并使外部 UTMI+ 组件（usb phy）进入 suspend 状态，以降低功耗
+		 */
+		intrreg = udc->read_fn((u32)udc->addr + UDC_FN_CTRL_REG_ADDR);
+		intrreg = intrreg | (0x1 << 24);
+		udc->write_fn(udc->addr, UDC_FN_CTRL_REG_ADDR, intrreg);
+
 		//otgreg = udc->read_fn((u32)udc->addr + UDC_OTG_REG_ADDR);
 		//otgreg |= (9 << 16);
 		//udc->write_fn(udc->addr, UDC_OTG_REG_ADDR, otgreg);
@@ -4703,14 +4707,64 @@ static void udc_cold_reset(void)
 	return ;
 }
 
+#if 0
+static void usb_phy_cold_reset(void)
+{
+	*((volatile unsigned int *)(0xa030a110)) |= (1 << 28);
+	printf ("%s regs : %x\n", __func__, *((volatile unsigned int *)(0xa030a110)));
+
+	return ;
+}
+
+static void usb_phy_cold_reset_release(void)
+{
+	volatile unsigned j = 100;
+
+	while (j--);
+	*((volatile unsigned int *)(0xa030a110)) &= ~(1 << 28);
+	printf ("%s regs : %x\n", __func__, *((volatile unsigned int *)(0xa030a110)));
+
+	return ;
+}
+#endif
+
+static void usb_pll_en_clear(void)
+{
+	volatile USB4_CONFIG *usb4_config = (volatile USB4_CONFIG *)MISC_REG_USB4_CONFIG;
+
+	usb4_config->bits.usb_pll_en = 0;
+}
+
+static void usb_pll_en_set(void)
+{
+	volatile USB4_CONFIG *usb4_config = (volatile USB4_CONFIG *)MISC_REG_USB4_CONFIG;
+	volatile unsigned j = 100;
+
+	while (j--);
+	usb4_config->bits.usb_pll_en = 1;
+}
+
+/*
+ * 注意：
+ * 1. 为了低功耗的考虑，原本放在 UdcDone 中的 udc_cold_reset 调用，迁移到 UdcInit 中调用。这是因为调用
+ *    udc_cold_reset 去复位 usb slave 时，会让原本进入到 suspend 中的 usb slave 和 usb phy 退出 suspend，
+ *    这就增加了功耗
+ * 2. 为了能让 usb slave 启动时能收到 suspend 中断，需要每次都配置 usb_pll_en bit，这就是增加
+ *    usb_pll_en_clear 接口和 usb_pll_en_set 接口调用的原因
+ */
 int UdcInit(void)
 {
-    ClockEnable(CLOCK_UDC);
-    udc_cold_reset_release();
+	ClockEnable(CLOCK_UDC);
 
-    basic_env_init();
+	usb_pll_en_clear();
+	udc_cold_reset();
 
-    return evaudc_hw_init();
+	usb_pll_en_set();
+	udc_cold_reset_release();
+
+	basic_env_init();
+
+	return evaudc_hw_init();
 }
 
 int UdcDone(void)
@@ -4721,8 +4775,6 @@ int UdcDone(void)
 	gx_free_irq(IRQ_USB_SLAVE_DMA);
 	*g_eva_udc.fnaddr = 0x0;
 	g_eva_udc.dma_enabled = false;
-
-	udc_cold_reset();
 
 	ClockDisable(CLOCK_UDC);
 

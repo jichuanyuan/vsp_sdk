@@ -11,7 +11,6 @@
 
 //=================================================================================================
 // Board Init
-
 void BoardInit(void);
 void BoardDone(void);
 
@@ -20,13 +19,11 @@ void BoardResume(void);
 
 //=================================================================================================
 // Cache
-
 void CacheInit(void);
 void CacheDone(void);
 
 //=================================================================================================
 // LED
-
 typedef union {
     unsigned int value;
     struct {
@@ -44,7 +41,15 @@ int LedDone(void);
 
 //=================================================================================================
 // TPM
-
 int TPMGetAuthorizeKey(void *digest, void *cipher);
+
+//=================================================================================================
+// Board Event Process
+int BoardProcessLed(unsigned char event_id);
+int BoardProcessUart(unsigned char event_id);
+int BoardProcessIrr(unsigned char event_id);
+int BoardProcessGetHostEventId(void);
+int BoardProcessInit(void);
+int BoardProcessTick(void);
 
 #endif // __MISC_H__

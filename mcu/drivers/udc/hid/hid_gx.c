@@ -625,9 +625,9 @@ static int  hid_mod_uninit(void)
 	return 0;
 }
 
-int hid_do_config(struct usb_configuration *c)
+int HidDoConfig(struct usb_configuration *c)
 {
-    int status;
+	int status;
 	struct hidg_func_node *e,*n;
 
 	list_for_each_entry(e, &hidg_func_list, node) {
@@ -636,21 +636,21 @@ int hid_do_config(struct usb_configuration *c)
 		if (status < 0) {
 			usb_put_function(e->f);
 			goto put;
-        }
-    }
+		}
+	}
 
-    return 0;
+	return 0;
 put:
-    list_for_each_entry(n, &hidg_func_list, node) {
-        if (n == e)
-            break;
-        usb_remove_function(c, n->f);
-        usb_put_function(n->f);
-    }
-    return status;
+	list_for_each_entry(n, &hidg_func_list, node) {
+		if (n == e)
+			break;
+		usb_remove_function(c, n->f);
+		usb_put_function(n->f);
+	}
+	return status;
 }
 
-int hid_bind(struct usb_composite_dev *cdev)
+int HidBind(struct usb_composite_dev *cdev)
 {
     int funcs = 0;
     struct hidg_func_node *n;
@@ -677,7 +677,7 @@ int hid_bind(struct usb_composite_dev *cdev)
 }
 
 
-int hid_unbind(struct usb_composite_dev *cdev)
+int HidUnbind(struct usb_composite_dev *cdev)
 {
 	struct hidg_func_node *n;
 
@@ -691,7 +691,7 @@ int hid_unbind(struct usb_composite_dev *cdev)
 	return 0;
 }
 
-int HidInit_impl(void)
+int HidInit(void)
 {
     int ret;
     struct hidg_func_node *entry;
@@ -707,7 +707,7 @@ int HidInit_impl(void)
 	return ret;
 }
 
-int HidDone_impl(void)
+int HidDone(void)
 {
     int ret = 0;
 	ret = hid_mod_uninit();

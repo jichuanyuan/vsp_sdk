@@ -19,36 +19,36 @@
 #define LOG_TAG "[GPIO]"
 
 typedef struct {
-	unsigned long  EPDDR;
-	unsigned long  EPDDR_SET;
-	unsigned long  EPDDR_CLR;
-	unsigned long  reserve1;
-	unsigned long  EPB_OUT;
-	unsigned long  EPBSET;
-	unsigned long  EPBCLR;
-	unsigned long  EPDR;
-	unsigned long  PWM_CHANNEL_SEL[4];
-	unsigned long  PWM_MUX;
-	unsigned long  DSEN;
-	unsigned long  DSCNT;
-	unsigned long  EPODR;
-	unsigned long  INTC_EN;
-	unsigned long  INTC_STA;
-	unsigned long  INTC_MASK;
-	unsigned long  reserve2;
-	unsigned long  INTC_HIGHT;
-	unsigned long  INTC_LOW;
-	unsigned long  INTC_RISING;
-	unsigned long  INTC_FALLING;
-	unsigned long  reserve3[8];
+    unsigned long  EPDDR;
+    unsigned long  EPDDR_SET;
+    unsigned long  EPDDR_CLR;
+    unsigned long  reserve1;
+    unsigned long  EPB_OUT;
+    unsigned long  EPBSET;
+    unsigned long  EPBCLR;
+    unsigned long  EPDR;
+    unsigned long  PWM_CHANNEL_SEL[4];
+    unsigned long  PWM_MUX;
+    unsigned long  DSEN;
+    unsigned long  DSCNT;
+    unsigned long  EPODR;
+    unsigned long  INTC_EN;
+    unsigned long  INTC_STA;
+    unsigned long  INTC_MASK;
+    unsigned long  reserve2;
+    unsigned long  INTC_HIGHT;
+    unsigned long  INTC_LOW;
+    unsigned long  INTC_RISING;
+    unsigned long  INTC_FALLING;
+    unsigned long  reserve3[8];
 
-	unsigned long  PWM_DACIN[8];
-	unsigned long  reserve4[8];
-	unsigned long  PWM_CYCLE[8];
-	unsigned long  PWM_UPDATE;
-	unsigned long  PWM_DACEN;
-	unsigned long  reserve5[2];
-	unsigned long  PWM_CLK_SEL;
+    unsigned long  PWM_DACIN[8];
+    unsigned long  reserve4[8];
+    unsigned long  PWM_CYCLE[8];
+    unsigned long  PWM_UPDATE;
+    unsigned long  PWM_DACEN;
+    unsigned long  reserve5[2];
+    unsigned long  PWM_CLK_SEL;
 }GPIO_REGS;
 
 #define PWM_CHANNEL_SHIFT               0x8
@@ -125,6 +125,27 @@ int GpioSetLevel(unsigned int port, GPIO_LEVEL level)
         return 0;
     }
     return -1;
+}
+
+unsigned long  direction_31_00;
+unsigned long  direction_63_32;
+
+void GpioSuspend(void)
+{
+    volatile GPIO_REGS *regs_31_00 = (volatile GPIO_REGS *)MCU_REG_BASE_GPIO1;
+    volatile GPIO_REGS *regs_63_32 = (volatile GPIO_REGS *)MCU_REG_BASE_GPIO2;
+    direction_31_00 = regs_31_00->EPDDR;
+    direction_63_32 = regs_63_32->EPDDR;
+    regs_31_00->EPDDR = 0;
+    regs_63_32->EPDDR = 0;
+}
+
+void GpioResume(void)
+{
+    volatile GPIO_REGS *regs_31_00 = (volatile GPIO_REGS *)MCU_REG_BASE_GPIO1;
+    volatile GPIO_REGS *regs_63_32 = (volatile GPIO_REGS *)MCU_REG_BASE_GPIO2;
+    regs_31_00->EPDDR = direction_31_00;
+    regs_63_32->EPDDR = direction_63_32;
 }
 
 //=================================================================================================

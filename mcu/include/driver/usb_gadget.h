@@ -2,12 +2,12 @@
  * Copyright (C) 2001-2018 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
- * udc_uac2.h: USB Device Audio Class Device API
+ * usb_gadget.h: usb gadget
  *
  */
 
-#ifndef __UDC_UAC2_H__
-#define __UDC_UAC2_H__
+#ifndef __USB_GADGET_H__
+#define __USB_GADGET_H__
 
 //=================================================================================================
 
@@ -60,14 +60,14 @@ typedef struct {
 
 // uac 下集成的功能
 
-int Uac2Init(const UAC2_CHANNEL_CONFIG *audio_in_config,
+int UsbCompositeInit(const UAC2_CHANNEL_CONFIG *audio_in_config,
              const UAC2_CHANNEL_CONFIG *audio_out_config,
              const UAC2_DEVICE_DESCRIPTION *device_description,
              const UAC2_CALLBACKS *callbacks,
              void *private_data);
-int Uac2Done(void);
-unsigned int Uac2GetState(void);
+int UsbCompositeDone(void);
 
+unsigned int Uac2GetState(void);
 unsigned int/*UAC2_STATE*/ Uac2HidGetState(void);
 
 int HidOpen(void);

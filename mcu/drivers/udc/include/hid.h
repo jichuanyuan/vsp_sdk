@@ -1,13 +1,21 @@
+/* Voice Signal Preprocess
+ * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * ALL RIGHTS RESERVED!
+ *
+ * hid.h : usb keyboard
+ *
+ */
+
+#ifndef __HID_H__
+#define __HID_H__
+
 #include "composite.h"
 
-int HidInit_impl(void);
+int HidInit(void);
+int HidDone(void);
 
-int HidDone_impl(void);
+int HidBind(struct usb_composite_dev *cdev);
+int HidUnbind(struct usb_composite_dev *cdev);
+int HidDoConfig(struct usb_configuration *c);
 
-
-int hid_bind(struct usb_composite_dev *cdev);
-
-int hid_unbind(struct usb_composite_dev *cdev);
-
-int hid_do_config(struct usb_configuration *c);
-
+#endif

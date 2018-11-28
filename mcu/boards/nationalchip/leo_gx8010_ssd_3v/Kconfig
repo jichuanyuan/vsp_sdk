@@ -21,9 +21,8 @@ choice
 config BOARD_NRE_SSD_3V_AMIC_4_BUTTON_4
     bool "AMIC 4 Channels with 12 LEDs and 4 Buttons"
 endchoice
+
 #-------------------------------------------------#
-
-
 # MIC Number Setting
 if BOARD_SSD_3V_0
 config BOARD_MIC_NUM
@@ -32,7 +31,7 @@ endif
 
 #-------------------------------------------------#
 # Has Mute Button
-config BOARD_GPIO_MUTE_BTN
+config BOARD_HAS_MUTE_BTN
     default y
 
 #-------------------------------------------------#
@@ -55,6 +54,15 @@ config BOARD_CODEC_AD82584F
     bool
     default y
 
-endif
+#-------------------------------------------------#
+# Support Vad Wakeup
+
+config BOARD_SUPPORT_VAD_WAKEUP
+    depends on VSP_HAS_STANDBY_MODE
+    default y
 
 #-------------------------------------------------#
+
+endif
+
+#---------------------------------------------------------------------------------#

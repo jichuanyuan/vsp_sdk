@@ -6,8 +6,8 @@
  *
  */
 
-#ifndef _VSP_UAC_CORE_H_
-#define _VSP_UAC_CORE_H_
+#ifndef __UAC2_CORE_H__
+#define __UAC2_CORE_H__
 
 // uac buff manage
 unsigned int get_r_ptr(void);

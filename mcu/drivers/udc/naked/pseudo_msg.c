@@ -1531,7 +1531,7 @@ int  mass_storage_mod_done(void)
 
 // ---------------------------------- Export Symbol ----------------------------------
 
-int naked_do_config(struct usb_configuration *c)
+int NakedDoConfig(struct usb_configuration *c)
 {
 	struct fsg_opts *opts;
 	int ret;
@@ -1554,7 +1554,7 @@ put_func:
 	return ret;
 }
 
-int naked_bind(struct usb_composite_dev *cdev)
+int NakedBind(struct usb_composite_dev *cdev)
 {
 	struct fsg_opts *opts;
 	int can_stall;
@@ -1581,19 +1581,19 @@ fail_set_cdev:
 	return status;
 }
 
-int naked_unbind(struct usb_composite_dev *cdev)
+int NakedUnbind(struct usb_composite_dev *cdev)
 {
 	usb_put_function_instance(fi_msg);
 
 	return 0;
 }
 
-int NakedInit_impl(void)
+int NakedInit(void)
 {
 	return mass_storage_mod_init();
 }
 
-int NakedDone_impl(void)
+int NakedDone(void)
 {
 	return mass_storage_mod_done();
 }

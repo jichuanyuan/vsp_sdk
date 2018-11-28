@@ -13,8 +13,12 @@
 #include <driver/multicore_lock.h>
 
 #define   CONFIG_BASE           0xa030a000
+#define   CLK_CONFIG_PLL_AUDIO  0xc0
+#define   CLK_CONFIG_PLL_DTO    0xc8
+#define   CLK_CONFIG_PLL_IN     0xe8
 #define   CLK_CONFIG_GATE_1     0x18
 #define   CLK_CONFIG_GATE_2     0x68
+#define   CLK_CONFIG_SEL        0x170
 #define   MCU_CLK_GATE          0x19c
 #define   SRAM_CLK_GATE         0x25c
 
@@ -59,17 +63,35 @@ void ClockDisable(CLOCK_TYPE clock_type)
 
 static int _ClockWakeupHandler(int status, void *pdata)
 {
+    unsigned int config_pll_in;
+
+    *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_PLL_AUDIO) &= ~(1 << 14);
+    *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_PLL_DTO)   &= ~(1 << 14);
+    while(1) {
+        config_pll_in = *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_PLL_IN);
+        if (config_pll_in & 0x01)
+            break;
+    }
+    *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_SEL) = *(unsigned int *)pdata;
+
     return 0;
 }
 
 WAKEUP_SOURCE ClockSleep(WAKEUP_SOURCE wakeup_source)
 {
     unsigned int old_clock_gate = *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_GATE_1);
+    unsigned int old_clock_sel  = *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_SEL);
+
     ClockDisable(CLOCK_MODULES);
     if (wakeup_source & WAKEUP_SOURCE_AVAD)
         ClockEnable(CLOCK_AUDIO_IN);
-    
-    gx_request_wake(wakeup_source, _ClockWakeupHandler, NULL);
+
+    *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_SEL) = 0;
+
+    *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_PLL_AUDIO) |= (1 << 14);
+    *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_PLL_DTO)   |= (1 << 14);
+
+    gx_request_wake(wakeup_source, _ClockWakeupHandler, &old_clock_sel);
 
     *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_GATE_1) = old_clock_gate;
     return wakeup_source;

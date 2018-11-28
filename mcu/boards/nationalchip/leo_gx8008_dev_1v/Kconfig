@@ -57,6 +57,15 @@ endif
 config BOARD_HAS_PMU
     default n
 
+#-------------------------------------------------#
+# Support Vad Wakeup
+
+config BOARD_SUPPORT_VAD_WAKEUP
+    depends on VSP_PLC_MODE_ENABLE_STANDBY
+    default y
+
+#-------------------------------------------------#
+
 endif
 
 #---------------------------------------------------------------------------------#

@@ -26,22 +26,6 @@ config BOARD_GX8010_NRE_DEV_V1_0_AMIC_8
 endchoice
 
 #-------------------------------------------------#
-# VAD Mode Select
-choice
-    prompt "VAD Mode select"
-
-config BOARD_DIGITAL_VAD
-    bool "Digital VAD"
-
-if BOARD_GX8010_NRE_DEV_V1_0_AMIC_8
-config BOARD_ANALOG_VAD
-    bool "Analog VAD"
-    help
-        Only support Amic
-endif
-endchoice
-
-#-------------------------------------------------#
 # MIC Number Setting
 
 if BOARD_GX8010_NRE_DEV_V1_0_DMIC_8
@@ -72,6 +56,15 @@ endif
 
 config BOARD_HAS_PMU
     default n
+
+#-------------------------------------------------#
+# Support Vad Wakeup
+
+config BOARD_SUPPORT_VAD_WAKEUP
+    depends on VSP_HAS_STANDBY_MODE
+    default y
+
+#-------------------------------------------------#
 
 endif
 

@@ -110,11 +110,12 @@ static int _AudioInISR(int irq, void *pdata)
     }
 
     if (regs->int_state.bits.avad_done_int){
+        AudioInSetMicEnable(0xff);
+        AudioInSetRefEnable(0xff);
+
         if (regs->int_en.bits.avad_done_int && s_audio_in_state.avad_callback)
             s_audio_in_state.avad_callback(regs->read_state.bits.avad_state, s_audio_in_state.priv);
 
-        AudioInSetMicEnable(0xff);
-        AudioInSetRefEnable(0xff);
 #ifdef CONFIG_BOARD_ANALOG_VAD
         regs->adc_set.value                = 0x44444444;
         regs->adc_ldo_set.bits.chopper_en  = (s_audio_in_state.mic_chopper_state | s_audio_in_state.ref_chopper_state);
@@ -274,16 +275,22 @@ int AudioInInit(const AUDIO_IN_CONFIG *config, int enable_avad)
     regs->avad_ctrl.bits.avad_bypass = (!enable_avad) ? 1 : 0;
 
     if (enable_avad) {
+
         AudioInSetMicEnable(regs->avad_ctrl.bits.ch_avad_en >> (8 - CONFIG_MIC_ARRAY_MIC_NUM));
         AudioInSetRefEnable(0);
 #ifdef CONFIG_BOARD_ANALOG_VAD
+        unsigned int vad_ch = regs->channel_sel.bits.channel_7_sel;
+
         regs->adc_pga_pd.bits.adc_pd      = 0xff;
         regs->adc_ldo_set.bits.chopper_en = 0;
-        regs->adc_pga_pd.bits.adc_vad_pd  = 0x7f;
-        udelay(50);
-        regs->adc_vad_restore.value       = 0x7f;
-        regs->adc_set.value               = 0x54444444;
+        regs->adc_pga_pd.bits.adc_vad_pd  = ~(1 << vad_ch) & 0xff;
+        regs->adc_vad_restore.value       = 0xff;
+        mdelay(20);
+        regs->adc_vad_restore.value       = ~(1 << vad_ch) & 0xff;
+        regs->adc_set.value               =  (1 << (vad_ch * 4)) | 0x44444444;
 #endif
+        regs->int_en.bits.avad_done_int     = 1;
+        regs->avad_ctrl.bits.avad_soft_rstn = 0;
     }
 
     // Setup ISR
@@ -291,13 +298,11 @@ int AudioInInit(const AUDIO_IN_CONFIG *config, int enable_avad)
     s_audio_in_state.avad_callback = config->avad_callback;
     s_audio_in_state.agc_callback = NULL;
     gx_request_irq(MCU_IRQ_AUDIO_IN, _AudioInISR, NULL);
-    regs->int_state.value = 0x3b;
+    regs->int_state.value = 0x3f;
     regs->int_en.bits.pcm_done_int = 1;
-    regs->int_en.bits.avad_done_int = 1;
 
     // Run it
     regs->source_ctrl.bits.i2s_soft_rstn = 0;
-    regs->avad_ctrl.bits.avad_soft_rstn = 0;
     regs->w_pcm_ctrl.bits.write_soft_rstn = 0;
     regs->int_state.value = (1 << 10); //cpu request ain to run
 

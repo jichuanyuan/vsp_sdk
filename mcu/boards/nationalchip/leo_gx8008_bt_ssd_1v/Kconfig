@@ -22,6 +22,7 @@ choice
         bool "V1.0"
 
 endchoice
+
 #-------------------------------------------------#
 # MIC Number Setting
 
@@ -46,9 +47,28 @@ config BOARD_HAS_MUTE_BTN
     default n
 
 #-------------------------------------------------#
-# Has IRR
+# Has IRR Response
 
-config BOARD_HAS_IRR
+config BOARD_HAS_IRR_RESPONSE
+    default y
+
+#-------------------------------------------------#
+# Has Uart Response
+
+config BOARD_HAS_UART_RESPONSE
+    default y
+
+#-------------------------------------------------#
+# Has Led Response
+
+config BOARD_HAS_LED_RESPONSE
+    default y
+
+#-------------------------------------------------#
+# Support Vad Wakeup
+
+config BOARD_SUPPORT_VAD_WAKEUP
+    depends on VSP_PLC_MODE_ENABLE_STANDBY
     default y
 
 #-------------------------------------------------#
