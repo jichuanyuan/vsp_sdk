@@ -39,6 +39,7 @@ static void _SystemInit(void)
 {
     BoardInit();
     UartInit();
+    DelayInit();
 
     printf("Voice Signal Preprocess\n");
     printf("Copyright (C) 2001-2018 NationalChip Co., Ltd\n");
@@ -58,7 +59,6 @@ static void _SystemInit(void)
     OtpDone();
 
     gx_irq_init();
-    DelayInit();
     TimerInit(10);
     CacheInit();
     XferInit();

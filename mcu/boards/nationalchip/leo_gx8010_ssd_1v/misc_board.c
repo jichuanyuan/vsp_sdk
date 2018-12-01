@@ -90,9 +90,6 @@ void BoardDone(void)
 
 void BoardSuspend(void)
 {
-    // Turn off External Amplifier
-    GpioSetDirection(19, GPIO_DIRECTION_INPUT);
-
     // Turn off BT Enable
     GpioSetLevel(21, GPIO_LEVEL_LOW);
     GpioSetDirection(21, GPIO_DIRECTION_OUTPUT);
@@ -121,10 +118,6 @@ void BoardResume(void)
 
     // Turn on BT Enable
     GpioSetDirection(21, GPIO_DIRECTION_INPUT);
-
-    // Turn on External Amplifier
-    GpioSetDirection(19, GPIO_DIRECTION_OUTPUT);
-    GpioSetLevel(19, GPIO_LEVEL_LOW);
 }
 
 //=================================================================================================

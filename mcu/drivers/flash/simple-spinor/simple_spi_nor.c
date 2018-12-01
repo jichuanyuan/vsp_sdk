@@ -69,6 +69,11 @@ static struct snr_info g_snr_info[] = {
     SNR_INFO_FILL("by25q32bs", 0x00684016, 64*1024, 64,  0,         0),     // by25q32bs 32 Mbit devices.
     SNR_INFO_FILL("by25q64as", 0x00684017, 64*1024, 128, 0,         0),     // by25q64as 64 Mbit devices.
 
+    SNR_INFO_FILL("xt25f04b",  0x000b4013, 64*1024, 8,   0,         0),     // xt25f04b  4 MBit devices.
+    SNR_INFO_FILL("xt25f08b",  0x000b4014, 64*1024, 16,  0,         0),     // xt25f08b  8 MBit devices.
+    SNR_INFO_FILL("xt25f16b",  0x000b4015, 64*1024, 32,  0,         0),     // xt25f16b  16 MBit devices.
+    SNR_INFO_FILL("xt25f32b",  0x000b4016, 64*1024, 64,  0,         0),     // xt25f32b  32 MBit devices.
+
     SNR_INFO_FILL(NULL,        0x00,       0x00,    0,   0,         0),     // end
 };
 

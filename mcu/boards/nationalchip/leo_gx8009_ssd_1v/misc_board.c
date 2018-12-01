@@ -74,9 +74,6 @@ void BoardDone(void)
 
 void BoardSuspend(void)
 {
-    // Turn off External Amplifier
-    GpioSetDirection(31, GPIO_DIRECTION_INPUT);
-
     // Turn off UDC Power
     GpioSetDirection(9, GPIO_DIRECTION_OUTPUT);
     GpioSetLevel(9, GPIO_LEVEL_LOW);
@@ -93,10 +90,6 @@ void BoardResume(void)
 
     // Turn on UDC Power
     GpioSetDirection(9, GPIO_DIRECTION_INPUT);
-
-    // Turn on External Amplifier
-    GpioSetDirection(31, GPIO_DIRECTION_OUTPUT);
-    GpioSetLevel(31, GPIO_LEVEL_LOW);
 }
 
 //=================================================================================================

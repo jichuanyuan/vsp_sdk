@@ -112,12 +112,14 @@ int AudioInBoardInit()
 #ifdef CONFIG_BOARD_GX8008_NRE_UAC_1V3
 int AudioOutBoardInit()
 {
+    GpioSetDirection(31, GPIO_DIRECTION_INPUT);
+    mdelay(20); // Turn on the mute circuit to prevent popping
+
     AudioOutSetupDAC();
 
     GpioSetDirection(31, GPIO_DIRECTION_OUTPUT);
     GpioSetLevel(31, GPIO_LEVEL_LOW);
-
-    mdelay(200);
+    mdelay(100);// Turn off the mute circuit
 
     return 0;
 }
