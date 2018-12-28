@@ -17,6 +17,14 @@
 
 //=================================================================================================
 // GPIO For LED
+#ifdef CONFIG_BOARD_GX8008_NRE_UAC_1V4
+
+#define UAC_LED_PORT_R 5
+#define UAC_LED_PORT_G 6
+#define UAC_LED_PORT_B 7
+
+#endif
+
 #ifdef CONFIG_BOARD_GX8008_NRE_UAC_1V3
 
 #define UAC_LED_PORT_R 6
@@ -35,6 +43,30 @@
 
 //=================================================================================================
 // The table is for GX8008
+#ifdef CONFIG_BOARD_GX8008_NRE_UAC_1V4
+static const PADMUX_PAD_CONFIG _pad_configs[] = {
+/*   id| func // function0  | function1 | function2   | function3  | function4 */
+  //{ 1, 1},  // POWERDOWN  |*PD1PORT01 |
+    { 2, 0},  //*UART0RX    | PD1PORT02 |
+    { 3, 0},  //*UART0TX    | PD1PORT03 |
+  //{ 4, 1},  //*OTPAVDDEN  | PD1PORT04 |
+  //{ 5, 3},  // SDBGTDI    | DDBGTDI   | SNDBGTDI    |*PD1PORT05
+  //{ 6, 3},  // SDBGTDO    | DDBGTDO   | SNDBGTDO    |*PD1PORT06
+  //{ 7, 4},  // SDBGTMS    | DDBGTMS   | SNDBGTMS    | PCM1INBCLK |*PD1PORT07
+  //{ 8, 4},  //*SDBGTCK    | DDBGTCK   | SNDBGTCK    | PCM1INLRCK | PD1PORT08
+  //{ 9, 4},  //*SDBGTRST   | DDBGTRST  | SNBGTRST    | PCM1INDAT0 | PD1PORT09
+    {14, 1},  //*PCMOUTMCLK | DUARTTX   | SNUARTTX    | PD1PORT14
+  //{15, 2},  //*PCMOUTDAT0 | SPDIF     | PD1PORT15
+  //{16, 1},  //*PCMOUTLRCK | PD1PORT16
+  //{17, 1},  //*PCMOUTBCLK | PD1PORT17
+    {28, 0},  // SDA1       |*PD1PORT28
+    {29, 0},  // SCL1       |*PD1PORT29
+  //{31, 2},  // PCM0INDAT0 | PDMDAT2   |*PD1PORT31
+  //{32, 2},  // PCM0INMCLK | PDMDAT1   |*PD1PORT32
+  //{33, 3},  // PCM0INLRCK | PDMDAT0   | PCM0OUTLRCK |*PD1PORT33
+  //{34, 3},  // PCM0INBCLK | PDMCLK    | PCM0OUTBCLK |*PD1PORT34
+};
+#endif
 #ifdef CONFIG_BOARD_GX8008_NRE_UAC_1V3
 static const PADMUX_PAD_CONFIG _pad_configs[] = {
 /*   id| func // function0  | function1 | function2   | function3  | function4 */
@@ -108,7 +140,21 @@ void BoardDone(void)
 
 }
 //-------------------------------------------------------------------------------------------------
+#ifdef CONFIG_BOARD_GX8008_NRE_UAC_1V4
+void BoardSuspend(void)
+{
+    // Turn off External Amplifier
+    GpioSetDirection(32, GPIO_DIRECTION_INPUT);
 
+    // Turn off LED Output Enable
+    GpioSetDirection(UAC_LED_PORT_R, GPIO_DIRECTION_OUTPUT);
+    GpioSetDirection(UAC_LED_PORT_G, GPIO_DIRECTION_OUTPUT);
+    GpioSetDirection(UAC_LED_PORT_B, GPIO_DIRECTION_OUTPUT);
+    GpioSetLevel(UAC_LED_PORT_R, GPIO_LEVEL_LOW);
+    GpioSetLevel(UAC_LED_PORT_G, GPIO_LEVEL_LOW);
+    GpioSetLevel(UAC_LED_PORT_B, GPIO_LEVEL_LOW);
+}
+#else
 void BoardSuspend(void)
 {
     // Turn off External Amplifier
@@ -122,12 +168,11 @@ void BoardSuspend(void)
     GpioSetLevel(UAC_LED_PORT_G, GPIO_LEVEL_HIGH);
     GpioSetLevel(UAC_LED_PORT_B, GPIO_LEVEL_HIGH);
 }
+#endif
 
 void BoardResume(void)
 {
     // Turn on External Amplifier
-    GpioSetDirection(31, GPIO_DIRECTION_OUTPUT);
-    GpioSetLevel(31, GPIO_LEVEL_LOW);
 }
 //=================================================================================================
 // LED

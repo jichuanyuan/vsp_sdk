@@ -24,7 +24,7 @@ uactest: 一个用于测试UAC声卡输出效果的测试脚本
         编辑 /etc/pulse/default.pa，在### Load audio drivers statically节中
             加入load-module module-combine-sink sink_name=combined
         然后重启系统后，在音频设置栏里将默认的输出设置为混合输出
-    # 如果电脑原本带有声卡，注意需要将默认输入切换到GX8010 USB Dongle
+    # 如果电脑原本带有声卡，注意需要将默认输入切换到"NationalChip UAC Dongle"
 
 modemgen: 将指定的字符串进行双通道fsk调制后，生成音频文件(audio.wav)
     运行方法:

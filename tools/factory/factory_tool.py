@@ -28,7 +28,7 @@ list_global_result_keys = ["led_test_result", \
 
 dict_global_report = {}
 
-dicr_serial_config = {}
+dict_serial_config = {}
 
 str_output_file_serial_log = "output/" + time.strftime('%Y-%m-%d %H-%M-%S',time.localtime(time.time())) + "-serial_log.txt"
 str_output_file_test_log = "output/" + time.strftime('%Y-%m-%d %H-%M-%S',time.localtime(time.time())) + "-test_log.txt"
@@ -234,7 +234,8 @@ def fun_button_exit_command():
     root.destroy()
 
 def fun_button_set_serial():
-    dicr_serial_config["serial_port"] = text_set_serial.get(0.0, "end").lstrip().strip('\n')
+    dict_serial_config["serial_port"] = text_set_serial_port.get(0.0, "end").lstrip().strip('\n')
+    dict_serial_config["serial_raet"] = text_set_serial_raet.get(0.0, "end").lstrip().strip('\n')
     root.destroy()
 
 #######################################################################################################
@@ -253,19 +254,29 @@ frame_1.pack(fill=BOTH, expand=1)
 
 frame_2 = Frame(root)
 
-lable_set_serial = Label(frame_2, text='设置串口号:', font=("Arial", 30), bg='pink', bd=10)
-lable_set_serial.pack(side=LEFT, fill=BOTH, expand=1)
+lable_set_serial_port = Label(frame_2, text='设置串口号:', font=("Arial", 30), bg='pink', bd=10)
+lable_set_serial_port.pack(side=LEFT, fill=BOTH, expand=1)
 
-text_set_serial = Text(frame_2, font=("Arial", 20), bd=4, height=1)
-text_set_serial.insert(END, 'COM3')
-text_set_serial.pack(side=LEFT, fill=BOTH, expand=1)
+text_set_serial_port = Text(frame_2, font=("Arial", 20), bd=4, height=1)
+text_set_serial_port.insert(END, 'COM3')
+text_set_serial_port.pack(side=LEFT, fill=BOTH, expand=1)
 
 frame_2.pack(expand=1)
 
+frame_3 = Frame(root)
+
+lable_set_serial_raet = Label(frame_3, text='设置波特率:', font=("Arial", 30), bg='pink', bd=10)
+lable_set_serial_raet.pack(side=LEFT, fill=BOTH, expand=1)
+
+text_set_serial_raet = Text(frame_3, font=("Arial", 20), bd=4, height=1)
+text_set_serial_raet.insert(END, '115200')
+text_set_serial_raet.pack(side=LEFT, fill=BOTH, expand=1)
+
+frame_3.pack(expand=1)
 root.mainloop()                 # 进入消息循环
 
 
-serial_board = serial.Serial(dicr_serial_config["serial_port"], 115200)
+serial_board = serial.Serial(dict_serial_config["serial_port"], dict_serial_config["serial_raet"])
 #serial_board = serial.Serial("COM3", 115200)
 
 thread_serial = threading.Thread(group=None, target=fun_thread_serial, name='SerialThread')

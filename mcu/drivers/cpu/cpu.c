@@ -156,7 +156,7 @@ int CpuSuspend(void)
     a7_power_ctl->bits.pd2_power_ctrl = 1;
 
     if (CHIP_VERSION_C <= OtpGetChipVersion()){
-        // TODO: Need check chip version, and decice whether we could turn off A7 power.
+        // check chip version, and decice whether we could turn off A7 power.
         udelay(1);
         volatile LOW_POWER *low_power = (volatile LOW_POWER *)(MCU_REG_BASE_CONFIG + REG_OFFSET_LOW_POWER);
         low_power->bits.arm_power_config = 1;

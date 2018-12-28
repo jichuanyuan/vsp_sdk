@@ -194,9 +194,7 @@ typedef struct spi_xfer{
 #define DWC_CTLL_LLP_D_EN       (1 << 27)                /* dest block chain  */
 #define DWC_CTLL_LLP_S_EN       (1 << 28)                /* src block chain   */
 
-#define DWC_COM_CTRL0    DWC_CTLL_DST_MSIZE(2) | DWC_CTLL_SRC_MSIZE(2)        |\
-					     DWC_CTLL_LLP_D_EN     | DWC_CTLL_LLP_S_EN            |\
-					     DWC_CTLL_INT_EN
+#define DWC_COM_CTRL0    DWC_CTLL_DST_MSIZE(2) | DWC_CTLL_SRC_MSIZE(2)
 #define DWC_ME2ME_CTRL0  DWC_CTLL_DST_WIDTH(2) | DWC_CTLL_SRC_WIDTH(2)        |\
 						 DWC_CTLL_DMS(0)       | DWC_CTLL_SMS(0)              |\
 						 DWC_CTLL_FC_M2M       | DWC_COM_CTRL0

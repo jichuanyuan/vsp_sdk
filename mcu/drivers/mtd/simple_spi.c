@@ -78,9 +78,9 @@ static void dw_dmac_cfg(void *dst, void *src, uint32_t len, bool is_rx)
 	/* config for tx */
 	dma->CHAN[SPI_CHAN_TX].SAR[0] = cpu_addr_to_dma(tx_src);
 	dma->CHAN[SPI_CHAN_TX].DAR[0] = cpu_addr_to_dma(tx_dst);
-	dma->CHAN[SPI_CHAN_TX].CTL[0] = (get_dma_ctrl(tx_src, tx_dst) | tx_ctl) & (~(0x03 << 27));
+	dma->CHAN[SPI_CHAN_TX].CTL[0] = get_dma_ctrl(tx_src, tx_dst) | tx_ctl;
 	dma->CHAN[SPI_CHAN_TX].CTL[1] = len >> 2;
-	dma->CHAN[SPI_CHAN_TX].LLP[0] = 0;	
+	dma->CHAN[SPI_CHAN_TX].LLP[0] = 0;
 
 	/* config for rx */
 	dma->CHAN[SPI_CHAN_RX].SAR[0] = cpu_addr_to_dma(rx_src);
@@ -207,6 +207,22 @@ static int simple_dma_recv(unsigned char *dest, unsigned char *src, unsigned len
 	}\
 }while(0)
 
+static inline int poll_xfer(uint8_t *tx, uint8_t *rx, uint32_t len)
+{
+	spi_priv.len    = len;
+	spi_priv.tx     = tx;
+	spi_priv.tx_end = tx + len;
+	spi_priv.rx     = rx;
+	spi_priv.rx_end = rx +len;
+
+	do{
+		spi_write(&spi_priv);
+		spi_read(&spi_priv);
+	}while(spi_priv.rx < spi_priv.rx_end);
+
+	return len;
+}
+
 int simple_xfer(uint8_t *tx, uint8_t *rx, uint32_t len, uint32_t flags)
 {
 	int ret = 0;
@@ -220,46 +236,45 @@ int simple_xfer(uint8_t *tx, uint8_t *rx, uint32_t len, uint32_t flags)
 		CS_ENABLE(0);
 
 #ifdef CONFIG_MCU_FLASH_DMA
-	u32 tmp_len = len & ~0x03;
+	u32 tmp_len = 0;
+	int offset;
 
 	if((spi_priv.mode >> 11 == 0x1) && len >= 64){
-		if(rx)
+		if(rx){
+			offset = (uint32_t)rx % 4;
+			if (offset) {
+				tmp_len = 4 - offset;
+				poll_xfer(tx, rx, tmp_len);
+				rx += tmp_len;
+				len -= tmp_len;
+			}
+			tmp_len = len & ~0x03;
 			ret = simple_dma_recv(rx, (u8*)(spi_priv.regs + SPIM_RXDR), tmp_len);
-
-		else if (tx)
+		}else if(tx) {
+			offset = (uint32_t)tx % 4;
+			if (offset) {
+				tmp_len = 4 - offset;
+				poll_xfer(tx, rx, tmp_len);
+				tx += tmp_len;
+				len -= tmp_len;
+			}
+			tmp_len = len & ~0x03;
 			ret = simple_dma_send((u8*)(spi_priv.regs + SPIM_RXDR), tx, tmp_len);
+		}
+
+		dw_writel(spi_priv.regs, SPIM_DMACR, 0);
 
 		if(len != tmp_len && ret >= 0){
 			len -= tmp_len;
 			tx += tx ? tmp_len : 0;
 			rx += rx ? tmp_len : 0;
-			dw_writel(spi_priv.regs, SPIM_DMACR, 0);
 		}else{
 			goto out;
 		}
 	}
 #endif
 
-#ifdef   CONFIG_SPINAND_SPEED
-	uint32_t temp1 = get_counter_us(0);
-#endif
-
-	spi_priv.len    = len;
-	spi_priv.tx     = tx;
-	spi_priv.tx_end = tx + len;
-	spi_priv.rx     = rx;
-	spi_priv.rx_end = rx +len;
-
-	do{
-		spi_write(&spi_priv);
-		spi_read(&spi_priv);
-	}while(spi_priv.rx < spi_priv.rx_end);
-
-	ret += len;
-
-#ifdef   CONFIG_SPINAND_SPEED
-	poll_spi_wait += get_counter_us(temp1);
-#endif
+	ret += poll_xfer(tx, rx, len);
 
 #ifdef CONFIG_MCU_FLASH_DMA
 out:

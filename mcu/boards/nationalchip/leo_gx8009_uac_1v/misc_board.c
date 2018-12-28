@@ -28,7 +28,7 @@ static const PADMUX_PAD_CONFIG _pad_configs[] = {
   //{ 7, 4},  // SDBGTMS    | DDBGTMS   | SNDBGTMS    | PCM1INBCLK |*PD1PORT07
   //{ 8, 4},  //*SDBGTCK    | DDBGTCK   | SNDBGTCK    | PCM1INLRCK | PD1PORT08
   //{ 9, 4},  //*SDBGTRST   | DDBGTRST  | SNBGTRST    | PCM1INDAT0 | PD1PORT09
-  //{14, 3},  //*PCMOUTMCLK | DUARTTX   | SNUARTTX    | PD1PORT14
+    {14, 1},  //*PCMOUTMCLK | DUARTTX   | SNUARTTX    | PD1PORT14
   //{15, 2},  //*PCMOUTDAT0 | SPDIF     | PD1PORT15
   //{16, 1},  //*PCMOUTLRCK | PD1PORT16
   //{17, 1},  //*PCMOUTBCLK | PD1PORT17
@@ -73,9 +73,6 @@ void BoardSuspend(void)
 void BoardResume(void)
 {
     // Turn on External Amplifier
-    GpioSetDirection(31, GPIO_DIRECTION_OUTPUT);
-    GpioSetLevel(31, GPIO_LEVEL_LOW);
-
 }
 //=================================================================================================
 // LED

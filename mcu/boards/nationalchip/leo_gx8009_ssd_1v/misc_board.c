@@ -74,10 +74,6 @@ void BoardDone(void)
 
 void BoardSuspend(void)
 {
-    // Turn off UDC Power
-    GpioSetDirection(9, GPIO_DIRECTION_OUTPUT);
-    GpioSetLevel(9, GPIO_LEVEL_LOW);
-
     // Turn off LED Output Enable
     GpioSetDirection(32, GPIO_DIRECTION_OUTPUT);
     GpioSetLevel(32, GPIO_LEVEL_LOW);
@@ -87,9 +83,6 @@ void BoardResume(void)
 {
     // Turn on LED Output Enable
     GpioSetDirection(32, GPIO_DIRECTION_INPUT);
-
-    // Turn on UDC Power
-    GpioSetDirection(9, GPIO_DIRECTION_INPUT);
 }
 
 //=================================================================================================

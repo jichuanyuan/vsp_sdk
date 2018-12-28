@@ -34,12 +34,10 @@ vsp_mode_$(CONFIG_VSP_HAS_UPGRADE_MODE) += vsp/vsp_mode_upgrade.o
 vsp_mode_$(CONFIG_VSP_HAS_CODEC_MODE)   += vsp/vsp_mode_codec.o
 
 vsp_mode_$(CONFIG_VSP_HAS_PLC_MODE)     += vsp/vsp_mode_plc.o
-vsp_mode_$(CONFIG_VSP_HAS_PLC_MODE)     += vsp/vsp_uac_fifo.o
 vsp_mode_$(CONFIG_VSP_HAS_PLC_MODE)     += vsp/vsp_uac_fifo_manager.o
 vsp_mode_$(CONFIG_VSP_HAS_PLC_MODE)     += vsp/vsp_plc_event.o
 
 vsp_mode_$(CONFIG_VSP_HAS_UAC_MODE)     += vsp/vsp_mode_uac.o
-vsp_mode_$(CONFIG_VSP_HAS_UAC_MODE)     += vsp/vsp_uac_fifo.o
 vsp_mode_$(CONFIG_VSP_HAS_UAC_MODE)     += vsp/vsp_uac_fifo_manager.o
 
 vsp_mode_$(CONFIG_VSP_HAS_FACTORY_MODE) += vsp/vsp_mode_factory.o

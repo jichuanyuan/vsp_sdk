@@ -27,6 +27,9 @@ choice
     config BOARD_GX8008_NRE_UAC_1V3
         bool "V1.3"
 
+    config BOARD_GX8008_NRE_UAC_1V4
+        bool "V1.4"
+
 endchoice
 
 #-------------------------------------------------#
@@ -45,6 +48,12 @@ config BOARD_LED_NUM
 # Has PMU
 
 config BOARD_HAS_PMU
+    default n
+
+#-------------------------------------------------#
+# Has IRR
+
+config BOARD_HAS_IRR
     default n
 
 #-------------------------------------------------#

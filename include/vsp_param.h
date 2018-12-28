@@ -15,6 +15,7 @@ typedef enum {
     VSP_PARAM_TYPE_KWS,
     VSP_PARAM_TYPE_MIC_ARRAY,
     VSP_PARAM_TYPE_AEC,
+    VSP_PARAM_TYPE_OTP_KEY,
 } VSP_PARAM_TYPE;
 
 typedef struct {
@@ -33,12 +34,18 @@ typedef struct {
 } VSP_PARAM_AEC;
 
 typedef struct {
+    unsigned int buff_addr;
+    unsigned int buff_size;
+} VSP_PARAM_OTP_KEY;
+
+typedef struct {
     unsigned int    version;
     VSP_PARAM_TYPE  type;
     union {
         VSP_PARAM_KWS       kws;
         VSP_PARAM_MIC_ARRAY mic_array;
         VSP_PARAM_AEC       aec;
+        VSP_PARAM_OTP_KEY   key;
     } param;
 } VSP_PARAM;
 

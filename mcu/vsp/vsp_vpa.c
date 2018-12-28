@@ -18,7 +18,9 @@
 #include <driver/spi_flash.h>
 #include <driver/delay.h>
 #include <driver/misc.h>
+#include <driver/otp.h>
 
+#include <vsp_param.h>
 #include <vsp_firmware.h>
 #include <vsp_message.h>
 
@@ -91,6 +93,32 @@ static int _DspDefaultCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
 
 //=================================================================================================
 
+#define VPA_OTP_KEY_BUFFER_LENGTH 56
+static unsigned char g_otp_key_buffer[VPA_OTP_KEY_BUFFER_LENGTH];
+static VSP_PARAM g_vsp_param;
+static void _VspPostOtpKey(void)
+{
+    OtpGetUserData(0, (char *)g_otp_key_buffer, sizeof(g_otp_key_buffer));
+
+    g_vsp_param.version = 0;
+    g_vsp_param.type    = VSP_PARAM_TYPE_OTP_KEY;
+    g_vsp_param.param.key.buff_addr = (unsigned int)MCU_TO_DEV(g_otp_key_buffer);
+    g_vsp_param.param.key.buff_size = sizeof(g_otp_key_buffer);
+
+    // Send a message to DSP
+    VSP_MSG_MCU_DSP message;
+    message.header.type  = VMT_MD_SET_PARAM;
+    message.header.param = 0;
+    message.header.magic = 0;
+    message.header.size  = sizeof(VMB_CM_SET_PARAM) / sizeof(unsigned int);
+    message.set_param.param_addr = (void *)MCU_TO_DEV(&g_vsp_param);
+    message.set_param.param_size = sizeof(g_vsp_param);
+
+    DspPostVspMessage((unsigned int *)&message, message.header.size + 1);
+}
+
+//=================================================================================================
+
 static int _DspInitializeCallback(volatile VSP_MSG_DSP_MCU *response, void *priv)
 {
     VSP_MSG_MCU_DSP *request = (VSP_MSG_MCU_DSP *)priv;
@@ -137,6 +165,7 @@ int VspInitializeVpa(VSP_CONTEXT_HEADER *ctx_header, DSP_VSP_CALLBACK callback, 
 
     s_dsp_callback = callback;
     DspSetVspCallback(_DspDefaultCallback, priv);
+    _VspPostOtpKey();
 
     return 0;
 }

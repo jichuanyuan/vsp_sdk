@@ -24,7 +24,12 @@
 #define  DSW_MCR  0x10
 #define  DSW_LSR  0x14
 #define  DSW_USR  0x7c
-#define  DSW_FCR  0x8
+#define  DSW_TFL  0x80
+#define  DSW_RFL  0x84
+#define  DSW_UCV  0xf4
+
+#define  DSW_UCV_FIFO_MODE 0xff
+#define  DSW_UCV_FIFO_MODE_SHIFT 16
 
 #define  DSW_IER_PTIME 0x7
 #define  DSW_IER_ELSI  0x2
@@ -99,8 +104,8 @@ static inline void serial_raw_putc(int ch)
 {
 	unsigned int  state;
 	do {
-		state = readl(dw_serialbase + DSW_LSR);
-	} while (!(state & (1 << DSW_LSR_TEMT)));
+		state = readl(dw_serialbase + DSW_USR);
+	} while (!(state & (1 << DSW_USR_TFNF)));
 
 	writel((unsigned int)ch, (dw_serialbase + DSW_THR));
 }
@@ -170,4 +175,62 @@ void UartInit(void)
 void UartReset(void)
 {
 	serial_init_port(CONFIG_SERIAL_BAUD_RATE);
+}
+
+static int _UartGetUsedRxFifoLen(void)
+{
+	unsigned int len;
+	len = readl(dw_serialbase + DSW_RFL);
+	return len;
+}
+
+int UartGetUsedRxFifoLen(void)
+{
+	return _UartGetUsedRxFifoLen();
+}
+
+int UartGetFreeTxFifoLen(void)
+{
+	unsigned int fifo_len;
+	unsigned int fifo_mode;
+	fifo_len  = readl(dw_serialbase + DSW_TFL);
+	fifo_mode = (readl(dw_serialbase + DSW_UCV) >> DSW_UCV_FIFO_MODE_SHIFT) & DSW_UCV_FIFO_MODE;
+	fifo_len  = fifo_mode * 16 - fifo_len;
+	return fifo_len;
+}
+
+int UartWrite(char *data, unsigned int len)
+{
+	unsigned int real_len = len;
+
+	if ((data == NULL) || (len == 0)) {
+		return -1;
+	}
+
+	while (real_len--) {
+		serial_raw_putc(*data++);
+	}
+	return len - real_len;
+}
+
+int UartRead(char *data, unsigned int len)
+{
+	unsigned int fifo_len = 0;
+	unsigned int real_len = 0;
+
+	if ((data == NULL) || (len == 0)) {
+		return -1;
+	}
+
+	while (1) {
+		fifo_len = _UartGetUsedRxFifoLen();
+		while (fifo_len) {
+			*data++ = readl(dw_serialbase + DSW_RBR) & 0xff;
+			fifo_len--;
+			real_len++;
+			if (real_len == len) {
+				return real_len;
+			}
+		}
+	}
 }

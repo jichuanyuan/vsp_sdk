@@ -70,6 +70,9 @@ dev_objs += drivers/pmu/rt5037.o
 # RTC
 dev_objs += drivers/rtc/rtc.o
 
+# FIFO
+dev_objs += drivers/fifo/sw_fifo.o
+
 # SNPU
 -include drivers/snpu/Makefile
 

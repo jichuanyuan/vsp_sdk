@@ -4,6 +4,7 @@
 #include "driver/simple_spi_nand.h"
 #include "driver/simple_spi.h"
 #include "driver/flash.h"
+#include "errno-base.h"
 
 #define PAGES_PER_BLOCK            64
 // #define SPINAND_DBG
@@ -452,42 +453,48 @@ static int snand_read_ops(ssize_t from, struct mtd_oob_ops *ops)
 {
 	assert_param(ops, -1);
 	struct spi_nand_info *info = priv->info;
-	int32_t page_id   = from >> info->page_shift;
-	int32_t page_num  = (ops->len + info->page_main_size - 1) >> info->page_shift;
-	int32_t count     = 0, main_left = ops->len;
-	uint8_t *pbuf     = ops->datbuf;
-	int32_t page_size = info->page_main_size;
+	int page_id, page_offset = 0;
+	int count = 0;
+	int main_left, main_ok = 0, main_offset = 0;
+	int size, retval;
 
-	while (count < page_num){
-		int size = min(main_left, page_size);
+	page_id = from >> info->page_shift;
+	page_offset = from & info->page_mask;
+	main_left = ops->len;
+	main_offset = page_offset;
 
-		if(snand_page_read(page_id + count, 0, size, pbuf) < 0){
+	while (main_left){
+		size = min(main_left, info->page_main_size - main_offset);
+		retval = snand_page_read(page_id + count, main_offset, \
+					size, ops->datbuf + main_ok);
+
+		if (retval < 0) {
 			printf("snand_read_ops: fail, page=%d!\n", page_id);
-			return -1;
+			return -EIO;
 		}
+
+		main_ok += size;
 		main_left -= size;
-		pbuf      += size;
+		main_offset = 0;
 		count++;
 	}
 
-	ops->retlen = pbuf - ops->datbuf;
+	ops->retlen = main_ok;
 
-	return ops->retlen;
+	return main_ok;
 }
 
 static int snand_read_skip_bad(ssize_t offset, void *buf, uint32_t len)
 {
 	struct   spi_nand_info *info = priv->info;
 	uint32_t blk_sz    = info->block_main_size;
-	uint32_t page_sz   = info->page_main_size;
 	ssize_t  read_left = len;
 
 	if(len == 0)
 		return 0;
 
-	assert_param(buf, -1);
-	assert_param(offset + len <= info->usable_size, -1);
-	assert_param(!(offset & (page_sz - 1)), -1);        // 必须按页对齐,否则返回-1
+	assert_param(buf, -EFAULT);
+	assert_param(offset + len <= info->usable_size, -EINVAL);
 
 	uint8_t *pbuf = buf;
 	struct   mtd_oob_ops ops;
@@ -504,7 +511,7 @@ static int snand_read_skip_bad(ssize_t offset, void *buf, uint32_t len)
 		ops.len    = min(read_left, blk_sz-blk_ofs);
 
 		if(snand_read_ops(offset, &ops) < 0)
-			return -1;
+			return -EIO;
 
 		pbuf      += ops.retlen;
 		offset    += ops.retlen;
@@ -518,152 +525,85 @@ static int snand_read(uint32_t offset, uint8_t *dest, uint32_t len)
 {
 	assert_param(priv, -1);
 
-	struct spi_nand_info *info = priv->info;
-	uint32_t block_sz = info->block_main_size;
-	uint32_t page_sz  = info->page_main_size;
-	uint32_t page_off = offset & (page_sz - 1);
-	uint32_t rsize    = 0;;
-	int32_t  rtn;
-
-	if(page_off){  // 如果地址没有按页对齐
-		while(snand_block_isbad(offset & ~info->block_mask))
-			offset += block_sz;
-
-		uint8_t  one_page[2048];
-		uint32_t tmp_len = min(page_sz-page_off, len);
-
-		rtn = snand_read_skip_bad(offset - page_off, one_page, page_sz);
-		assert_param(rtn > 0, rtn);
-
-		memcpy(dest, one_page + page_off, tmp_len);
-
-		dest   += tmp_len;
-		offset += tmp_len;
-		len    -= tmp_len;
-		rsize  += tmp_len;
-	}
-
-	if(len > 0){
-		rtn = snand_read_skip_bad(offset, dest, len);
-		if(rtn < 0) return rtn;
-		rsize += rtn;
-	}
-
-	return rsize;
+	int ret = snand_read_skip_bad(offset, dest, len);
+	return ret;
 }
 
 static int snand_write_ops(ssize_t offset, struct mtd_oob_ops *ops)
 {
 	assert_param(ops, -1);
 	struct spi_nand_info *info = priv->info;
-	int32_t page_id  = offset >> info->page_shift;
-	int32_t page_num = (ops->len + info->page_main_size - 1) >> info->page_shift;
-	int32_t count    = 0, main_left = ops->len;
-	uint8_t *pbuf    = ops->datbuf;
-	int32_t page_sz  = info->page_main_size;
+	int page_id, page_offset = 0;
+	int count = 0;
+	int main_left, main_ok = 0, main_offset = 0;
+	int size, retval;
 
-	while (count < page_num){
-		int size = min(main_left, page_sz);
+	page_id = offset >> info->page_shift;
+	page_offset = offset & info->page_mask;
+	main_left = ops->len;
+	main_offset = page_offset;
 
-		if(snand_page_program(page_id + count, 0, size, pbuf) < 0){
-			printf("snand_write_ops: fail, page=%d!\n", page_id);
+	while (main_left){
+		size = min(main_left, info->page_main_size - main_offset);
+		retval = snand_page_program(page_id + count, main_offset, \
+					size, ops->datbuf + main_ok);
+
+		if (retval < 0) {
+			printf("snand_page_program: fail, page=%d!\n", page_id);
 			return -1;
 		}
 
+		main_ok += size;
 		main_left -= size;
-		pbuf      += size;
+		main_offset = 0;
 		count++;
 	}
 
-	ops->retlen = pbuf - ops->datbuf;
+	ops->retlen = main_ok;
 
-	return ops->retlen;
+	return main_ok;
 }
 
 static int snand_write_skip_bad(ssize_t offset, void *buf, uint32_t len)
 {
-	struct   mtd_oob_ops ops;
 	struct   spi_nand_info *info = priv->info;
-	uint32_t block_sz   = info->block_main_size;
-	uint32_t page_sz    = info->page_main_size;
-	uint32_t write_left = len;
-	uint8_t *pbuf       = buf;
+	uint32_t blk_sz    = info->block_main_size;
+	ssize_t  read_left = len;
 
 	if(len == 0)
 		return 0;
 
-	assert_param(buf, -1);
-	assert_param(offset + len <= info->usable_size, -1);
-	assert_param(!(offset & (page_sz - 1)), -1);        // 必须按页对齐,否则返回-1
+	assert_param(buf, -EFAULT);
+	assert_param(offset + len <= info->usable_size, -EINVAL);
 
-	while(write_left > 0){
+	uint8_t *pbuf = buf;
+	struct   mtd_oob_ops ops;
+
+	while(read_left > 0){
 		ssize_t blk_ofs = offset & info->block_mask;
 		/* skip bad block */
 		if(snand_block_isbad(offset & ~info->block_mask)){
-			printf ("%s, find bad block, block id : %d\n", __func__, offset >> info->block_shift);
-			offset += block_sz - blk_ofs;
+			offset += blk_sz - blk_ofs;
 			continue;
 		}
 
 		ops.datbuf = pbuf;
-		ops.len    = min(write_left, block_sz - blk_ofs);
+		ops.len    = min(read_left, blk_sz-blk_ofs);
 
 		if(snand_write_ops(offset, &ops) < 0)
-			return -1;
+			return -EIO;
 
-		pbuf       += ops.retlen;
-		offset     += ops.retlen;
-		write_left -= ops.retlen;
+		pbuf      += ops.retlen;
+		offset    += ops.retlen;
+		read_left -= ops.retlen;
 	}
 
-	return pbuf - (uint8_t*)buf;
+	return pbuf-(uint8_t*)buf;
 }
 
 static int snand_write(uint32_t offset, uint8_t *dest, uint32_t len)
 {
-	struct spi_nand_info *info = priv->info;
-	uint32_t block_sz = info->block_main_size;
-	uint32_t page_sz  = info->page_main_size;
-	uint32_t page_off = offset & info->page_mask;
-	int32_t  ret, rsize = 0;
-	uint8_t page_buff[2048];
-
-	snand_unlock();
-
-	if(page_off){
-		while(snand_block_isbad(offset & ~info->block_mask)) {
-			printf ("%s, find bad block, block id : %d\n", __func__, offset >> info->block_shift);
-			offset += block_sz;
-		}
-
-		uint32_t tmp_len    = min(page_sz-page_off, len);
-		uint8_t *frist_page = page_buff;
-		if (page_sz > sizeof(page_buff)) {
-			printf ("%s, current page size is bit than our page buff size, pagesize : %u, page buff size : %u\n", \
-					__func__, page_sz, sizeof(page_buff));
-			return -1;
-		}
-
-		memset(frist_page, 0xFF, page_sz);
-		memcpy(frist_page + page_off, dest, tmp_len);
-
-		ret = snand_write_skip_bad(offset - page_off, frist_page, page_sz);
-		assert_param(ret > 0, ret);
-
-		offset += tmp_len;
-		dest   += tmp_len;
-		len    -= tmp_len;
-		rsize  += tmp_len;
-
-	}
-
-	if (len){
-		ret = snand_write_skip_bad(offset, dest, len);
-		assert_param(ret > 0, ret);
-		rsize += ret;
-	}
-
-	return rsize;
+	return snand_write_skip_bad(offset, dest, len);
 }
 
 static int snand_erase_block(ssize_t block_id)
@@ -681,7 +621,7 @@ static int snand_erase_block(ssize_t block_id)
 		if ((status & STATUS_OIP_MASK) == STATUS_READY){
 			if ((status & STATUS_E_FAIL_MASK) == STATUS_E_FAIL){
 				printf("erase error, block=%d\n", block_id);
-				return -1;
+				return -EIO;
 			}
 			break;
 		}
@@ -702,7 +642,7 @@ static int snand_erase(uint32_t offset, uint32_t len)
 	if(len + offset >= info->usable_size)
 		len = info->usable_size - offset;
 
-	erase_cnt = (len + block_sz - 1) / block_sz;
+	erase_cnt = ((offset & info->block_mask) + len + block_sz - 1) / block_sz;
 
 	snand_unlock();
 
@@ -761,12 +701,12 @@ static int snand_calc_phy_offset(u32 phy_start, u32 logic_offs, u32 *phy_offset)
 
 	if(phy_start & info->block_mask){
 		snd_err("phy_start not aligned by block\n");
-		return -1;
+		return -EINVAL;
 	}
 
 	if(!phy_offset){
 		snd_err("phy_offset is null\n");
-		return -1;
+		return -EINVAL;
 	}
 
 	block_id_start = phy_start >> info->block_shift;
@@ -823,7 +763,7 @@ static int snand_getsize(enum spi_flash_info flash_info)
 		default: break;
 	}
 
-	return -1;
+	return -EINVAL;
 }
 
 struct flash_dev spi_nand_flash_dev;
@@ -848,9 +788,6 @@ static struct flash_dev *snand_init(int sample,int cs, int speed, int mode)
 		return NULL;
 	}
 
-	printf("NAND:\t%s size %d MB, page size %d, block num %d\n", \
-			priv->info->name, priv->info->usable_size>>20, \
-			priv->info->page_main_size, priv->info->block_num_per_chip);
 
 	return &spi_nand_flash_dev;
 }

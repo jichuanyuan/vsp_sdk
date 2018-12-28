@@ -543,7 +543,7 @@ void putnstr( const char* str, int n)
 #ifdef CONFIG_MCU_ENABLE_UART_PRINTF
 int printf(const char *fmt, ...)
 {
-	char buf[1024];
+	char buf[256];
 
 	va_list args;
 	int i;
@@ -555,6 +555,11 @@ int printf(const char *fmt, ...)
 	puts(buf);
 
 	return i;
+}
+#else
+int printf(const char *fmt, ...)
+{
+	return 0;
 }
 #endif
 

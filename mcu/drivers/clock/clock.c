@@ -61,9 +61,15 @@ void ClockDisable(CLOCK_TYPE clock_type)
 #endif
 }
 
+typedef struct {
+    unsigned int gate_1;
+    unsigned int sel;
+}CLOCK_INFO;
+
 static int _ClockWakeupHandler(int status, void *pdata)
 {
     unsigned int config_pll_in;
+    CLOCK_INFO *clock_info = (CLOCK_INFO *)pdata;
 
     *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_PLL_AUDIO) &= ~(1 << 14);
     *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_PLL_DTO)   &= ~(1 << 14);
@@ -72,15 +78,17 @@ static int _ClockWakeupHandler(int status, void *pdata)
         if (config_pll_in & 0x01)
             break;
     }
-    *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_SEL) = *(unsigned int *)pdata;
+    *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_SEL) = clock_info->sel;
+    *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_GATE_1) = clock_info->gate_1;
 
     return 0;
 }
 
 WAKEUP_SOURCE ClockSleep(WAKEUP_SOURCE wakeup_source)
 {
-    unsigned int old_clock_gate = *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_GATE_1);
-    unsigned int old_clock_sel  = *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_SEL);
+    static CLOCK_INFO clock_info;
+    clock_info.gate_1 = *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_GATE_1);
+    clock_info.sel  = *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_SEL);
 
     ClockDisable(CLOCK_MODULES);
     if (wakeup_source & WAKEUP_SOURCE_AVAD)
@@ -91,8 +99,7 @@ WAKEUP_SOURCE ClockSleep(WAKEUP_SOURCE wakeup_source)
     *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_PLL_AUDIO) |= (1 << 14);
     *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_PLL_DTO)   |= (1 << 14);
 
-    gx_request_wake(wakeup_source, _ClockWakeupHandler, &old_clock_sel);
+    gx_request_wake(wakeup_source, _ClockWakeupHandler, &clock_info);
 
-    *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_GATE_1) = old_clock_gate;
     return wakeup_source;
 }

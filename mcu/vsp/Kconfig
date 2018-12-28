@@ -180,7 +180,7 @@ if VSP_HAS_UAC_MODE
 
     config VSP_UAC_PRODUCT_NAME
         string "Product Name"
-        default "GX8010 USB Dongle"
+        default "NationalChip UAC Dongle"
         help
           Product Name which displayed on USB device
 
@@ -218,6 +218,15 @@ if VSP_HAS_UAC_MODE
 
             config VSP_UAC_MODE_CAPTURE_SAMPLE_RATE_48K
                 bool "48KHz"
+
+            config VSP_UAC_MODE_CAPTURE_SAMPLE_RATE_64K
+                bool "64KHz"
+
+            config VSP_UAC_MODE_CAPTURE_SAMPLE_RATE_80K
+                bool "80KHz"
+
+            config VSP_UAC_MODE_CAPTURE_SAMPLE_RATE_96K
+                bool "96KHz"
         endchoice
     endif
 
@@ -333,7 +342,7 @@ if VSP_HAS_PLC_MODE
 
     config VSP_UAC_PRODUCT_NAME
         string "Product Name"
-        default "GX8010 USB Dongle"
+        default "NationalChip UAC Dongle"
         help
           Product Name which displayed on USB device
 
@@ -418,7 +427,7 @@ if VSP_HAS_PLC_MODE
 
     config VSP_PLC_MODE_ENABLE_VOICE_BROADCAST
         bool "Enable Voice Broadcast"
-        default n
+        default y
 
     config VSP_PLC_MODE_ENABLE_VOICE_BROADCAST_FROM_HOST
         bool "Enable Voice Broadcast From Host(Uart Cmd)"

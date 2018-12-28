@@ -38,4 +38,4 @@
 #define CONFIG_BOARD_GPIO_MUTE_BTN  0
 #endif
 
-#endif	/* __BOARD_CONFIG_H__ */
+#endif    /* __BOARD_CONFIG_H__ */

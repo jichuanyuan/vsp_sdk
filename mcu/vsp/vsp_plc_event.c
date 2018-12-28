@@ -21,7 +21,7 @@
 #include <driver/gpio.h>
 #include <driver/irr.h>
 #include <driver/clock.h>
-
+#include <driver/uart.h>
 #include "vsp_mode.h"
 #include "vsp_buffer.h"
 #include "vsp_plc_event.h"
@@ -219,7 +219,7 @@ int VspTriggerPlcEvent(unsigned char event_id)
 
 int VspCaptureBoradEvent(void)
 {
-#ifdef VSP_PLC_MODE_ENABLE_VOICE_BROADCAST_FROM_HOST
+#ifdef CONFIG_VSP_PLC_MODE_ENABLE_VOICE_BROADCAST_FROM_HOST
     int event_id = BoardProcessGetHostEventId();
     if (event_id != 0) s_plc_event.event_id = event_id;
 #endif
@@ -251,7 +251,7 @@ void VspPlcEventTick(void)
     BoardProcessTick();
 #endif
 
-#ifdef VSP_PLC_MODE_ENABLE_VOICE_BROADCAST_FROM_HOST
+#ifdef CONFIG_VSP_PLC_MODE_ENABLE_VOICE_BROADCAST_FROM_HOST
     VspCaptureBoradEvent();
 #endif
 

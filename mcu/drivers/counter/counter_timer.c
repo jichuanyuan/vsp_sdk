@@ -21,7 +21,7 @@
 
 #define MCU_VA_COUNTER_PSYSCLK      (CONFIG_APB2_CLK)
 #define MCU_VA_COUNTER_CLK(val)     ((MCU_VA_COUNTER_PSYSCLK / (val)) - 1)
-#define CTR_INIT_VALUE              (0xFFFFFFFF - 1000)
+#define CTR_INIT_VALUE              (0x0 - 1000)
 
 #define MCU_MAX_TIMER_NUM           (3)
 
@@ -62,7 +62,7 @@ int TimerInit(unsigned int period_ms)
     writel(0x0, MCU_VA_COUNTER_1_CONTROL);
     writel(0x3, MCU_VA_COUNTER_1_CONFIG);
     writel(MCU_VA_COUNTER_CLK(1000000), MCU_VA_COUNTER_1_PRE);
-    writel((0xFFFFFFFF - period_ms * 1000), MCU_VA_COUNTER_1_INI);
+    writel((0x0 - period_ms * 1000), MCU_VA_COUNTER_1_INI);
     writel(0x2, MCU_VA_COUNTER_1_CONTROL);
     
     s_period_ms = period_ms;
