@@ -6,7 +6,7 @@
 #
 #=================================================================================#
 
-#base_objs += base/src/crc32.o
+base_objs += base/src/crc32.o
 base_objs += base/src/ctype.o
 
 base_objs += base/src/display_options.o

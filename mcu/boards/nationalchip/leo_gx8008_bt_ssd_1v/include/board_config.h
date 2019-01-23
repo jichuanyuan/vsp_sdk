@@ -17,10 +17,10 @@
  */
 #define CONFIG_BOARD_PATH           boards/nationalchip/leo_gx8008_bt_ssd_1v
 
-#define CONFIG_DW_UART_CLK          27000000
+#define CONFIG_DW_UART_CLK          29491200
 #define CONFIG_SPL_DESIGNWARE_UART_CLKDIV 15  /* (CONFIG_DW_UART_CLK + (8 * baudrate)) / (16 * baudrate) */
 #define CONFIG_SERIAL_PORT          0
-#define CONFIG_SERIAL_BAUD_RATE     115200
+#define CONFIG_SERIAL_BAUD_RATE     460800
 
 /* SPI FLASH */
 #define CONFIG_DESIGNWARE_SPI_CLK   150000000

@@ -280,7 +280,7 @@ int LedIS31FL3236ADisable(void)
 }
 
 //-------------------------------------------------------------------------------------------------
-
+//连续两次对4F寄存器操作复位有概率导致I2C卡死，改成手动对各个寄存器进行复位
 int LedIS31FL3236AReset(void)
 {
     int i;
@@ -288,13 +288,33 @@ int LedIS31FL3236AReset(void)
     struct led_table * tbl = led_dev.tbl;
     int cnt = led_dev.cnt;
     int reset_reg = led_dev.regs.reset;
+    int ret = 0;
     for (i = 0; i < cnt; i++) {
         tbl[i].index_phy = i;
         tbl[i].index_vir = i;
         tbl[i].ena = 0;
         memset(&tbl[i].rbg, 0, sizeof(tbl[i].rbg));
     }
-    return gx_i2c_send(reset_reg, 1, &val, 1);
+
+    for (i = 0; i <= led_dev.regs.sync; i++) {
+        reset_reg = i;
+        val = 0;
+        ret |= gx_i2c_send(reset_reg, 1, &val, 1);
+    }
+    for (i = led_dev.regs.ctrl; i < led_dev.regs.g_ctrl; i++) {
+        reset_reg = i;
+        val = 1;
+        ret |= gx_i2c_send(reset_reg, 1, &val, 1);
+    }
+
+    reset_reg = led_dev.regs.g_ctrl;
+    val = 0;
+    ret |= gx_i2c_send(reset_reg, 1, &val, 1);
+
+    reset_reg = led_dev.regs.sse;
+    val = 1;
+    ret |= gx_i2c_send(reset_reg, 1, &val, 1);
+    return (ret != 0) ? -1 : 0;
 }
 
 int LedIS31FL3236ASetFrequency(LED_FREQUENCE val)

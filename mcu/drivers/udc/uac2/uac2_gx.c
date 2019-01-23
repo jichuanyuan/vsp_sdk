@@ -70,9 +70,6 @@ static u8 g_hs_epin_rbuf[USB_XFERS*DMA_TIMES_EACH_TRANSFER*CUR_HS_EPIN_MAXPACKET
 static u8 g_hs_epin_fb_rbuf[MAX_FB_RBUF_SIZE];
 #endif
 
-extern volatile bool first_iso_send;
-extern volatile bool transfer_stop_detect;
-
 /*
  * The driver implements a simple UAC_2 topology.
  * USB-OUT -> IT_1 -> OT_3 -> ALSA_Capture
@@ -278,6 +275,36 @@ static unsigned int get_ain_buff(unsigned int size)
 }
 #endif
 
+unsigned int first_xfer = 0;
+unsigned int last_xfer_addr, last_xfer_size;
+
+// 丢包数量统计
+unsigned int uac_up_left_pkt_num;
+unsigned int uac_up_lost_pkt, uac_up_lost_pkt_num, uac_up_lost_pkt_total;
+unsigned long long uac_up_lost_pkt_time;
+
+#define TRIGGER_GATE 1950
+
+static int cal_lost_packet_num(unsigned long long time)
+{
+	int lost_num = 0;
+
+	while (1) {
+		if (time < TRIGGER_GATE)
+			break;
+
+		if (time <= 1000) {
+			lost_num++;
+			break;
+		}
+
+		time -= 1000;
+		lost_num++;
+	}
+
+	return lost_num;
+}
+
 static void agdev_iso_complete(struct usb_ep *ep, struct usb_request *req)
 {
 	struct uac2_req *ur = req->context;
@@ -288,6 +315,9 @@ static void agdev_iso_complete(struct usb_ep *ep, struct usb_request *req)
  	agdev = &g_agdev;
 
 	unsigned int ain_handle, aout_handle;
+
+	unsigned long long cur_time, time_interval;
+	static unsigned long long prev_time;
 
 	ain_handle  = our_callback_ops.callback_ops.ain_buff_handle;
 	aout_handle = our_callback_ops.callback_ops.aout_buff_handle;
@@ -308,16 +338,55 @@ static void agdev_iso_complete(struct usb_ep *ep, struct usb_request *req)
         if (ain_handle)
         {
 			req->length = uac2->p_pktsize;
-#if 1
-			uac_core_capture_callback(req->length);
 
-			// 准备 buff
-			ret_buf = AudioBuffConsume(ain_handle, req->length); 
-			if (ret_buf)
-				req->buf = ret_buf;
-#else
-			req->buf = get_ain_buff(req->length);
-#endif
+			uac_core_capture_callback(req->actual);
+
+			cur_time = get_time_us();
+			if (unlikely(first_xfer)) {
+				prev_time = cur_time;
+				first_xfer = 0;
+			}
+
+			time_interval = cur_time - prev_time;
+			if (unlikely(time_interval >= TRIGGER_GATE)) {
+				uac_up_lost_pkt_num    = cal_lost_packet_num(time_interval);
+				uac_up_left_pkt_num       += uac_up_lost_pkt_num;
+
+				// 统计用
+				uac_up_lost_pkt        = 1;
+				uac_up_lost_pkt_time   = time_interval;
+				uac_up_lost_pkt_total += uac_up_lost_pkt_num;
+			}
+			prev_time = cur_time;
+
+			// 发包策略
+			if (likely(req->status == 0)) {
+				ret_buf = AudioBuffConsume(ain_handle, last_xfer_size); 
+				if (likely(ret_buf))
+					req->buf = ret_buf;
+
+				// 丢包发双倍
+				if (uac_up_left_pkt_num) {
+					if (!AudioBuffConsumeCheck(ain_handle, req->length * 2)) {
+						req->length *= 2;
+						uac_up_left_pkt_num--;
+					}
+				}
+			} else {
+				if (last_xfer_size != req->length) {
+					uac_up_left_pkt_num++;
+				}
+
+				if (!AudioBuffConsumeCheck(ain_handle, req->length * 2)) {
+					req->length *= 2;
+					uac_up_left_pkt_num--;
+				}
+
+				req->buf = (void *)last_xfer_addr;
+			}
+
+			last_xfer_addr = (unsigned int)req->buf;
+			last_xfer_size = req->length;
         }
 	}
 
@@ -384,7 +453,7 @@ static int agdev_sof_timer_callback(void)
     freq_state new_freq_state = NORMAL_STATE;
 
     if (agdev->in_fb_ep->enabled)
-        if (agdev->req_fb_in_done && !first_iso_send)
+        if (agdev->req_fb_in_done)
         {
             agdev->req_fb_in_done = false;
             if (our_callback_ops.callback_ops.audio_out_get_sdc_addr_callback &&
@@ -536,7 +605,7 @@ static struct usb_interface_assoc_descriptor iad_desc = {
 	.bDescriptorType = USB_DT_INTERFACE_ASSOCIATION,
 
 	.bFirstInterface = 0,
-	.bInterfaceCount = 3,
+	.bInterfaceCount = 1,
 	.bFunctionClass = USB_CLASS_AUDIO,
 	.bFunctionSubClass = UAC2_FUNCTION_SUBCLASS_UNDEFINED,
 	.bFunctionProtocol = UAC_VERSION_2,
@@ -849,7 +918,7 @@ static struct usb_endpoint_descriptor hs_epin_desc = {
 
 	.bmAttributes = USB_ENDPOINT_XFER_ISOC | USB_ENDPOINT_SYNC_SYNC,
 	.wMaxPacketSize = cpu_to_le16(1024),
-	.bInterval = 1,
+	.bInterval = 4,
 };
 
 /* CS AS ISO IN Endpoint */
@@ -858,7 +927,7 @@ static struct uac2_iso_endpoint_descriptor as_iso_in_desc = {
 	.bDescriptorType = USB_DT_CS_ENDPOINT,
 
 	.bDescriptorSubtype = UAC_EP_GENERAL,
-	.bmAttributes = 0,
+	.bmAttributes = 0x80,  // maxpacketsonly
 	.bmControls = 0,
 	.bLockDelayUnits = 0,
 	.wLockDelay = 0,
@@ -1079,6 +1148,10 @@ static void set_ep_max_packet_size(const struct f_uac2_opts *uac2_opts,
 
 	DBG("srate %d factor %d bInterval %d, maxpktsz : %d\n",srate,factor,ep_desc->bInterval, ep_desc->wMaxPacketSize);
 
+	// uac 上行 maxpktsize 大小翻倍，用于重传
+	if (is_playback)
+		ep_desc->wMaxPacketSize *= 2;
+
 #ifdef UAC_SYNC_MODE_ASYNC
     if (ep_desc->bmAttributes & (USB_ENDPOINT_XFER_ISOC| USB_ENDPOINT_SYNC_ASYNC) && max_packet_size == CUR_HS_EPOUT_NORMAL_MAXPACKET_SIZE)
         ep_desc->wMaxPacketSize = CUR_HS_EPOUT_MAXPACKET_SIZE;
@@ -1107,6 +1180,13 @@ afunc_bind(struct usb_configuration *cfg, struct usb_function *fn)
 		return -ENOMEM;
 
 	iad_desc.iFunction = us[STR_ASSOC].id;
+#ifdef CONFIG_MCU_UDC_UAC2_ENABLE_CAPTURE
+	iad_desc.bInterfaceCount++;
+#endif
+#ifdef CONFIG_MCU_UDC_UAC2_ENABLE_PLAYBACK
+	iad_desc.bInterfaceCount++;
+#endif
+
 	std_ac_if_desc.iInterface = us[STR_IF_CTRL].id;
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_CAPTURE
 	in_clk_src_desc.iClockSource = us[STR_CLKSRC_IN].id;
@@ -1441,7 +1521,6 @@ static int afunc_set_alt(struct usb_function *fn, unsigned intf, unsigned alt)
 #endif
 		} else if (intf == agdev->as_in_intf) {
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_CAPTURE
-			transfer_stop_detect = false;
 			uac_record_status = 0;
 			AudioBuffConsumeStop(our_callback_ops.callback_ops.ain_buff_handle);
 #endif
@@ -1458,7 +1537,9 @@ static int afunc_set_alt(struct usb_function *fn, unsigned intf, unsigned alt)
 	} else if (intf == agdev->as_in_intf) {
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_CAPTURE
 		uac_record_status = 1;
-		first_iso_send = true;
+		uac_up_left_pkt_num = 0;
+		last_xfer_size  = 0;
+		first_xfer      = 1;
 		AudioBuffConsumeStart(our_callback_ops.callback_ops.ain_buff_handle);
 #endif
 	}
@@ -1902,7 +1983,6 @@ static void afunc_suspend(struct usb_function *func)
 	AudioBuffConsumeStop(our_callback_ops.callback_ops.ain_buff_handle);
 	afunc_disable(func);
 
-	transfer_stop_detect = false;
 	uac_playback_status = 0;
 	uac_record_status   = 0;
 

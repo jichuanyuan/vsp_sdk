@@ -81,7 +81,6 @@ static struct {
 #ifdef CONFIG_VSP_PLC_ESR_WAKEUP_AFTER_KWS
 // Esr timeout count
 #define ESR_TIMEOUT_COUNT    (10000) // The unit is milliseconds
-#define ESR_GOODBYE_EVENT_ID (99)    // It defined in the plc_json
 
 static struct {
     unsigned char process_flag;       // 1: open esr; 0: close esr
@@ -227,9 +226,9 @@ static int _PlcDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
 #endif
     if (request->header.type == VMT_DM_PROCESS_DONE) {
         if (request->header.param == VSP_PROCESS_ACTIVE) {
+            VspTriggerPlcEvent(DSP_PROCESS_DONE_EVENT_ID); // Notify to send wav to bluetooth
             VSP_CONTEXT *context = DEV_TO_MCU(request->process_done.context_addr);
             short *out_buffer = DEV_TO_MCU(context->out_buffer);
-
 #ifdef CONFIG_VSP_PLC_WORKS_ON_SRAM
             AudioBuffProduce(s_uac_state.audio_in_handle, out_buffer, VspGetSRAMMicBufferLength());
 #else   // DDR + Linux
@@ -248,7 +247,12 @@ static int _PlcDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
 #endif
 
 #ifdef CONFIG_VSP_PLC_MODE_ENABLE_STANDBY
+#ifdef CONFIG_VSP_PLC_WORKS_ON_SRAM
             VSP_CONTEXT_HEADER *ctx_header = VspGetSRAMContextHeader();
+#else
+            VSP_CONTEXT_HEADER *ctx_header = VspGetDDRContextHeader();
+#endif
+
             int context_length = ctx_header->frame_length * ctx_header->frame_num_per_context;
             if (s_standby_state.state == VSP_STANDBY_STATE_AVAD) {
                 if (context->vad) { // if VAD, switch to DVAD
@@ -432,7 +436,12 @@ static int _UacInit(void)
 #ifdef CONFIG_VSP_PLC_MODE_ENABLE_STANDBY
 static int _StandbyAudioInAvadCallback(uint8_t state, void *priv)
 {
+#ifdef CONFIG_VSP_PLC_WORKS_ON_SRAM
     VSP_CONTEXT_HEADER *ctx_header = VspGetSRAMContextHeader();
+#else
+    VSP_CONTEXT_HEADER *ctx_header = VspGetDDRContextHeader();
+#endif
+
     int context_length = ctx_header->frame_length * ctx_header->frame_num_per_context;
     BoardResume();
     s_standby_state.state      = VSP_STANDBY_STATE_AVAD;
@@ -608,7 +617,12 @@ static void _PlcModeTick(void)
     VspPlcEventTick();
 
 #ifdef CONFIG_VSP_PLC_ESR_WAKEUP_AFTER_KWS
+#ifdef CONFIG_VSP_PLC_WORKS_ON_SRAM
     VSP_CONTEXT_HEADER *ctx_header = VspGetSRAMContextHeader();
+#else
+    VSP_CONTEXT_HEADER *ctx_header = VspGetDDRContextHeader();
+#endif
+
     int context_length = ctx_header->frame_length * ctx_header->frame_num_per_context;
     if ((s_esr_state.process_count_down * context_length) >= ESR_TIMEOUT_COUNT) {
         s_esr_state.process_flag       = 0;

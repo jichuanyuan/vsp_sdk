@@ -63,7 +63,7 @@ int get_dsk(unsigned char *buf, int len)
 void CacheInit(void)
 {
 	writel(1, CK802_CIR);   // invalid all
-	writel(0x00000000 | (CACHE_1M << 1) | 1, CK802_CRCR0);
+	writel(0x20000000 | (CACHE_2M << 1) | 1, CK802_CRCR0);
 	writel(1, CK802_CER);   // work
 }
 

@@ -53,7 +53,7 @@ config BOARD_HAS_PMU
 #-------------------------------------------------#
 # Has IRR
 
-config BOARD_HAS_IRR
+config BOARD_HAS_IRR_RESPONSE
     default n
 
 #-------------------------------------------------#

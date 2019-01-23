@@ -289,8 +289,6 @@ int AudioInInit(const AUDIO_IN_CONFIG *config, int enable_avad)
         regs->adc_vad_restore.value       = ~(1 << vad_ch) & 0xff;
         regs->adc_set.value               =  (1 << (vad_ch * 4)) | 0x44444444;
 #endif
-        regs->int_en.bits.avad_done_int     = 1;
-        regs->avad_ctrl.bits.avad_soft_rstn = 0;
     }
 
     // Setup ISR
@@ -300,9 +298,11 @@ int AudioInInit(const AUDIO_IN_CONFIG *config, int enable_avad)
     gx_request_irq(MCU_IRQ_AUDIO_IN, _AudioInISR, NULL);
     regs->int_state.value = 0x3f;
     regs->int_en.bits.pcm_done_int = 1;
+    regs->int_en.bits.avad_done_int = 1;
 
     // Run it
     regs->source_ctrl.bits.i2s_soft_rstn = 0;
+    regs->avad_ctrl.bits.avad_soft_rstn = 0;
     regs->w_pcm_ctrl.bits.write_soft_rstn = 0;
     regs->int_state.value = (1 << 10); //cpu request ain to run
 

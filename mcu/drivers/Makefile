@@ -77,17 +77,11 @@ dev_objs += drivers/fifo/sw_fifo.o
 -include drivers/snpu/Makefile
 
 # SPI Flash
-ifeq ($(CONFIG_MCU_ENABLE_NEW_FLASH_DRIVER), y)
 dev_objs += drivers/mtd/flash.o
 dev_objs += drivers/mtd/spi_flash.o
 dev_objs += drivers/mtd/simple_spi.o
 dev_objs += drivers/mtd/simple-spinor/simple_spi_nor.o
 dev_objs += drivers/mtd/simple-spinand/simple_spi_nand.o
-else
-dev_objs += drivers/flash/simple-spinor/simple_spi_nor.o
-dev_objs += drivers/flash/simple_spi.o
-dev_objs += drivers/flash/spi_flash.o
-endif
 
 # TPM
 dev_objs += drivers/tpm/tpm_atsha204a.o

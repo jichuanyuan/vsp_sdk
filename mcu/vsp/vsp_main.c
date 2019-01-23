@@ -47,6 +47,8 @@ static void _SystemInit(void)
     printf("Hello MCU! [Mcu<->Cpu MsgVer: %0X]\n", VSP_MESSAGE_VERSION_BTW_MCU_CPU);
     printf("           [Mcu<->Dsp MsgVer: %0X]\n", VSP_MESSAGE_VERSION_BTW_MCU_DSP);
     printf("Board Model [%s]\n", CONFIG_BOARD_MODEL);
+    printf("Vsp Version [%s]\n", VSP_VERSION);
+    printf("Build Time  [%s]\n", BUILD_TIME);
 
     OtpInit(OTP_MODE_READONLY);
     char chip_name[OTP_CHIP_NAME_LENGTH + 1] = {0};

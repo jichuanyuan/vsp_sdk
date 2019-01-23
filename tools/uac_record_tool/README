@@ -1,0 +1,5 @@
+
+usage : 直接 ./ncrecord.exe 即可查看用法
+
+示例如下：
+	ncrecord.exe -c 2 -r 48000 -d 20 -o out.wav

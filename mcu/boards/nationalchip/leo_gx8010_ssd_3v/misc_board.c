@@ -58,7 +58,7 @@ static const PADMUX_PAD_CONFIG _pad_configs[] = {
     {32, 2},  // PCM0INMCLK | PDMDAT1   | PD1PORT32
     {33, 3},  // PCM0INLRCK | PDMDAT0   | PCM0OUTLRCK | PD1PORT33
     {34, 3},  // PCM0INBCLK | PDMCLK    | PCM0OUTBCLK | PD1PORT34
-    {35, 3},  // IR         | PD1PORT35
+    {35, 1},  // IR         | PD1PORT35
 };
 void BoardInit(void)
 {

@@ -63,6 +63,14 @@ ifeq ($(CONFIG_MCU_BUILD_SCHEMA_OPTIMIZED_SIZE), y)
     CCFLAGS    += -Os
 endif
 
+# The git version of vsp
+VSP_VERSION     = `git describe --tags`
+CCFLAGS        += -DVSP_VERSION=\"$(VSP_VERSION)\"
+
+# The build time of vsp
+BUILD_TIME      = $(shell date +"%Y-%m-%d,\ %H:%M:%S")
+CCFLAGS        += -DBUILD_TIME=\"$(BUILD_TIME)\"
+
 # The options used in linking as well as in any direct use of ld.
 LDFLAGS         = -nostdlib -EL
 
@@ -81,6 +89,7 @@ INCLUDE_DIR    += arch/soc/$(CONFIG_SOC_MODEL)/include
 INCLUDE_DIR    += boards/$(CONFIG_BOARD_VENDOR)/$(CONFIG_BOARD_MODEL)/include
 INCLUDE_DIR    += include
 INCLUDE_DIR    += base/include
+INCLUDE_DIR    += vsp
 ifeq ($(CONFIG_MCU_LINK_DSP_FIRMWARE), y)
 INCLUDE_DIR    += ../output
 endif

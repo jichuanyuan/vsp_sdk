@@ -1,7 +1,0 @@
-#下载固件
-download 0x00 gxscpu.bin 			#下载第一部份
-download 0x100000 u-boot-spl.bin
-download 0x180000 u-boot.img
-download 0x280000 leo.dtb
-download 0x300000 zImage
-

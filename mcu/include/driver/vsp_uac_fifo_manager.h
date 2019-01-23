@@ -33,8 +33,10 @@ unsigned int AudioBuffMngrInit(void *aud_buff,unsigned int aud_buff_size,bool ao
 
 void AudioBuffMngrDone(unsigned int handle);
 
+void AudioBuffProduceNotify(unsigned int handle, int do_check);
 void * AudioBuffProduce(unsigned int handle,void *buff,unsigned int size);
 
+int AudioBuffConsumeCheck(unsigned int handle, unsigned int want_len);
 void * AudioBuffConsume(unsigned int handle,unsigned int size);
 int AudioBuffConsumerRegister(unsigned int handle,RD_CALLBACK aud_consumer);
 void AudioBuffConsumeStart(unsigned int handle);

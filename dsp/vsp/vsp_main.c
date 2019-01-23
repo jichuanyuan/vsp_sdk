@@ -147,7 +147,6 @@ static void _VspMcuMessageHandler()
         return;
     }
 #endif
-
     if ((message_header.size + 1) < VspQueueGetFreeSize(&s_task_queue)) {
         // Put Message to circular queue
         VspQueuePut(&s_task_queue, message_header.value);
@@ -158,7 +157,7 @@ static void _VspMcuMessageHandler()
     else {
         //printf("Work Queue is Full!\n");
     }
-    
+
     MCU_DSP_INT mcu_dsp_clear = {.value = 0};
     mcu_dsp_clear.vsp_flag = 1;
     DspWriteReg(REG_MCU_DSP_CLEAR, mcu_dsp_clear.value);

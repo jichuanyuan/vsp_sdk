@@ -324,6 +324,84 @@ static UAC2_CALLBACKS s_uac2_callback = {
 
 //=================================================================================================
 
+// 临时使用，等 audio in 提供 API 后，再去除
+#include <audio_in_regs.h>
+#include <base_addr.h>
+
+static unsigned int audioin_intr_interval;
+static unsigned int audioin_stable_intr_times;
+static unsigned int audioin_callback_intr_interval;
+static unsigned int trigger_time;
+
+static int _UacCalculateAudioinCallbackIntrInterval(void)
+{
+    int i = 1;
+
+    while (1) {
+        if ((audioin_intr_interval * i) / (VSP_FRAME_LENGTH * CONFIG_VSP_FRAME_NUM_PER_CONTEXT) == 1)
+            break;
+        i++;
+    }
+
+    return i;
+}
+
+static int _UacCalculateAudioinStableIntrTimes(void)
+{
+    int i = 1;
+
+    while (1) {
+        if ((i * audioin_intr_interval) % (VSP_FRAME_LENGTH * CONFIG_VSP_FRAME_NUM_PER_CONTEXT) == 0)
+            break;
+        i++;
+    }
+
+    return i;
+}
+
+/*
+ * 功能简介：
+ *      UAC 只有上行时，为了能实时监控本地可用数据量，需要周期性的确认 context buff 中可用数据量，
+ *   但是这个周期性的操作不能由 count 实现的定时器来做，而只能由借助于 audio in/out 模块来做，
+ *   这是因为此时只有 audio in/out 的时钟频率跟 usb 消耗数据的速度是同步的。
+ */
+static int _UacPrepare(void)
+{
+    volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
+    unsigned int pcm_value = regs->pcm_num.value;
+
+#define AUDIO_IN_PCM_ALIGN_SIZE 64
+    pcm_value = (pcm_value + (AUDIO_IN_PCM_ALIGN_SIZE - 1)) / AUDIO_IN_PCM_ALIGN_SIZE * AUDIO_IN_PCM_ALIGN_SIZE;
+    if (pcm_value % (VSP_SAMPLE_RATE / 1000))
+        printf ("%s, <Warn> audio in interrupt time interval is not accurate\n", __func__);
+
+    audioin_intr_interval          = pcm_value / (VSP_SAMPLE_RATE / 1000);
+    audioin_stable_intr_times      = _UacCalculateAudioinStableIntrTimes();
+    audioin_callback_intr_interval = _UacCalculateAudioinCallbackIntrInterval();
+    trigger_time = (audioin_stable_intr_times + (audioin_callback_intr_interval - 1)) / audioin_callback_intr_interval;
+
+#if 0
+    printf ("%s, audioin intr time : %d, ain period times : %d, send interval : %d, trigger time : %d\n",
+            __func__, audioin_intr_interval, audioin_stable_intr_times, audioin_callback_intr_interval, trigger_time);
+#endif
+    return 0;
+}
+
+static int _UacHandleCaptureCallback(void)
+{
+    static int count;
+
+    if (count == trigger_time) {
+        AudioBuffProduceNotify(s_uac_state.audio_in_handle, 1);
+        count = 0;
+    } else
+        AudioBuffProduceNotify(s_uac_state.audio_in_handle, 0);
+
+    count++;
+
+    return 0;
+}
+
 static int _UacAudioInRecordCallback(int frame_index, void *priv)
 {
     if (frame_index > CONFIG_VSP_UAC_CONTEXT_OFFSET_BETWEEN_MIC_AND_REF) {
@@ -354,6 +432,8 @@ static int _UacAudioInRecordCallback(int frame_index, void *priv)
         message.process.context_addr = (void *)MCU_TO_DEV(ctx_addr);
         message.process.context_size = ctx_size;
         DspPostVspMessage((unsigned int *)&message, message.header.size + 1);
+
+        _UacHandleCaptureCallback();
     }
 
     return 0;
@@ -493,6 +573,8 @@ static int _UacModeInit(VSP_MODE_TYPE prev_mode)
 #ifdef CONFIG_VSP_UAC_MODE_ENABLE_AGC
     AudioInAgcConfig(AUDIO_IN_AGC_CONFIG_STATE_ENABLE, NULL);
 #endif
+
+    _UacPrepare();
 
     s_uac_state.uac_state = 1;
 

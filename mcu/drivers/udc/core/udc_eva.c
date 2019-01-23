@@ -16,22 +16,24 @@
 #define USB_BUFSIZ	512 //4096 256//
 #define MAX_FUNC_NUM 4
 
-#include <driver/irq.h>
-#include <driver/timer.h>
 #include <types.h>
 #include <base_addr.h>
+#include <misc_regs.h>
+
+#include <driver/irq.h>
+#include <driver/timer.h>
 #include <driver/delay.h>
 #include <driver/clock.h>
 #include <misc_regs.h>
 
 ////////////////////udc-core////////////////////////
 
+#include <driver/udc.h>
 #include "../include/ch9.h"
 #include "../include/gadget.h"
 #include "../include/usb.h"
 #include "../include/composite.h"
 #include "../include/gadget.h"
-#include <driver/udc.h>
 #include "../include/u_uac2.h"
 
 #define CONFIG_USB_GADGET_VBUS_DRAW 2
@@ -2263,7 +2265,6 @@ struct evausb_ep {
 	bool is_in;
 	bool is_iso;
 	bool is_int;
-
 };
 
 struct general_dma
@@ -2339,9 +2340,6 @@ static const char ep0name[] = "ep0";
 static struct usb_ep *g_ep1in = NULL;
 static struct usb_ep *g_ep2in = NULL;
 
-volatile bool first_iso_send = false;
-volatile bool transfer_stop_detect = false;
-
 /* Control endpoint configuration.*/
 static const struct usb_endpoint_descriptor config_bulk_out_desc = {
 	.bLength		= USB_DT_ENDPOINT_SIZE,
@@ -2390,8 +2388,6 @@ static void evaudc_wrstatus(struct evausb_udc *udc)
 
 static void basic_env_init(void)
 {
-	first_iso_send = false;
-	transfer_stop_detect = false;
 }
 
 /**
@@ -2486,9 +2482,6 @@ static int evaudc_handle_unaligned_buf_start(struct evausb_udc *udc,
  * This function starts DMA transfer by writing to DMA source,
  * destination and lenth registers.
  */
-unsigned int start_dma_count, end_dma_count;
-unsigned long long dma_time_s, dma_time_e;
-
 static int evaudc_start_dma(struct evausb_ep *ep, dma_addr_t addr,u32 length,bool zero)
 {
     struct evausb_udc *udc = ep->udc;
@@ -2524,11 +2517,6 @@ static int evaudc_start_dma(struct evausb_ep *ep, dma_addr_t addr,u32 length,boo
 				*(volatile unsigned int *)&udc->dma->dmastart_in, 
 				*(volatile unsigned int *)&udc->dma->dmastop_in,
 				*(volatile unsigned int *)&udc->dma->dmasrst_in);
-
-		if (ep->is_iso) {
-			dma_time_s = get_time_us();
-			start_dma_count++;
-		}
 
         return -EINPROGRESS;
     }
@@ -3221,8 +3209,8 @@ static int evaudc_ep_queue(struct usb_ep *_ep, struct usb_request *_req)
 	if (is_empty) {
 		if (ep->is_in) {
 			if (ep->is_iso) {
-				if(!first_iso_send)
-					evaudc_write_fifo(ep, req);;
+				// send req in irq
+				;
 			} else
 				evaudc_write_fifo(ep, req);
 		} else {
@@ -3702,6 +3690,13 @@ static void evaudc_clear_stall_all_ep(struct evausb_udc *udc)
 #ifdef CONFIG_MCU_UDC_ENABLE_UAC2
 extern struct uac_internal_callbacks our_callback_ops;
 #endif
+
+static void lower_freq(void);
+static void recover_freq(void);
+
+static int do_adjust_freq = 0;
+static int did_control_transfer = 0;
+
 /**
  * evaudc_startup_handler - The usb device controller interrupt handler.
  * @udc: pointer to the udc structure.
@@ -3716,6 +3711,11 @@ static void evaudc_startup_handler(struct evausb_udc *udc, u32 intrstatus)
 	if (intrstatus & EVAUSB_STATUS_URESIEIRQ_MASK) {
 
         printf("Reset\n");
+
+		if (do_adjust_freq) {
+			lower_freq();
+		}
+
 #ifdef CONFIG_MCU_UDC_ENABLE_UAC2
         our_callback_ops.state |= (1<<UAC2_CONNECT_STATE_BIT);
         if (our_callback_ops.callback_ops.notify_callback)
@@ -4319,11 +4319,6 @@ static void evaudc_nonctrl_ep_dma_handler(struct evausb_udc *udc, u8 epnum,bool 
 			ep = &udc->ep4_out;
 	}
 
-	if (is_in && ep->is_iso) {
-		dma_time_e = get_time_us();
-		end_dma_count++;
-	}
-
 	DBG ("%s, %s start : %x, stop : %x, rst : %x\n", __func__, ep->name, 
 			*(volatile unsigned int *)&udc->dma->dmastart_in, 
 			*(volatile unsigned int *)&udc->dma->dmastop_in,
@@ -4332,11 +4327,6 @@ static void evaudc_nonctrl_ep_dma_handler(struct evausb_udc *udc, u8 epnum,bool 
 	if (list_empty(&ep->queue)) {
 		printf ("%s, ep(%s) is already empty\n", __func__, ep->name);
 		return;
-	}
-
-	if (first_iso_send && is_in && ep->is_iso) {
-		first_iso_send = false;
-		transfer_stop_detect = true;
 	}
 
 	req = list_first_entry(&ep->queue, struct evausb_req, queue);
@@ -4373,9 +4363,10 @@ static void evaudc_nonctrl_ep_dma_handler(struct evausb_udc *udc, u8 epnum,bool 
 	/* Completion */
 	if (is_in) {
 		DBG("evaudc_nonctrl_ep_dma_handler :ep(%s) req->usb_req.actual(%x) req->usb_req.length(%x)\n",ep->name,req->usb_req.actual,req->usb_req.length);
+
 		if (req->usb_req.actual == req->usb_req.length) {
 			if (udc->dma_enabled && req->usb_req.length)
-			evaudc_done(ep, req, 0);
+				evaudc_done(ep, req, 0);
 		}
 	}
 	else
@@ -4383,7 +4374,7 @@ static void evaudc_nonctrl_ep_dma_handler(struct evausb_udc *udc, u8 epnum,bool 
 		DBG("ep(%s) : req->usb_req(%p).actual(0x%x) length(0x%x) is_short %d\n", ep->name,&req->usb_req,req->usb_req.actual,req->usb_req.length,is_short);
 		if (req->usb_req.actual == req->usb_req.length || is_short) {
 			if (udc->dma_enabled && req->usb_req.length)
-			evaudc_done(ep, req, 0);
+				evaudc_done(ep, req, 0);
 		}
 	}
 
@@ -4403,38 +4394,6 @@ static void evaudc_nonctrl_ep_dma_handler(struct evausb_udc *udc, u8 epnum,bool 
 	return;	
 }
 
-unsigned int udc_print = 0;
-unsigned int record_failed = 0;
-unsigned long long udc_record_time;
-
-static void uac_sof_callback(void)
-{
-	unsigned long long cur_time;
-	struct evausb_ep *eva_ep;
-	struct evausb_req *req;
-
-	if (dma_time_s < dma_time_e)
-		return ;
-
-	cur_time = get_time_us();
-	if (cur_time - dma_time_s > 130) {
-		udc_print = 1;
-		record_failed++;
-		udc_record_time = cur_time - dma_time_s;
-
-		if (g_ep1in)
-		{
-			eva_ep = to_evausb_ep(g_ep1in);
-			if (!list_empty(&eva_ep->queue)) {
-				req = list_first_entry(&eva_ep->queue, struct evausb_req, queue);
-				evaudc_done(eva_ep, req, -ECONNRESET);
-			}
-		}
-	}
-
-	return ;
-}
-
 /**
  * evaudc_irq - The main interrupt handler.
  * @irq: The interrupt number.
@@ -4448,21 +4407,20 @@ static void uac_sof_callback(void)
  *	register
  * Return: IRQ_HANDLED after the interrupt is handled.
  */
+static unsigned int prev_buff_addr;
+
 int evaudc_irq(int irq, void *_udc)
 {
 	struct evausb_udc *udc = _udc;
 	u32 intrstatus;
+	u32 usb_intr;
 	u8 index;
 	u32 epx_dmairq_in,epx_dmairq_out;
 	u32 epx_irq_in,epx_irq_out;
 	u32 dma_intrstatus;
 	u32 crtlreg;
-//	u32 ier;
-	static volatile u32 read_data = 0;
 	struct evausb_ep *eva_ep;
 	struct evausb_req *req;
-
-	//udc->ck_2_a7_irq_reg->INT_CLEAR = udc->ck_2_a7_irq_reg->INT_STATUS;
 
 	/* Read the ping&usb  Interrupt Request Register.*/
 	intrstatus = udc->read_fn((u32)udc->addr + PING_USB_IRQ_REG_ADDR);
@@ -4475,7 +4433,6 @@ int evaudc_irq(int irq, void *_udc)
 		udc->write_fn(udc->addr,PING_USB_IRQ_REG_ADDR,EVAUSB_STATUS_SUDAVIEIRQ_MASK);
 		evaudc_handle_setup(udc);
 	}
-	
 	if (intrstatus & EVAUSB_STATUS_SUTOKEIEIRQ_MASK)
 	{
 		//clear the interrupt
@@ -4496,14 +4453,18 @@ int evaudc_irq(int irq, void *_udc)
 	{
 		udc->write_fn(udc->addr,PING_USB_IRQ_REG_ADDR,EVAUSB_STATUS_HSPEEDIEIRQ_MASK);
 		udc->gadget.speed = USB_SPEED_HIGH;
+
+		if (do_adjust_freq) {
+			recover_freq();
+		}
 	}
 
 	/* Read the EP Interrupt Request Register.*/
-	intrstatus = udc->read_fn((u32)udc->addr + UDC_EP_INIRQ_REG_ADDR);
+	usb_intr = udc->read_fn((u32)udc->addr + UDC_EP_INIRQ_REG_ADDR);
 	dma_intrstatus = udc->read_fn((u32)udc->addr + UDC_DMA_INIRQ_REG_ADDR);
 	crtlreg = udc->read_fn((u32)udc->addr + UDC_USB_CTRL_REG_ADDR);
-	//DBG("ep :intrstatus 0x%x dma_intrstatus 0x%x dma&usb ivec:0x%x\n",intrstatus,dma_intrstatus,crtlreg&0xff);
-	if ((dma_intrstatus & 0xffffff))
+	//DBG("ep : usb_intr 0x%x dma_intrstatus 0x%x dma&usb ivec:0x%x\n", usb_intr, dma_intrstatus,crtlreg&0xff);
+	if ((dma_intrstatus & 0xffffffff))
 	{
 		for (index = 1; index < EVAUSB_MAX_ENDPOINTS; index++) {
 			epx_dmairq_out = (dma_intrstatus &(EVAUSB_STATUS_EP1_OUT_IRQ_MASK <<(index - 1)));
@@ -4511,7 +4472,6 @@ int evaudc_irq(int irq, void *_udc)
 
 			if(epx_dmairq_out) {
 				//clear the interrupt first
-				DBG("ep :intrstatus 0x%x dma_intrstatus 0x%x dma&usb ivec:0x%x\n",intrstatus,dma_intrstatus,crtlreg);
 				udc->write_fn(udc->addr,UDC_DMA_INIRQ_REG_ADDR,epx_dmairq_out);
 				evaudc_nonctrl_ep_dma_handler(udc, index,false,
 							dma_intrstatus);
@@ -4524,87 +4484,75 @@ int evaudc_irq(int irq, void *_udc)
 			}
 		}
 	}
-	if ((intrstatus & 0xffffff))
+
+	if ((usb_intr & 0xffffffff))
 	{
-		if (intrstatus & (EVAUSB_STATUS_EP0_IN_IRQ_MASK | EVAUSB_STATUS_EP0_OUT_IRQ_MASK))
+		if (usb_intr & (EVAUSB_STATUS_EP0_IN_IRQ_MASK | EVAUSB_STATUS_EP0_OUT_IRQ_MASK))
 		{	//clear and handle interrupts
-			evaudc_ctrl_ep_handler(udc, intrstatus);
+			evaudc_ctrl_ep_handler(udc, usb_intr);
+
+			if (do_adjust_freq) {
+				if (!did_control_transfer) {
+					lower_freq();
+					did_control_transfer = 1;
+				}
+			}
 		}
-#if 1		
+#if 1
 		for (index = 1; index < EVAUSB_MAX_ENDPOINTS; index++) {
-			epx_irq_in = (intrstatus &(EVAUSB_STATUS_EP1_IN_IRQ_MASK <<(index - 1))) ;
-			epx_irq_out = (intrstatus &(EVAUSB_STATUS_EP1_OUT_IRQ_MASK <<(index - 1)));
+			epx_irq_in = (usb_intr &(EVAUSB_STATUS_EP1_IN_IRQ_MASK <<(index - 1))) ;
+			epx_irq_out = (usb_intr &(EVAUSB_STATUS_EP1_OUT_IRQ_MASK <<(index - 1)));
 			if (epx_irq_in ) {
 				//clear the interrupt first
 				udc->write_fn(udc->addr,UDC_EP_INIRQ_REG_ADDR,epx_irq_in);
 				/*evaudc_nonctrl_ep_handler(udc, index,true,
-							intrstatus);*/
+							usb_intr);*/
 			}
 			else if(epx_irq_out ) {
 				//clear the interrupt first
 				udc->write_fn(udc->addr,UDC_EP_INIRQ_REG_ADDR,epx_irq_out);
 				/*evaudc_nonctrl_ep_handler(udc, index,false,
-							intrstatus);*/
+							usb_intr);*/
 			}
 		}
 #endif
 	}
 
-	intrstatus = udc->read_fn((u32)udc->addr + PING_USB_IRQ_REG_ADDR);
 	if (intrstatus & EVAUSB_STATUS_SOFIEIRQ_MASK)
 	{
 		//clear the interrupt
 		udc->write_fn(udc->addr,PING_USB_IRQ_REG_ADDR,EVAUSB_STATUS_SOFIEIRQ_MASK);
 
-		if (first_iso_send)
+		if (g_ep1in)
 		{
-#if 0
-			ier = udc->read_fn((u32)udc->addr + UDC_PING_USB_IEN_REG_ADDR);
-			if ((ier & EVAUSB_STATUS_SOFIEIRQ_MASK) == 0) {
-				ier |= EVAUSB_STATUS_SOFIEIRQ_MASK;
-				udc->write_fn(udc->addr,UDC_PING_USB_IEN_REG_ADDR,ier);
-			}
-#endif
-			if (g_ep1in)
-			{
-				eva_ep = to_evausb_ep(g_ep1in);
+			eva_ep = to_evausb_ep(g_ep1in);
+			if (eva_ep->is_in && eva_ep->is_iso) {
 				if (!list_empty(&eva_ep->queue)){
-	
 					req = list_first_entry(&eva_ep->queue, struct evausb_req, queue);
-					read_data ++;
-					if (eva_ep->is_in && (read_data%8) == 0)
-						{
-							evaudc_write_fifo(eva_ep, req);
-							DBG("sof send\n");
-						}
+
+					if ((u32)req->usb_req.buf == prev_buff_addr) {
+#define TIMEOUT 20
+						unsigned long long start_time;
+						start_time  = get_time_us();
+						do {
+							dma_intrstatus = udc->read_fn((u32)udc->addr + UDC_DMA_INIRQ_REG_ADDR);
+							if (dma_intrstatus & EVAUSB_STATUS_EP1_IN_IRQ_MASK) {
+								udc->write_fn(udc->addr, UDC_DMA_INIRQ_REG_ADDR, EVAUSB_STATUS_EP1_IN_IRQ_MASK);
+								evaudc_nonctrl_ep_dma_handler(udc, 1, true, dma_intrstatus);
+								break;
+							}
+
+							if ((get_time_us() - start_time) >= TIMEOUT)
+								break;
+						} while (1);
+					}
+					prev_buff_addr = (u32)req->usb_req.buf;
+
+					evaudc_write_fifo(eva_ep, req);
 				}
 			}
-		} else {
-			if (transfer_stop_detect) {
-				uac_sof_callback();
-			}
 		}
-#ifdef CONFIG_MCU_UDC_ENABLE_UAC2_ABANDON
-        DBG("sof interrupt arrive!!!\n");
-        if (our_callback_ops.sof_timer_callback && our_callback_ops.sof_timer_interval > 0)
-        {
-            DBG("sof interrupt arrive sof_incr %d sof_timer_interval %d!!!\n",our_callback_ops.sof_incr,our_callback_ops.sof_timer_interval);
-			if (our_callback_ops.sof_incr == our_callback_ops.sof_timer_interval-1)
-            {
-                if (g_ep2in)
-			    {
-				    eva_ep = to_evausb_ep(g_ep2in);
-                    evaudc_nuke(eva_ep,-EIO);
-                }
-                our_callback_ops.sof_timer_callback();
-			    our_callback_ops.sof_incr = 0;
-            }
-			else
-			    our_callback_ops.sof_incr++;
-        }
-#endif
 	}
-
 
 	return 0;
 }
@@ -4687,22 +4635,43 @@ fail:
 	return ret;
 }
 
-#define MEPG_CLD_RST_NORM    0
-#define usb_slave_cold_rst_n 10
-
 static void udc_cold_reset_release(void)
 {
+	volatile RESET_REGS *rst_regs = (volatile RESET_REGS *)(MCU_REG_BASE_RESET);
 	volatile unsigned j = 100;
 
 	while (j--);
-	*((volatile unsigned int *)(MCU_REG_BASE_CONFIG + MEPG_CLD_RST_NORM)) &= ~(1 << usb_slave_cold_rst_n);
+	rst_regs->mepg_cld_rst_norm.bits.usb_slave_cold_rst_n = 0;
 
 	return ;
 }
 
 static void udc_cold_reset(void)
 {
-	*((volatile unsigned int *)(MCU_REG_BASE_CONFIG + MEPG_CLD_RST_NORM)) |= (1 << usb_slave_cold_rst_n);
+	volatile RESET_REGS *rst_regs = (volatile RESET_REGS *)(MCU_REG_BASE_RESET);
+
+	rst_regs->mepg_cld_rst_norm.bits.usb_slave_cold_rst_n = 1;
+
+	return ;
+}
+
+static void clock_init(void)
+{
+	static int init = 0;
+	volatile CLOCK_DIV_CONFIG2 *cdc = (volatile CLOCK_DIV_CONFIG2 *)MISC_REG_CLOCK_DIV_CONFIG2;
+
+	if (!init) {
+		cdc->bits.usbphy_clk_div_rstn    = 0;
+		cdc->bits.usbphy_clk_div_rstn    = 1;
+
+		cdc->bits.usbphy_clk_div_ratio   = 0;
+		cdc->bits.usbphy_clk_div_ratio   = 6;
+
+		cdc->bits.usbphy_clk_div_load_en = 0;
+		cdc->bits.usbphy_clk_div_load_en = 1;
+
+		init = 1;
+	}
 
 	return ;
 }
@@ -4744,6 +4713,20 @@ static void usb_pll_en_set(void)
 	usb4_config->bits.usb_pll_en = 1;
 }
 
+static void lower_freq(void)
+{
+	volatile SOURCE_SEL *ss = (volatile SOURCE_SEL *)MISC_REG_SOURCE_SEL;
+
+	ss->bits.clock_scpu_usb_source = 1;
+}
+
+static void recover_freq(void)
+{
+	volatile SOURCE_SEL *ss = (volatile SOURCE_SEL *)MISC_REG_SOURCE_SEL;
+
+	ss->bits.clock_scpu_usb_source = 0;
+}
+
 /*
  * 注意：
  * 1. 为了低功耗的考虑，原本放在 UdcDone 中的 udc_cold_reset 调用，迁移到 UdcInit 中调用。这是因为调用
@@ -4754,6 +4737,7 @@ static void usb_pll_en_set(void)
  */
 int UdcInit(void)
 {
+	clock_init();
 	ClockEnable(CLOCK_UDC);
 
 	usb_pll_en_clear();

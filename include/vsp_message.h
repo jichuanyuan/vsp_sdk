@@ -47,7 +47,7 @@ typedef enum {
     VMT_MC_GET_BATTERY_INFO_DONE,   // Battery VOLTAGE
     VMT_MC_SET_WAKEUP_MASK_DONE,
     VMT_MC_EXIT_VSP_DONE,
-    VMT_CM_ENTER_UPGRADE_DONE,
+    VMT_MC_ENTER_UPGRADE_DONE,
 
     //--------------------------------------------------------------------------
 

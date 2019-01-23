@@ -1,0 +1,68 @@
+
+#---------------------------------------------------------------------------------#
+
+if BOARD_GX8009_BD3M
+
+config BOARD_MODEL
+    default "leo_gx8009_bd3m"
+
+config BOARD_VENDOR
+    default "nationalchip"
+
+config SYS_CONFIG_NAME
+    default "leo_gx8009_bd3m"
+
+#-------------------------------------------------#
+# Board Version
+
+choice
+    prompt "Board version selects: "
+
+config BOARD_GX8009_BD3M_AMIC_6_BUTTON_4
+    bool "AMIC 6 Channels and 4 Buttons"
+endchoice
+
+#-------------------------------------------------#
+# MIC Number Setting
+
+config BOARD_MIC_NUM
+    default 6
+
+#-------------------------------------------------#
+# Has Mute Button
+
+config BOARD_HAS_MUTE_BTN
+    default y
+
+#-------------------------------------------------#
+# Button Gpio Port Setting
+
+config BOARD_HAS_WAKEUP_BUTTON_GPIO
+    bool
+    default y
+
+#-------------------------------------------------#
+# LED Number Setting
+
+config BOARD_LED_NUM
+    default 0
+
+#-------------------------------------------------#
+# Digital Amplifier Setting
+
+config BOARD_CODEC_AD82584F
+    bool
+    default y
+
+#-------------------------------------------------#
+# Support Vad Wakeup
+
+config BOARD_SUPPORT_VAD_WAKEUP
+    depends on VSP_HAS_STANDBY_MODE
+    default y
+
+#-------------------------------------------------#
+
+endif
+
+#---------------------------------------------------------------------------------#

@@ -1,0 +1,3 @@
+config BOARD_GX8009_BD3M
+    bool "GX8009 BD3M Demo Board "
+    depends on GX8010NRE && BOARD_VENDOR_NATIONALCHIP

@@ -697,10 +697,9 @@ empty_write:
 	return offset;
 }
 
+static int already_send = 0;
 static int fsg_read_noblock(unsigned char *buf, int len)
 {
-	static int already_send = 0;
-
 	struct fsg_common	*common = g_fsg_common;
 	struct fsg_buffhd   *bh  = NULL;
 	struct usb_request  *req = NULL;
@@ -1251,6 +1250,11 @@ reset:
 	return rc;
 }
 
+static void basic_env_init(void)
+{
+	already_send = 0;
+}
+
 static int fsg_set_alt(struct usb_function *f, unsigned intf, unsigned alt)
 {
 	struct fsg_dev *fsg = fsg_from_func(f);
@@ -1272,6 +1276,11 @@ static int fsg_set_alt(struct usb_function *f, unsigned intf, unsigned alt)
 	do_set_interface(common, common->new_fsg);
 	if (common->new_fsg)
 		usb_composite_setup_continue(common->cdev);
+
+
+	// 在当前功能正常开始前，需要保证部分环境的干净。而 set_alt 就是当前功能的开始
+	basic_env_init();
+
 
 	return 0;
 
@@ -1487,6 +1496,22 @@ release_opts:
 	return NULL;
 }
 
+static void fsg_suspend(struct usb_function *func)
+{
+	struct fsg_dev *fsg = fsg_from_func(func);
+
+	fsg->common->running = 0;
+
+	return ;
+}
+
+static void fsg_resume(struct usb_function *func)
+{
+	func = func;
+
+	return ;
+}
+
 static struct usb_function *fsg_alloc(struct usb_function_instance *fi)
 {
 	struct fsg_opts *opts = fsg_opts_from_func_inst(fi);
@@ -1503,6 +1528,9 @@ static struct usb_function *fsg_alloc(struct usb_function_instance *fi)
 	fsg->function.set_alt	= fsg_set_alt;
 	fsg->function.disable	= fsg_disable;
 	fsg->function.free_func	= fsg_free;
+
+	fsg->function.suspend	= fsg_suspend;
+	fsg->function.resume	= fsg_resume;
 
 	fsg->common               = common;
 

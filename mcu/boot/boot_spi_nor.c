@@ -88,7 +88,7 @@ int BootLoadSpiNorImage(void)
     // Load Uboot Stage1
 #ifdef CONFIG_MCU_ENABLE_BOOT_LOAD_UBOOT_STAGE1
     s_flash_read((char *)CONFIG_UBOOT_STAGE1_RAM_BASE,
-                 CONFIG_UBOOT_STAGE1_OFFSET, CONFIG_UBOOT_STAGE1_SIZE);
+                 CONFIG_MCU_ENABLE_BOOT_LOAD_UBOOT_FROM, CONFIG_UBOOT_STAGE1_SIZE);
 #endif
     return 0;
 }

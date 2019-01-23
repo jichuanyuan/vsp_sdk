@@ -25,6 +25,7 @@
 #include <driver/delay.h>
 #include <driver/spi_flash.h>
 #include <driver/uart.h>
+#include <driver/misc.h>
 
 #include <vsp_firmware.h>
 
@@ -33,6 +34,11 @@
 #include "vsp_vpa.h"
 
 #define LOG_TAG "[CODEC]"
+
+static struct {
+    unsigned char   kws_value;
+    unsigned char   vad_value;
+} s_codec_state = {0};
 
 //=================================================================================================
 
@@ -101,6 +107,10 @@ static int _CodecDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
             }
 #endif
 
+            if (context->kws){
+                s_codec_state.kws_value = context->kws;
+            }
+
 #ifdef CONFIG_VSP_CODEC_OUT_ROUTE_I2S
             // Send out OUT through IIS or DAC
             VSP_CONTEXT_HEADER *ctx_header = VspGetSRAMContextHeader();
@@ -110,7 +120,6 @@ static int _CodecDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
 #endif
          }
     }
-
     return 0;
 }
 
@@ -203,6 +212,23 @@ static void _CodecModeDone(VSP_MODE_TYPE next_mode)
     printf(LOG_TAG"Exit CODEC_A mode\n");
 }
 
+static int _CodecEventResponse(unsigned char event_id)
+{
+    if (event_id == 0) return 0;
+
+#ifdef CONFIG_BOARD_HAS_UART_RESPONSE
+    BoardProcessUart(event_id);
+#endif
+
+    s_codec_state.kws_value = 0;
+    return 0;
+}
+
+static void _CodecModeTick(void)
+{
+    _CodecEventResponse(s_codec_state.kws_value);
+}
+
 //-------------------------------------------------------------------------------------------------
 
 const VSP_MODE_INFO vsp_codec_mode_info = {
@@ -210,5 +236,5 @@ const VSP_MODE_INFO vsp_codec_mode_info = {
     .init = _CodecModeInit,
     .done = _CodecModeDone,
     .proc = NULL,
-    .tick = NULL,
+    .tick = _CodecModeTick,
 };

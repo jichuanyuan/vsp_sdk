@@ -193,7 +193,7 @@ static int _IdleModeProcEnterUpgrade(volatile VSP_MSG_CPU_MCU *request)
 {
     VSP_MSG_MCU_CPU response;
 
-    response.header.type  = VMT_CM_ENTER_UPGRADE_DONE;
+    response.header.type  = VMT_MC_ENTER_UPGRADE_DONE;
     response.header.size  = 0;
     response.header.magic = request->header.magic;
     response.header.param = request->header.param;

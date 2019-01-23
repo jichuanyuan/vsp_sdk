@@ -347,7 +347,8 @@ static int wedge_bulk_in_endpoint(struct fsg_dev *fsg)
 {
 	int	rc;
 
-	DBG("bulk-in set wedge\n");
+	printf ("bulk-in set wedge\n");
+
 	rc = usb_ep_set_wedge(fsg->bulk_in);
 	if (rc == -EAGAIN)
 		printf ("delayed bulk-in endpoint wedge\n");
@@ -389,7 +390,7 @@ static void bulk_in_complete(struct usb_ep *ep, struct usb_request *req)
 
 	if (req->status || req->actual != req->length)
 	{
-		DBG("%s --> %d, %u/%u\n", __func__, req->status, req->actual, req->length);
+		DBG ("%s --> %d, %u/%u\n", __func__, req->status, req->actual, req->length);
 	}
 	if (req->status == -ECONNRESET)		/* Request was cancelled */
 		usb_ep_fifo_flush(ep);
@@ -406,8 +407,9 @@ static void bulk_out_complete(struct usb_ep *ep, struct usb_request *req)
 	//printf("bulk out complete\n");
 	if (req->status || req->actual != bh->bulk_out_intended_length)
 	{
-		DBG("%s --> %d, %u/%u\n", __func__,req->status, req->actual, bh->bulk_out_intended_length);
-	}	
+		DBG ("%s --> %d, %u/%u\n", __func__,req->status, req->actual, bh->bulk_out_intended_length);
+	}
+
 	if (req->status == -ECONNRESET)		/* Request was cancelled */
 		usb_ep_fifo_flush(ep);
 
@@ -631,6 +633,50 @@ static int send_status(struct fsg_common *common)
 	return 0;
 }
 
+static int throw_away_data(struct fsg_common *common)
+{
+	struct fsg_buffhd   *bh;
+	u32         amount;
+
+	for (bh = common->next_buffhd_to_drain;
+			bh->state != BUF_STATE_EMPTY || common->usb_amount_left > 0;
+			bh = common->next_buffhd_to_drain) {
+
+		/* Throw away the data in a filled buffer */
+		if (bh->state == BUF_STATE_FULL) {
+			bh->state = BUF_STATE_EMPTY;
+			common->next_buffhd_to_drain = bh->next;
+
+			/* A short packet or an error ends everything */
+			if (bh->outreq->actual < bh->bulk_out_intended_length ||
+					bh->outreq->status != 0) {
+				return -EINTR;
+			}
+			continue;
+		}
+
+		/* Try to submit another request if we need one */
+		bh = common->next_buffhd_to_fill;
+		if (bh->state == BUF_STATE_EMPTY
+				&& common->usb_amount_left > 0) {
+			amount = min(common->usb_amount_left, FSG_BUFLEN);
+
+			/*
+			 * Except at the end of the transfer, amount will be
+			 * equal to the buffer size, which is divisible by
+			 * the bulk-out maxpacket size.
+			 */
+			set_bulk_out_req_length(common, bh, amount);
+			if (!start_out_transfer(common, bh))
+				/* Dunno what to do if common->fsg is NULL */
+				return -EIO;
+			common->next_buffhd_to_fill = bh->next;
+			common->usb_amount_left -= amount;
+			continue;
+		}
+	}
+	return 0;
+}
 
 static int finish_reply(struct fsg_common *common)
 {
@@ -717,7 +763,7 @@ static int finish_reply(struct fsg_common *common)
 		 * all away.
 		 */
 		} else {
-			//rc = throw_away_data(common);
+			rc = throw_away_data(common);
 		}
 		break;
 	}
@@ -1138,7 +1184,7 @@ static int do_inquiry(struct fsg_common *common, struct fsg_buffhd *bh)
 	//printf("end of do inquiry\n");
 	return 36;
 }
-#if 0
+
 static int do_mode_select(struct fsg_common *common, struct fsg_buffhd *bh)
 {
 #if 0
@@ -1147,10 +1193,10 @@ static int do_mode_select(struct fsg_common *common, struct fsg_buffhd *bh)
 	/* We don't support MODE SELECT */
 	if (curlun)
 		curlun->sense_data = SS_INVALID_COMMAND;
-#endif	
+#endif
 	return -EINVAL;
 }
-#endif
+
 static int do_mode_sense(struct fsg_common *common, struct fsg_buffhd *bh)
 {
 	//struct fsg_lun	*curlun = common->curlun;
@@ -1336,6 +1382,7 @@ static int do_read_toc(struct fsg_common *common, struct fsg_buffhd *bh)
 	store_cdrom_address(&buf[16], msf, flash.patition_pages/*flash.partition_blks*/);
 	return 20;
 }
+#endif
 
 static int do_read_format_capacities(struct fsg_common *common,
 			struct fsg_buffhd *bh)
@@ -1356,7 +1403,6 @@ static int do_read_format_capacities(struct fsg_common *common,
 	buf[4] = 0x02;				/* Current capacity */
 	return 12;
 }
-#endif
 /*-------------------------------------------------------------------------*/
 
 /*
@@ -1610,7 +1656,6 @@ static int do_scsi_command(struct fsg_common *common)
 		if (reply == 0)
 			reply = do_inquiry(common, bh);
 		break;
-#if 0
 	case MODE_SELECT:
 		common->data_size_from_cmnd = common->cmnd[4];
 		reply = check_command(common, 6, DATA_DIR_FROM_HOST,
@@ -1629,7 +1674,6 @@ static int do_scsi_command(struct fsg_common *common)
 		if (reply == 0)
 			reply = do_mode_select(common, bh);
 		break;
-#endif
 	case MODE_SENSE:
 		common->data_size_from_cmnd = common->cmnd[4];
 		reply = check_command(common, 6, DATA_DIR_TO_HOST,
@@ -1725,6 +1769,7 @@ static int do_scsi_command(struct fsg_common *common)
 		if (reply == 0)
 			reply = do_read_toc(common, bh);
 		break;
+#endif
 
 	case READ_FORMAT_CAPACITIES:
 		common->data_size_from_cmnd =
@@ -1735,6 +1780,7 @@ static int do_scsi_command(struct fsg_common *common)
 		if (reply == 0)
 			reply = do_read_format_capacities(common, bh);
 		break;
+#if 0
 #if 0
 	case REQUEST_SENSE:
 		common->data_size_from_cmnd = common->cmnd[4];
@@ -1858,8 +1904,6 @@ static int do_scsi_command(struct fsg_common *common)
 	return 0;
 }
 
-
-
 static int received_cbw(struct fsg_dev *fsg, struct fsg_buffhd *bh)
 {
 	struct usb_request	*req = bh->outreq;
@@ -1879,7 +1923,7 @@ static int received_cbw(struct fsg_dev *fsg, struct fsg_buffhd *bh)
 	if (req->actual != US_BULK_CB_WRAP_LEN ||
 			cbw->Signature != cpu_to_le32(
 				US_BULK_CB_SIGN)) {
-		DBG("invalid CBW: len %u sig 0x%x\n",
+		printf ("invalid CBW: len %u sig 0x%x\n",
 				req->actual,
 				le32_to_cpu(cbw->Signature));
 
@@ -1915,7 +1959,7 @@ static int received_cbw(struct fsg_dev *fsg, struct fsg_buffhd *bh)
 		common->data_dir = DATA_DIR_NONE;
 
 	common->usb_amount_left = common->data_size;
-	
+
 	common->residue = common->data_size;
 	//printf("common->residue is set to %d\n",common->residue);
 	common->tag = cbw->Tag;
@@ -1927,13 +1971,13 @@ static int get_next_command(struct fsg_common *common)
 {
 	struct fsg_buffhd	*bh;
 	int			rc = 0;
-	//printf("--------------get_next_command %d---------------- \n", __LINE__);
+
 	bh = common->next_buffhd_to_fill;
-	
+
 	//send request to read, then exit,
 	//dont wait the callback return
 	if(tran_num == 0)
-	{	
+	{
 		while (bh->state != BUF_STATE_EMPTY)
 		{
 			return -EIO;
@@ -1957,6 +2001,7 @@ static int get_next_command(struct fsg_common *common)
 			//udelay(10);
 			return -EIO;
 		}
+
 		rc = fsg_is_set(common) ? received_cbw(common->fsg, bh) : -EIO;
 		tran_num --;
 		bh->state = BUF_STATE_EMPTY;
@@ -2128,6 +2173,10 @@ reset:
 	return rc;
 }
 
+static void basic_env_init(void)
+{
+	tran_num = 0;
+}
 
 static int fsg_set_alt(struct usb_function *f, unsigned intf, unsigned alt)
 {
@@ -2151,6 +2200,9 @@ static int fsg_set_alt(struct usb_function *f, unsigned intf, unsigned alt)
 	do_set_interface(common, common->new_fsg);
 	if (common->new_fsg)
 		usb_composite_setup_continue(common->cdev);
+
+	// 在当前功能正常开始前，需要保证部分环境的干净。而 set_alt 就是当前功能的开始
+	basic_env_init();
 
 	return 0;
 
@@ -2411,6 +2463,22 @@ release_opts:
 	return NULL;
 }
 
+static void fsg_suspend(struct usb_function *func)
+{
+	struct fsg_dev *fsg = fsg_from_func(func);
+
+	fsg->common->running = 0;
+
+	return ;
+}
+
+static void fsg_resume(struct usb_function *func)
+{
+	func = func;
+
+	return ;
+}
+
 static struct usb_function *fsg_alloc(struct usb_function_instance *fi)
 {
 	struct fsg_opts *opts = fsg_opts_from_func_inst(fi);
@@ -2427,6 +2495,9 @@ static struct usb_function *fsg_alloc(struct usb_function_instance *fi)
 	fsg->function.set_alt	= fsg_set_alt;
 	fsg->function.disable	= fsg_disable;
 	fsg->function.free_func	= fsg_free;
+
+	fsg->function.suspend	= fsg_suspend;
+	fsg->function.resume	= fsg_resume;
 
 	fsg->common               = common;
 

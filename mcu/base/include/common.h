@@ -300,4 +300,7 @@ typedef	struct	global_data {
 
 #define DECLARE_GLOBAL_DATA_PTR     extern gd_t *gd
 
+/* crc32.c */
+uint32_t crc32 (uint32_t crc, const unsigned char/*Bytef*/ *p, unsigned int/*uInt*/ len);
+
 #endif	/* __COMMON_H__ */

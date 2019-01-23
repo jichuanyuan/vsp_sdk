@@ -42,6 +42,7 @@
 #define MISC_REG_DW_SPI_CONFIG_ADDR     (MCU_REG_BASE_CONFIG + 0x168)
 
 #define MISC_REG_SOURCE_SEL             (MCU_REG_BASE_CONFIG + 0x170)
+#define MISC_REG_CLOCK_DIV_CONFIG2      (MCU_REG_BASE_CONFIG + 0x178)
 
 #define MISC_REG_CHIP_ID                (MCU_REG_BASE_CONFIG + 0x184)
 
@@ -170,6 +171,16 @@ typedef union {
         unsigned audio_lodac_clk_div_rstn:1;    // 31
     } bits;
 } CLOCK_DIV_CONFIG;
+
+typedef union {
+    uint32_t value;
+    struct {
+        unsigned usbphy_clk_div_ratio:10;   //  0 -  9
+        unsigned usbphy_clk_div_load_en:1;  // 10
+        unsigned usbphy_clk_div_rstn:1;     // 11
+        unsigned :20;
+    } bits;
+} CLOCK_DIV_CONFIG2;
 
 typedef union {
     uint32_t value;

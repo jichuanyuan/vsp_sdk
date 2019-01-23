@@ -217,14 +217,14 @@ int GpioEnableTrigger(unsigned int port, GPIO_TRIGGER_EDGE edge, GPIO_CALLBACK c
     GPIO_TRIGGER_GROUP *trigger_group = &s_gpio_trigger_groups[port / 32];
     trigger_group->regs = regs;
 
-    if (trigger_group->irq_info[port].callback == NULL) {
+    if (trigger_group->irq_info[port % 32].callback == NULL) {
 
-        trigger_group->irq_info[port].callback = callback;
-        trigger_group->irq_info[port].pdata = pdata;
-        trigger_group->irq_info[port].port = port;
+        trigger_group->irq_info[port % 32].callback = callback;
+        trigger_group->irq_info[port % 32].pdata = pdata;
+        trigger_group->irq_info[port % 32].port = port % 32;
         trigger_group->counter += 1;
 
-        regs->INTC_EN |= 1 << port;
+        regs->INTC_EN |= 1 << port % 32;
 
         if (edge & GPIO_TRIGGER_LEVEL_HIGH)
             regs->INTC_HIGHT   |=  (1 << port % 32);
@@ -259,11 +259,11 @@ int GpioDisableTrigger(unsigned int port)
 
     GPIO_TRIGGER_GROUP *trigger_group = &s_gpio_trigger_groups[port / 32];
 
-    if (trigger_group->irq_info[port].callback != NULL) {
+    if (trigger_group->irq_info[port % 32].callback != NULL) {
 
-        trigger_group->irq_info[port].callback = NULL;
-        trigger_group->irq_info[port].pdata = NULL;
-        trigger_group->irq_info[port].port = 254;   // impossible value
+        trigger_group->irq_info[port % 32].callback = NULL;
+        trigger_group->irq_info[port % 32].pdata = NULL;
+        trigger_group->irq_info[port % 32].port = 254;   // impossible value
         trigger_group->counter -= 1;   // impossible value
 
         trigger_group->regs->INTC_MASK |= 1 << port % 32;
@@ -290,7 +290,7 @@ typedef struct {
 
 static struct {
     int port_pwm_flag;
-    int gpio_to_channel[ONE_GROUP_GPIO_NUM];
+    int gpio_to_channel[ONE_GROUP_GPIO_NUM * GPIO_GROUP_NUM];
     PWM_CHANNEL_INFO pwm_channel_info[PWM_CHANNEL_NUM];
 } s_gpio_pwm_info = {0};
 

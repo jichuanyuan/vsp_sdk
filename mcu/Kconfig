@@ -51,16 +51,8 @@ config MCU_ENABLE_CHOPPER_FILTER
     help
       Chopper Filter is under development.
 
-config MCU_ENABLE_NEW_FLASH_DRIVER
-    bool "Enable New Flash Driver"
-    default n
-    help
-      New Flash Driver supports NAND, NOR FLASH with DMA,
-      Old Flash Driver supports DMA but only NOR flash!
-
-config MCU_FLASH_DMA
-    bool "Enable DMA for Flash Driver"
-    depends on MCU_ENABLE_NEW_FLASH_DRIVER
+config MCU_ENABLE_SPI_DMA_FOR_FLASH
+    bool "Enable DMA for SPI Flash Driver"
     default y
     help
       speed up FLASH read or write operations
@@ -111,7 +103,6 @@ config MCU_UDC_ENABLE_GS
     default n
 
 config MCU_UDC_ENABLE_MS
-    select MCU_ENABLE_NEW_FLASH_DRIVER
     bool
     default n
 
