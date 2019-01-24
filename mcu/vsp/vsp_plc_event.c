@@ -212,7 +212,8 @@ static int _PlcEventResponse(unsigned char event_id)
 
 int VspTriggerPlcEvent(unsigned char event_id)
 {
-    printf(LOG_TAG"event_id = %d\n", event_id);
+    if (event_id > 99)
+        printf(LOG_TAG"event_id = %d\n", event_id);
     s_plc_event.event_id = event_id;
     return 0;
 }

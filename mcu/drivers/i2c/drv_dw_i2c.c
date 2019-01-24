@@ -14,7 +14,9 @@
 #include <soc_config.h>
 
 #include <driver/i2c.h>
+#include "driver/irq.h"
 
+//#define CONFIG_I2C_DEBUG
 #ifdef CONFIG_I2C_DEBUG
 #define I2C_DBG(...)   printf(__VA_ARGS__)
 #else
@@ -22,8 +24,8 @@
 #endif
 
 #define MAX_I2C_DEVICES (2)
-#define STD_SPEED 100000
-#define FAST_SPEED 400000
+#define STD_SPEED       (100000)
+#define FAST_SPEED      (400000)
 
 struct i2c_rdwr_ioctl_data {
 	struct i2c_msg msgs[2];
@@ -31,38 +33,52 @@ struct i2c_rdwr_ioctl_data {
 };
 
 struct i2c_info {
-	unsigned int regs;
-	unsigned long i2c_pclk;
-	unsigned long i2c_bus_freq;
-	unsigned int hight_time;
-	unsigned int low_time;
+	unsigned int  regs;
+	unsigned int  i2c_pclk;
+	unsigned int  i2c_bus_freq;
+	unsigned int  hight_time;
+	unsigned int  low_time;
+	unsigned int  chip_address;
+	unsigned int  irq;
 };
 
 struct gx_i2c_device {
 	int           i2c_devid; /* the id is i2c device id */
 	int           used;
 	unsigned int  chip_address;
-	unsigned int      address_width; /* 1 or 2 bytes, often */
+	unsigned int  address_width; /* 1 or 2 bytes, often */
 	int           send_noack;
 	int           send_stop;
 	int           retries;
-	struct i2c_info    *dev;
+	struct i2c_info      *dev;
 	struct gx_i2c_device *next;
 };
 
-static struct i2c_info g_gx31x0_i2c[] = {
-	{(MCU_REG_BASE_I2C0), CONFIG_APB2_CLK, 400000UL, 1250, 1250},
-	{(MCU_REG_BASE_I2C1), CONFIG_APB2_CLK, 400000UL, 1250, 1250},
+enum i2c_mode {
+	I2C_MASTER = 0,
+	I2C_SLAVE,
+	I2C_NONE
+};
+
+
+#define I2C0_CHIP_ADDR    (0x11)
+#define I2C1_CHIP_ADDR    (0x22)
+#define I2C_OK            (0)
+#define I2C_ERR           (-1)
+
+static struct i2c_info g_i2c_info[] = {
+	{(MCU_REG_BASE_I2C0), CONFIG_APB2_CLK, 400000UL, 1250, 1250, I2C0_CHIP_ADDR, MCU_IRQ_DW_I2C1},
+	{(MCU_REG_BASE_I2C1), CONFIG_APB2_CLK, 400000UL, 1250, 1250, I2C1_CHIP_ADDR, MCU_IRQ_DW_I2C0},
 };
 
 #define ___constant_swab32(x) \
-	((__u32)( \
-		(((__u32)(x) & (__u32)0x000000ffUL) << 24) | \
-		(((__u32)(x) & (__u32)0x0000ff00UL) <<  8) | \
-		(((__u32)(x) & (__u32)0x00ff0000UL) >>  8) | \
-		(((__u32)(x) & (__u32)0xff000000UL) >> 24) ))
+    ((__u32)( \
+        (((__u32)(x) & (__u32)0x000000ffUL) << 24) | \
+        (((__u32)(x) & (__u32)0x0000ff00UL) <<  8) | \
+        (((__u32)(x) & (__u32)0x00ff0000UL) >>  8) | \
+        (((__u32)(x) & (__u32)0xff000000UL) >> 24) ))
 
-#define BIT(n)		(1 << n)
+#define BIT(n)        (1 << n)
 #define ARRAY_SIZE(x) (sizeof(x) / sizeof((x)[0]))
 
 #define readl(addr) ({ unsigned int __v = (*(volatile unsigned int *) (addr)); __v; })
@@ -99,14 +115,14 @@ static inline int __ffs(unsigned int word)
 }
 
 /*
- * find_first_bit - find the first set bit in a memory region
+ * FIND_FIRST_BIT - find the first set bit in a memory region
  * @addr: The address to start the search at
  * @size: The maximum size to search
  *
  * Returns the bit-number of the first set bit, not the number of the byte
  * containing a bit.
  */
-static inline int find_first_bit (const unsigned long * addr, int size)
+static inline int FIND_FIRST_BIT (const unsigned long * addr, int size)
 {
 	const unsigned long *p = addr;
 	int result = 0;
@@ -129,12 +145,12 @@ found:
 }
 
 /*
- * find_next_bit - find the next set bit in a memory region
+ * FIND_NEXT_BIT - find the next set bit in a memory region
  * @addr: The address to base the search on
  * @offset: The bitnumber to start searching at
  * @size: The maximum size to search
  */
-static inline int find_next_bit (const unsigned long * addr,
+static inline int FIND_NEXT_BIT (const unsigned long * addr,
 		int size, int offset)
 {
 	const unsigned long *p = addr + (offset >> 5);
@@ -178,6 +194,7 @@ found_middle:
  */
 #define DW_IC_CON           0x0
 #define DW_IC_TAR           0x4
+#define DW_IC_SAR           0x8
 #define DW_IC_DATA_CMD      0x10
 #define DW_IC_SS_SCL_HCNT   0x14
 #define DW_IC_SS_SCL_LCNT   0x18
@@ -185,7 +202,7 @@ found_middle:
 #define DW_IC_FS_SCL_LCNT   0x20
 #define DW_IC_INTR_STAT     0x2c
 #define DW_IC_INTR_MASK     0x30
-#define DW_IC_RAW_INTR_STAT	0x34
+#define DW_IC_RAW_INTR_STAT 0x34
 #define DW_IC_RX_TL         0x38
 #define DW_IC_TX_TL         0x3c
 #define DW_IC_CLR_INTR      0x40
@@ -203,9 +220,11 @@ found_middle:
 #define DW_IC_STATUS        0x70
 #define DW_IC_TXFLR         0x74
 #define DW_IC_RXFLR         0x78
+#define DW_IC_SDA_SETUP     0x94
+#define DW_IC_ENABLE_STATUS 0x9c
 #define DW_IC_COMP_PARAM_1  0xf4
 #define DW_IC_COMP_TYPE     0xfc
-#define DW_IC_COMP_TYPE_VALUE       0x44570140	//add by huangjb.   copy from the newest driver.
+#define DW_IC_COMP_TYPE_VALUE       0x44570140 //add by huangjb.   copy from the newest driver.
 #define DW_IC_TX_ABRT_SOURCE        0x80
 
 #define DW_IC_CON_MASTER            0x1
@@ -226,25 +245,33 @@ found_middle:
 #define DW_IC_INTR_ACTIVITY  0x100
 #define DW_IC_INTR_STOP_DET  0x200
 #define DW_IC_INTR_START_DET 0x400
-#define DW_IC_INTR_GEN_CALL	0x800
+#define DW_IC_INTR_GEN_CALL  0x800
 
-#define DW_IC_INTR_DEFAULT_MASK		(DW_IC_INTR_RX_FULL | \
-		DW_IC_INTR_TX_EMPTY | \
-		DW_IC_INTR_TX_ABRT | \
-		DW_IC_INTR_STOP_DET)
+#define DW_IC_INTR_DEFAULT_MASK     (DW_IC_INTR_RX_FULL | \
+        DW_IC_INTR_TX_EMPTY | \
+        DW_IC_INTR_TX_ABRT | \
+        DW_IC_INTR_STOP_DET)
 
-#define DW_IC_STATUS_ACTIVITY	0x1
+#define DW_IC_INTR_SLAVE_MASK       (DW_IC_INTR_RX_FULL | \
+        DW_IC_INTR_TX_ABRT | \
+        DW_IC_INTR_STOP_DET | \
+        DW_IC_INTR_RD_REQ)
 
-#define DW_IC_ERR_TX_ABRT	0x1
+#define DW_IC_STATUS_ACTIVITY 0x1
+
+#define DW_IC_ERR_TX_ABRT     0x1
 
 /*
  * status codes
  */
-#define STATUS_IDLE	0x0
+#define STATUS_IDLE                 0x0
 #define STATUS_WRITE_IN_PROGRESS    0x1
 #define STATUS_READ_IN_PROGRESS     0x2
 
-#define TIMEOUT			20 /* ms */
+#define TIMEOUT         (20) /* ms */
+#define SDA_SETUP_TIME  (3470) /* ns */
+#define SDA_SETUP_DIV   (1000)
+#define SDA_SETUP       (CONFIG_APB2_CLK / 1000000 * SDA_SETUP_TIME / SDA_SETUP_DIV + 1)
 
 /*
  * hardware abort codes from the DW_IC_TX_ABRT_SOURCE register
@@ -276,12 +303,13 @@ found_middle:
 #define DW_IC_TX_ABRT_MASTER_DIS       (1UL << ABRT_MASTER_DIS)
 #define DW_IC_TX_ARB_LOST              (1UL << ARB_LOST)
 
-#define DW_IC_TX_ABRT_NOACK		(DW_IC_TX_ABRT_7B_ADDR_NOACK | \
-		DW_IC_TX_ABRT_10ADDR1_NOACK | \
-		DW_IC_TX_ABRT_10ADDR2_NOACK | \
-		DW_IC_TX_ABRT_TXDATA_NOACK | \
-		DW_IC_TX_ABRT_GCALL_NOACK)
+#define DW_IC_TX_ABRT_NOACK            (DW_IC_TX_ABRT_7B_ADDR_NOACK | \
+        DW_IC_TX_ABRT_10ADDR1_NOACK | \
+        DW_IC_TX_ABRT_10ADDR2_NOACK | \
+        DW_IC_TX_ABRT_TXDATA_NOACK | \
+        DW_IC_TX_ABRT_GCALL_NOACK)
 
+#ifdef CONFIG_I2C_DEBUG
 static char *abort_sources[] = {
 	[ABRT_7B_ADDR_NOACK] =
 		"slave address not acknowledged (7bit mode)",
@@ -306,7 +334,7 @@ static char *abort_sources[] = {
 	[ARB_LOST] =
 		"lost arbitration",
 };
-
+#endif
 /**
  * struct dw_i2c_dev - private i2c-designware data
  * @base: IO registers pointer
@@ -331,8 +359,8 @@ static char *abort_sources[] = {
  * @rx_fifo_depth: depth of the hardware rx fifo
  */
 struct dw_i2c_dev {
-	unsigned long       src_clk;
-	unsigned long       scl_clk;
+	unsigned int        src_clk;
+	unsigned int        scl_clk;
 	unsigned int        high_time;
 	unsigned int        low_time;
 	unsigned int        base;
@@ -361,6 +389,10 @@ struct dw_i2c_dev {
 	unsigned int        address_width;
 	int                 retries;
 	int                 finish_flag;
+	unsigned int        rx_index;
+	unsigned int        tx_index;
+	i2c_slave_cb_t      slave_cb;
+	enum i2c_mode       role;
 };
 
 static struct dw_i2c_dev g_gx_i2c_device[MAX_I2C_DEVICES] = {{0}};
@@ -385,8 +417,7 @@ static void dw_writel(struct dw_i2c_dev *dev, u32 b, int offset)
 	writel(b, dev->base + offset);
 }
 
-static u32
-i2c_dw_scl_hcnt(u32 ic_clk, u32 tSYMBOL, u32 tf, int cond, int offset)
+static u32 i2c_dw_scl_hcnt(u32 ic_clk, u32 tSYMBOL, u32 tf, int cond, int offset)
 {
 	/*
 	 * DesignWare I2C core doesn't seem to have solid strategy to meet
@@ -517,6 +548,69 @@ static int i2c_dw_init(struct dw_i2c_dev *dev)
 	return 0;
 }
 
+static int i2c_slave_callback(struct i2c_slave_callback_param *callback_param)
+{
+	switch (callback_param->event) {
+		case I2C_SLAVE_STOP:
+			break;
+
+		case I2C_SLAVE_RECEIVE_DATA:
+			break;
+
+		case I2C_SLAVE_REQUESTED_DATA:
+			callback_param->data = 0x55;
+			break;
+
+		default:
+			break;
+	}
+	return 0;
+}
+
+static int i2c_dw_init_slave(struct dw_i2c_dev *dev)
+{
+	u32 reg;
+
+	/* Configure register endianess access */
+	reg = dw_readl(dev, DW_IC_COMP_TYPE);
+	if (reg == ___constant_swab32(DW_IC_COMP_TYPE_VALUE)) {
+		dev->swab = 1;
+		reg = DW_IC_COMP_TYPE_VALUE;
+	}
+
+	if (reg != DW_IC_COMP_TYPE_VALUE) {
+		printf("Unknown Synopsys component type: "
+				"0x%08x\n", reg);
+		return -ENODEV;
+	}
+
+	/* Disable the adapter */
+	dw_writel(dev, 0, DW_IC_ENABLE);
+
+	/* Config SDA_SETUP */
+	dw_writel(dev, SDA_SETUP, DW_IC_SDA_SETUP);
+
+	/* Configure Tx/Rx FIFO threshold levels */
+	dw_writel(dev, 0, DW_IC_TX_TL);
+	dw_writel(dev, 0, DW_IC_RX_TL);
+
+	/* configure the i2c slave */
+	dw_writel(dev, 0, DW_IC_CON);
+
+	/* Config slave adress */
+	dw_writel(dev, dev->chip_address, DW_IC_SAR);
+
+	/* Config irq */
+	dw_writel(dev, DW_IC_INTR_SLAVE_MASK, DW_IC_INTR_MASK);
+
+	/* Clear all interrupts */
+	dw_readl(dev, DW_IC_CLR_INTR);
+
+	/* Enable the adapter */
+	dw_writel(dev, 1, DW_IC_ENABLE);
+
+	return 0;
+}
 /*
  * Waiting for bus not busy
  */
@@ -569,8 +663,7 @@ static void i2c_dw_xfer_init(struct dw_i2c_dev *dev)
  * messages into the tx buffer.  Even if the size of i2c_msg data is
  * longer than the size of the tx buffer, it handles everything.
  */
-static void
-i2c_dw_xfer_msg(struct dw_i2c_dev *dev)
+static void i2c_dw_xfer_msg(struct dw_i2c_dev *dev)
 {
 	struct i2c_msg *msgs = dev->msgs;
 	u32 intr_mask;
@@ -651,8 +744,7 @@ i2c_dw_xfer_msg(struct dw_i2c_dev *dev)
 	dw_writel(dev, intr_mask, DW_IC_INTR_MASK);
 }
 
-static void
-i2c_dw_read(struct dw_i2c_dev *dev)
+static void i2c_dw_read(struct dw_i2c_dev *dev)
 {
 	struct i2c_msg *msgs = dev->msgs;
 	int rx_valid;
@@ -690,24 +782,24 @@ i2c_dw_read(struct dw_i2c_dev *dev)
 	}
 }
 
-/* huangjb:must be confirm */
-#define for_each_set_bit(bit, addr, size) \
-	for ((bit) = find_first_bit((addr), (size)); \
-			(bit) < (size); \
-			(bit) = find_next_bit((addr), (size), (bit) + 1))
+#define FOR_EACH_SET_BIT(bit, addr, size) \
+    for ((bit) = FIND_FIRST_BIT((addr), (size)); \
+            (bit) < (size); \
+            (bit) = FIND_NEXT_BIT((addr), (size), (bit) + 1))
 
 static int i2c_dw_handle_tx_abort(struct dw_i2c_dev *dev)
 {
+#ifdef CONFIG_I2C_DEBUG
 	unsigned long abort_source = dev->abort_source;
 	int i;
 
 	if (abort_source & DW_IC_TX_ABRT_NOACK) {
-		for_each_set_bit(i, &abort_source, ARRAY_SIZE(abort_sources))
+		FOR_EACH_SET_BIT(i, &abort_source, ARRAY_SIZE(abort_sources))
 			I2C_DBG("%s: %s\n", __func__, abort_sources[i]);
 		return -EREMOTEIO;
 	}
 
-	for_each_set_bit(i, &abort_source, ARRAY_SIZE(abort_sources))
+	FOR_EACH_SET_BIT(i, &abort_source, ARRAY_SIZE(abort_sources))
 		I2C_DBG("%s: %s\n", __func__, abort_sources[i]);
 
 	if (abort_source & DW_IC_TX_ARB_LOST)
@@ -716,17 +808,8 @@ static int i2c_dw_handle_tx_abort(struct dw_i2c_dev *dev)
 		return -EINVAL; /* wrong msgs[] data */
 	else
 		return -EIO;
-}
-
-static void dw_i2c_mulpin_config(int bus_num)
-{
-#ifdef CONFIG_ARCH_CKMMU_GX3201
-	*(volatile unsigned int *)0xa030a148 |= (1<<7);
-#elif defined CONFIG_ARCH_CKMMU_GX3211
-	if (bus_num == 0)
-		*(volatile unsigned int *)0xa030a14c |= (1 << 20);
-	else if (bus_num == 1)
-		*(volatile unsigned int *)0xa030a14c |= (1 << 21);
+#else
+	return -EIO;
 #endif
 }
 
@@ -873,28 +956,41 @@ done:
 	return ret;
 }
 
+static int i2c_dw_irq_handler_slave(struct dw_i2c_dev *dev);
+static int i2c_interrupt_isr(int vector, void* pdata)
+{
+	gx_mask_irq(vector);
 
-static int dw_i2c_probe(struct dw_i2c_dev *device, int bus_num)
+	if (i2c_dw_irq_handler_slave(pdata) == I2C_ERR) {
+		printf("i2c slave transaction error\n");
+	}
+
+	gx_unmask_irq(vector);
+	return 0;
+}
+
+static int dw_i2c_probe(struct dw_i2c_dev *device, enum i2c_mode mode)
 {
 	struct dw_i2c_dev *dev = device;
 	int r;
 	u32 reg;
 
-	r = i2c_dw_init(dev);
+	if (mode == I2C_MASTER) {
+		r = i2c_dw_init(dev);
+		dw_writel(dev, 0, DW_IC_INTR_MASK); /* disable IRQ */
+	} else {
+		r = i2c_dw_init_slave(dev);
+		gx_request_irq(dev->irq, i2c_interrupt_isr, dev);
+	}
+
 	if (r)
-		goto err_out;
+		return r;
 
 	reg = dw_readl(dev, DW_IC_COMP_PARAM_1);
 	dev->tx_fifo_depth = ((reg >> 16) & 0xff) + 1;
 	dev->rx_fifo_depth = ((reg >> 8)  & 0xff) + 1;
 
-	dw_writel(dev, 0, DW_IC_INTR_MASK); /* disable IRQ */
-
-	dw_i2c_mulpin_config(bus_num);
-
 	return 0;
-err_out:
-	return r;
 }
 
 static int dw_i2c_remove(void *device)
@@ -934,18 +1030,17 @@ int gx_i2c_transfer(void *dev, struct i2c_msg *msgs, int num)
 	return i2c_dw_xfer(dev, msgs, num);
 }
 
-static struct dw_i2c_dev* gx_i2c_dev_register(int id)
+static struct dw_i2c_dev* gx_i2c_dev_register(int id, enum i2c_mode mode)
 {
 	struct dw_i2c_dev* i2c = NULL;
 	struct dw_i2c_dev* last_node = g_i2c_list;
 
-	for (i2c = &g_gx_i2c_device[0]; i2c != &g_gx_i2c_device[MAX_I2C_DEVICES - 1]; i2c++)
-	{
+	for (i2c = &g_gx_i2c_device[0]; i2c != &g_gx_i2c_device[MAX_I2C_DEVICES - 1]; i2c++) {
 		if (i2c->used == 0)
 			break;
 	}
 
-	if (i2c == &g_gx_i2c_device[MAX_I2C_DEVICES - 1]){
+	if (i2c == &g_gx_i2c_device[MAX_I2C_DEVICES - 1]) {
 		if (i2c->used != 0) {
 			printf("%s(): no free g_gx_i2c_device found\n", __func__);
 			return NULL;
@@ -956,11 +1051,24 @@ static struct dw_i2c_dev* gx_i2c_dev_register(int id)
 	i2c->i2c_devid          = id;
 	i2c->used               = 1;
 	i2c->next               = NULL;
-	i2c->base               = g_gx31x0_i2c[id].regs;
-	i2c->src_clk            = g_gx31x0_i2c[id].i2c_pclk;
-	i2c->high_time          = g_gx31x0_i2c[id].hight_time;
-	i2c->low_time           = g_gx31x0_i2c[id].low_time;
-	i2c->scl_clk            = g_gx31x0_i2c[id].i2c_bus_freq;
+
+	if (mode == I2C_MASTER) {
+		i2c->base               = g_i2c_info[id].regs;
+		i2c->src_clk            = g_i2c_info[id].i2c_pclk;
+		i2c->high_time          = g_i2c_info[id].hight_time;
+		i2c->low_time           = g_i2c_info[id].low_time;
+		i2c->scl_clk            = g_i2c_info[id].i2c_bus_freq;
+		i2c->role               = I2C_MASTER;
+	} else {
+		i2c->base               = g_i2c_info[id].regs;
+		i2c->src_clk            = g_i2c_info[id].i2c_pclk;
+		i2c->chip_address       = g_i2c_info[id].chip_address;
+		i2c->irq                = g_i2c_info[id].irq;
+		i2c->rx_index           = 0;
+		i2c->tx_index           = 0;
+		i2c->slave_cb           = NULL;
+		i2c->role               = I2C_SLAVE;
+	}
 
 	/* add this device node at list tail */
 	if (!g_i2c_list) {
@@ -978,31 +1086,33 @@ static struct dw_i2c_dev* gx_i2c_dev_register(int id)
 
 static int dw_i2c_unregister(struct dw_i2c_dev *device)
 {
-	struct dw_i2c_dev *previous_i2c  = g_i2c_list;
-	struct dw_i2c_dev *current_i2c   = g_i2c_list;
+	struct dw_i2c_dev *previous_i2c = g_i2c_list;
+	struct dw_i2c_dev *current_i2c  = g_i2c_list;
 
 	if (!device)
 		return -1;
 
-	while (current_i2c)
-	{
+	while (current_i2c) {
 		/* delete the device node if found */
-		if (device->i2c_devid == current_i2c->i2c_devid){
+		if (device->i2c_devid == current_i2c->i2c_devid) {
 
-			if (previous_i2c==current_i2c){
+			if (previous_i2c==current_i2c) {
 
 				/* first node */
 				g_i2c_list = current_i2c->next;
-			}else{
+			} else {
 
 				previous_i2c->next = current_i2c->next;
 			}
 
-			device->i2c_devid = 0;
-			device->used      = 0;
+			device->i2c_devid     = 0;
+			device->used          = 0;
 			device->chip_address  = 0;
 			device->address_width = 0;
-			device->retries = 0;
+			device->retries       = 0;
+			device->slave_cb      = NULL;
+			device->role          = I2C_NONE;
+			gx_free_irq(device->irq);
 
 			return 0;
 		}
@@ -1015,9 +1125,9 @@ static int dw_i2c_unregister(struct dw_i2c_dev *device)
 	return -2;
 }
 
-int gx_i2c_set_speed(unsigned int id, unsigned long speed)
+int gx_i2c_set_speed(unsigned int id, unsigned int speed)
 {
-	struct i2c_info *i2c = &g_gx31x0_i2c[id];
+	struct i2c_info *i2c = &g_i2c_info[id];
 	unsigned int time = 1000000 / speed;  //scl一个周期的时间，单位us
 	if (speed <= (STD_SPEED / 1000)){
 		if (time < 4700){
@@ -1042,23 +1152,53 @@ void *gx_i2c_open(unsigned int id)
 	struct dw_i2c_dev *i2c = g_i2c_list;
 
 	/* find the i2c device node */
-	while (i2c){
-		if (i2c->i2c_devid == id){
-			printf("%s(),find active i2c device,i2c_devid = %d\n", __func__, i2c->i2c_devid);
-			return i2c;
+	while (i2c) {
+		if (i2c->i2c_devid == id) {
+			dw_i2c_unregister(i2c);
 		}
 		i2c = i2c->next;
 	}
 
-	i2c = gx_i2c_dev_register(id);
+	i2c = gx_i2c_dev_register(id, I2C_MASTER);
 	if (i2c == NULL)
 		return NULL;
 
-	if ( 0 != dw_i2c_probe(i2c, 0)) {
+	if ( 0 != dw_i2c_probe(i2c, I2C_MASTER)) {
 		I2C_DBG("i2c probe faild.\n");
 		dw_i2c_unregister(i2c);
 		return NULL;
 	}
+	return i2c;
+}
+
+void *gx_i2c_slave_open(unsigned int id, unsigned int devid, i2c_slave_cb_t callback)
+{
+	struct dw_i2c_dev *i2c = g_i2c_list;
+
+	/* find the i2c device node */
+	while (i2c) {
+		if (i2c->i2c_devid == id) {
+			dw_i2c_unregister(i2c);
+		}
+		i2c = i2c->next;
+	}
+
+	g_i2c_info[id].chip_address = devid;
+	i2c = gx_i2c_dev_register(id, I2C_SLAVE);
+	if (i2c == NULL)
+		return NULL;
+
+	if (callback)
+		i2c->slave_cb = callback;
+	else
+		i2c->slave_cb = i2c_slave_callback;
+
+	if ( 0 != dw_i2c_probe(i2c, I2C_SLAVE)) {
+		I2C_DBG("i2c slave probe faild.\n");
+		dw_i2c_unregister(i2c);
+		return NULL;
+	}
+
 	return i2c;
 }
 
@@ -1068,6 +1208,14 @@ int gx_i2c_close(void *dev)
 	dw_i2c_remove(dev);
 	return 0;
 }
+
+int gx_i2c_slave_close(void *dev)
+{
+	dw_i2c_unregister((struct dw_i2c_dev *)dev);
+	dw_i2c_remove(dev);
+	return 0;
+}
+
 static int gx_i2c_transaction(void *dev, uint32_t reg_address, uint8_t *rx_data, uint32_t count, int flag)
 {
 	int ret = 0;
@@ -1167,4 +1315,59 @@ int gx_i2c_rx(int bus_id, unsigned int devid, unsigned int reg_address, unsigned
 
 	gx_i2c_close(i2c_dev);
 	return status;
+}
+
+static int i2c_dw_irq_handler_slave(struct dw_i2c_dev *dev)
+{
+	u32 stat;
+	u8 val;
+	struct i2c_slave_callback_param cb_param;
+
+	stat = dw_readl(dev, DW_IC_INTR_STAT);
+
+	if (stat & DW_IC_INTR_RD_REQ) {
+		cb_param.rx_index = dev->rx_index;
+		cb_param.tx_index = dev->tx_index;
+		cb_param.event = I2C_SLAVE_REQUESTED_DATA;
+
+		if (!dev->slave_cb(&cb_param)) {
+			val = cb_param.data;
+			dw_writel(dev, val, DW_IC_DATA_CMD);
+			dev->tx_index++;
+		} else {
+			printf("can not get data from callback\n");
+			return I2C_ERR;
+		}
+		dw_readl(dev, DW_IC_CLR_RD_REQ);
+	}
+
+	if (stat & DW_IC_INTR_RX_FULL) {
+		val = dw_readl(dev, DW_IC_DATA_CMD);
+		cb_param.data = val;
+		cb_param.rx_index = dev->rx_index;
+		cb_param.tx_index = dev->tx_index;
+		cb_param.event = I2C_SLAVE_RECEIVE_DATA;
+		dev->slave_cb(&cb_param);
+		dev->rx_index++;
+	}
+
+	if (!(stat & DW_IC_INTR_RX_FULL) && (stat & DW_IC_INTR_STOP_DET)) {
+		cb_param.rx_index = dev->rx_index;
+		cb_param.tx_index = dev->tx_index;
+		cb_param.event = I2C_SLAVE_STOP;
+		dev->slave_cb(&cb_param);
+		dev->rx_index = 0;
+		dev->tx_index = 0;
+		dw_readl(dev, DW_IC_CLR_STOP_DET);
+	}
+
+	if (stat & DW_IC_INTR_TX_ABRT) {
+		dev->abort_source = dw_readl(dev, DW_IC_TX_ABRT_SOURCE);
+		dw_readl(dev, DW_IC_CLR_TX_ABRT);
+		i2c_dw_handle_tx_abort(dev);
+		printf("i2c tx_abrt\n");
+		return I2C_ERR;
+	}
+
+	return I2C_OK;
 }

@@ -226,9 +226,9 @@ static int _PlcDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
 #endif
     if (request->header.type == VMT_DM_PROCESS_DONE) {
         if (request->header.param == VSP_PROCESS_ACTIVE) {
-            VspTriggerPlcEvent(DSP_PROCESS_DONE_EVENT_ID); // Notify to send wav to bluetooth
             VSP_CONTEXT *context = DEV_TO_MCU(request->process_done.context_addr);
             short *out_buffer = DEV_TO_MCU(context->out_buffer);
+            VspTriggerPlcEvent(DSP_PROCESS_DONE_EVENT_ID); // Notify to send wav to bluetooth
 #ifdef CONFIG_VSP_PLC_WORKS_ON_SRAM
             AudioBuffProduce(s_uac_state.audio_in_handle, out_buffer, VspGetSRAMMicBufferLength());
 #else   // DDR + Linux

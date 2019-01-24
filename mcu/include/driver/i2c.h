@@ -1,6 +1,5 @@
 #ifndef __I2C__
 #define __I2C__
-//#include "autoconf.h"
 
 #define I2CON_W_ACK      (1 << 1) //write ack
 #define I2CON_R_ACK      (1 << 2) //read ack
@@ -23,6 +22,12 @@ enum {
 	I2C_WRITE
 };
 
+enum i2c_slave_callback_event {
+	I2C_SLAVE_RECEIVE_DATA,
+	I2C_SLAVE_REQUESTED_DATA,
+	I2C_SLAVE_STOP
+};
+
 struct i2c_msg {
 	unsigned short addr;
 	unsigned short flags;
@@ -39,17 +44,25 @@ struct i2c_msg {
 	unsigned char        *buf;
 };
 
-extern void *gx_i2c_open(unsigned int id);
-extern int  gx_i2c_set(void *dev, unsigned int busid, unsigned int chip_addr, unsigned int address_width, 
-		int send_noack, int send_stop);
+struct i2c_slave_callback_param {
+	unsigned char data;
+	unsigned int  rx_index;
+	unsigned int  tx_index;
+	enum i2c_slave_callback_event event;
+};
 
-int gx_i2c_set_speed(unsigned int id, unsigned long speed);
+typedef int (*i2c_slave_cb_t)(struct i2c_slave_callback_param *);
+
+/* i2c master*/
+void *gx_i2c_open(unsigned int id);
+int gx_i2c_set_speed(unsigned int id, unsigned int speed);
 int gx_i2c_transfer(void *dev, struct i2c_msg *msgs, int num);
-
-int  gx_i2c_tx(int bus_id, unsigned int devid, unsigned int reg_address, unsigned char *tx_data, unsigned int count);
-int  gx_i2c_rx(int bus_id, unsigned int devid, unsigned int reg_address, unsigned char *rx_data, unsigned int count);
-int gx_i2c_clk_conf(void *dev, unsigned int clk_value);
+int gx_i2c_tx(int bus_id, unsigned int devid, unsigned int reg_address, unsigned char *tx_data, unsigned int count);
+int gx_i2c_rx(int bus_id, unsigned int devid, unsigned int reg_address, unsigned char *rx_data, unsigned int count);
 int gx_i2c_close(void *dev);
 
+/* i2c slave*/
+void *gx_i2c_slave_open(unsigned int id, unsigned int devid, i2c_slave_cb_t callback);
+int gx_i2c_slave_close(void *dev);
 #endif
 

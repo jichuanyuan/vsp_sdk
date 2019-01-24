@@ -193,10 +193,10 @@ int CpuResume(VSP_CPU_WAKE_UP_REASON reason)
     return 0;
 }
 
-int CpuWakeup(void)
+static int _CpuWakeup(VSP_CPU_WAKE_UP_REASON reason)
 {
     volatile VSP_CPU_WAKE_UP_REASON *wakeup_reason = (volatile VSP_CPU_WAKE_UP_REASON *)(VSP_CK_A7_WAKEUP_REASON);
-    *wakeup_reason = VSP_CPU_WAKEUP_REASON_COLD;
+    *wakeup_reason = reason;
 
     volatile A7_ENABLE *a7_enable = (volatile A7_ENABLE *)(MCU_REG_BASE_CONFIG + REG_OFFSET_A7_ENABLE);
 
@@ -236,6 +236,16 @@ int CpuWakeup(void)
     mdelay(1);
 
     return 0;
+}
+
+int CpuWakeup(void)
+{
+    return _CpuWakeup(VSP_CPU_WAKEUP_REASON_COLD);
+}
+
+int CpuInitializeDDR(void)
+{
+    return _CpuWakeup(0xFFFFFFFF); // Only initialize DDR, and sleep A7
 }
 
 //=================================================================================================

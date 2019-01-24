@@ -28,6 +28,7 @@ int CpuReboot(void);
 int CpuSuspend(void);
 int CpuResume(VSP_CPU_WAKE_UP_REASON reason);
 int CpuWakeup(void);
+int CpuInitializeDDR(void); // Only initialize DDR, and sleep A7
 
 //=================================================================================================
 
