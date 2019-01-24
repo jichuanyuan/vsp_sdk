@@ -51,8 +51,8 @@ config MCU_ENABLE_CHOPPER_FILTER
     help
       Chopper Filter is under development.
 
-config MCU_ENABLE_SPI_DMA_FOR_FLASH
-    bool "Enable DMA for SPI Flash Driver"
+config MCU_FLASH_DMA
+    bool "Enable DMA for Flash Driver"
     default y
     help
       speed up FLASH read or write operations

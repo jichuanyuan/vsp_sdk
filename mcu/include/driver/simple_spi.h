@@ -79,7 +79,7 @@
 #define GXSCPU_DMA_BASE   0xa0800000
 #define SPI_CHAN_TX       0x00
 #define SPI_CHAN_RX       0x01
-#define BLOCK_TS          (0XFFC)
+#define BLOCK_TS          (0XFFF & ~0x3)
 
 #define DW_DMAC_MAX_CH 	8
 #define DW_REG(_name)   volatile unsigned int _name[2]
@@ -206,16 +206,16 @@ typedef struct spi_xfer{
 					     DWC_CTLL_FC_M2M       | DWC_COM_CTRL0
 #define DWC_ME2SP_CTRL0  DWC_CTLL_DST_WIDTH(0) | DWC_CTLL_SRC_WIDTH(2)        |\
 					     DWC_CTLL_DMS(1)       | DWC_CTLL_SMS(0)              |\
-					     DWC_CTLL_FC_M2P       | DWC_CTLL_DST_MSIZE(1) | DWC_CTLL_SRC_MSIZE(2)
+					     DWC_CTLL_FC_M2P       | DWC_COM_CTRL0
 #define DWC_SP2ME_CTRL0  DWC_CTLL_DST_WIDTH(2) | DWC_CTLL_SRC_WIDTH(0)        |\
 					     DWC_CTLL_DMS(0)       | DWC_CTLL_SMS(1)              |\
-					     DWC_CTLL_FC_P2M       | DWC_CTLL_DST_MSIZE(2) | DWC_CTLL_SRC_MSIZE(2)
+					     DWC_CTLL_FC_P2M       | DWC_COM_CTRL0
 #define DWC_SR2SP_CTRL0  DWC_CTLL_DST_WIDTH(0) | DWC_CTLL_SRC_WIDTH(2)        |\
 					     DWC_CTLL_DMS(1)       | DWC_CTLL_SMS(1)              |\
-					     DWC_CTLL_FC_M2P       | DWC_CTLL_DST_MSIZE(1) | DWC_CTLL_SRC_MSIZE(2)
+					     DWC_CTLL_FC_M2P       | DWC_COM_CTRL0
 #define DWC_SP2SR_CTRL0  DWC_CTLL_DST_WIDTH(2) | DWC_CTLL_SRC_WIDTH(0)        |\
 					     DWC_CTLL_DMS(1)       | DWC_CTLL_SMS(1)              |\
-					     DWC_CTLL_FC_P2M       | DWC_CTLL_DST_MSIZE(2) | DWC_CTLL_SRC_MSIZE(2)
+					     DWC_CTLL_FC_P2M       | DWC_COM_CTRL0
 
 extern void simple_spi_init(int sample, int cs, int speed, int mode);
 extern int  simple_xfer(uint8_t *tx, uint8_t *rx, uint32_t len, uint32_t flags);
