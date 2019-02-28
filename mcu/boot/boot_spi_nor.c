@@ -45,7 +45,7 @@ static void s_flash_read(char *buf, unsigned int addr, unsigned int len)
     xfer_cmd_t cmd = {
         .cmd_len   = 5,
         .cmd       = { SPI_FLASH_FAST_READ_CMD, 0,0,0,0 },
-        .xfer_len  = 5,
+        .xfer_len  = 4,
         .tx        = NULL,
         .rx        = (uint8_t*)&temp,
     };

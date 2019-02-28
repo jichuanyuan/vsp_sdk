@@ -1,8 +1,8 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2019 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
- * hid.h : usb keyboard
+ * hid.h : usb human interace device driver
  *
  */
 

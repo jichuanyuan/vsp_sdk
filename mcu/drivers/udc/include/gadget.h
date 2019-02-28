@@ -9,41 +9,41 @@ struct usb_ep;
 /**
  * struct usb_request - describes one i/o request
  * @buf: Buffer used for data.  Always provide this; some controllers
- *	only use PIO, or don't use DMA for some endpoints.
+ *    only use PIO, or don't use DMA for some endpoints.
  * @dma: DMA address corresponding to 'buf'.  If you don't set this
- *	field, and the usb controller needs one, it is responsible
- *	for mapping and unmapping the buffer.
+ *    field, and the usb controller needs one, it is responsible
+ *    for mapping and unmapping the buffer.
  * @stream_id: The stream id, when USB3.0 bulk streams are being used
  * @length: Length of that data
  * @no_interrupt: If true, hints that no completion irq is needed.
- *	Helpful sometimes with deep request queues that are handled
- *	directly by DMA controllers.
+ *    Helpful sometimes with deep request queues that are handled
+ *    directly by DMA controllers.
  * @zero: If true, when writing data, makes the last packet be "short"
  *     by adding a zero length packet as needed;
  * @short_not_ok: When reading data, makes short packets be
  *     treated as errors (queue stops advancing till cleanup).
  * @complete: Function called when request completes, so this request and
- *	its buffer may be re-used.
- *	Reads terminate with a short packet, or when the buffer fills,
- *	whichever comes first.  When writes terminate, some data bytes
- *	will usually still be in flight (often in a hardware fifo).
- *	Errors (for reads or writes) stop the queue from advancing
- *	until the completion function returns, so that any transfers
- *	invalidated by the error may first be dequeued.
+ *    its buffer may be re-used.
+ *    Reads terminate with a short packet, or when the buffer fills,
+ *    whichever comes first.  When writes terminate, some data bytes
+ *    will usually still be in flight (often in a hardware fifo).
+ *    Errors (for reads or writes) stop the queue from advancing
+ *    until the completion function returns, so that any transfers
+ *    invalidated by the error may first be dequeued.
  * @context: For use by the completion callback
  * @list: For use by the gadget driver.
  * @status: Reports completion code, zero or a negative errno.
- *	Normally, faults block the transfer queue from advancing until
- *	the completion callback returns.
- *	Code "-ESHUTDOWN" indicates completion caused by device disconnect,
- *	or when the driver disabled the endpoint.
+ *    Normally, faults block the transfer queue from advancing until
+ *    the completion callback returns.
+ *    Code "-ESHUTDOWN" indicates completion caused by device disconnect,
+ *    or when the driver disabled the endpoint.
  * @actual: Reports bytes transferred to/from the buffer.  For reads (OUT
- *	transfers) this may be less than the requested length.  If the
- *	short_not_ok flag is set, short reads are treated as errors
- *	even when status otherwise indicates successful completion.
- *	Note that for writes (IN transfers) some data bytes may still
- *	reside in a device-side FIFO when the request is reported as
- *	complete.
+ *    transfers) this may be less than the requested length.  If the
+ *    short_not_ok flag is set, short reads are treated as errors
+ *    even when status otherwise indicates successful completion.
+ *    Note that for writes (IN transfers) some data bytes may still
+ *    reside in a device-side FIFO when the request is reported as
+ *    complete.
  *
  * These are allocated/freed through the endpoint they're used with.  The
  * hardware's driver can add extra per-request data to the memory it returns,
@@ -64,23 +64,23 @@ struct usb_ep;
  */
 
 struct usb_request {
-	void			*buf;
-	void			*orig_buf;
-	unsigned		length;
-	dma_addr_t		dma;
+    void            *buf;
+    void            *orig_buf;
+    unsigned        length;
+    dma_addr_t        dma;
 
-	unsigned		stream_id:16;
-	unsigned		no_interrupt:1;
-	unsigned		zero:1;
-	unsigned		short_not_ok:1;
+    unsigned        stream_id:16;
+    unsigned        no_interrupt:1;
+    unsigned        zero:1;
+    unsigned        short_not_ok:1;
 
-	void			(*complete)(struct usb_ep *ep,
-					struct usb_request *req);
-	void			*context;
-	struct list_head	list;
+    void            (*complete)(struct usb_ep *ep,
+            struct usb_request *req);
+    void            *context;
+    struct list_head    list;
 
-	int			status;
-	unsigned		actual;
+    int            status;
+    unsigned        actual;
 };
 
 /*-------------------------------------------------------------------------*/
@@ -93,29 +93,29 @@ struct usb_request {
  * endpoints they support, as well as their capabilities.
  */
 struct usb_ep_ops {
-	int (*enable) (struct usb_ep *ep,
-		const struct usb_endpoint_descriptor *desc);
-	int (*disable) (struct usb_ep *ep);
+    int (*enable) (struct usb_ep *ep,
+            const struct usb_endpoint_descriptor *desc);
+    int (*disable) (struct usb_ep *ep);
 
-	struct usb_request *(*alloc_request) (struct usb_ep *ep);
-	void (*free_request) (struct usb_ep *ep, struct usb_request *req);
+    struct usb_request *(*alloc_request) (struct usb_ep *ep);
+    void (*free_request) (struct usb_ep *ep, struct usb_request *req);
 
-	int (*queue) (struct usb_ep *ep, struct usb_request *req);
-	int (*dequeue) (struct usb_ep *ep, struct usb_request *req);
+    int (*queue) (struct usb_ep *ep, struct usb_request *req);
+    int (*dequeue) (struct usb_ep *ep, struct usb_request *req);
 
-	int (*set_halt) (struct usb_ep *ep, int value);
-	int (*set_wedge)(struct usb_ep *ep);
-	int (*fifo_status) (struct usb_ep *ep);
-	void (*fifo_flush) (struct usb_ep *ep);
+    int (*set_halt) (struct usb_ep *ep, int value);
+    int (*set_wedge)(struct usb_ep *ep);
+    int (*fifo_status) (struct usb_ep *ep);
+    void (*fifo_flush) (struct usb_ep *ep);
 };
 
 struct usb_ep_caps {
-	unsigned type_control:1;
-	unsigned type_iso:1;
-	unsigned type_bulk:1;
-	unsigned type_int:1;
-	unsigned dir_in:1;
-	unsigned dir_out:1;
+    unsigned type_control:1;
+    unsigned type_iso:1;
+    unsigned type_bulk:1;
+    unsigned type_int:1;
+    unsigned dir_in:1;
+    unsigned dir_out:1;
 };
 
 #define USB_EP_CAPS_TYPE_CONTROL     0x01
@@ -123,20 +123,20 @@ struct usb_ep_caps {
 #define USB_EP_CAPS_TYPE_BULK        0x04
 #define USB_EP_CAPS_TYPE_INT         0x08
 #define USB_EP_CAPS_TYPE_ALL \
-	(USB_EP_CAPS_TYPE_ISO | USB_EP_CAPS_TYPE_BULK | USB_EP_CAPS_TYPE_INT)
+    (USB_EP_CAPS_TYPE_ISO | USB_EP_CAPS_TYPE_BULK | USB_EP_CAPS_TYPE_INT)
 #define USB_EP_CAPS_DIR_IN           0x01
 #define USB_EP_CAPS_DIR_OUT          0x02
 #define USB_EP_CAPS_DIR_ALL  (USB_EP_CAPS_DIR_IN | USB_EP_CAPS_DIR_OUT)
 
 #define USB_EP_CAPS(_type, _dir) \
-	{ \
-		.type_control = !!(_type & USB_EP_CAPS_TYPE_CONTROL), \
-		.type_iso = !!(_type & USB_EP_CAPS_TYPE_ISO), \
-		.type_bulk = !!(_type & USB_EP_CAPS_TYPE_BULK), \
-		.type_int = !!(_type & USB_EP_CAPS_TYPE_INT), \
-		.dir_in = !!(_dir & USB_EP_CAPS_DIR_IN), \
-		.dir_out = !!(_dir & USB_EP_CAPS_DIR_OUT), \
-	}
+{ \
+    .type_control = !!(_type & USB_EP_CAPS_TYPE_CONTROL), \
+    .type_iso = !!(_type & USB_EP_CAPS_TYPE_ISO), \
+    .type_bulk = !!(_type & USB_EP_CAPS_TYPE_BULK), \
+    .type_int = !!(_type & USB_EP_CAPS_TYPE_INT), \
+    .dir_in = !!(_dir & USB_EP_CAPS_DIR_IN), \
+    .dir_out = !!(_dir & USB_EP_CAPS_DIR_OUT), \
+}
 
 /**
  * struct usb_ep - device side representation of USB endpoint
@@ -144,40 +144,40 @@ struct usb_ep_caps {
  * @ops: Function pointers used to access hardware-specific operations.
  * @ep_list:the gadget's ep_list holds all of its endpoints
  * @maxpacket:The maximum packet size used on this endpoint.  The initial
- *	value can sometimes be reduced (hardware allowing), according to
+ *    value can sometimes be reduced (hardware allowing), according to
  *      the endpoint descriptor used to configure the endpoint.
  * @maxpacket_limit:The maximum packet size value which can be handled by this
- *	endpoint. It's set once by UDC driver when endpoint is initialized, and
- *	should not be changed. Should not be confused with maxpacket.
+ *    endpoint. It's set once by UDC driver when endpoint is initialized, and
+ *    should not be changed. Should not be confused with maxpacket.
  * @max_streams: The maximum number of streams supported
- * 	by this EP (0 - 16, actual number is 2^n)
+ *     by this EP (0 - 16, actual number is 2^n)
  * @maxburst: the maximum number of bursts supported by this EP (for usb3)
  * @driver_data:for use by the gadget driver.  all other fields are
- *	read-only to gadget drivers.
+ *    read-only to gadget drivers.
  * @desc: endpoint descriptor.  This pointer is set before the endpoint is
- * 	enabled and remains valid until the endpoint is disabled.
+ *     enabled and remains valid until the endpoint is disabled.
  * @comp_desc: In case of SuperSpeed support, this is the endpoint companion
- * 	descriptor that is used to configure the endpoint
+ *     descriptor that is used to configure the endpoint
  *
  * the bus controller driver lists all the general purpose endpoints in
  * gadget->ep_list.  the control endpoint (gadget->ep0) is not in that list,
  * and is accessed only in response to a driver setup() callback.
  */
 struct usb_ep {
-	void			*driver_data;
-	const char		*name;
-	const struct usb_ep_ops	*ops;
-	struct list_head	ep_list;
-	struct usb_ep_caps	caps;
-	bool			claimed;
-	bool			enabled;
-	unsigned		maxpacket:16;
-	unsigned		maxpacket_limit:16;
-	unsigned		max_streams:16;
-	unsigned		maxburst:5;
-	u8			address;
-	const struct usb_endpoint_descriptor	*desc;
-	const struct usb_ss_ep_comp_descriptor	*comp_desc;
+    void            *driver_data;
+    const char        *name;
+    const struct usb_ep_ops    *ops;
+    struct list_head    ep_list;
+    struct usb_ep_caps    caps;
+    bool            claimed;
+    bool            enabled;
+    unsigned        maxpacket:16;
+    unsigned        maxpacket_limit:16;
+    unsigned        max_streams:16;
+    unsigned        maxburst:5;
+    u8            address;
+    const struct usb_endpoint_descriptor    *desc;
+    const struct usb_ss_ep_comp_descriptor    *comp_desc;
 };
 
 /*-------------------------------------------------------------------------*/
@@ -191,19 +191,19 @@ struct usb_ep {
  * (usually in probe function).
  */
 static inline void usb_ep_set_maxpacket_limit(struct usb_ep *ep,
-					      unsigned maxpacket_limit)
+        unsigned maxpacket_limit)
 {
-	ep->maxpacket_limit = maxpacket_limit;
-	ep->maxpacket = maxpacket_limit;
+    ep->maxpacket_limit = maxpacket_limit;
+    ep->maxpacket = maxpacket_limit;
 }
 
 /**
  * usb_ep_enable - configure endpoint, making it usable
  * @ep:the endpoint being configured.  may not be the endpoint named "ep0".
- *	drivers discover endpoints through the ep_list of a usb_gadget.
+ *    drivers discover endpoints through the ep_list of a usb_gadget.
  * @desc:descriptor for desired behavior.  caller guarantees this pointer
- *	remains valid until the endpoint is disabled; the data byte order
- *	is little-endian (usb-standard).
+ *    remains valid until the endpoint is disabled; the data byte order
+ *    is little-endian (usb-standard).
  *
  * when configurations are set, or when interface settings change, the driver
  * will enable or disable the relevant endpoints.  while it is enabled, an
@@ -220,24 +220,24 @@ static inline void usb_ep_set_maxpacket_limit(struct usb_ep *ep,
  *
  * returns zero, or a negative error code.
  */
-	static inline int usb_ep_enable(struct usb_ep *ep)
-	{
-		int ret;
-	
-		if (!ep)
-			return -1;
+static inline int usb_ep_enable(struct usb_ep *ep)
+{
+    int ret;
 
-		if (ep->enabled)
-			return 0;
-	
-		ret = ep->ops->enable(ep, ep->desc);
-		if (ret)
-			return ret;
-	
-		ep->enabled = true;
-	
-		return 0;
-	}
+    if (!ep)
+        return -1;
+
+    if (ep->enabled)
+        return 0;
+
+    ret = ep->ops->enable(ep, ep->desc);
+    if (ret)
+        return ret;
+
+    ep->enabled = true;
+
+    return 0;
+}
 
 
 /**
@@ -252,21 +252,21 @@ static inline void usb_ep_set_maxpacket_limit(struct usb_ep *ep,
  *
  * returns zero, or a negative error code.
  */
-	static inline int usb_ep_disable(struct usb_ep *ep)
-	{
-		int ret;
-	
-		if (!ep->enabled)
-			return 0;
-	
-		ret = ep->ops->disable(ep);
-		if (ret)
-			return ret;
-	
-		ep->enabled = false;
-	
-		return 0;
-	}
+static inline int usb_ep_disable(struct usb_ep *ep)
+{
+    int ret;
+
+    if (!ep->enabled)
+        return 0;
+
+    ret = ep->ops->disable(ep);
+    if (ret)
+        return ret;
+
+    ep->enabled = false;
+
+    return 0;
+}
 
 
 /**
@@ -285,7 +285,7 @@ static inline void usb_ep_set_maxpacket_limit(struct usb_ep *ep,
  */
 static inline struct usb_request *usb_ep_alloc_request(struct usb_ep *ep)
 {
-	return ep->ops->alloc_request(ep);
+    return ep->ops->alloc_request(ep);
 }
 
 /**
@@ -298,9 +298,9 @@ static inline struct usb_request *usb_ep_alloc_request(struct usb_ep *ep)
  * no longer be requeued (or otherwise used).
  */
 static inline void usb_ep_free_request(struct usb_ep *ep,
-				       struct usb_request *req)
+        struct usb_request *req)
 {
-	ep->ops->free_request(ep, req);
+    ep->ops->free_request(ep, req);
 }
 
 /**
@@ -308,7 +308,7 @@ static inline void usb_ep_free_request(struct usb_ep *ep,
  * @ep:the endpoint associated with the request
  * @req:the request being submitted
  * @gfp_flags: GFP_* flags to use in case the lower level driver couldn't
- *	pre-allocate all necessary memory with the request.
+ *    pre-allocate all necessary memory with the request.
  *
  * This tells the device controller to perform the specified request through
  * that endpoint (reading or writing a buffer).  When the request completes,
@@ -358,9 +358,9 @@ static inline void usb_ep_free_request(struct usb_ep *ep,
  * reported when the usb peripheral is disconnected.
  */
 static inline int usb_ep_queue(struct usb_ep *ep,
-			       struct usb_request *req)
+        struct usb_request *req)
 {
-	return ep->ops->queue(ep, req);
+    return ep->ops->queue(ep, req);
 }
 
 /**
@@ -379,7 +379,7 @@ static inline int usb_ep_queue(struct usb_ep *ep,
  */
 static inline int usb_ep_dequeue(struct usb_ep *ep, struct usb_request *req)
 {
-	return ep->ops->dequeue(ep, req);
+    return ep->ops->dequeue(ep, req);
 }
 
 /**
@@ -405,7 +405,7 @@ static inline int usb_ep_dequeue(struct usb_ep *ep, struct usb_request *req)
  */
 static inline int usb_ep_set_halt(struct usb_ep *ep)
 {
-	return ep->ops->set_halt(ep, 1);
+    return ep->ops->set_halt(ep, 1);
 }
 
 /**
@@ -423,7 +423,7 @@ static inline int usb_ep_set_halt(struct usb_ep *ep)
  */
 static inline int usb_ep_clear_halt(struct usb_ep *ep)
 {
-	return ep->ops->set_halt(ep, 0);
+    return ep->ops->set_halt(ep, 0);
 }
 
 /**
@@ -443,10 +443,10 @@ static inline int usb_ep_clear_halt(struct usb_ep *ep)
  */
 static inline int usb_ep_fifo_status(struct usb_ep *ep)
 {
-	if (ep->ops->fifo_status)
-		return ep->ops->fifo_status(ep);
-	else
-		return -EOPNOTSUPP;
+    if (ep->ops->fifo_status)
+        return ep->ops->fifo_status(ep);
+    else
+        return -EOPNOTSUPP;
 }
 
 /**
@@ -460,8 +460,8 @@ static inline int usb_ep_fifo_status(struct usb_ep *ep)
  */
 static inline void usb_ep_fifo_flush(struct usb_ep *ep)
 {
-	if (ep->ops->fifo_flush)
-		ep->ops->fifo_flush(ep);
+    if (ep->ops->fifo_flush)
+        ep->ops->fifo_flush(ep);
 }
 
 
@@ -474,46 +474,46 @@ struct usb_gadget_driver;
  * which don't involve endpoints (or i/o).
  */
 struct usb_gadget_ops {
-	int	(*get_frame)(struct usb_gadget *);
-	int	(*wakeup)(struct usb_gadget *);
-	int	(*set_selfpowered) (struct usb_gadget *, int is_selfpowered);
-	int	(*vbus_session) (struct usb_gadget *, int is_active);
-	int	(*vbus_draw) (struct usb_gadget *, unsigned mA);
-	int	(*pullup) (struct usb_gadget *, int is_on);
-	int	(*ioctl)(struct usb_gadget *,
-				unsigned code, unsigned long param);
-	int	(*udc_start)(struct usb_gadget *,
-			     struct usb_gadget_driver *);
-	int	(*udc_stop)(struct usb_gadget *);
+    int    (*get_frame)(struct usb_gadget *);
+    int    (*wakeup)(struct usb_gadget *);
+    int    (*set_selfpowered) (struct usb_gadget *, int is_selfpowered);
+    int    (*vbus_session) (struct usb_gadget *, int is_active);
+    int    (*vbus_draw) (struct usb_gadget *, unsigned mA);
+    int    (*pullup) (struct usb_gadget *, int is_on);
+    int    (*ioctl)(struct usb_gadget *,
+            unsigned code, unsigned long param);
+    int    (*udc_start)(struct usb_gadget *,
+            struct usb_gadget_driver *);
+    int    (*udc_stop)(struct usb_gadget *);
 };
 
 /**
  * struct usb_gadget - represents a usb slave device
  * @ops: Function pointers used to access hardware-specific operations.
  * @ep0: Endpoint zero, used when reading or writing responses to
- *	driver setup() requests
+ *    driver setup() requests
  * @ep_list: List of other endpoints supported by the device.
  * @speed: Speed of current connection to USB host.
  * @max_speed: Maximal speed the UDC can handle.  UDC must support this
  *      and all slower speeds.
  * @is_dualspeed: true if the controller supports both high and full speed
- *	operation.  If it does, the gadget driver must also support both.
+ *    operation.  If it does, the gadget driver must also support both.
  * @is_otg: true if the USB device port uses a Mini-AB jack, so that the
- *	gadget driver must provide a USB OTG descriptor.
+ *    gadget driver must provide a USB OTG descriptor.
  * @is_a_peripheral: false unless is_otg, the "A" end of a USB cable
- *	is in the Mini-AB jack, and HNP has been used to switch roles
- *	so that the "A" device currently acts as A-Peripheral, not A-Host.
+ *    is in the Mini-AB jack, and HNP has been used to switch roles
+ *    so that the "A" device currently acts as A-Peripheral, not A-Host.
  * @a_hnp_support: OTG device feature flag, indicating that the A-Host
- *	supports HNP at this port.
+ *    supports HNP at this port.
  * @a_alt_hnp_support: OTG device feature flag, indicating that the A-Host
- *	only supports HNP on a different root port.
+ *    only supports HNP on a different root port.
  * @b_hnp_enable: OTG device feature flag, indicating that the A-Host
- *	enabled HNP support.
+ *    enabled HNP support.
  * @name: Identifies the controller hardware type.  Used in diagnostics
- *	and sometimes configuration.
+ *    and sometimes configuration.
  * @dev: Driver model state for this abstract device.
  * @quirk_ep_out_aligned_size: epout requires buffer size to be aligned to
- *	MaxPacketSize.
+ *    MaxPacketSize.
  *
  * Gadgets have a mostly-portable "gadget driver" implementing device
  * functions, handling all usb configurations and interfaces.  Gadget
@@ -534,55 +534,55 @@ struct usb_gadget_ops {
  * device is acting as a B-Peripheral (so is_a_peripheral is false).
  */
 struct usb_gadget {
-	/* readonly to gadget driver */
-	const struct usb_gadget_ops	*ops;
-	struct usb_ep			*ep0;
-	struct list_head		ep_list;	/* of usb_ep */
-	enum usb_device_speed		speed;
-	enum usb_device_speed		max_speed;
-	enum usb_device_state		state;
-	unsigned			is_dualspeed:1;
-	unsigned			is_otg:1;
-	unsigned			is_a_peripheral:1;
-	unsigned			b_hnp_enable:1;
-	unsigned			a_hnp_support:1;
-	unsigned			a_alt_hnp_support:1;
-	const char			*name;
-	struct device			dev;
-	unsigned			out_epnum;
-	unsigned			in_epnum;
-	struct usb_udc 		*udc;
-	unsigned			quirk_ep_out_aligned_size:1;
+    /* readonly to gadget driver */
+    const struct usb_gadget_ops    *ops;
+    struct usb_ep            *ep0;
+    struct list_head        ep_list;    /* of usb_ep */
+    enum usb_device_speed        speed;
+    enum usb_device_speed        max_speed;
+    enum usb_device_state        state;
+    unsigned            is_dualspeed:1;
+    unsigned            is_otg:1;
+    unsigned            is_a_peripheral:1;
+    unsigned            b_hnp_enable:1;
+    unsigned            a_hnp_support:1;
+    unsigned            a_alt_hnp_support:1;
+    const char            *name;
+    struct device            dev;
+    unsigned            out_epnum;
+    unsigned            in_epnum;
+    struct usb_udc         *udc;
+    unsigned            quirk_ep_out_aligned_size:1;
 };
 
 static inline void set_gadget_data(struct usb_gadget *gadget, void *data)
 {
-	gadget->dev.driver_data = data;
+    gadget->dev.driver_data = data;
 }
 
 static inline void *get_gadget_data(struct usb_gadget *gadget)
 {
-	return gadget->dev.driver_data;
+    return gadget->dev.driver_data;
 
 }
 #if 1
 static inline struct usb_gadget *dev_to_usb_gadget(struct device *dev)
 {
-	return container_of(dev, struct usb_gadget, dev);
+    return container_of(dev, struct usb_gadget, dev);
 }
 #endif
 /* iterates the non-control endpoints; 'tmp' is a struct usb_ep pointer */
 #define gadget_for_each_ep(tmp, gadget) \
-	list_for_each_entry(tmp, &(gadget)->ep_list, ep_list)
+    list_for_each_entry(tmp, &(gadget)->ep_list, ep_list)
 
 
 static inline int
 usb_ep_set_wedge(struct usb_ep *ep)
 {
-	if (ep->ops->set_wedge)
-		return ep->ops->set_wedge(ep);
-	else
-		return ep->ops->set_halt(ep, 1);
+    if (ep->ops->set_wedge)
+        return ep->ops->set_wedge(ep);
+    else
+        return ep->ops->set_halt(ep, 1);
 }
 
 
@@ -590,9 +590,18 @@ usb_ep_set_wedge(struct usb_ep *ep)
  * gadget_is_dualspeed - return true iff the hardware handles high speed
  * @g: controller that might support both high and full speeds
  */
- static inline int gadget_is_dualspeed(struct usb_gadget *g)
+static inline int gadget_is_dualspeed(struct usb_gadget *g)
 {
-	return g->max_speed >= USB_SPEED_HIGH;
+    return g->max_speed >= USB_SPEED_HIGH;
+}
+
+/**
+ * gadget_is_superspeed() - return true if the hardware handles superspeed
+ * @g: controller that might support superspeed
+ */
+static inline int gadget_is_superspeed(struct usb_gadget *g)
+{
+    return g->max_speed >= USB_SPEED_SUPER;
 }
 
 
@@ -606,9 +615,9 @@ usb_ep_set_wedge(struct usb_ep *ep)
 static inline int gadget_is_otg(struct usb_gadget *g)
 {
 #ifdef CONFIG_USB_OTG
-	return g->is_otg;
+    return g->is_otg;
 #else
-	return 0;
+    return 0;
 #endif
 }
 
@@ -621,7 +630,7 @@ static inline int gadget_is_otg(struct usb_gadget *g)
  */
 static inline int usb_gadget_frame_number(struct usb_gadget *gadget)
 {
-	return gadget->ops->get_frame(gadget);
+    return gadget->ops->get_frame(gadget);
 }
 
 /**
@@ -639,9 +648,9 @@ static inline int usb_gadget_frame_number(struct usb_gadget *gadget)
  */
 static inline int usb_gadget_wakeup(struct usb_gadget *gadget)
 {
-	if (!gadget->ops->wakeup)
-		return -EOPNOTSUPP;
-	return gadget->ops->wakeup(gadget);
+    if (!gadget->ops->wakeup)
+        return -EOPNOTSUPP;
+    return gadget->ops->wakeup(gadget);
 }
 
 /**
@@ -655,9 +664,9 @@ static inline int usb_gadget_wakeup(struct usb_gadget *gadget)
  */
 static inline int usb_gadget_set_selfpowered(struct usb_gadget *gadget)
 {
-	if (!gadget->ops->set_selfpowered)
-		return -EOPNOTSUPP;
-	return gadget->ops->set_selfpowered(gadget, 1);
+    if (!gadget->ops->set_selfpowered)
+        return -EOPNOTSUPP;
+    return gadget->ops->set_selfpowered(gadget, 1);
 }
 
 /**
@@ -672,9 +681,9 @@ static inline int usb_gadget_set_selfpowered(struct usb_gadget *gadget)
  */
 static inline int usb_gadget_clear_selfpowered(struct usb_gadget *gadget)
 {
-	if (!gadget->ops->set_selfpowered)
-		return -EOPNOTSUPP;
-	return gadget->ops->set_selfpowered(gadget, 0);
+    if (!gadget->ops->set_selfpowered)
+        return -EOPNOTSUPP;
+    return gadget->ops->set_selfpowered(gadget, 0);
 }
 
 /**
@@ -691,16 +700,16 @@ static inline int usb_gadget_clear_selfpowered(struct usb_gadget *gadget)
  */
 static inline int usb_gadget_vbus_connect(struct usb_gadget *gadget)
 {
-	if (!gadget->ops->vbus_session)
-		return -EOPNOTSUPP;
-	return gadget->ops->vbus_session(gadget, 1);
+    if (!gadget->ops->vbus_session)
+        return -EOPNOTSUPP;
+    return gadget->ops->vbus_session(gadget, 1);
 }
 
 /**
  * usb_gadget_vbus_draw - constrain controller's VBUS power usage
  * @gadget:The device whose VBUS usage is being described
  * @mA:How much current to draw, in milliAmperes.  This should be twice
- *	the value listed in the configuration descriptor bMaxPower field.
+ *    the value listed in the configuration descriptor bMaxPower field.
  *
  * This call is used by gadget drivers during SET_CONFIGURATION calls,
  * reporting how much power the device may consume.  For example, this
@@ -710,9 +719,9 @@ static inline int usb_gadget_vbus_connect(struct usb_gadget *gadget)
  */
 static inline int usb_gadget_vbus_draw(struct usb_gadget *gadget, unsigned mA)
 {
-	if (!gadget->ops->vbus_draw)
-		return -EOPNOTSUPP;
-	return gadget->ops->vbus_draw(gadget, mA);
+    if (!gadget->ops->vbus_draw)
+        return -EOPNOTSUPP;
+    return gadget->ops->vbus_draw(gadget, mA);
 }
 
 /**
@@ -727,9 +736,9 @@ static inline int usb_gadget_vbus_draw(struct usb_gadget *gadget, unsigned mA)
  */
 static inline int usb_gadget_vbus_disconnect(struct usb_gadget *gadget)
 {
-	if (!gadget->ops->vbus_session)
-		return -EOPNOTSUPP;
-	return gadget->ops->vbus_session(gadget, 0);
+    if (!gadget->ops->vbus_session)
+        return -EOPNOTSUPP;
+    return gadget->ops->vbus_session(gadget, 0);
 }
 
 /**
@@ -745,9 +754,9 @@ static inline int usb_gadget_vbus_disconnect(struct usb_gadget *gadget)
  */
 static inline int usb_gadget_connect(struct usb_gadget *gadget)
 {
-	if (!gadget->ops->pullup)
-		return -EOPNOTSUPP;
-	return gadget->ops->pullup(gadget, 1);
+    if (!gadget->ops->pullup)
+        return -EOPNOTSUPP;
+    return gadget->ops->pullup(gadget, 1);
 }
 
 /**
@@ -767,9 +776,9 @@ static inline int usb_gadget_connect(struct usb_gadget *gadget)
  */
 static inline int usb_gadget_disconnect(struct usb_gadget *gadget)
 {
-	if (!gadget->ops->pullup)
-		return -EOPNOTSUPP;
-	return gadget->ops->pullup(gadget, 0);
+    if (!gadget->ops->pullup)
+        return -EOPNOTSUPP;
+    return gadget->ops->pullup(gadget, 0);
 }
 
 
@@ -780,27 +789,27 @@ static inline int usb_gadget_disconnect(struct usb_gadget *gadget)
  * @function: String describing the gadget's function
  * @speed: Highest speed the driver handles.
  * @bind: Invoked when the driver is bound to a gadget, usually
- *	after registering the driver.
- *	At that point, ep0 is fully initialized, and ep_list holds
- *	the currently-available endpoints.
- *	Called in a context that permits sleeping.
+ *    after registering the driver.
+ *    At that point, ep0 is fully initialized, and ep_list holds
+ *    the currently-available endpoints.
+ *    Called in a context that permits sleeping.
  * @setup: Invoked for ep0 control requests that aren't handled by
- *	the hardware level driver. Most calls must be handled by
- *	the gadget driver, including descriptor and configuration
- *	management.  The 16 bit members of the setup data are in
- *	USB byte order. Called in_interrupt; this may not sleep.  Driver
- *	queues a response to ep0, or returns negative to stall.
+ *    the hardware level driver. Most calls must be handled by
+ *    the gadget driver, including descriptor and configuration
+ *    management.  The 16 bit members of the setup data are in
+ *    USB byte order. Called in_interrupt; this may not sleep.  Driver
+ *    queues a response to ep0, or returns negative to stall.
  * @disconnect: Invoked after all transfers have been stopped,
- *	when the host is disconnected.  May be called in_interrupt; this
- *	may not sleep.  Some devices can't detect disconnect, so this might
- *	not be called except as part of controller shutdown.
+ *    when the host is disconnected.  May be called in_interrupt; this
+ *    may not sleep.  Some devices can't detect disconnect, so this might
+ *    not be called except as part of controller shutdown.
  * @unbind: Invoked when the driver is unbound from a gadget,
- *	usually from rmmod (after a disconnect is reported).
- *	Called in a context that permits sleeping.
+ *    usually from rmmod (after a disconnect is reported).
+ *    Called in a context that permits sleeping.
  * @suspend: Invoked on USB suspend.  May be called in_interrupt.
  * @resume: Invoked on USB resume.  May be called in_interrupt.
  * @reset: Invoked on USB bus reset. It is mandatory for all gadget drivers
- *	and should be called in_interrupt.
+ *    and should be called in_interrupt.
  *
  * Devices are disabled till a gadget driver successfully bind()s, which
  * means the driver will handle setup() requests needed to enumerate (and
@@ -847,17 +856,17 @@ static inline int usb_gadget_disconnect(struct usb_gadget *gadget)
  * power is maintained.
  */
 struct usb_gadget_driver {
-	char			*function;
-	//enum usb_device_speed	speed;
-	enum usb_device_speed	max_speed;
-	int			(*bind)(struct usb_gadget *);
-	void			(*unbind)(struct usb_gadget *);
-	int			(*setup)(struct usb_gadget *,
-					const struct usb_ctrlrequest *);
-	void			(*disconnect)(struct usb_gadget *);
-	void			(*suspend)(struct usb_gadget *);
-	void			(*resume)(struct usb_gadget *);
-	void			(*reset)(struct usb_gadget *);
+    char            *function;
+    //enum usb_device_speed    speed;
+    enum usb_device_speed    max_speed;
+    int            (*bind)(struct usb_gadget *);
+    void            (*unbind)(struct usb_gadget *);
+    int            (*setup)(struct usb_gadget *,
+            const struct usb_ctrlrequest *);
+    void            (*disconnect)(struct usb_gadget *);
+    void            (*suspend)(struct usb_gadget *);
+    void            (*resume)(struct usb_gadget *);
+    void            (*reset)(struct usb_gadget *);
 };
 
 
@@ -899,7 +908,7 @@ int usb_gadget_register_driver(struct usb_gadget_driver *driver);
 int usb_gadget_unregister_driver(struct usb_gadget_driver *driver);
 
 int usb_add_gadget_udc_release(struct device *parent,
-		struct usb_gadget *gadget, void (*release)(struct device *dev));
+        struct usb_gadget *gadget, void (*release)(struct device *dev));
 int usb_add_gadget_udc(struct device *parent, struct usb_gadget *gadget);
 void usb_del_gadget_udc(struct usb_gadget *gadget);
 /*-------------------------------------------------------------------------*/
@@ -915,13 +924,13 @@ void usb_del_gadget_udc(struct usb_gadget *gadget);
  * strings for a given language.
  */
 struct usb_gadget_strings {
-	u16			language;	/* 0x0409 for en-us */
-	struct usb_string	*strings;
+    u16            language;    /* 0x0409 for en-us */
+    struct usb_string    *strings;
 };
 
 struct usb_gadget_string_container {
-	struct list_head        list;
-	u8                      *stash[0];
+    struct list_head        list;
+    u8                      *stash[0];
 };
 
 
@@ -934,57 +943,57 @@ int usb_gadget_get_string(struct usb_gadget_strings *table, int id, u8 *buf);
 
 /* write vector of descriptors into buffer */
 int usb_descriptor_fillbuf(void *, unsigned,
-		const struct usb_descriptor_header **);
+        const struct usb_descriptor_header **);
 
 /* build config descriptor from single descriptor vector */
 int usb_gadget_config_buf(const struct usb_config_descriptor *config,
-	void *buf, unsigned buflen, const struct usb_descriptor_header **desc);
+        void *buf, unsigned buflen, const struct usb_descriptor_header **desc);
 
 struct usb_function;
 int usb_assign_descriptors(struct usb_function *f,
-		struct usb_descriptor_header **fs,
-		struct usb_descriptor_header **hs,
-		struct usb_descriptor_header **ss);
+        struct usb_descriptor_header **fs,
+        struct usb_descriptor_header **hs,
+        struct usb_descriptor_header **ss);
 void usb_free_all_descriptors(struct usb_function *f);
 
 /*-------------------------------------------------------------------------*/
 /* utility to simplify map/unmap of usb_requests to/from DMA */
 
 extern int usb_gadget_map_request(struct usb_gadget *gadget,
-				  struct usb_request *req, int is_in);
+        struct usb_request *req, int is_in);
 
 extern void usb_gadget_unmap_request(struct usb_gadget *gadget,
-				     struct usb_request *req, int is_in);
+        struct usb_request *req, int is_in);
 
 /*-------------------------------------------------------------------------*/
 
 /* utility to set gadget state properly */
 
 extern void usb_gadget_set_state(struct usb_gadget *gadget,
-				 enum usb_device_state state);
+        enum usb_device_state state);
 
 /*-------------------------------------------------------------------------*/
 
 /* utility to tell udc core that the bus reset occurs */
 extern void usb_gadget_udc_reset(struct usb_gadget *gadget,
-				 struct usb_gadget_driver *driver);
+        struct usb_gadget_driver *driver);
 
 /*-------------------------------------------------------------------------*/
 
 /* utility to give requests back to the gadget layer */
 
 extern void usb_gadget_giveback_request(struct usb_ep *ep,
-					struct usb_request *req);
+        struct usb_request *req);
 
 /*-------------------------------------------------------------------------*/
 
 /* utility wrapping a simple endpoint selection policy */
 
 extern struct usb_ep *usb_ep_autoconfig(struct usb_gadget *,
-			struct usb_endpoint_descriptor *);
+        struct usb_endpoint_descriptor *);
 
 extern void usb_ep_autoconfig_reset(struct usb_gadget *);
 
 extern int usb_gadget_handle_interrupts(int index);
 
-#endif	/* __LINUX_USB_GADGET_H */
+#endif    /* __LINUX_USB_GADGET_H */

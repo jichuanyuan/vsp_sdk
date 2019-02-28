@@ -21,6 +21,7 @@
 
 #define REG_OFFSET_A7_ENABLE            (0x0260)
 #define REG_OFFSET_A7_POWER_CTRL        (0x0264)
+#define REG_OFFSET_CK_GATE2             (0x0068)
 
 #define REG_OFFSET_A7_CK_INT            (0x0268)
 #define REG_OFFSET_A7_CK_CLR            (0x026c)
@@ -83,6 +84,8 @@
 
 #define MULTICORE_LOCK_MCU_LOCK         (MCU_REG_BASE_CONFIG + REG_OFFSET_COMMON_REG_DATA28)
 #define MULTICORE_LOCK_CPU_LOCK         (MCU_REG_BASE_CONFIG + REG_OFFSET_COMMON_REG_DATA29)
+
+#define VSP_A7_DDR_RSP_REG              (VSP_A7_CK_PM_RESUME_ADDR)
 
 //=================================================================================================
 
@@ -154,6 +157,14 @@ typedef struct {
     CK_A7_INT ck_a7_clear;
     CK_A7_INT ck_a7_enable;
 } CPU_INT_REGS;
+
+typedef union {
+    uint32_t value;
+    struct {
+        unsigned dto_pll_clk_gate_en:1;
+        unsigned :31;
+    } bits;
+} CK_GATE2;
 
 //=================================================================================================
 

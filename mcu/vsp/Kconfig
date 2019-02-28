@@ -396,7 +396,7 @@ if VSP_HAS_PLC_MODE
     choice
 
     prompt "ESR [Embedded speech recognition] Settings:"
-        default VSP_PLC_ESR_WAKEUP_AFTER_KWS
+        default VSP_PLC_ESR_WAKEUP_AS_KWS
 
     config VSP_PLC_ESR_WAKEUP_AFTER_KWS
         bool "ESR wakeup after keyword spotting"

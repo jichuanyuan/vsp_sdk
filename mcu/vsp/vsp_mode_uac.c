@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2019 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * vsp_mode_uac.c: VSP UAC mode implements a USB UAC/HID/UART device, which can:
@@ -513,8 +513,8 @@ static int _UacModeInit(VSP_MODE_TYPE prev_mode)
 
 #ifdef CONFIG_VSP_UAC_MODE_ENABLE_MASS_STORAGE
     MassstorageInit(CONFIG_VSP_UAC_MODE_MASS_STORAGE_PARTITION_ADDR,
-                    CONFIG_VSP_UAC_MODE_MASS_STORAGE_PARTITION_SIZE,
-                    CONFIG_VSP_UAC_MODE_MASS_STORAGE_RESERVED_SIZE_FOR_BADBLOCK);
+            CONFIG_VSP_UAC_MODE_MASS_STORAGE_PARTITION_SIZE,
+            CONFIG_VSP_UAC_MODE_MASS_STORAGE_RESERVED_SIZE_FOR_BADBLOCK);
 #endif
 
     // Start UAC
@@ -530,8 +530,8 @@ static int _UacModeInit(VSP_MODE_TYPE prev_mode)
 
     UdcInit();
     UsbCompositeInit(&vsp_to_uac2_channel_config, &uac2_to_ref_channel_config,
-             &_uac2_device_description, &s_uac2_callback,
-             NULL);
+            &_uac2_device_description, &s_uac2_callback,
+            NULL);
 
 #ifdef CONFIG_VSP_UAC_MODE_ENABLE_SEND_HID
     // Start HID

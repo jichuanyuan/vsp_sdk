@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2019 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * usb_gadget.h: usb gadget
@@ -61,10 +61,10 @@ typedef struct {
 // uac 下集成的功能
 
 int UsbCompositeInit(const UAC2_CHANNEL_CONFIG *audio_in_config,
-             const UAC2_CHANNEL_CONFIG *audio_out_config,
-             const UAC2_DEVICE_DESCRIPTION *device_description,
-             const UAC2_CALLBACKS *callbacks,
-             void *private_data);
+        const UAC2_CHANNEL_CONFIG *audio_out_config,
+        const UAC2_DEVICE_DESCRIPTION *device_description,
+        const UAC2_CALLBACKS *callbacks,
+        void *private_data);
 int UsbCompositeDone(void);
 
 unsigned int Uac2GetState(void);

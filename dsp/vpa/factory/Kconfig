@@ -1,9 +1,44 @@
+# Voice Signal Preprocess
+# Copyright (C) 2001-2019 NationalChip Co., Ltd
+# ALL RIGHTS RESERVED!
+#
+# Kconfig: Factory Kconfig
+#---------------------------------------------------------------------------------#
 if VSP_VPA_FACTORY
+
+#----------------------------------------------#
+# Default Value for a library
 
 config VSP_VPA_KWS_VALUE
     default 100
 
 config VSP_VPA_FEATURES_DIM
     default 40
+
+#----------------------------------------------#
+
+menu "Factory settings"
+
+config VSP_VPA_FACTORY_ENABLE_CALC_AF
+    bool "Enable Calc AF [Calc Wave Amplitude and The Main Frequence Point]"
+    default y
+
+config VSP_VPA_FACTORY_ENABLE_CALC_SNR
+    bool "Enable Calc SNR"
+    default y
+
+if VSP_VPA_FACTORY_ENABLE_CALC_SNR
+
+config VSP_VPA_FACTORY_NOISE_SHIFT_TIME
+    int "No Signal Start Time (unit of Context)"
+    default 30
+
+config VSP_VPA_FACTORY_SIGNAL_SHIFT_TIME
+    int "Signal Start Time (unit of Context)"
+    default 210
+
+endif
+
+endmenu
 
 endif

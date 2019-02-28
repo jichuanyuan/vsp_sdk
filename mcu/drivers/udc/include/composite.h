@@ -1,5 +1,5 @@
-#ifndef	__LINUX_USB_COMPOSITE_H
-#define	__LINUX_USB_COMPOSITE_H
+#ifndef    __LINUX_USB_COMPOSITE_H
+#define    __LINUX_USB_COMPOSITE_H
 
 /*
  * This framework is an optional layer on top of the USB Gadget interface,
@@ -20,67 +20,67 @@
 #include <string.h>
 
 
-#define BITS_PER_BYTE				8
+#define BITS_PER_BYTE                8
 #define BITS_TO_LONGS(nr) \
-	DIV_ROUND_UP(nr, BITS_PER_BYTE * sizeof(long))
+    DIV_ROUND_UP(nr, BITS_PER_BYTE * sizeof(long))
 #define DECLARE_BITMAP(name, bits) \
-	unsigned long name[BITS_TO_LONGS(bits)]
+    unsigned long name[BITS_TO_LONGS(bits)]
 
 #define small_const_nbits(nbits) \
-		(__builtin_constant_p(nbits) && (nbits) <= BITS_PER_LONG)
+    (__builtin_constant_p(nbits) && (nbits) <= BITS_PER_LONG)
 
 static inline void bitmap_zero(unsigned long *dst, int nbits)
 {
-	if (small_const_nbits(nbits))
-		*dst = 0UL;
-	else {
-		int len = BITS_TO_LONGS(nbits) * sizeof(unsigned long);
-		memset(dst, 0, len);
-	}
+    if (small_const_nbits(nbits))
+        *dst = 0UL;
+    else {
+        int len = BITS_TO_LONGS(nbits) * sizeof(unsigned long);
+        memset(dst, 0, len);
+    }
 }
 
-#define BIT_MASK(nr)		(1UL << ((nr) % BITS_PER_LONG))
-#define BIT_WORD(nr)		((nr) / BITS_PER_LONG)
+#define BIT_MASK(nr)        (1UL << ((nr) % BITS_PER_LONG))
+#define BIT_WORD(nr)        ((nr) / BITS_PER_LONG)
 
 static inline void set_bit(int nr, volatile unsigned long *addr)
 {
-	unsigned long mask = BIT_MASK(nr);
-	unsigned long *p = ((unsigned long *)addr) + BIT_WORD(nr);
+    unsigned long mask = BIT_MASK(nr);
+    unsigned long *p = ((unsigned long *)addr) + BIT_WORD(nr);
 
-	*p  |= mask;
+    *p  |= mask;
 }
 
 static inline void clear_bit(int nr, volatile unsigned long *addr)
 {
-	unsigned long mask = BIT_MASK(nr);
-	unsigned long *p = ((unsigned long *)addr) + BIT_WORD(nr);
+    unsigned long mask = BIT_MASK(nr);
+    unsigned long *p = ((unsigned long *)addr) + BIT_WORD(nr);
 
-	*p &= ~mask;
+    *p &= ~mask;
 
 }
 
 static inline int test_bit(int nr, volatile unsigned long *addr)
 {
-	unsigned long mask = BIT_MASK(nr);
-	unsigned long *p = ((unsigned long *)addr) + BIT_WORD(nr);
-	unsigned long old;
+    unsigned long mask = BIT_MASK(nr);
+    unsigned long *p = ((unsigned long *)addr) + BIT_WORD(nr);
+    unsigned long old;
 
-	old = *p;
+    old = *p;
 
-	return (old & mask) != 0;
+    return (old & mask) != 0;
 }
 
 
 static inline int test_and_set_bit(int nr, volatile unsigned long *addr)
 {
-	unsigned long mask = BIT_MASK(nr);
-	unsigned long *p = ((unsigned long *)addr) + BIT_WORD(nr);
-	unsigned long old;
+    unsigned long mask = BIT_MASK(nr);
+    unsigned long *p = ((unsigned long *)addr) + BIT_WORD(nr);
+    unsigned long old;
 
-	old = *p;
-	*p = old | mask;
+    old = *p;
+    *p = old | mask;
 
-	return (old & mask) != 0;
+    return (old & mask) != 0;
 }
 
 
@@ -92,36 +92,40 @@ static inline int test_and_set_bit(int nr, volatile unsigned long *addr)
  * all the function drivers that requested for USB_GADGET_DELAYED_STAUS
  * invoke usb_composite_setup_continue().
  */
-#define	USB_GADGET_DELAYED_STATUS	0x7fff /* Impossibly large value */
+#define    USB_GADGET_DELAYED_STATUS    0x7fff /* Impossibly large value */
 
+/* big enough to hold our biggest descriptor */
+#define USB_COMP_EP0_BUFSIZ    1024
+
+#define USB_MS_TO_HS_INTERVAL(x)    (ilog2((x * 1000 / 125)) + 1)
 struct usb_configuration;
 
 /**
  * struct usb_function - describes one function of a configuration
  * @name: For diagnostics, identifies the function.
  * @strings: tables of strings, keyed by identifiers assigned during bind()
- *	and by language IDs provided in control requests
+ *    and by language IDs provided in control requests
  * @descriptors: Table of full (or low) speed descriptors, using interface and
- *	string identifiers assigned during @bind().  If this pointer is null,
- *	the function will not be available at full speed (or at low speed).
+ *    string identifiers assigned during @bind().  If this pointer is null,
+ *    the function will not be available at full speed (or at low speed).
  * @hs_descriptors: Table of high speed descriptors, using interface and
- *	string identifiers assigned during @bind().  If this pointer is null,
- *	the function will not be available at high speed.
+ *    string identifiers assigned during @bind().  If this pointer is null,
+ *    the function will not be available at high speed.
  * @config: assigned when @usb_add_function() is called; this is the
- *	configuration with which this function is associated.
+ *    configuration with which this function is associated.
  * @bind: Before the gadget can register, all of its functions bind() to the
- *	available resources including string and interface identifiers used
- *	in interface or class descriptors; endpoints; I/O buffers; and so on.
+ *    available resources including string and interface identifiers used
+ *    in interface or class descriptors; endpoints; I/O buffers; and so on.
  * @unbind: Reverses @bind; called as a side effect of unregistering the
- *	driver which added this function.
+ *    driver which added this function.
  * @set_alt: (REQUIRED) Reconfigures altsettings; function drivers may
- *	initialize usb_ep.driver data at this time (when it is used).
- *	Note that setting an interface to its current altsetting resets
- *	interface state, and that all interfaces have a disabled state.
+ *    initialize usb_ep.driver data at this time (when it is used).
+ *    Note that setting an interface to its current altsetting resets
+ *    interface state, and that all interfaces have a disabled state.
  * @get_alt: Returns the active altsetting.  If this is not provided,
- *	then only altsetting zero is supported.
+ *    then only altsetting zero is supported.
  * @disable: (REQUIRED) Indicates the function should be disabled.  Reasons
- *	include host resetting or reconfiguring the gadget, and disconnection.
+ *    include host resetting or reconfiguring the gadget, and disconnection.
  * @setup: Used for interface-specific control requests.
  * @suspend: Notifies functions when the host stops sending USB traffic.
  * @resume: Notifies functions when the host restarts USB traffic.
@@ -150,42 +154,42 @@ struct usb_configuration;
  * several independent logical data links to a USB host.
  */
 struct usb_function {
-	const char			*name;
-	struct usb_gadget_strings	**strings;
-	struct usb_descriptor_header	**descriptors;
-	struct usb_descriptor_header	**hs_descriptors;
+    const char            *name;
+    struct usb_gadget_strings    **strings;
+    struct usb_descriptor_header    **descriptors;
+    struct usb_descriptor_header    **hs_descriptors;
 
-	struct usb_configuration	*config;
+    struct usb_configuration    *config;
 
-	/* REVISIT:  bind() functions can be marked __init, which
-	 * makes trouble for section mismatch analysis.  See if
-	 * we can't restructure things to avoid mismatching.
-	 * Related:  unbind() may kfree() but bind() won't...
-	 */
+    /* REVISIT:  bind() functions can be marked __init, which
+     * makes trouble for section mismatch analysis.  See if
+     * we can't restructure things to avoid mismatching.
+     * Related:  unbind() may kfree() but bind() won't...
+     */
 
-	/* configuration management:  bind/unbind */
-	int			(*bind)(struct usb_configuration *,
-					struct usb_function *);
-	void			(*unbind)(struct usb_configuration *,
-					struct usb_function *);
-	void			(*free_func)(struct usb_function *f);
+    /* configuration management:  bind/unbind */
+    int            (*bind)(struct usb_configuration *,
+            struct usb_function *);
+    void            (*unbind)(struct usb_configuration *,
+            struct usb_function *);
+    void            (*free_func)(struct usb_function *f);
 
-	/* runtime state management */
-	int			(*set_alt)(struct usb_function *,
-					unsigned interface, unsigned alt);
-	int			(*get_alt)(struct usb_function *,
-					unsigned interface);
-	void			(*disable)(struct usb_function *);
-	int			(*setup)(struct usb_function *,
-					const struct usb_ctrlrequest *);
-	void			(*suspend)(struct usb_function *);
-	void			(*resume)(struct usb_function *);
+    /* runtime state management */
+    int            (*set_alt)(struct usb_function *,
+            unsigned interface, unsigned alt);
+    int            (*get_alt)(struct usb_function *,
+            unsigned interface);
+    void            (*disable)(struct usb_function *);
+    int            (*setup)(struct usb_function *,
+            const struct usb_ctrlrequest *);
+    void            (*suspend)(struct usb_function *);
+    void            (*resume)(struct usb_function *);
 
-	/* private: */
-	/* internals */
-	const struct usb_function_instance *fi;
-	struct list_head		list;
-	DECLARE_BITMAP(endpoints, 32);
+    /* private: */
+    /* internals */
+    const struct usb_function_instance *fi;
+    struct list_head        list;
+    DECLARE_BITMAP(endpoints, 32);
 };
 
 int usb_add_function(struct usb_configuration *, struct usb_function *);
@@ -203,34 +207,34 @@ int usb_interface_id(struct usb_configuration *, struct usb_function *);
  */
 static inline struct usb_endpoint_descriptor *
 ep_choose(struct usb_gadget *g, struct usb_endpoint_descriptor *hs,
-		struct usb_endpoint_descriptor *fs)
+        struct usb_endpoint_descriptor *fs)
 {
-	if (gadget_is_dualspeed(g) && g->speed == USB_SPEED_HIGH)
-		return hs;
-	return fs;
+    if (gadget_is_dualspeed(g) && g->speed == USB_SPEED_HIGH)
+        return hs;
+    return fs;
 }
 
-#define	MAX_CONFIG_INTERFACES		16	/* arbitrary; max 255 */
+#define    MAX_CONFIG_INTERFACES        16    /* arbitrary; max 255 */
 
 /**
  * struct usb_configuration - represents one gadget configuration
  * @label: For diagnostics, describes the configuration.
  * @strings: Tables of strings, keyed by identifiers assigned during @bind()
- *	and by language IDs provided in control requests.
+ *    and by language IDs provided in control requests.
  * @descriptors: Table of descriptors preceding all function descriptors.
- *	Examples include OTG and vendor-specific descriptors.
+ *    Examples include OTG and vendor-specific descriptors.
  * @bind: Called from @usb_add_config() to allocate resources unique to this
- *	configuration and to call @usb_add_function() for each function used.
+ *    configuration and to call @usb_add_function() for each function used.
  * @unbind: Reverses @bind; called as a side effect of unregistering the
- *	driver which added this configuration.
+ *    driver which added this configuration.
  * @setup: Used to delegate control requests that aren't handled by standard
- *	device infrastructure or directed at a specific interface.
+ *    device infrastructure or directed at a specific interface.
  * @bConfigurationValue: Copied into configuration descriptor.
  * @iConfiguration: Copied into configuration descriptor.
  * @bmAttributes: Copied into configuration descriptor.
  * @bMaxPower: Copied into configuration descriptor.
  * @cdev: assigned by @usb_add_config() before calling @bind(); this is
- *	the device associated with this configuration.
+ *    the device associated with this configuration.
  *
  * Configurations are building blocks for gadget drivers structured around
  * function drivers.  Simple USB gadgets require only one function and one
@@ -256,69 +260,69 @@ ep_choose(struct usb_gadget *g, struct usb_endpoint_descriptor *hs,
  * its bind() routine.
  */
 struct usb_configuration {
-	const char			*label;
-	struct usb_gadget_strings	**strings;
-	const struct usb_descriptor_header **descriptors;
+    const char            *label;
+    struct usb_gadget_strings    **strings;
+    const struct usb_descriptor_header **descriptors;
 
-	/* REVISIT:  bind() functions can be marked __init, which
-	 * makes trouble for section mismatch analysis.  See if
-	 * we can't restructure things to avoid mismatching...
-	 */
+    /* REVISIT:  bind() functions can be marked __init, which
+     * makes trouble for section mismatch analysis.  See if
+     * we can't restructure things to avoid mismatching...
+     */
 
-	/* configuration management:  bind/unbind */
-	int			(*bind)(struct usb_configuration *);
-	void			(*unbind)(struct usb_configuration *);
-	int			(*setup)(struct usb_configuration *,
-					const struct usb_ctrlrequest *);
+    /* configuration management:  bind/unbind */
+    int            (*bind)(struct usb_configuration *);
+    void            (*unbind)(struct usb_configuration *);
+    int            (*setup)(struct usb_configuration *,
+            const struct usb_ctrlrequest *);
 
-	/* fields in the config descriptor */
-	u8			bConfigurationValue;
-	u8			iConfiguration;
-	u8			bmAttributes;
-	u8			bMaxPower;
+    /* fields in the config descriptor */
+    u8            bConfigurationValue;
+    u8            iConfiguration;
+    u8            bmAttributes;
+    u8            bMaxPower;
 
-	struct usb_composite_dev	*cdev;
+    struct usb_composite_dev    *cdev;
 
-	/* private: */
-	/* internals */
-	struct list_head	list;
-	struct list_head	functions;
-	u8			next_interface_id;
-	unsigned		highspeed:1;
-	unsigned		fullspeed:1;
-	struct usb_function	*interface[MAX_CONFIG_INTERFACES];
+    /* private: */
+    /* internals */
+    struct list_head    list;
+    struct list_head    functions;
+    u8            next_interface_id;
+    unsigned        highspeed:1;
+    unsigned        fullspeed:1;
+    struct usb_function    *interface[MAX_CONFIG_INTERFACES];
 };
 
 int usb_add_config(struct usb_composite_dev *,
-		struct usb_configuration *,int (*bind)(struct usb_configuration *));
+        struct usb_configuration *,int (*bind)(struct usb_configuration *));
 
 
 /* predefined index for usb_composite_driver */
 enum {
-	USB_GADGET_MANUFACTURER_IDX	= 0,
-	USB_GADGET_PRODUCT_IDX,
-	USB_GADGET_SERIAL_IDX,
-	USB_GADGET_FIRST_AVAIL_IDX,
+    USB_GADGET_MANUFACTURER_IDX    = 0,
+    USB_GADGET_PRODUCT_IDX,
+    USB_GADGET_SERIAL_IDX,
+    USB_GADGET_FIRST_AVAIL_IDX,
 };
 
 /**
  * struct usb_composite_driver - groups configurations into a gadget
  * @name: For diagnostics, identifies the driver.
  * @dev: Template descriptor for the device, including default device
- *	identifiers.
+ *    identifiers.
  * @strings: tables of strings, keyed by identifiers assigned during bind()
- *	and language IDs provided in control requests
+ *    and language IDs provided in control requests
  * @bind: (REQUIRED) Used to allocate resources that are shared across the
- *	whole device, such as string IDs, and add its configurations using
- *	@usb_add_config().  This may fail by returning a negative errno
- *	value; it should return zero on successful initialization.
+ *    whole device, such as string IDs, and add its configurations using
+ *    @usb_add_config().  This may fail by returning a negative errno
+ *    value; it should return zero on successful initialization.
  * @unbind: Reverses @bind(); called as a side effect of unregistering
- *	this driver.
+ *    this driver.
  * @disconnect: optional driver disconnect method
  * @suspend: Notifies when the host stops sending USB traffic,
- *	after function notifications
+ *    after function notifications
  * @resume: Notifies configuration when the host restarts USB traffic,
- *	before function notifications
+ *    before function notifications
  *
  * Devices default to reporting self powered operation.  Devices which rely
  * on bus powered operation should report this in their @bind() method.
@@ -332,23 +336,23 @@ enum {
  * is also reported, as defined by the underlying controller driver.
  */
 struct usb_composite_driver {
-	const char				*name;
-	const struct usb_device_descriptor	*dev;
-	struct usb_gadget_strings		**strings;
+    const char                *name;
+    const struct usb_device_descriptor    *dev;
+    struct usb_gadget_strings        **strings;
 
-	/* REVISIT:  bind() functions can be marked __init, which
-	 * makes trouble for section mismatch analysis.  See if
-	 * we can't restructure things to avoid mismatching...
-	 */
+    /* REVISIT:  bind() functions can be marked __init, which
+     * makes trouble for section mismatch analysis.  See if
+     * we can't restructure things to avoid mismatching...
+     */
 
-	int			(*bind)(struct usb_composite_dev *);
-	int			(*unbind)(struct usb_composite_dev *);
+    int            (*bind)(struct usb_composite_dev *);
+    int            (*unbind)(struct usb_composite_dev *);
 
-	void			(*disconnect)(struct usb_composite_dev *);
+    void            (*disconnect)(struct usb_composite_dev *);
 
-	/* global suspend hooks */
-	void			(*suspend)(struct usb_composite_dev *);
-	void			(*resume)(struct usb_composite_dev *);
+    /* global suspend hooks */
+    void            (*suspend)(struct usb_composite_dev *);
+    void            (*resume)(struct usb_composite_dev *);
 };
 
 extern int usb_composite_register(struct usb_composite_driver *);
@@ -388,55 +392,55 @@ extern void usb_composite_unregister(struct usb_composite_driver *);
  * (h) more, TBD.
  */
 struct usb_composite_dev {
-	struct usb_gadget		*gadget;
-	struct usb_request		*req;
-	unsigned			bufsiz;
+    struct usb_gadget        *gadget;
+    struct usb_request        *req;
+    unsigned            bufsiz;
 
-	struct usb_configuration	*config;
+    struct usb_configuration    *config;
 
-	/* private: */
-	/* internals */
-	struct list_head		gstrings;
-	unsigned int			suspended:1;
-	struct usb_device_descriptor /*__aligned(CONFIG_SYS_CACHELINE_SIZE)*/ desc;
-	struct list_head		configs;
-	struct usb_composite_driver	*driver;
-	u8				next_string_id;
+    /* private: */
+    /* internals */
+    struct list_head        gstrings;
+    unsigned int            suspended:1;
+    struct usb_device_descriptor /*__aligned(CONFIG_SYS_CACHELINE_SIZE)*/ desc;
+    struct list_head        configs;
+    struct usb_composite_driver    *driver;
+    u8                next_string_id;
 
-	/* the gadget driver won't enable the data pullup
-	 * while the deactivation count is nonzero.
-	 */
-	unsigned			deactivations;
+    /* the gadget driver won't enable the data pullup
+     * while the deactivation count is nonzero.
+     */
+    unsigned            deactivations;
 };
 extern void usb_composite_setup_continue(struct usb_composite_dev *cdev);
 
 
 int config_ep_by_speed(struct usb_gadget *g, struct usb_function *f,
-			struct usb_ep *_ep);
+        struct usb_ep *_ep);
 
 extern int usb_string_id(struct usb_composite_dev *c);
 extern int usb_string_ids_tab(struct usb_composite_dev *c,
-			      struct usb_string *str);
+        struct usb_string *str);
 extern int usb_string_ids_n(struct usb_composite_dev *c, unsigned n);
 extern struct usb_string *usb_gstrings_attach(struct usb_composite_dev *cdev,
-		struct usb_gadget_strings **sp, unsigned n_strings);
+        struct usb_gadget_strings **sp, unsigned n_strings);
 
 
 struct usb_function_driver {
-	const char *name;
-	//struct module *mod;
-	struct list_head list;
-	struct usb_function_instance *(*alloc_inst)(void);
-	struct usb_function *(*alloc_func)(struct usb_function_instance *inst);
+    const char *name;
+    //struct module *mod;
+    struct list_head list;
+    struct usb_function_instance *(*alloc_inst)(void);
+    struct usb_function *(*alloc_func)(struct usb_function_instance *inst);
 };
 
 struct usb_function_instance {
-	//struct config_group group;
-	struct list_head cfs_list;
-	struct usb_function_driver *fd;
-	int (*set_inst_name)(struct usb_function_instance *inst,
-			      const char *name);
-	void (*free_func_inst)(struct usb_function_instance *inst);
+    //struct config_group group;
+    struct list_head cfs_list;
+    struct usb_function_driver *fd;
+    int (*set_inst_name)(struct usb_function_instance *inst,
+            const char *name);
+    void (*free_func_inst)(struct usb_function_instance *inst);
 };
 
 void usb_function_unregister(struct usb_function_driver *f);
@@ -450,4 +454,4 @@ struct usb_function *usb_get_function(struct usb_function_instance *fi);
 
 
 
-#endif	/* __LINUX_USB_COMPOSITE_H */
+#endif    /* __LINUX_USB_COMPOSITE_H */

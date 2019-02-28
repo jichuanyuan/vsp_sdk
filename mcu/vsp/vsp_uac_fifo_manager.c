@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2019 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED
  *
  * vsp_uac_fifo_manager: UAC FIFO Manager
@@ -16,15 +16,15 @@
 
 #define AOUT_MAX_READ_LEN 3072
 
-struct context_info {
+typedef struct {
     unsigned int addr;
     unsigned int out_buff_addr;
     unsigned int out_buff_size;
     unsigned int total_size;
-};
+} CONTEXT_INFO;
 
-struct buff_manage {
-    struct context_info ctx[AIN_BUFFER_NUM];
+typedef struct {
+    CONTEXT_INFO ctx[AIN_BUFFER_NUM];
     unsigned int total_buff_size;
 
     unsigned int rd_seg;
@@ -38,9 +38,9 @@ struct buff_manage {
     bool ain_start;
     bool ain_first_read;
     bool need_recover;
-};
+} BUFF_MANAGE;
 
-static struct buff_manage bm;
+static BUFF_MANAGE bm;
 static unsigned int ain_buff_used_size;
 
 static inline unsigned int num_ones(unsigned int num)

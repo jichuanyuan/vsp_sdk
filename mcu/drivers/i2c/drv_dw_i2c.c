@@ -14,6 +14,7 @@
 #include <soc_config.h>
 
 #include <driver/i2c.h>
+#include <driver/delay.h>
 #include "driver/irq.h"
 
 //#define CONFIG_I2C_DEBUG
@@ -26,7 +27,12 @@
 #define MAX_I2C_DEVICES (2)
 #define STD_SPEED       (100000)
 #define FAST_SPEED      (400000)
+#define SLV_ACTIVITY    (1 << 6)
+#define SLV_NOT_CLOSE   (0)
+#define SLV_NEED_CLOSE  (1)
+#define SLV_CLOSE_OK    (2)
 
+static unsigned char slave_close_flag = SLV_NOT_CLOSE;
 struct i2c_rdwr_ioctl_data {
 	struct i2c_msg msgs[2];
 	int nmsgs;
@@ -272,6 +278,7 @@ found_middle:
 #define SDA_SETUP_TIME  (3470) /* ns */
 #define SDA_SETUP_DIV   (1000)
 #define SDA_SETUP       (CONFIG_APB2_CLK / 1000000 * SDA_SETUP_TIME / SDA_SETUP_DIV + 1)
+#define MAX_POLL_COUNT  (1000)
 
 /*
  * hardware abort codes from the DW_IC_TX_ABRT_SOURCE register
@@ -1112,7 +1119,6 @@ static int dw_i2c_unregister(struct dw_i2c_dev *device)
 			device->retries       = 0;
 			device->slave_cb      = NULL;
 			device->role          = I2C_NONE;
-			gx_free_irq(device->irq);
 
 			return 0;
 		}
@@ -1154,7 +1160,14 @@ void *gx_i2c_open(unsigned int id)
 	/* find the i2c device node */
 	while (i2c) {
 		if (i2c->i2c_devid == id) {
-			dw_i2c_unregister(i2c);
+			if (i2c->role == I2C_SLAVE) {
+				if (gx_i2c_slave_close(i2c)) {
+					printf("The device id is using by i2c slave, please change a id\n");
+					return NULL;
+				}
+			}
+			else
+				return i2c;
 		}
 		i2c = i2c->next;
 	}
@@ -1178,7 +1191,14 @@ void *gx_i2c_slave_open(unsigned int id, unsigned int devid, i2c_slave_cb_t call
 	/* find the i2c device node */
 	while (i2c) {
 		if (i2c->i2c_devid == id) {
-			dw_i2c_unregister(i2c);
+			if (i2c->role == I2C_MASTER) {
+				if (gx_i2c_close(i2c)) {
+					printf("The device id is using by i2c master, please change a id\n");
+					return NULL;
+				}
+			}
+			else
+				return i2c;
 		}
 		i2c = i2c->next;
 	}
@@ -1211,9 +1231,45 @@ int gx_i2c_close(void *dev)
 
 int gx_i2c_slave_close(void *dev)
 {
-	dw_i2c_unregister((struct dw_i2c_dev *)dev);
-	dw_i2c_remove(dev);
-	return 0;
+	u32 state;
+	u32 times = MAX_POLL_COUNT;
+	struct dw_i2c_dev *device = dev;
+
+	state = dw_readl(dev, DW_IC_STATUS);
+	if (!(state & SLV_ACTIVITY)) {
+		gx_free_irq(device->irq);
+		dw_writel(device, 0, DW_IC_ENABLE);
+		if ((dw_readl(device, DW_IC_ENABLE_STATUS) & 1) == 0) {
+			dw_i2c_unregister((struct dw_i2c_dev *)dev);
+			return 0;
+		}
+		else {
+			goto err;
+		}
+	}
+	slave_close_flag = SLV_NEED_CLOSE;
+
+	do {
+		udelay(25);
+		if (slave_close_flag == SLV_CLOSE_OK) {
+			if ((dw_readl(device, DW_IC_ENABLE_STATUS) & 1) == 0) {
+				dw_i2c_unregister((struct dw_i2c_dev *)dev);
+				return 0;
+			}
+		}
+	} while(times--);
+
+	slave_close_flag = SLV_NOT_CLOSE;
+	if ((dw_readl(device, DW_IC_ENABLE_STATUS) & 1) == 0) {
+		dw_i2c_unregister((struct dw_i2c_dev *)dev);
+		return 0;
+	}
+
+err:
+	dw_writel(device, 1, DW_IC_ENABLE);
+	gx_request_irq(device->irq, i2c_interrupt_isr, device);
+	printf("warning: i2c slave is busy and can not close\n");
+	return -1;
 }
 
 static int gx_i2c_transaction(void *dev, uint32_t reg_address, uint8_t *rx_data, uint32_t count, int flag)
@@ -1359,6 +1415,12 @@ static int i2c_dw_irq_handler_slave(struct dw_i2c_dev *dev)
 		dev->rx_index = 0;
 		dev->tx_index = 0;
 		dw_readl(dev, DW_IC_CLR_STOP_DET);
+		if (slave_close_flag == SLV_NEED_CLOSE) {
+			gx_free_irq(dev->irq);
+			dw_writel(dev, 0, DW_IC_ENABLE);
+			if ((dw_readl(dev, DW_IC_ENABLE_STATUS) & 1) == 0)
+				slave_close_flag = SLV_CLOSE_OK;
+		}
 	}
 
 	if (stat & DW_IC_INTR_TX_ABRT) {

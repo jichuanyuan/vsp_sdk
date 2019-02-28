@@ -177,6 +177,11 @@ void UartReset(void)
 	serial_init_port(CONFIG_SERIAL_BAUD_RATE);
 }
 
+void UartSetBaudrate(int baudrate)
+{
+	serial_init_port(baudrate);
+}
+
 static int _UartGetUsedRxFifoLen(void)
 {
 	unsigned int len;

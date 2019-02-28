@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 1991-2017 Nationalchip Co., Ltd
+ * Copyright (C) 1991-2019 Nationalchip Co., Ltd
  * All Rights Reserved!
  *
  * udc_comdev_config.c: usb slave composite device for uac
@@ -18,8 +18,8 @@
 #include "include/audio.h"
 #include "include/audio-v2.h"
 
-#include "include/u_uac2.h"
 #include <driver/usb_gadget.h>
+#include "include/u_uac2.h"
 #include "include/naked.h"
 
 #if 0
@@ -36,29 +36,29 @@
 #define GS_PRODUCT_ID          0xa4a6     /* Linux-USB Serial Gadget */
 
 static struct usb_device_descriptor device_desc = {
-    .bLength            = sizeof device_desc,
-    .bDescriptorType    = USB_DT_DEVICE,
-    .bcdUSB             = cpu_to_le16(0x200),
-    .bDeviceClass       = USB_CLASS_MISC,
-    .bDeviceSubClass    = 0x02,
-    .bDeviceProtocol    = 0x01,
-    .idVendor           = cpu_to_le16(AUDIO_VENDOR_NUM),
-    .idProduct          = cpu_to_le16(GS_PRODUCT_ID),
-    .bNumConfigurations = 1,
+    .bLength            =  sizeof device_desc,
+    .bDescriptorType    =  USB_DT_DEVICE,
+    .bcdUSB             =  cpu_to_le16(0x200),
+    .bDeviceClass       =  USB_CLASS_MISC,
+    .bDeviceSubClass    =  0x02,
+    .bDeviceProtocol    =  0x01,
+    .idVendor           =  cpu_to_le16(AUDIO_VENDOR_NUM),
+    .idProduct          =  cpu_to_le16(GS_PRODUCT_ID),
+    .bNumConfigurations =  1,
 };
 
 /* string IDs are assigned dynamically */
 
 static struct usb_string strings_dev[] = {
-    [USB_GADGET_MANUFACTURER_IDX].s = "",
-    [USB_GADGET_PRODUCT_IDX].s      = DRIVER_DESC,
-    [USB_GADGET_SERIAL_IDX].s       = "",
+    [USB_GADGET_MANUFACTURER_IDX].s =  "",
+    [USB_GADGET_PRODUCT_IDX].s      =  DRIVER_DESC,
+    [USB_GADGET_SERIAL_IDX].s       =  "",
     {  } /* end of list */
 };
 
 static struct usb_gadget_strings stringtab_dev = {
-    .language = 0x0409,     /* en-us */
-    .strings  = strings_dev,
+    .language =  0x0409,     /* en-us */
+    .strings  =  strings_dev,
 };
 
 static struct usb_gadget_strings *comdev_strings[] = {
@@ -71,51 +71,51 @@ static int comdev_do_config(struct usb_configuration *c)
     int status = 0;
 
 #ifdef CONFIG_MCU_UDC_ENABLE_UAC2
-     status = Uac2DoConfig(c);
-     if (status < 0) {
-          printf ("%s, uac config failed\n", __func__);
-          return status;
-     }
+    status = Uac2DoConfig(c);
+    if (status < 0) {
+        printf ("%s, uac config failed\n", __func__);
+        return status;
+    }
 #endif
 #ifdef CONFIG_MCU_UDC_ENABLE_HID
-     status = HidDoConfig(c);
-     if (status < 0) {
-          printf ("%s, hid config failed\n", __func__);
-          return status;
-     }
+    status = HidDoConfig(c);
+    if (status < 0) {
+        printf ("%s, hid config failed\n", __func__);
+        return status;
+    }
 #endif
 #ifdef CONFIG_MCU_UDC_ENABLE_GS
-     status = GsDoConfig(c);
-     if (status < 0) {
-          printf ("%s, gs config failed\n", __func__);
-          return status;
-     }
+    status = GsDoConfig(c);
+    if (status < 0) {
+        printf ("%s, gs config failed\n", __func__);
+        return status;
+    }
 #endif
 #if defined(CONFIG_MCU_UDC_ENABLE_MS)
-     status = MsgDoConfig(c);
-     if (status < 0) {
-          printf ("%s, msg config failed\n", __func__);
-          return status;
-     }
+    status = MsgDoConfig(c);
+    if (status < 0) {
+        printf ("%s, msg config failed\n", __func__);
+        return status;
+    }
 #endif
 
 #ifdef CONFIG_MCU_UDC_ENABLE_NAKED
-     status = NakedDoConfig(c);
-     if (status < 0) {
-         printf ("%s, priv msg config failed\n", __func__);
-         return status;
-     }
+    status = NakedDoConfig(c);
+    if (status < 0) {
+        printf ("%s, priv msg config failed\n", __func__);
+        return status;
+    }
 #endif
 
     return status;
 }
 
 static struct usb_configuration comdev_main_config = {
-    .label                = DRIVER_DESC,
-    .bConfigurationValue  = 1,
+    .label                =  DRIVER_DESC,
+    .bConfigurationValue  =  1,
     /* .iConfiguration = DYNAMIC */
-    .bmAttributes         = 0,
-    .bMaxPower            = 50,
+    .bmAttributes         =  0,
+    .bMaxPower            =  50,
 };
 
 int udc_comdev_bind(struct usb_composite_dev *cdev)
@@ -135,33 +135,33 @@ int udc_comdev_bind(struct usb_composite_dev *cdev)
 #ifdef CONFIG_MCU_UDC_ENABLE_UAC2
     status = Uac2Bind(cdev);
     if (status < 0) {
-          printf ("%s, audio bind failed\n", __func__);
+        printf ("%s, audio bind failed\n", __func__);
         goto audio_fail;
-     }
+    }
 #endif
 
 #ifdef CONFIG_MCU_UDC_ENABLE_HID
     status = HidBind(cdev);
     if (status < 0) {
-          printf ("%s, hid bind failed\n", __func__);
+        printf ("%s, hid bind failed\n", __func__);
         goto hid_fail;
-     }
+    }
 #endif
 
 #ifdef CONFIG_MCU_UDC_ENABLE_GS
     status = GsBind(cdev);
     if (status < 0) {
-          printf ("%s, gs bind failed\n", __func__);
+        printf ("%s, gs bind failed\n", __func__);
         goto gs_fail;
-     }
+    }
 
 #endif
 #if defined(CONFIG_MCU_UDC_ENABLE_MS)
     status = MsgBind(cdev);
     if (status < 0) {
-          printf ("%s, msg bind failed\n", __func__);
+        printf ("%s, msg bind failed\n", __func__);
         goto ms_fail;
-     }
+    }
 #endif
 
 #ifdef CONFIG_MCU_UDC_ENABLE_NAKED
@@ -205,7 +205,7 @@ hid_fail:
 audio_fail:
 #endif
 
-     return status;
+    return status;
 }
 
 int udc_comdev_unbind(struct usb_composite_dev *cdev)
@@ -230,11 +230,11 @@ int udc_comdev_unbind(struct usb_composite_dev *cdev)
 }
 
 static struct usb_composite_driver comdev_driver = {
-    .name    = "udc-comdev",
-    .dev     = &device_desc,
-    .strings = comdev_strings,
-    .bind    = udc_comdev_bind,
-    .unbind  = udc_comdev_unbind,
+    .name    =  "udc-comdev",
+    .dev     =  &device_desc,
+    .strings =  comdev_strings,
+    .bind    =  udc_comdev_bind,
+    .unbind  =  udc_comdev_unbind,
 };
 
 int  udc_comdev_init(void)
@@ -245,15 +245,17 @@ int  udc_comdev_init(void)
 void udc_comdev_cleanup(void)
 {
     usb_composite_unregister(&comdev_driver);
+
+    return ;
 }
 
 // uac ----------------------------------------------------------------------------------
 
 int UsbCompositeInit(const UAC2_CHANNEL_CONFIG *audio_in_config,
-             const UAC2_CHANNEL_CONFIG *audio_out_config,
-             const UAC2_DEVICE_DESCRIPTION *device_description,
-             const UAC2_CALLBACKS *callbacks,
-             void *private_data)
+        const UAC2_CHANNEL_CONFIG *audio_out_config,
+        const UAC2_DEVICE_DESCRIPTION *device_description,
+        const UAC2_CALLBACKS *callbacks,
+        void *private_data)
 {
     int ret = 0;
 
@@ -262,45 +264,45 @@ int UsbCompositeInit(const UAC2_CHANNEL_CONFIG *audio_in_config,
     strings_dev[USB_GADGET_SERIAL_IDX].s = device_description->serial_number;
 #ifdef CONFIG_MCU_UDC_ENABLE_UAC2
     ret = Uac2Init(audio_in_config,
-        audio_out_config,
-        device_description,
-        callbacks,
-        private_data);
+            audio_out_config,
+            device_description,
+            callbacks,
+            private_data);
     if (ret < 0) {
-          printf ("%s, uac init failed\n", __func__);
+        printf ("%s, uac init failed\n", __func__);
         goto uac_fail;
-     }
+    }
 #endif
 
 #ifdef CONFIG_MCU_UDC_ENABLE_HID
     ret = HidInit();
     if (ret < 0) {
-          printf ("%s, Hid init failed\n", __func__);
+        printf ("%s, Hid init failed\n", __func__);
         goto hid_fail;
-     }
+    }
 #endif
 
 #ifdef CONFIG_MCU_UDC_ENABLE_GS
     ret = GsInit();
     if (ret < 0) {
-          printf ("%s, Gs init failed\n", __func__);
+        printf ("%s, Gs init failed\n", __func__);
         goto gs_fail;
-     }
+    }
 #endif
 
 #if defined(CONFIG_MCU_UDC_ENABLE_MS)
     ret = MsInit();
     if (ret < 0) {
-          printf ("%s, Ms init failed\n", __func__);
+        printf ("%s, Ms init failed\n", __func__);
         goto ms_fail;
-     }
+    }
 #endif
 
 #ifdef CONFIG_MCU_UDC_ENABLE_NAKED
     ret = NakedInit();
     if (ret < 0) {
-         printf ("%s, Private ms init failed\n", __func__);
-         goto  naked_fail;
+        printf ("%s, Private ms init failed\n", __func__);
+        goto  naked_fail;
     }
 #endif
 
@@ -375,28 +377,28 @@ int UsbCompositeDone(void)
 #define DOWNLOADER_PID      0x0001
 
 static struct usb_device_descriptor downloader_device_desc = {
-    .bLength            = sizeof downloader_device_desc,
-    .bDescriptorType    = USB_DT_DEVICE,
-    .bcdUSB             = cpu_to_le16(0x200),
-    .bDeviceClass       = USB_CLASS_PER_INTERFACE,
+    .bLength            =  sizeof downloader_device_desc,
+    .bDescriptorType    =  USB_DT_DEVICE,
+    .bcdUSB             =  cpu_to_le16(0x200),
+    .bDeviceClass       =  USB_CLASS_PER_INTERFACE,
 
-    .idVendor           = cpu_to_le16(DOWNLOADER_VID),
-    .idProduct          = cpu_to_le16(DOWNLOADER_PID),
-    .bNumConfigurations = 1,
+    .idVendor           =  cpu_to_le16(DOWNLOADER_VID),
+    .idProduct          =  cpu_to_le16(DOWNLOADER_PID),
+    .bNumConfigurations =  1,
 };
 
 /* string IDs are assigned dynamically */
 
 static struct usb_string downloader_strings_dev[] = {
-    [USB_GADGET_MANUFACTURER_IDX].s = "",
-    [USB_GADGET_PRODUCT_IDX].s      = DOWNLOADER_DRIVER_DESC,
-    [USB_GADGET_SERIAL_IDX].s       = "",
+    [USB_GADGET_MANUFACTURER_IDX].s =  "",
+    [USB_GADGET_PRODUCT_IDX].s      =  DOWNLOADER_DRIVER_DESC,
+    [USB_GADGET_SERIAL_IDX].s       =  "",
     {  } /* end of list */
 };
 
 static struct usb_gadget_strings downloader_stringtab_dev = {
-    .language = 0x0409,     /* en-us */
-    .strings  = downloader_strings_dev,
+    .language =  0x0409,     /* en-us */
+    .strings  =  downloader_strings_dev,
 };
 
 static struct usb_gadget_strings *downloader_comdev_strings[] = {
@@ -406,24 +408,24 @@ static struct usb_gadget_strings *downloader_comdev_strings[] = {
 
 static int comdev_do_downloader_config(struct usb_configuration *c)
 {
-     int status = 0;
+    int status = 0;
 
-     status = NakedDoConfig(c);
-     if (status < 0) {
-          printf ("%s, priv msg config failed\n", __func__);
-          return status;
-     }
+    status = NakedDoConfig(c);
+    if (status < 0) {
+        printf ("%s, priv msg config failed\n", __func__);
+        return status;
+    }
 
-     return 0;
+    return 0;
 }
 
 #define DOWNLOADER_CONFIG_DESC DOWNLOADER_DRIVER_DESC
 static struct usb_configuration comdev_downloader_config = {
-    .label                = DOWNLOADER_CONFIG_DESC,
-    .bConfigurationValue  = 1,
+    .label               =  DOWNLOADER_CONFIG_DESC,
+    .bConfigurationValue =  1,
     /* .iConfiguration = DYNAMIC */
-    .bmAttributes         = 0,
-    .bMaxPower            = 50,
+    .bmAttributes        =  0,
+    .bMaxPower           =  50,
 };
 
 static int downloader_udc_comdev_bind(struct usb_composite_dev *cdev)
@@ -442,9 +444,9 @@ static int downloader_udc_comdev_bind(struct usb_composite_dev *cdev)
 
     status = NakedBind(cdev);
     if (status < 0) {
-          printf ("%s, naked bind failed\n", __func__);
+        printf ("%s, naked bind failed\n", __func__);
         goto naked_fail;
-     }
+    }
 
     status = usb_add_config(cdev, &comdev_downloader_config, comdev_do_downloader_config);
     if (status < 0)
@@ -455,22 +457,22 @@ static int downloader_udc_comdev_bind(struct usb_composite_dev *cdev)
 fail:
     NakedUnbind(cdev);
 naked_fail:
-     return status;
+    return status;
 }
 
 static int downloader_udc_comdev_unbind(struct usb_composite_dev *cdev)
 {
-     NakedUnbind(cdev);
+    NakedUnbind(cdev);
 
     return 0;
 }
 
 static struct usb_composite_driver comdev_downloader_driver = {
-    .name    = "udc-comdev-downloader",
-    .dev     = &downloader_device_desc,
-    .strings = downloader_comdev_strings,
-    .bind    = downloader_udc_comdev_bind,
-    .unbind  = downloader_udc_comdev_unbind,
+    .name    =  "udc-comdev-downloader",
+    .dev     =  &downloader_device_desc,
+    .strings =  downloader_comdev_strings,
+    .bind    =  downloader_udc_comdev_bind,
+    .unbind  =  downloader_udc_comdev_unbind,
 };
 
 static int downloadr_udc_comdev_init(void)
@@ -481,6 +483,8 @@ static int downloadr_udc_comdev_init(void)
 static void downloader_udc_comdev_cleanup(void)
 {
     usb_composite_unregister(&comdev_downloader_driver);
+
+    return ;
 }
 
 int UsbslaveDownloaderInit(void)
@@ -493,22 +497,22 @@ int UsbslaveDownloaderInit(void)
     downloader_strings_dev[USB_GADGET_SERIAL_IDX].s = device_description->serial_number;
 #endif
 
-     ret = NakedInit();
-     if (ret < 0) {
-          printf ("%s, Private ms init failed\n", __func__);
-          goto  naked_fail;
-     }
+    ret = NakedInit();
+    if (ret < 0) {
+        printf ("%s, Private ms init failed\n", __func__);
+        goto  naked_fail;
+    }
 
     ret = downloadr_udc_comdev_init();
     if (ret < 0) {
-          printf ("%s, udc comdev init failed\n", __func__);
+        printf ("%s, udc comdev init failed\n", __func__);
         goto init_fail;
-     }
+    }
 
     return 0;
 
 init_fail:
-     NakedDone();
+    NakedDone();
 naked_fail:
     return ret;
 }
@@ -517,8 +521,8 @@ int UsbslaveDownloaderDone(void)
 {
     int ret = 0;
 
-     downloader_udc_comdev_cleanup();
-     NakedDone();
+    downloader_udc_comdev_cleanup();
+    NakedDone();
 
     return ret;
 }

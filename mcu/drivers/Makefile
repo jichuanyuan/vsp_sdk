@@ -96,7 +96,7 @@ dev_objs += drivers/udc/core/udc_eva.o
 dev_objs += drivers/udc/uac2/uac2_gx.o
 
 dev_objs += drivers/udc/hid/hid_gx.o
-dev_objs += drivers/udc/gs/gs_gx.o
+dev_objs += drivers/udc/acm/f_acm.o
 dev_objs += drivers/udc/ms/ms_gx.o
 dev_objs += drivers/udc/naked/pseudo_msg.o
 dev_objs += drivers/udc/naked/crc32.o
@@ -123,3 +123,9 @@ dev_objs += drivers/watchdog/watchdog.o
 
 #MultiCore Lock
 dev_objs += drivers/multicore_lock/multicore_lock.o
+
+# message
+dev_objs += drivers/message/message.o
+
+# oem
+dev_objs += drivers/oem/oem.o

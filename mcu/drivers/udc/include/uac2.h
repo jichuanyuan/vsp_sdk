@@ -1,8 +1,8 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2019 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
- * uac.h : usb audio class
+ * uac2.h : usb audio class 2.0 api
  *
  */
 
@@ -13,10 +13,10 @@
 #include "composite.h"
 
 int Uac2Init(const UAC2_CHANNEL_CONFIG *audio_in_config,
-             const UAC2_CHANNEL_CONFIG *audio_out_config,
-             const UAC2_DEVICE_DESCRIPTION *device_description,
-             const UAC2_CALLBACKS *callbacks,
-             void *private_data);
+        const UAC2_CHANNEL_CONFIG *audio_out_config,
+        const UAC2_DEVICE_DESCRIPTION *device_description,
+        const UAC2_CALLBACKS *callbacks,
+        void *private_data);
 int Uac2Done(void);
 
 int Uac2Bind(struct usb_composite_dev *cdev);

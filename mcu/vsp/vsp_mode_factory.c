@@ -29,7 +29,7 @@
 #define MUSIC_BUFFER ((const short *)vsp_mode_factory_speaker_test_wav_buffer)
 #define MUSIC_LENGTH ((vsp_mode_factory_speaker_test_wav_buffer_len - 48)  / 1024 * 1024)
 
-#define FACTORY_TEST_MIC_PREFORMANCE_MAX_COUNT  10
+#define FACTORY_TEST_MIC_PREFORMANCE_MAX_COUNT  (CONFIG_VSP_VPA_FACTORY_SIGNAL_SHIFT_TIME + 10)
 #define FACTORY_TEST_MIC_CONSISTENCY_THRESHOLD  6
 
 #define LOG_TAG "[Factory]"
@@ -51,6 +51,7 @@ typedef struct {
     int level;     // The dB of amplitude
     int amplitude; // The signal of amplitude
     int frequency; // The frequency at maximum energy
+    int snr;       // The snr of the microphone board
 } VSP_FACTORY_MIC_PERFORMANCE;
 
 //=================================================================================================
@@ -126,7 +127,8 @@ static int _TestMicDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
     if (request->header.type == VMT_DM_PROCESS_DONE) {
         if (request->header.param == VSP_PROCESS_ACTIVE) {
             VSP_CONTEXT *context = DEV_TO_MCU(request->process_done.context_addr);
-            if (context->ctx_index % FACTORY_TEST_MIC_PREFORMANCE_MAX_COUNT == 0) g_context_index++;
+            //if (context->ctx_index % FACTORY_TEST_MIC_PREFORMANCE_MAX_COUNT == 0) g_context_index++;
+            g_context_index++;
         }
     }
 
@@ -170,16 +172,18 @@ static void _TestMicFunction(void)
             for (; k < g_context_index; k++) {
                 VSP_CONTEXT *ctx_addr = NULL;
                 unsigned int ctx_size = 0;
-                VspGetSRAMContext(k * FACTORY_TEST_MIC_PREFORMANCE_MAX_COUNT, &ctx_addr, &ctx_size);
+                VspGetSRAMContext(k, &ctx_addr, &ctx_size);
                 float *features = DEV_TO_MCU(ctx_addr->features);
                 for (int i = 0; i < CONFIG_MIC_ARRAY_MIC_NUM; i++) {
-                    int level     = features[i * 3 + 0];
-                    int amplitude = features[i * 3 + 1] * 1000000;
-                    int frequency = features[i * 3 + 2];
+                    int level     = features[i * 4 + 0];
+                    int amplitude = features[i * 4 + 1] * 1000000;
+                    int frequency = features[i * 4 + 2];
+                    int snr       = features[i * 4 + 3];
                     mic_performance[i].level     = level;
                     mic_performance[i].amplitude = amplitude;
                     mic_performance[i].frequency = frequency;
-                    printf (LOG_TAG" Mic%d: [Level:%d dB, Amp:0.%06d, Fre:%d Hz]\n", i, level, amplitude, frequency);
+                    mic_performance[i].snr       = snr;
+                    printf (LOG_TAG" Mic%d: [Level:%d dB, Amp:0.%06d, Fre:%d Hz, SNR:%d]\n", i, level, amplitude, frequency, snr);
                 }
 
                 // Check microphone consistency

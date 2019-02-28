@@ -18,7 +18,7 @@ typedef enum {
 
 typedef struct {
     // 1 Byte
-    unsigned int cbr       : 1; // 1: Constant Bit Rate; 0: Variable Bit Rate
+    unsigned int vbr       : 1; // 0: Constant Bit Rate; 1: Variable Bit Rate
     unsigned int frame_size: 5; // The unit is ms, default is set 20 ms
     unsigned int frame_num : 2; // 1~4
     // 1 Byte

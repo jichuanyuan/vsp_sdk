@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2019 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * vsp_mode_plc.c:
@@ -410,8 +410,8 @@ static int _UacInit(void)
 
     UdcInit();
     UsbCompositeInit(&vsp_to_uac2_channel_config, &uac2_to_ref_channel_config,
-             &_uac2_device_description, &s_uac2_callback,
-             NULL);
+            &_uac2_device_description, &s_uac2_callback,
+            NULL);
 
 #ifdef CONFIG_VSP_PLC_MODE_ENABLE_SEND_HID
     // Start HID
@@ -507,7 +507,9 @@ static int _PlcModeInit(VSP_MODE_TYPE prev_mode)
     s_uac2_callback.ain_buff_handle = s_uac_state.audio_in_handle;
 
     // Start UAC
+#if (defined CONFIG_VSP_PLC_MODE_ENABLE_CAPTURE) || (defined CONFIG_VSP_PLC_MODE_ENABLE_SEND_HID)
     _UacInit();
+#endif
 
     mdelay(50); // wait LOAD_DSP to initialize
 #ifdef CONFIG_VSP_PLC_WORKS_ON_SRAM
@@ -556,8 +558,10 @@ static void _PlcModeDone(VSP_MODE_TYPE next_mode)
     HidClose(s_uac_state.hid_handle);
 #endif
 
+#if (defined CONFIG_VSP_PLC_MODE_ENABLE_CAPTURE) || (defined CONFIG_VSP_PLC_MODE_ENABLE_SEND_HID)
     UsbCompositeDone();
     UdcDone();
+#endif
 
     AudioInDone();
 
@@ -638,10 +642,12 @@ static void _PlcModeTick(void)
 #ifdef CONFIG_VSP_PLC_MODE_ENABLE_SEND_HID
         HidClose(s_uac_state.hid_handle);
 #endif
+#if (defined CONFIG_VSP_PLC_MODE_ENABLE_CAPTURE) || (defined CONFIG_VSP_PLC_MODE_ENABLE_SEND_HID)
         UsbCompositeDone();
         UdcDone();
+#endif
         AudioInDone();
-        mdelay(100);
+        VspHaltVpa();
         _StandbyInitAudioIn();
 
         wakeup_source |= WAKEUP_SOURCE_AVAD;
@@ -649,7 +655,9 @@ static void _PlcModeTick(void)
         printf(LOG_TAG"Sleep...");
         ClockSleep(wakeup_source);
         gx_disable_irq();
+#if (defined CONFIG_VSP_PLC_MODE_ENABLE_CAPTURE) || (defined CONFIG_VSP_PLC_MODE_ENABLE_SEND_HID)
         _UacInit();
+#endif
         gx_enable_irq();
         printf("Wake!\n");
     }

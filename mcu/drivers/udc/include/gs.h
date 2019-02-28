@@ -1,8 +1,8 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2019 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
- *  gs.h : gadget serial
+ * gs.h : gadget serial
  */
 
 #ifndef __GS_H__

@@ -1,3 +1,11 @@
+/* Voice Signal Preprocess
+ * Copyright (C) 1991-2019 Nationalchip Co., Ltd
+ * All Rights Reserved!
+ *
+ * gs_gx.c -- USB gadget serial function driver
+ *
+ */
+
 #include <stdio.h>
 #include <common.h>
 
@@ -28,10 +36,9 @@ static char s_usbserial_out[USBSERIAL_BUFFER_SIZE] = {0,};
 static char s_read_ureq_buf[USB_SERIAL_HS_MAX_PACKAET_LEN] = {0,};
 static char s_write_ureq_buf[USB_SERIAL_HS_MAX_PACKAET_LEN] = {0,};
 
-
 struct f_serial_opts {
     struct usb_function_instance func_inst;
-    u8 port_num;
+    u8                           port_num;
 };
 
 typedef struct circbuf {
@@ -185,11 +192,10 @@ struct gserial {
 };
 
 static struct usb_function_instance *fi_serial[MAX_U_SERIAL_PORTS];
-static struct usb_function *f_serial[MAX_U_SERIAL_PORTS];
-struct gs_port g_gs_port;
-
-struct f_gser    g_gser;
-struct f_serial_opts g_serial_opts;
+static struct usb_function          *f_serial[MAX_U_SERIAL_PORTS];
+struct gs_port                       g_gs_port;
+struct f_gser                        g_gser;
+struct f_serial_opts                 g_serial_opts;
 
 /*
  * This function packages a simple "generic serial" port with no real
@@ -280,8 +286,8 @@ static struct usb_string gser_string_defs[] = {
 };
 
 static struct usb_gadget_strings gser_string_table = {
-    .language =  0x0409,    /* en-us */
-    .strings  =  gser_string_defs,
+    .language = 0x0409,    /* en-us */
+    .strings  = gser_string_defs,
 };
 
 static struct usb_gadget_strings *gser_strings[] = {
@@ -289,7 +295,7 @@ static struct usb_gadget_strings *gser_strings[] = {
     NULL,
 };
 
-struct usb_request *gs_alloc_req(struct usb_ep *ep, unsigned len, char *req_buf)
+static struct usb_request *gs_alloc_req(struct usb_ep *ep, unsigned len, char *req_buf)
 {
     struct usb_request *req;
 
@@ -312,9 +318,11 @@ struct usb_request *gs_alloc_req(struct usb_ep *ep, unsigned len, char *req_buf)
  *
  * Free a usb_request and its buffer.
  */
-void gs_free_req(struct usb_ep *ep, struct usb_request *req)
+static void gs_free_req(struct usb_ep *ep, struct usb_request *req)
 {
     usb_ep_free_request(ep, req);
+
+    return ;
 }
 
 /*
@@ -352,10 +360,10 @@ static unsigned gs_send_packet(struct gs_port *port, char *packet, unsigned size
 static int gs_start_tx(struct gs_port *port)
 {
     struct list_head    *pool = &port->write_pool;
-    struct usb_ep        *in = port->port_usb->in;
-    struct usb_request    *req;
-    unsigned int xfer_len;
-    int            status = 0;
+    struct usb_ep       *in = port->port_usb->in;
+    struct usb_request  *req;
+    unsigned int         xfer_len;
+    int                  status = 0;
 
     if (port->write_state == WRITE_STATE_BUSY)
         return 0;
@@ -443,6 +451,8 @@ static void gs_rx_push(unsigned long _port)
     /* If we're still connected, refill the USB RX queue. */
     if (!disconnect && port->port_usb)
         gs_start_rx(port);
+
+    return ;
 }
 
 static void gs_read_complete(struct usb_ep *ep, struct usb_request *req)
@@ -450,6 +460,8 @@ static void gs_read_complete(struct usb_ep *ep, struct usb_request *req)
     struct gs_port    *port = ep->driver_data;
 
     gs_rx_push((unsigned long)port);
+
+    return ;
 }
 
 static void gs_write_complete(struct usb_ep *ep, struct usb_request *req)
@@ -460,6 +472,8 @@ static void gs_write_complete(struct usb_ep *ep, struct usb_request *req)
 
     if (buf_data_avail(&port->port_write_buf))
         gs_start_tx(port);
+
+    return ;
 }
 
 static void gs_free_requests(struct usb_ep *ep, struct list_head *head)
@@ -471,6 +485,8 @@ static void gs_free_requests(struct usb_ep *ep, struct list_head *head)
         list_del(&req->list);
         gs_free_req(ep, req);
     }
+
+    return ;
 }
 
 static int gs_alloc_requests(struct usb_ep *ep, struct list_head *head,
@@ -606,8 +622,9 @@ void GsClose(int handle)
 
     port->openclose = false;
 exit:
-    DBG("gs_close: ttyGS%d done!\n",
-            port->port_num);
+    DBG("gs_close: ttyGS%d done!\n", port->port_num);
+
+    return ;
 }
 
 int GsWrite(int handle, const  char *buf, int count)
@@ -647,7 +664,7 @@ int GsRead(int handle, char *buf, int count)
     return count;
 }
 
-int gserial_connect(struct gserial *gser)
+static int gserial_connect(struct gserial *gser)
 {
     struct gs_port    *port;
     int        status;
@@ -690,7 +707,7 @@ fail_out:
     return status;
 }
 
-void gserial_disconnect(struct gserial *gser)
+static void gserial_disconnect(struct gserial *gser)
 {
     struct gs_port    *port = gser->ioport;
 
@@ -700,7 +717,7 @@ void gserial_disconnect(struct gserial *gser)
     port->port_usb = NULL;
     gser->ioport = NULL;
     if (port->count > 0 || port->openclose) {
-
+        ;
     }
 
     /* disable endpoints, aborting down any active I/O */
@@ -717,6 +734,7 @@ void gserial_disconnect(struct gserial *gser)
     port->read_allocated = port->read_started =
         port->write_allocated = port->write_started = 0;
 
+    return ;
 }
 /*-------------------------------------------------------------------------*/
 
@@ -750,6 +768,8 @@ static void gser_disable(struct usb_function *f)
 
     DBG("generic ttyGS%d deactivated\n", gser->port_num);
     gserial_disconnect(&gser->port);
+
+    return ;
 }
 
 /*-------------------------------------------------------------------------*/
@@ -827,6 +847,8 @@ static void gser_free_inst(struct usb_function_instance *f)
 {
     struct f_serial_opts *opts;
     opts = container_of(f, struct f_serial_opts, func_inst);
+
+    return ;
 }
 
 static struct usb_function_instance *gser_alloc_inst(void)
@@ -843,11 +865,15 @@ static void gser_free(struct usb_function *f)
 {
     struct f_gser *serial;
     serial = func_to_gser(f);
+
+    return ;
 }
 
 static void gser_unbind(struct usb_configuration *c, struct usb_function *f)
 {
     usb_free_all_descriptors(f);
+
+    return ;
 }
 
 static struct usb_function *gser_alloc(struct usb_function_instance *fi)
@@ -941,4 +967,3 @@ int GsDone(void)
 
     return ret;
 }
-

@@ -4,11 +4,11 @@
 /* USB constants */
 
 /* Device and/or Interface Class codes */
-#define USB_CLASS_PER_INTERFACE  0	/* for DeviceClass */
+#define USB_CLASS_PER_INTERFACE  0    /* for DeviceClass */
 #define USB_CLASS_AUDIO          1
 #define USB_CLASS_COMM           2
 #define USB_CLASS_HID            3
-#define USB_CLASS_PRINTER	       7
+#define USB_CLASS_PRINTER           7
 #define USB_CLASS_MASS_STORAGE   8
 #define USB_CLASS_HUB            9
 #define USB_CLASS_DATA           10
@@ -25,19 +25,19 @@
 
 
 /* Sub STORAGE Classes */
-#define US_SC_RBC              1		/* Typically, flash devices */
-#define US_SC_8020             2		/* CD-ROM */
-#define US_SC_QIC              3		/* QIC-157 Tapes */
-#define US_SC_UFI              4		/* Floppy */
-#define US_SC_8070             5		/* Removable media */
-#define US_SC_SCSI             6		/* Transparent */
+#define US_SC_RBC              1        /* Typically, flash devices */
+#define US_SC_8020             2        /* CD-ROM */
+#define US_SC_QIC              3        /* QIC-157 Tapes */
+#define US_SC_UFI              4        /* Floppy */
+#define US_SC_8070             5        /* Removable media */
+#define US_SC_SCSI             6        /* Transparent */
 #define US_SC_MIN              US_SC_RBC
 #define US_SC_MAX              US_SC_SCSI
 
 /* STORAGE Protocols */
-#define US_PR_CB               1		/* Control/Bulk w/o interrupt */
-#define US_PR_CBI              0		/* Control/Bulk/Interrupt */
-#define US_PR_BULK             0x50		/* bulk only */
+#define US_PR_CB               1        /* Control/Bulk w/o interrupt */
+#define US_PR_CBI              0        /* Control/Bulk/Interrupt */
+#define US_PR_BULK             0x50        /* bulk only */
 
 /* USB types */
 #define USB_TYPE_STANDARD   (0x00 << 5)
@@ -60,19 +60,19 @@
  * (shifted) direction/type/recipient.
  */
 #define DeviceRequest \
-	((USB_DIR_IN | USB_TYPE_STANDARD | USB_RECIP_DEVICE) << 8)
+    ((USB_DIR_IN | USB_TYPE_STANDARD | USB_RECIP_DEVICE) << 8)
 
 #define DeviceOutRequest \
-	((USB_DIR_OUT | USB_TYPE_STANDARD | USB_RECIP_DEVICE) << 8)
+    ((USB_DIR_OUT | USB_TYPE_STANDARD | USB_RECIP_DEVICE) << 8)
 
 #define InterfaceRequest \
-	((USB_DIR_IN | USB_TYPE_STANDARD | USB_RECIP_INTERFACE) << 8)
+    ((USB_DIR_IN | USB_TYPE_STANDARD | USB_RECIP_INTERFACE) << 8)
 
 #define EndpointRequest \
-	((USB_DIR_IN | USB_TYPE_STANDARD | USB_RECIP_INTERFACE) << 8)
+    ((USB_DIR_IN | USB_TYPE_STANDARD | USB_RECIP_INTERFACE) << 8)
 
 #define EndpointOutRequest \
-	((USB_DIR_OUT | USB_TYPE_STANDARD | USB_RECIP_INTERFACE) << 8)
+    ((USB_DIR_OUT | USB_TYPE_STANDARD | USB_RECIP_INTERFACE) << 8)
 
 /* Descriptor types */
 #define USB_DT_DEVICE        0x01
@@ -91,15 +91,15 @@
 #define USB_DT_CONFIG_SIZE      9
 #define USB_DT_INTERFACE_SIZE   9
 #define USB_DT_ENDPOINT_SIZE    7
-#define USB_DT_ENDPOINT_AUDIO_SIZE  9	/* Audio extension */
+#define USB_DT_ENDPOINT_AUDIO_SIZE  9    /* Audio extension */
 #define USB_DT_HUB_NONVAR_SIZE  7
 #define USB_DT_HID_SIZE         9
 
 /* Endpoints */
-#define USB_ENDPOINT_NUMBER_MASK  0x0f	/* in bEndpointAddress */
+#define USB_ENDPOINT_NUMBER_MASK  0x0f    /* in bEndpointAddress */
 #define USB_ENDPOINT_DIR_MASK     0x80
 
-#define USB_ENDPOINT_XFERTYPE_MASK 0x03	/* in bmAttributes */
+#define USB_ENDPOINT_XFERTYPE_MASK 0x03    /* in bmAttributes */
 #define USB_ENDPOINT_XFER_CONTROL  0
 #define USB_ENDPOINT_XFER_ISOC     1
 #define USB_ENDPOINT_XFER_BULK     2
@@ -172,24 +172,24 @@
 #define USB_CONTROL        2
 #define USB_BULK           3
 
-#define USB_PIPE_TYPE_SHIFT	30
-#define USB_PIPE_TYPE_MASK	(3 << USB_PIPE_TYPE_SHIFT)
+#define USB_PIPE_TYPE_SHIFT    30
+#define USB_PIPE_TYPE_MASK    (3 << USB_PIPE_TYPE_SHIFT)
 
-#define USB_PIPE_DEV_SHIFT	8
-#define USB_PIPE_DEV_MASK	(0x7f << USB_PIPE_DEV_SHIFT)
+#define USB_PIPE_DEV_SHIFT    8
+#define USB_PIPE_DEV_MASK    (0x7f << USB_PIPE_DEV_SHIFT)
 
-#define USB_PIPE_EP_SHIFT	15
-#define USB_PIPE_EP_MASK	(0xf << USB_PIPE_EP_SHIFT)
+#define USB_PIPE_EP_SHIFT    15
+#define USB_PIPE_EP_MASK    (0xf << USB_PIPE_EP_SHIFT)
 
 /* USB-status codes: */
-#define USB_ST_ACTIVE           0x1		/* TD is active */
-#define USB_ST_STALLED          0x2		/* TD is stalled */
-#define USB_ST_BUF_ERR          0x4		/* buffer error */
-#define USB_ST_BABBLE_DET       0x8		/* Babble detected */
-#define USB_ST_NAK_REC          0x10	/* NAK Received*/
-#define USB_ST_CRC_ERR          0x20	/* CRC/timeout Error */
-#define USB_ST_BIT_ERR          0x40	/* Bitstuff error */
-#define USB_ST_NOT_PROC         0x80000000L	/* Not yet processed */
+#define USB_ST_ACTIVE           0x1        /* TD is active */
+#define USB_ST_STALLED          0x2        /* TD is stalled */
+#define USB_ST_BUF_ERR          0x4        /* buffer error */
+#define USB_ST_BABBLE_DET       0x8        /* Babble detected */
+#define USB_ST_NAK_REC          0x10    /* NAK Received*/
+#define USB_ST_CRC_ERR          0x20    /* CRC/timeout Error */
+#define USB_ST_BIT_ERR          0x40    /* Bitstuff error */
+#define USB_ST_NOT_PROC         0x80000000L    /* Not yet processed */
 
 
 /*************************************************************************
@@ -200,8 +200,8 @@
  * Hub request types
  */
 
-#define USB_RT_HUB	(USB_TYPE_CLASS | USB_RECIP_DEVICE)
-#define USB_RT_PORT	(USB_TYPE_CLASS | USB_RECIP_OTHER)
+#define USB_RT_HUB    (USB_TYPE_CLASS | USB_RECIP_DEVICE)
+#define USB_RT_PORT    (USB_TYPE_CLASS | USB_RECIP_OTHER)
 
 /*
  * Hub Class feature numbers
@@ -231,12 +231,12 @@
  * Changes to Port feature numbers for Super speed,
  * from USB 3.0 spec Table 10-8
  */
-#define USB_SS_PORT_FEAT_U1_TIMEOUT	23
-#define USB_SS_PORT_FEAT_U2_TIMEOUT	24
-#define USB_SS_PORT_FEAT_C_LINK_STATE	25
-#define USB_SS_PORT_FEAT_C_CONFIG_ERROR	26
-#define USB_SS_PORT_FEAT_BH_RESET	28
-#define USB_SS_PORT_FEAT_C_BH_RESET	29
+#define USB_SS_PORT_FEAT_U1_TIMEOUT    23
+#define USB_SS_PORT_FEAT_U2_TIMEOUT    24
+#define USB_SS_PORT_FEAT_C_LINK_STATE    25
+#define USB_SS_PORT_FEAT_C_CONFIG_ERROR    26
+#define USB_SS_PORT_FEAT_BH_RESET    28
+#define USB_SS_PORT_FEAT_C_BH_RESET    29
 
 /* wPortStatus bits */
 #define USB_PORT_STAT_CONNECTION    0x0001
@@ -246,19 +246,19 @@
 #define USB_PORT_STAT_RESET         0x0010
 #define USB_PORT_STAT_POWER         0x0100
 #define USB_PORT_STAT_LOW_SPEED     0x0200
-#define USB_PORT_STAT_HIGH_SPEED    0x0400	/* support for EHCI */
-#define USB_PORT_STAT_SUPER_SPEED   0x0600	/* faking support to XHCI */
-#define USB_PORT_STAT_SPEED_MASK	\
-	(USB_PORT_STAT_LOW_SPEED | USB_PORT_STAT_HIGH_SPEED)
+#define USB_PORT_STAT_HIGH_SPEED    0x0400    /* support for EHCI */
+#define USB_PORT_STAT_SUPER_SPEED   0x0600    /* faking support to XHCI */
+#define USB_PORT_STAT_SPEED_MASK    \
+    (USB_PORT_STAT_LOW_SPEED | USB_PORT_STAT_HIGH_SPEED)
 
 /*
  * Changes to wPortStatus bit field in USB 3.0
  * See USB 3.0 spec Table 10-11
  */
-#define USB_SS_PORT_STAT_LINK_STATE	0x01e0
-#define USB_SS_PORT_STAT_POWER		0x0200
-#define USB_SS_PORT_STAT_SPEED		0x1c00
-#define USB_SS_PORT_STAT_SPEED_5GBPS	0x0000
+#define USB_SS_PORT_STAT_LINK_STATE    0x01e0
+#define USB_SS_PORT_STAT_POWER        0x0200
+#define USB_SS_PORT_STAT_SPEED        0x1c00
+#define USB_SS_PORT_STAT_SPEED_5GBPS    0x0000
 
 /* wPortChange bits */
 #define USB_PORT_STAT_C_CONNECTION  0x0001
@@ -271,9 +271,9 @@
  * Changes to wPortChange bit fields in USB 3.0
  * See USB 3.0 spec Table 10-12
  */
-#define USB_SS_PORT_STAT_C_BH_RESET	0x0020
-#define USB_SS_PORT_STAT_C_LINK_STATE	0x0040
-#define USB_SS_PORT_STAT_C_CONFIG_ERROR	0x0080
+#define USB_SS_PORT_STAT_C_BH_RESET    0x0020
+#define USB_SS_PORT_STAT_C_LINK_STATE    0x0040
+#define USB_SS_PORT_STAT_C_CONFIG_ERROR    0x0080
 
 /* wHubCharacteristics (masks) */
 #define HUB_CHAR_LPSM               0x0003
@@ -283,55 +283,55 @@
 /*
  * Hub Status & Hub Change bit masks
  */
-#define HUB_STATUS_LOCAL_POWER	0x0001
-#define HUB_STATUS_OVERCURRENT	0x0002
+#define HUB_STATUS_LOCAL_POWER    0x0001
+#define HUB_STATUS_OVERCURRENT    0x0002
 
-#define HUB_CHANGE_LOCAL_POWER	0x0001
-#define HUB_CHANGE_OVERCURRENT	0x0002
+#define HUB_CHANGE_LOCAL_POWER    0x0001
+#define HUB_CHANGE_OVERCURRENT    0x0002
 
 /* Mask for wIndex in get/set port feature */
-#define USB_HUB_PORT_MASK	0xf
+#define USB_HUB_PORT_MASK    0xf
 
 /*
  * CBI style
  */
 
-#define US_CBI_ADSC		0
+#define US_CBI_ADSC        0
 
 /* Command Block Wrapper */
 struct umass_bbb_cbw {
-	__u32		dCBWSignature;
-#	define CBWSIGNATURE	0x43425355
-	__u32		dCBWTag;
-	__u32		dCBWDataTransferLength;
-	__u8		bCBWFlags;
-#	define CBWFLAGS_OUT	0x00
-#	define CBWFLAGS_IN	0x80
-#	define CBWFLAGS_SBZ	0x7f
-	__u8		bCBWLUN;
-	__u8		bCDBLength;
-#	define CBWCDBLENGTH	16
-	__u8		CBWCDB[CBWCDBLENGTH];
+    __u32        dCBWSignature;
+#    define CBWSIGNATURE    0x43425355
+    __u32        dCBWTag;
+    __u32        dCBWDataTransferLength;
+    __u8        bCBWFlags;
+#    define CBWFLAGS_OUT    0x00
+#    define CBWFLAGS_IN    0x80
+#    define CBWFLAGS_SBZ    0x7f
+    __u8        bCBWLUN;
+    __u8        bCDBLength;
+#    define CBWCDBLENGTH    16
+    __u8        CBWCDB[CBWCDBLENGTH];
 };
-#define UMASS_BBB_CBW_SIZE	31
+#define UMASS_BBB_CBW_SIZE    31
 
 /* Command Status Wrapper */
 struct umass_bbb_csw {
-	__u32		dCSWSignature;
-#	define CSWSIGNATURE	0x53425355
-	__u32		dCSWTag;
-	__u32		dCSWDataResidue;
-	__u8		bCSWStatus;
-#	define CSWSTATUS_GOOD	0x0
-#	define CSWSTATUS_FAILED 0x1
-#	define CSWSTATUS_PHASE	0x2
+    __u32        dCSWSignature;
+#    define CSWSIGNATURE    0x53425355
+    __u32        dCSWTag;
+    __u32        dCSWDataResidue;
+    __u8        bCSWStatus;
+#    define CSWSTATUS_GOOD    0x0
+#    define CSWSTATUS_FAILED 0x1
+#    define CSWSTATUS_PHASE    0x2
 };
-#define UMASS_BBB_CSW_SIZE	13
+#define UMASS_BBB_CSW_SIZE    13
 
 /*
  * BULK only
  */
-#define US_BBB_RESET		0xff
-#define US_BBB_GET_MAX_LUN	0xfe
+#define US_BBB_RESET        0xff
+#define US_BBB_GET_MAX_LUN    0xfe
 
 #endif /*_USB_DEFS_H_ */

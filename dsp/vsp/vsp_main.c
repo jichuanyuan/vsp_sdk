@@ -134,8 +134,9 @@ static void _VspMcuMessageHandler()
     message_header.value = DspReadReg(REG_MCU_REG0);
 
     if(message_header.type == VMT_MD_HALT) {
-        printf(LOG_TAG"VMT_MD_HALT\n");
-        XT_WAITI(0);
+        unsigned int value;
+        while (VspQueueGet(&s_task_queue, &value));
+//        XT_WAITI(0);
     }
 #ifdef CONFIG_VSP_VPA_NEED_AUTHORIZE_KEY
     else if (message_header.type == VMT_MD_REQUEST_AUTHORIZE_KEY_DONE) {
@@ -289,9 +290,9 @@ int main(int argc, char **argv)
                 {
                     printf(LOG_TAG"VMT_MD_HELLO\n");
 
-                    VspQueueGet(&s_task_queue, &request.hello.message_version);
-                    VspQueueGet(&s_task_queue, (unsigned int *)&request.hello.context_header_addr);
-                    VspQueueGet(&s_task_queue, &request.hello.context_header_size);
+                    if (0 == VspQueueGet(&s_task_queue, &request.hello.message_version)) continue;
+                    if (0 == VspQueueGet(&s_task_queue, (unsigned int *)&request.hello.context_header_addr)) continue;
+                    if (0 == VspQueueGet(&s_task_queue, &request.hello.context_header_size)) continue;
 
                     response.header.type = VMT_DM_HELLO_DONE;
                     response.header.magic = request.header.magic;
@@ -337,8 +338,8 @@ int main(int argc, char **argv)
                 {
                     unsigned int context_addr;
                     unsigned int context_size;
-                    VspQueueGet(&s_task_queue, &context_addr);
-                    VspQueueGet(&s_task_queue, &context_size);
+                    if (0 == VspQueueGet(&s_task_queue, &context_addr)) continue;
+                    if (0 == VspQueueGet(&s_task_queue, &context_size)) continue;
                     _VspProcess(request.header.param, (VSP_CONTEXT *)context_addr, context_size);
 
                     response.header.type = VMT_DM_PROCESS_DONE;
@@ -355,8 +356,8 @@ int main(int argc, char **argv)
                 {
                     unsigned int param_addr;
                     unsigned int param_size;
-                    VspQueueGet(&s_task_queue, &param_addr);
-                    VspQueueGet(&s_task_queue, &param_size);
+                    if (0 == VspQueueGet(&s_task_queue, &param_addr)) continue;
+                    if (0 == VspQueueGet(&s_task_queue, &param_size)) continue;
                     VspSetParam((void *)param_addr, param_size);
 
                     response.header.type = VMT_DM_SET_PARAM_DONE;
@@ -372,13 +373,12 @@ int main(int argc, char **argv)
 #ifdef CONFIG_VSP_VPA_NEED_SNPU
                 case VMT_MD_RUN_SNPU_TASK_DONE:
                 {
-                    unsigned int    module_id;
-                    unsigned int    state;
-                    unsigned int    private_data;
-
-                    VspQueueGet(&s_task_queue, &module_id);
-                    VspQueueGet(&s_task_queue, &state);
-                    VspQueueGet(&s_task_queue, &private_data);
+                    unsigned int module_id;
+                    unsigned int state;
+                    unsigned int private_data;
+                    if (0 == VspQueueGet(&s_task_queue, &module_id)) continue;
+                    if (0 == VspQueueGet(&s_task_queue, &state)) continue;
+                    if (0 == VspQueueGet(&s_task_queue, &private_data)) continue;
                     VspSnpuCallback(module_id, state, (void *)private_data);
                     break;
                 }
@@ -388,8 +388,9 @@ int main(int argc, char **argv)
                     // Unknown Message
                     printf(LOG_TAG"UNKNOWN_MESSAGE\n");
                     unsigned int message_body;
-                    for (int i = 0; i < request.header.size; i++)
-                        VspQueueGet(&s_task_queue, &message_body);
+                    for (int i = 0; i < request.header.size; i++) {
+                        if (0 == VspQueueGet(&s_task_queue, &message_body)) break;
+                    }
                     break;
                 }
             }

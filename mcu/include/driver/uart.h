@@ -14,6 +14,7 @@ void UartInit(void);
 void UartPut(int ch);
 int UartGet(void);
 int UartTryGet(char *c);
+void UartSetBaudrate(int baudrate);
 
 /**
  * Get free tx fifo length, that can be wrote by user

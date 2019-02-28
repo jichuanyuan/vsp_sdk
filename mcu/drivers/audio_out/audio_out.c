@@ -160,12 +160,12 @@ int AudioOutInit(const AUDIO_OUT_PCM1IN_CONFIG *pcm1in_config, const AUDIO_OUT_B
         if (buffer_config->play_callback) {
             regs->audio_play_int_en.bits.r2_set_newpcm_int_en = 1;
             s_audio_out_state.play_callback = buffer_config->play_callback;
+            gx_request_irq(MCU_IRQ_AUDIO_OUT, _AudioOutISR, NULL);
         }
     }
 
     regs->audio_play_ctrl.bits.i2s_data_stop = 0;
     AudioOutBoardInit();
-    gx_request_irq(MCU_IRQ_AUDIO_OUT, _AudioOutISR, NULL);
 
     return 0;
 }
@@ -182,6 +182,8 @@ int AudioOutDone()
         while (!regs->audio_play_int.bits.axi_state_idle);
         regs->audio_play_ctrl.bits.work_soft_rstn = 1;
     }
+
+    gx_free_irq(MCU_IRQ_AUDIO_OUT);
     ClockDisable(CLOCK_AUDIO_PLAY | CLOCK_AUDIO_DAC);
     return 0;
 }

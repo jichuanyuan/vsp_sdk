@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2019 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * vsp_uac_fifo_manager.h : uac fifo manage
@@ -19,13 +19,6 @@
 #if defined(CONFIG_VSP_UAC_WORKS_ON_DDR) || defined(CONFIG_VSP_UAC_WORKS_ON_LINUX) || defined(CONFIG_VSP_PLC_WORKS_ON_DDR)
 #define AIN_BUFFER_NUM CONFIG_VSP_DDR_CONTEXT_NUM
 #endif
-
-enum uac_buff_used_info {
-	UAC_BUFF_SIZE_INVALID,
-	UAC_BUFF_SIZE_NORMAL,
-	UAC_BUFF_SIZE_SMALL,
-	UAC_BUFF_SIZE_BIG,
-};
 
 typedef int (*RD_CALLBACK)(unsigned int rd_addr,unsigned int size);
 

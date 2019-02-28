@@ -206,6 +206,21 @@ int VspCleanupVpa(void)
     return result;
 }
 
+int VspHaltVpa(void)
+{
+    int result = 0;
+
+    VSP_MSG_MCU_DSP message;
+    message.header.type = VMT_MD_HALT;
+    message.header.magic = get_time_ms();
+    message.header.param = 0;
+    message.header.size = 0;
+    DspPostVspMessage((unsigned int *)&message, message.header.size + 1);
+    mdelay(100); // Need larger than context_length
+
+    return result;
+}
+
 //=================================================================================================
 
 int VspLoadVpaFromFlash(unsigned int offset, void *dma_buffer, unsigned int dma_size)

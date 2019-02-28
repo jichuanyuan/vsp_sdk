@@ -62,28 +62,31 @@ static int _TestModeProcProcess(volatile VSP_MSG_CPU_MCU *request)
     VSP_CONTEXT *ctx_addr;
     unsigned int ctx_size;
     unsigned context_index = request->process.context_size;
-    VspGetDDRContext(context_index, &ctx_addr, &ctx_size);
+    if (context_index > 0) {
+        context_index = context_index - 1;
+        VspGetDDRContext(context_index, &ctx_addr, &ctx_size);
 
-    ctx_addr->mic_mask      = 0xFFFF;
-    ctx_addr->ref_mask      = 0xFFFF;
-    ctx_addr->frame_index   = context_index * CONFIG_VSP_FRAME_NUM_PER_CONTEXT;
-    ctx_addr->ctx_index     = context_index;
-    ctx_addr->vad           = 0;
-    ctx_addr->kws           = 0;
-    ctx_addr->mic_gain      = ctx_addr->mic_gain;
-    ctx_addr->ref_gain      = ctx_addr->ref_gain;
-    ctx_addr->direction     = -1;
+        ctx_addr->mic_mask      = 0xFFFF;
+        ctx_addr->ref_mask      = 0xFFFF;
+        ctx_addr->frame_index   = context_index * CONFIG_VSP_FRAME_NUM_PER_CONTEXT;
+        ctx_addr->ctx_index     = context_index;
+        ctx_addr->vad           = 0;
+        ctx_addr->kws           = 0;
+        ctx_addr->mic_gain      = ctx_addr->mic_gain;
+        ctx_addr->ref_gain      = ctx_addr->ref_gain;
+        ctx_addr->direction     = -1;
 
-    // Send a context to DSP
-    VSP_MSG_MCU_DSP message;
-    message.header.type = VMT_MD_PROCESS;
-    message.header.param = VSP_PROCESS_ACTIVE;
-    message.header.magic = context_index;
-    message.header.size = sizeof(VMB_MD_PROCESS) / sizeof(unsigned int);
-    message.process.context_addr = (void *)MCU_TO_DEV(ctx_addr);
-    message.process.context_size = ctx_size;
+        // Send a context to DSP
+        VSP_MSG_MCU_DSP message;
+        message.header.type = VMT_MD_PROCESS;
+        message.header.param = VSP_PROCESS_ACTIVE;
+        message.header.magic = context_index;
+        message.header.size = sizeof(VMB_MD_PROCESS) / sizeof(unsigned int);
+        message.process.context_addr = (void *)MCU_TO_DEV(ctx_addr);
+        message.process.context_size = ctx_size;
 
-    DspPostVspMessage((unsigned int *)&message, message.header.size + 1);
+        DspPostVspMessage((unsigned int *)&message, message.header.size + 1);
+    }
 
     return 0;
 }

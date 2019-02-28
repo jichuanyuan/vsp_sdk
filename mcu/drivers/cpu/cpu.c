@@ -8,6 +8,7 @@
 
 #include <stdio.h>
 
+#include <common.h>
 #include <cpu_regs.h>
 
 #include <driver/cpu.h>
@@ -243,9 +244,47 @@ int CpuWakeup(void)
     return _CpuWakeup(VSP_CPU_WAKEUP_REASON_COLD);
 }
 
+//-------------------------------------------------------------------------------------------------
+
+#define DDR_INIT_REQ         0xFFFFFFFF
+#define DDR_SELFREFRESH_REQ  0xFFFFFFFE
+#define DDR_INIT_DONE        0x0000FFFF
+#define DDR_SELFREFRESH_DONE 0x0000FFFE
+
 int CpuInitializeDDR(void)
 {
-    return _CpuWakeup(0xFFFFFFFF); // Only initialize DDR, and sleep A7
+    volatile CK_GATE2 *ck_gate2 = (volatile CK_GATE2 *)(MCU_REG_BASE_CONFIG + REG_OFFSET_CK_GATE2);
+    ck_gate2->bits.dto_pll_clk_gate_en = 1; // Disable ck to a7 1.2G DTO
+
+    _CpuWakeup(DDR_INIT_REQ); // Only initialize DDR, and sleep A7
+    while (readl(VSP_A7_DDR_RSP_REG) != DDR_INIT_DONE)
+        continue;
+
+    return 0;
+}
+
+int CpuSuspendDDR(void)
+{
+    volatile VSP_CPU_WAKE_UP_REASON *wakeup_reason = (volatile VSP_CPU_WAKE_UP_REASON *)(VSP_CK_A7_WAKEUP_REASON);
+    volatile A7_POWER_CTRL *a7_power_ctl = (volatile A7_POWER_CTRL *)(MCU_REG_BASE_CONFIG + REG_OFFSET_A7_POWER_CTRL);
+    volatile A7_ENABLE *a7_enable = (volatile A7_ENABLE *)(MCU_REG_BASE_CONFIG + REG_OFFSET_A7_ENABLE);
+
+    *wakeup_reason = DDR_SELFREFRESH_REQ;
+    while (1) {
+        if (a7_enable->bits.a7_enable == 0 && a7_power_ctl->bits.pd2_power_ctrl == 1)
+            break;
+    }
+
+    return 0;
+}
+
+int CpuResumeDDR(void)
+{
+    CpuResume(DDR_INIT_REQ);
+    while (readl(VSP_A7_DDR_RSP_REG) != DDR_INIT_DONE)
+        continue;
+
+    return 0;
 }
 
 //=================================================================================================

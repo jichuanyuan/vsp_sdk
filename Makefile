@@ -16,6 +16,15 @@
 # what you are doing.
 #
 ###################################################################################
+VERSION=1
+PATCHLEVEL=0
+SUBLEVEL=0
+
+define get_vsp_version
+	$(shell echo $$(($(VERSION)<<16|$(PATCHLEVEL)<<8|$(SUBLEVEL))))
+endef
+
+VSP_VERSION=$(call get_vsp_version)
 
 .PHONY: menuconfig post_config autoconf
 
@@ -83,6 +92,7 @@ clean:
 	@-make -C dsp clean
 	@-make -C mcu clean
 	@-make -C cpu clean
+	@-make -C tools/mkoem clean
 	@-rm include/autoconf.h
 	@-rm -rf output
 	@echo [Clean all]
@@ -116,7 +126,7 @@ help:
 
 ###################################################################################
 # Some help phony
-.PHONY: dsp mcu cpu bin
+.PHONY: dsp mcu cpu bin mkoem vsp.bin
 
 dsp: prepare
 	$(Q)make -C dsp
@@ -129,3 +139,11 @@ cpu: prepare
 
 bin:
 	$(Q)make -C bin
+
+mkoem:
+	$(Q)make -C tools/mkoem
+
+vsp.bin: mkoem mcu dsp bin
+	$(Q)./scripts/mkfw.sh output/mcu_nor.bin 0 output/dsp.fw 131072 output/$@
+	$(Q)./tools/mkoem/mkoem -S $(VSP_VERSION) -f output/$@ -o output/oem.bin
+	$(Q)cat output/oem.bin >> output/$@
