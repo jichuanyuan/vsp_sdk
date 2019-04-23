@@ -35,13 +35,13 @@
 
 ## 2. MCU工具链和安装
 下载地址:
-工具链下载地址：https://yunpan.360.cn/surl_yQCJEdcEje4 （提取码：d86d） 
+工具链下载地址：https://yunpan.360.cn/surl_yQzPQ3ymVGd （提取码：dbe7） 
 
 安装:
 
-a. cd /opt
+a. mkdir -p /opt/csky-abiv2-elf/; cd /opt/csky-abiv2-elf/; 新建并进入路径
 
-b. sudo tar xvf ~/toolchain/csky-abiv2-elf-tools-i386-minilibc-20160308.tar.bz2
+b. sudo tar xvf csky-elfabiv2-tools-x86_64-minilibc-3.8.12.tar.gz; 解压到当前路径
 
 d. 然后需要编辑 ~/.profile或者 ~/.bashrc，将/opt/csky-abiv2-elf/bin加入到PATH路径中
 
