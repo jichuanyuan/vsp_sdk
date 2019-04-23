@@ -39,7 +39,7 @@
 
 安装:
 
-a. mkdir -p /opt/csky-abiv2-elf/; cd /opt/csky-abiv2-elf/; 新建并进入路径
+a. sudo mkdir -p /opt/csky-abiv2-elf/; cd /opt/csky-abiv2-elf/; 新建并进入路径
 
 b. sudo tar xvf csky-elfabiv2-tools-x86_64-minilibc-3.8.12.tar.gz; 解压到当前路径
 
