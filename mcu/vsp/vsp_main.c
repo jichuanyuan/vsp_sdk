@@ -24,7 +24,9 @@
 #include <driver/clock.h>
 #include <driver/rtc.h>
 #include <driver/otp.h>
+#include <driver/usb_gadget.h>
 #include <framework/xfer.h>
+#include <driver/udc.h>
 
 #include <vsp_message.h>
 
@@ -40,6 +42,7 @@ static void _SystemInit(void)
     BoardInit();
     UartInit();
     DelayInit();
+    GsOpen();
 
     printf("Voice Signal Preprocess\n");
     printf("Copyright (C) 2001-2018 NationalChip Co., Ltd\n");
@@ -64,6 +67,13 @@ static void _SystemInit(void)
     TimerInit(10);
     CacheInit();
     XferInit();
+
+#if defined(CONFIG_VSP_INIT_WORKMODE_UAC) || defined(CONFIG_VSP_INIT_WORKMODE_PLC) || \
+    defined(CONFIG_VSP_INIT_WORKMODE_CODEC) || defined(CONFIG_VSP_INIT_WORKMODE_FACTORY)
+#ifndef CONFIG_MCU_UDC_ENABLED
+    UdcDisable();
+#endif
+#endif
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -72,6 +82,7 @@ static void _SystemDone(void)
 {
     XferDone();
     DspDone();
+    GsClose();
     CacheDone();
     TimerDone();
     BoardDone();

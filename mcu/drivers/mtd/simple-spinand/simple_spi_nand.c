@@ -1,3 +1,9 @@
+/*****************************************
+  Copyright (c) 2003-2019
+  Nationalchip Science & Technology Co., Ltd. All Rights Reserved
+  Proprietary and Confidential
+ *****************************************/
+
 #include <common.h>
 #include <driver/delay.h>
 #include <string.h>
@@ -296,12 +302,14 @@ static struct spi_nand_info *snand_get_info(uint16_t id)
 		}
 		++tb;
 	}
+
 	return NULL;
 }
 
 static inline int snand_read_status(u8 *status)
 {
 	snand_get_status(REG_STATUS, status);
+
 	return 0;
 }
 
@@ -523,10 +531,14 @@ static int snand_read_skip_bad(ssize_t offset, void *buf, uint32_t len)
 
 static int snand_read(uint32_t offset, uint8_t *dest, uint32_t len)
 {
-	assert_param(priv, -1);
+	int ret;
 
-	int ret = snand_read_skip_bad(offset, dest, len);
-	return ret;
+	assert_param(priv, -1);
+	ret = snand_read_skip_bad(offset, dest, len);
+	if (ret < 0)
+		return -1;
+
+	return 0;
 }
 
 static int snand_write_ops(ssize_t offset, struct mtd_oob_ops *ops)
@@ -603,7 +615,14 @@ static int snand_write_skip_bad(ssize_t offset, void *buf, uint32_t len)
 
 static int snand_write(uint32_t offset, uint8_t *dest, uint32_t len)
 {
-	return snand_write_skip_bad(offset, dest, len);
+	int ret;
+
+	assert_param(priv, -1);
+	ret = snand_write_skip_bad(offset, dest, len);
+	if (ret < 0)
+		return -1;
+
+	return 0;
 }
 
 static int snand_erase_block(ssize_t block_id)
@@ -626,6 +645,7 @@ static int snand_erase_block(ssize_t block_id)
 			break;
 		}
 	}
+
 	return 0;
 }
 
@@ -673,6 +693,7 @@ static int snand_erase(uint32_t offset, uint32_t len)
 static int snand_chiperase(void)
 {
 	struct spi_nand_info *info = priv->info;
+
 	return snand_erase(0, info->usable_size);
 }
 
@@ -688,6 +709,7 @@ static int snand_badinfo(void)
 			printf("block %d id bad.\n", blk_cnt);
 		blk_cnt++;
 	}
+
 	return 0;
 }
 
@@ -787,7 +809,6 @@ static struct flash_dev *snand_init(int sample,int cs, int speed, int mode)
 		snd_err("create bbt error!\n");
 		return NULL;
 	}
-
 
 	return &spi_nand_flash_dev;
 }

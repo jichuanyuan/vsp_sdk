@@ -59,6 +59,12 @@ config BOARD_HAS_UART_RESPONSE
     default y
 
 #-------------------------------------------------#
+# Has Uart Response
+
+config BOARD_SUPPORT_UART_SEND_WAV
+    default y
+
+#-------------------------------------------------#
 # Has Led Response
 
 config BOARD_HAS_LED_RESPONSE

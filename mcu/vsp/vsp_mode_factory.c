@@ -20,6 +20,7 @@
 #include <driver/delay.h>
 #include <driver/misc.h>
 #include <driver/uart.h>
+#include <driver/usb_gadget.h>
 
 #include "vsp_mode.h"
 #include "vsp_buffer.h"
@@ -191,7 +192,7 @@ static void _TestMicFunction(void)
                     int level_difference     = mic_performance[i].level - mic_performance[i - 1].level;
                     int frequency_difference = mic_performance[i].frequency - mic_performance[i - 1].frequency;
                     int threshold            = FACTORY_TEST_MIC_CONSISTENCY_THRESHOLD;
-                    if (level_difference < threshold && level_difference > -threshold && frequency_difference == 0) {
+                    if (level_difference < threshold && level_difference > -threshold && frequency_difference == 0 && mic_performance[i-1].amplitude > 0 && mic_performance[i].amplitude > 0) {
                         printf (LOG_TAG" Test Mic%d and Mic%d consistency -------------> Pass\n", i - 1, i);
                     }
                     else {
@@ -293,19 +294,35 @@ static int _FactoryFunction(unsigned char c)
 static void _FactoryUartRecvCmd(void)
 {
     char c = 0;
+#ifdef CONFIG_MCU_ENABLE_UART_PRINTF
     if (0 == UartTryGet(&c)) {
         printf (LOG_TAG" Get Input: %c\n", c);
         _FactoryFunction(c);
     }
+#else
+    if (0 != GsRead(&c,1)) {
+        printf (LOG_TAG" Get Input: %c\n", c);
+        _FactoryFunction(c);
+    }
+#endif
+
 }
 
 //=================================================================================================
+
+static const UAC2_DEVICE_DESCRIPTION udc_desc = {
+    .manufacturer_name = "NationalChip",
+    .product_name = "NationalChip ACM Device",
+    .serial_number = "88156088",
+};
 
 #define AUDIO_OUT_BUFFER_SIZE (1024)
 static char s_audio_out_buffer[AUDIO_OUT_BUFFER_SIZE+256] __attribute__((aligned(8)));
 static int _FactoryModeInit(VSP_MODE_TYPE prev_mode)
 {
     printf(LOG_TAG"Init Factory mode\n");
+
+    UsbCompositeInit(NULL, NULL, &udc_desc, NULL, NULL);
 
     // Load VPA from Flash
     if (VspLoadVpaFromFlash(CONFIG_VSP_FACTORY_LOAD_DSP_FROM, s_audio_out_buffer, AUDIO_OUT_BUFFER_SIZE)) {
@@ -317,7 +334,7 @@ static int _FactoryModeInit(VSP_MODE_TYPE prev_mode)
         printf(LOG_TAG"Failed to initialize Buffer!\n");
         return -1;
     }
-   
+
     mdelay(50);
     _FactoryMenu();
     return 0;
@@ -325,6 +342,8 @@ static int _FactoryModeInit(VSP_MODE_TYPE prev_mode)
 
 static void _FactoryModeDone(VSP_MODE_TYPE next_mode)
 {
+    UsbCompositeDone();
+
     VspCleanupVpa();
     printf(LOG_TAG"Exit FACTORY mode\n");
 }

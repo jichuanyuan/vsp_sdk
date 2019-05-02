@@ -61,6 +61,13 @@ int VspProcessStandby(VSP_CONTEXT *context)
 
 //=================================================================================================
 
+int VspProcessTalking(VSP_CONTEXT *context)
+{
+    return 0;
+}
+
+//=================================================================================================
+
 int VspSnpuCallback(unsigned int module_id, unsigned int state, void *private_data)
 {
     return 0;

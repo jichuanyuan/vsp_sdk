@@ -1,6 +1,6 @@
 #----------------------------------------------#
 
-if BOARD_GX8010_NRE_SSD_V3_0
+if BOARD_GX8010_NRE_SSD_3V
 
 config BOARD_MODEL
     default "leo_gx8010_ssd_3v"
@@ -17,14 +17,27 @@ config SYS_CONFIG_NAME
 
 choice
     prompt "Board version selects: "
+    config BOARD_GX8010_NRE_SSD_3V0
+    bool "V3.0"
 
-config BOARD_NRE_SSD_3V_AMIC_4_BUTTON_4
+    config BOARD_GX8010_NRE_SSD_3V1
+    bool "V3.1"
+
+endchoice
+#-------------------------------------------------#
+
+
+#-------------------------------------------------#
+
+choice
+    prompt "Microphone board selects: "
+    config BOARD_NRE_SSD_3V_AMIC_4_BUTTON_4
     bool "AMIC 4 Channels with 12 LEDs and 4 Buttons"
 endchoice
 
 #-------------------------------------------------#
 # MIC Number Setting
-if BOARD_SSD_3V_0
+if BOARD_NRE_SSD_3V_AMIC_4_BUTTON_4
 config BOARD_MIC_NUM
     default 4
 endif
@@ -45,7 +58,7 @@ config BOARD_HAS_WAKEUP_BUTTON_GPIO
 
 # LED Number Setting
 
-if BOARD_SSD_3V_0
+if BOARD_NRE_SSD_3V_AMIC_4_BUTTON_4
 config BOARD_LED_NUM
     default 0
 endif

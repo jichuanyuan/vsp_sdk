@@ -339,7 +339,7 @@ static int _ActiveModeInit(VSP_MODE_TYPE prev_mode)
             ctx_dst->direction  = ctx_src->direction;
             VSP_CONTEXT_HEADER *ctx_header = DEV_TO_MCU(ctx_dst->ctx_header);
             memcpy(DEV_TO_MCU(ctx_dst->out_buffer), DEV_TO_MCU(ctx_src->out_buffer), ctx_header->out_buffer_size);
-            memcpy(DEV_TO_MCU(ctx_dst->features), DEV_TO_MCU(ctx_src->features), CONFIG_VSP_VPA_FEATURES_DIM * CONFIG_VSP_FRAME_NUM_PER_CONTEXT * sizeof(float));
+            memcpy(DEV_TO_MCU(ctx_dst->features), DEV_TO_MCU(ctx_src->features), ctx_header->features_dim_per_frame * CONFIG_VSP_FRAME_NUM_PER_CONTEXT * sizeof(float));
             memcpy(DEV_TO_MCU(ctx_dst->snpu_buffer), DEV_TO_MCU(ctx_src->snpu_buffer), ctx_header->snpu_buffer_size);
             memcpy(DEV_TO_MCU(ctx_dst->ext_buffer), DEV_TO_MCU(ctx_src->ext_buffer), ctx_header->ext_buffer_size);
             ctx_index++;

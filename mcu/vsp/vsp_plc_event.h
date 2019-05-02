@@ -12,6 +12,7 @@
 #define DSP_PROCESS_DONE_EVENT_ID     (98)  // Used to notify board to send wav to bluetooth
 #define AUDIO_IN_RECORD_DONE_EVENT_ID (97)
 
+
 int VspTriggerPlcEvent(unsigned char event_id);
 int VspInitializePlcEvent(void);
 void VspPlcEventTick(void);

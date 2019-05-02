@@ -92,7 +92,8 @@ clean:
 	@-make -C dsp clean
 	@-make -C mcu clean
 	@-make -C cpu clean
-	@-make -C tools/mkoem clean
+	@-make -C tools/oem clean
+	@-make -C tools/ota clean
 	@-rm include/autoconf.h
 	@-rm -rf output
 	@echo [Clean all]
@@ -141,9 +142,18 @@ bin:
 	$(Q)make -C bin
 
 mkoem:
-	$(Q)make -C tools/mkoem
+	$(Q)make -C tools/oem mkoem
+
+readoem:
+	$(Q)make -C tools/oem readoem
+
+mkota:
+	$(Q)make -C tools/ota mkota
+
+unpackota:
+	$(Q)make -C tools/ota unpackota
 
 vsp.bin: mkoem mcu dsp bin
 	$(Q)./scripts/mkfw.sh output/mcu_nor.bin 0 output/dsp.fw 131072 output/$@
-	$(Q)./tools/mkoem/mkoem -S $(VSP_VERSION) -f output/$@ -o output/oem.bin
+	$(Q)./tools/oem/mkoem -S $(VSP_VERSION) -f output/$@ -o output/oem.bin
 	$(Q)cat output/oem.bin >> output/$@

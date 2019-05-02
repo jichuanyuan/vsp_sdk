@@ -54,3 +54,7 @@ GPATH
 GRTAGS
 GTAGS
 tags
+tools/oem/mkoem
+tools/oem/readoem
+tools/ota/mkota
+tools/ota/unpackota

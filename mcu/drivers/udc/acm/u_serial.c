@@ -315,7 +315,7 @@ static unsigned gs_send_packet(struct gs_port *port, char *packet, unsigned size
     return size;
 }
 
-static unsigned gs_read_packet(struct gs_port *port, char *packet, unsigned size)
+unsigned gs_read_packet(struct gs_port *port, char *packet, unsigned size)
 {
     unsigned len;
 
@@ -364,6 +364,7 @@ static int gs_start_tx(struct gs_port *port)
     if (len == 0)
         return 0;
 
+    port->write_state = WRITE_STATE_BUSY;
     req->length = len;
     req->zero = (gs_buf_data_avail(&port->port_write_buf) == 0);
     status = usb_ep_queue(in, req);
@@ -570,7 +571,7 @@ static int gs_start_io(struct gs_port *port)
  * That link is broken *only* by TTY close(), and all driver methods
  * know that.
  */
-static int gs_open(void)
+int gs_open(void)
 {
     struct gs_port    *port = &gport;
     int        status;
@@ -666,7 +667,7 @@ static int gs_writes_finished(struct gs_port *p)
 }
 #endif
 
-static void gs_close(void)
+void gs_close(void)
 {
     struct gs_port *port = &gport;
     struct gserial    *gser;
@@ -716,15 +717,18 @@ static void gs_close(void)
     pr_debug("gs_close: ttyGS%d done!\n", port->port_num);
 }
 
-static int acm_write( const unsigned char *buf, int count)
+int acm_write( const unsigned char *buf, int count)
 {
     struct gs_port    *port = &gport;
     int        status;
 
     pr_vdebug("gs_write: ttyGS%d writing %d bytes\n", port->port_num, count);
 
-    if (count)
+    if (count) {
+        gx_disable_irq();
         count = gs_buf_put(&port->port_write_buf, buf, count);
+        gx_enable_irq();
+    }
     /* treat count == 0 as flush_chars() */
     if (port->port_usb)
         status = gs_start_tx(port);
@@ -736,8 +740,6 @@ int acm_put_char(unsigned char ch)
 {
     struct gs_port    *port = &gport;
     int        status;
-
-    pr_vdebug("gs_put_char: (%d) char=0x%x, called from %ps\n", port->port_num, ch);
 
     status = gs_buf_put(&port->port_write_buf, &ch, 1);
 
@@ -848,8 +850,8 @@ static int gs_port_alloc(void)
 
 static void gserial_free_port(struct gs_port *port)
 {
-	if (port->port_usb != NULL)
-		pr_err ("%s, warning, this should be happened\n");
+    if (port->port_usb != NULL)
+        pr_err ("%s error, port has not enabled\n", __func__);
 }
 
 void gserial_free_line(unsigned char port_num)
@@ -996,23 +998,36 @@ void gserial_disconnect(struct gserial *gser)
 
 int GsOpen(void)
 {
+#ifdef CONFIG_MCU_UDC_ENABLE_GS
     gs_open();
 
     return (int)&gport;
+#else
+    return 0;
+#endif
 }
 
-void GsClose(int fd)
+void GsClose(void)
 {
+#ifdef CONFIG_MCU_UDC_ENABLE_GS
     gs_close();
+#else
+    return ;
+#endif
 }
 
-int GsWrite(int handle, const char *buf, int count)
+int GsWrite(const char *buf, int count)
 {
+#ifdef CONFIG_MCU_UDC_ENABLE_GS
     return acm_write((const unsigned char *)buf, count);
+#else
+    return 0;
+#endif
 }
 
-int GsRead(int handle, char *buf, int count)
+int GsRead(char *buf, int count)
 {
+#ifdef CONFIG_MCU_UDC_ENABLE_GS
     struct gs_port *port = &gport;
 
     if (count) {
@@ -1022,4 +1037,7 @@ int GsRead(int handle, char *buf, int count)
     }
 
     return count;
+#else
+    return 0;
+#endif
 }

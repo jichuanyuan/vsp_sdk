@@ -19,7 +19,6 @@
 #include <driver/cpu.h>
 #include <driver/dsp.h>
 #include <driver/delay.h>
-#include <driver/udc.h>
 #include <driver/usb_gadget.h>
 #include <driver/vsp_uac_fifo_manager.h>
 #include <driver/spi_flash.h>
@@ -28,6 +27,7 @@
 #include <driver/irr.h>
 #include <driver/clock.h>
 #include <driver/uac2_core.h>
+#include <driver/watchdog.h>
 
 #include <vsp_firmware.h>
 
@@ -219,6 +219,9 @@ static const VSP_UAC_SUB_MODE_INFO s_uac_sub_mode_list[] = {
 
 static int _PlcDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
 {
+#ifdef CONFIG_VSP_PLC_MODE_ENABLE_WATCHDOG
+    WatchdogPing();
+#endif
 #ifdef CONFIG_VSP_PLC_ESR_WAKEUP_AFTER_KWS
     if (s_esr_state.process_flag) {
         s_esr_state.process_count_down++;
@@ -228,7 +231,9 @@ static int _PlcDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
         if (request->header.param == VSP_PROCESS_ACTIVE) {
             VSP_CONTEXT *context = DEV_TO_MCU(request->process_done.context_addr);
             short *out_buffer = DEV_TO_MCU(context->out_buffer);
+#ifdef CONFIG_VSP_PLC_MODE_ENABLE_UART_SEND_OUTPUT_DATA
             VspTriggerPlcEvent(DSP_PROCESS_DONE_EVENT_ID); // Notify to send wav to bluetooth
+#endif
 #ifdef CONFIG_VSP_PLC_WORKS_ON_SRAM
             AudioBuffProduce(s_uac_state.audio_in_handle, out_buffer, VspGetSRAMMicBufferLength());
 #else   // DDR + Linux
@@ -392,6 +397,53 @@ static int _PlcAudioInRecordCallback(int frame_index, void *priv)
 
     return 0;
 }
+//=================================================================================================
+
+static int _PlcWatchDogLevelCallback(int tmp, void *priv)
+{
+    AudioInDone();
+    VspCleanupVpa();
+
+    while(1) {
+#if defined(CONFIG_VSP_PLC_WORKS_ON_SRAM) || defined(CONFIG_VSP_PLC_WORKS_ON_DDR)
+        // Load VPA from Flash
+        if (VspLoadVpaFromFlash(CONFIG_VSP_PLC_LOAD_DSP_FROM, s_audio_out_buffer, AUDIO_OUT_BUFFER_SIZE)) {
+            printf(LOG_TAG"LoadDSP Failed !\n");
+            continue;
+        }
+#endif
+        mdelay(50); // wait LOAD_DSP to initialize
+#ifdef CONFIG_VSP_PLC_WORKS_ON_SRAM
+        if (VspInitializeVpa(VspGetSRAMContextHeader(), _PlcDspCallback, NULL)) {
+            printf(LOG_TAG"Failed to initialize VPA for SRAM!\n");
+            continue;
+        }
+#else
+        if (VspInitializeVpa(VspGetDDRContextHeader(), _PlcDspCallback, NULL)) {
+            printf(LOG_TAG"Failed to initialize VPA for DDR!\n");
+            continue;
+        }
+#endif
+        // Start Audio In
+        // Audio In should be put at the tail.
+        AUDIO_IN_CONFIG audio_in_config;
+#ifdef CONFIG_VSP_PLC_WORKS_ON_SRAM
+        VspGetSRAMAudioInConfig(&audio_in_config);
+#else
+        VspGetDDRAudioInConfig(&audio_in_config);
+#endif
+        audio_in_config.record_callback = _PlcAudioInRecordCallback;
+        if (AudioInInit(&audio_in_config, 0)) {
+            printf(LOG_TAG"Failed to initialize the Audio In Device!\n");
+            continue;
+        }
+        break;
+    }
+
+    WatchdogPing();
+
+    return 0;
+}
 
 //=================================================================================================
 
@@ -408,7 +460,6 @@ static int _UacInit(void)
     uac2_to_ref_channel_config.channel_mask = (1 << UAC_PLAYBACK_CHANNEL_NUM) - 1;
     uac2_to_ref_channel_config.sample_rate = 48000;
 
-    UdcInit();
     UsbCompositeInit(&vsp_to_uac2_channel_config, &uac2_to_ref_channel_config,
             &_uac2_device_description, &s_uac2_callback,
             NULL);
@@ -471,6 +522,10 @@ static int _PlcModeInit(VSP_MODE_TYPE prev_mode)
 
     unsigned int start = get_time_ms();
     memset(&s_uac_state, 0, sizeof(s_uac_state));
+
+#ifdef CONFIG_VSP_PLC_MODE_ENABLE_WATCHDOG
+    WatchdogInit(CONFIG_VSP_PLC_WATCHDOG_RESET_TIMEOUT, CONFIG_VSP_PLC_WATCHDOG_LEVEL_TIMEOUT, _PlcWatchDogLevelCallback);
+#endif
 
 
 #if defined(CONFIG_VSP_PLC_WORKS_ON_SRAM) || defined(CONFIG_VSP_PLC_WORKS_ON_DDR)
@@ -554,13 +609,16 @@ static int _PlcModeInit(VSP_MODE_TYPE prev_mode)
 
 static void _PlcModeDone(VSP_MODE_TYPE next_mode)
 {
+#ifdef CONFIG_VSP_PLC_MODE_ENABLE_WATCHDOG
+    WatchdogDone();
+#endif
+
 #ifdef CONFIG_VSP_PLC_MODE_ENABLE_SEND_HID
     HidClose(s_uac_state.hid_handle);
 #endif
 
 #if (defined CONFIG_VSP_PLC_MODE_ENABLE_CAPTURE) || (defined CONFIG_VSP_PLC_MODE_ENABLE_SEND_HID)
     UsbCompositeDone();
-    UdcDone();
 #endif
 
     AudioInDone();
@@ -638,13 +696,15 @@ static void _PlcModeTick(void)
 #ifdef CONFIG_VSP_PLC_MODE_ENABLE_STANDBY
     if (s_standby_state.state == VSP_STANDBY_STATE_WAIT) {
         WAKEUP_SOURCE wakeup_source = 0;
+#ifdef CONFIG_VSP_PLC_MODE_ENABLE_WATCHDOG
+        WatchdogDone();
+#endif
         BoardSuspend();
 #ifdef CONFIG_VSP_PLC_MODE_ENABLE_SEND_HID
         HidClose(s_uac_state.hid_handle);
 #endif
 #if (defined CONFIG_VSP_PLC_MODE_ENABLE_CAPTURE) || (defined CONFIG_VSP_PLC_MODE_ENABLE_SEND_HID)
         UsbCompositeDone();
-        UdcDone();
 #endif
         AudioInDone();
         VspHaltVpa();
@@ -659,6 +719,9 @@ static void _PlcModeTick(void)
         _UacInit();
 #endif
         gx_enable_irq();
+#ifdef CONFIG_VSP_PLC_MODE_ENABLE_WATCHDOG
+        WatchdogInit(CONFIG_VSP_PLC_WATCHDOG_RESET_TIMEOUT, CONFIG_VSP_PLC_WATCHDOG_LEVEL_TIMEOUT, _PlcWatchDogLevelCallback);
+#endif
         printf("Wake!\n");
     }
 #endif

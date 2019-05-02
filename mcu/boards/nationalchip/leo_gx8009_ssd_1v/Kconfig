@@ -1,7 +1,7 @@
 
 #---------------------------------------------------------------------------------#
 
-if BOARD_GX8009_NRE_SSD_V1_0
+if BOARD_GX8009_NRE_SSD_1V
 
 config BOARD_MODEL
     default "leo_gx8009_ssd_1v"
@@ -11,6 +11,20 @@ config BOARD_VENDOR
 
 config SYS_CONFIG_NAME
     default "leo_gx8009_ssd_1v"
+
+#-------------------------------------------------#
+# Board Version
+
+choice
+    prompt "Board version selects: "
+
+    config BOARD_GX8009_NRE_SSD_1V2
+        bool "V1.2"
+
+    config BOARD_GX8009_NRE_SSD_1V4
+        bool "V1.4"
+
+endchoice
 
 #-------------------------------------------------#
 

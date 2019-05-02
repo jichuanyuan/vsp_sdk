@@ -1,62 +1,143 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2019 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * watchdog.c: watchdog driver
  *
  */
+#include <common.h>
 #include <base_addr.h>
-#include <driver/watchdog.h>
 #include <board_config.h>
+#include <driver/irq.h>
+#include <driver/watchdog.h>
 
-#define rWDT_CTRL  (*(volatile unsigned int *)(MCU_REG_BASE_WDT))
-#define rWDT_MATCH  (*(volatile unsigned int *)(MCU_REG_BASE_WDT + 0x04))
-#define rWDT_COUNT  (*(volatile unsigned int *)(MCU_REG_BASE_WDT + 0x08))
-#define rWDT_WSR  (*(volatile unsigned int *)(MCU_REG_BASE_WDT + 0x0C))
+#include "watchdog_private.h"
 
-#define ENABLE_WDT   (1 << 0)
-#define ENABLE_ASSERT_RESET (1 << 1)
+#define GX_WDT_RATE 1000 /* 1ms */
 
-#define DISABLE_WDT   (0)
-#define DISABLE_ASSERT_RESET (0 << 1)
+#if defined(CONFIG_GX8010NRE) || defined(CONFIG_GX8008B)
+#define GX_WDT_IRQ_NUM MCU_IRQ_WDT
+#endif
 
-#define WDT_ENABLE_MASK  0x3
+static GX_WATCHDOG wdt_dev = {
+    .regs = (void *)MCU_REG_BASE_WDT,
+    .pclk = CONFIG_WDT_SYS_CLK,
+};
 
-static void _WatchdogStart(void)
+static inline uint32_t GxWatchdogReadl(GX_WATCHDOG *dev,
+        uint32_t offset)
 {
-    rWDT_CTRL |= (ENABLE_ASSERT_RESET | ENABLE_WDT);
+    return readl((uint32_t)dev->regs + offset);
 }
 
-static void _WatchdogStop(void)
+static inline void GxWatchdogWritel(GX_WATCHDOG *dev,
+        uint32_t offset, uint32_t value)
 {
-    rWDT_CTRL &= ~WDT_ENABLE_MASK;
+    writel(value, (uint32_t)dev->regs + offset);
 }
 
-static void _WatchdogSetTimeout(int ms)
+static void GxWatchdogStart(GX_WATCHDOG *dev)
 {
-    rWDT_MATCH &= 0xFFFF0000;
-    rWDT_MATCH |= (0x10000 - ms);
+    uint32_t value;
+
+    value = GxWatchdogReadl(dev, GX_WDT_CTRL);
+    value |= WDT_ENABLE_MASK;
+    GxWatchdogWritel(dev, GX_WDT_CTRL, value);
+}
+
+static void GxWatchdogStop(GX_WATCHDOG *dev)
+{
+    uint32_t value;
+
+    value = GxWatchdogReadl(dev, GX_WDT_CTRL);
+    value &= ~WDT_ENABLE_MASK;
+    GxWatchdogWritel(dev, GX_WDT_CTRL, value);
+}
+
+static void GxWatchdogSetResetTimeout(GX_WATCHDOG *dev)
+{
+    uint32_t value;
+
+    value = GxWatchdogReadl(dev, GX_WDT_MATCH) & ~WDT_COUNT_INI;
+    value |= WDT_COUNT_OVERFLOW_VAL - dev->reset_timeout_ms;
+    GxWatchdogWritel(dev, GX_WDT_MATCH, value);
+}
+
+static void GxWatchdogSetLevelTimeout(GX_WATCHDOG *dev)
+{
+    uint32_t value;
+    uint32_t count;
+
+    value = GxWatchdogReadl(dev, GX_WDT_WSR) & ~WDT_COUNT_LEVEL;
+    count = GxWatchdogReadl(dev, GX_WDT_COUNT);
+    value |= (count + dev->level_timeout_ms) << WDT_COUNT_LEVEL_POS;
+    GxWatchdogWritel(dev, GX_WDT_WSR, value);
+}
+
+static void gx_wdt_set_clock(GX_WATCHDOG *dev, uint32_t pclk)
+{
+    dev->pclk = pclk;
+    dev->div = pclk / GX_WDT_RATE - 1;
+
+    GxWatchdogWritel(dev, GX_WDT_MATCH, dev->div << WDT_COUNT_DIV_POS);
+}
+
+static void GxWatchdogPing(GX_WATCHDOG *dev)
+{
+    uint32_t value;
+
+    value = GxWatchdogReadl(dev, GX_WDT_WSR) & ~WDT_WSR;
+    GxWatchdogWritel(dev, GX_WDT_WSR, value | 0x5555);
+    GxWatchdogWritel(dev, GX_WDT_WSR, value | 0xAAAA);
+}
+
+static int GxWatchdogIrqHandler(int irq, void *pdata)
+{
+    uint32_t value;
+
+    ((irq_handler_t)wdt_dev.irq_handler)(irq, pdata);
+
+    /* Clear level interrupt flag */
+    value = GxWatchdogReadl(&wdt_dev, GX_WDT_CTRL) | WDT_LEVEL_INT_FLAG;
+    GxWatchdogWritel(&wdt_dev, GX_WDT_CTRL, value);
+
+    return 0;
+}
+
+static void GxWatchdogInit(GX_WATCHDOG *dev)
+{
+    GxWatchdogStop(dev);
+    gx_wdt_set_clock(dev, CONFIG_WDT_SYS_CLK);
+    GxWatchdogSetResetTimeout(dev);
+    if (dev->irq_handler && dev->level_timeout_ms < dev->reset_timeout_ms) {
+        GxWatchdogSetLevelTimeout(dev);
+        gx_request_irq(GX_WDT_IRQ_NUM, GxWatchdogIrqHandler, NULL);
+    }
+    GxWatchdogStart(dev);
+
+#ifdef DEBUG
+    printf("WDT_CTRL  0x%x\n", GxWatchdogReadl(&wdt_dev, GX_WDT_CTRL));
+    printf("WDT_MATCH 0x%x\n", GxWatchdogReadl(&wdt_dev, GX_WDT_MATCH));
+    printf("WDT_COUNT 0x%x\n", GxWatchdogReadl(&wdt_dev, GX_WDT_COUNT));
+    printf("WDT_WSR   0x%x\n", GxWatchdogReadl(&wdt_dev, GX_WDT_WSR));
+#endif
 }
 
 void WatchdogPing(void)
 {
-    unsigned int val;
-
-    val = (rWDT_WSR & 0xFFFF0000);
-    rWDT_WSR = (0x5555 | val);
-    rWDT_WSR = (0xAAAA | val);
+    GxWatchdogPing(&wdt_dev);
 }
 
-void WatchdogInit(int timeout_ms)
+void WatchdogInit(uint16_t reset_timeout_ms,
+        uint16_t level_timeout_ms, irq_handler_t irq_handler)
 {
-    _WatchdogStop();
-    rWDT_MATCH = 0;
-    rWDT_MATCH |= ((CONFIG_WDT_SYS_CLK / 1000 - 1) << 16);
-    _WatchdogSetTimeout(timeout_ms);
-    _WatchdogStart();
+    wdt_dev.reset_timeout_ms = reset_timeout_ms;
+    wdt_dev.level_timeout_ms = level_timeout_ms;
+    wdt_dev.irq_handler = irq_handler;
+    GxWatchdogInit(&wdt_dev);
 }
 
 void WatchdogDone(void)
 {
-    _WatchdogStop();
+    GxWatchdogStop(&wdt_dev);
 }

@@ -11,30 +11,12 @@
 #include <stddef.h>
 #include <stdlib.h>
 
-#include "crc.h"
+#include "../libs/crc.h"
+#include "oem.h"
 
 #define MKOEM_VERSION "0.1.0"
 
-#define OEM_SIZE       (64*1024)
-#define OEM_MAGIC      0x4F454D48 // "OEMH"
-#define OEM_VERSION    0x00000001
-#define OEM_CRC32_LEN  4
-#define OEM_SN_LEN     8
-#define OEM_PAD        0xFF
-
 #define TMP_LEN        128
-
-typedef struct {
-    uint32_t magic;
-    uint32_t oem_version;
-    uint32_t hardware_version;
-    uint16_t vender_id;
-    uint16_t product_id;
-    uint8_t sn[OEM_SN_LEN];
-    uint32_t software_version;
-    uint32_t software_crc32;
-    uint32_t oem_crc32;
-} OEM_INFO;
 
 static const struct option longopts[] = {
     {"hardware-version", required_argument, NULL, 'H'},
@@ -102,7 +84,6 @@ static int mkoem_get_software_crc32(char *path, uint32_t *software_crc32)
 
 int main(int argc, char *argv[])
 {
-
     int i, c;
     FILE *fp;
     OEM_INFO *oem_info;

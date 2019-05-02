@@ -34,6 +34,11 @@ typedef union {
     } bits;
 } LED_PIXEL;
 
+typedef enum {
+    UPR_SEND_WAV = 100,
+    UPR_SEND_WAV_END,
+} UART_PROCESS_RESULT;
+
 int LedInit(void);
 int LedSetPixel(unsigned int index, LED_PIXEL pixel);
 int LedFlush(void);
@@ -51,5 +56,7 @@ int BoardProcessIrr(unsigned char event_id);
 int BoardProcessGetHostEventId(void);
 int BoardProcessInit(void);
 int BoardProcessTick(void);
+int BoardProcessUartSendWav(char *wav_addr, unsigned int wav_length);
+int BoardProcessUartSendWavEnd(void);
 
 #endif // __MISC_H__

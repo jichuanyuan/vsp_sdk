@@ -30,7 +30,11 @@ int sprintf(char * buf, const char *fmt, ...)
 		__attribute__ ((format (__printf__, 2, 3)));
 int vsprintf(char *buf, const char *fmt, va_list args);
 
+#ifdef CONFIG_MCU_ENABLE_PRINTF
 int printf(const char *fmt, ...);
+#else
+#define printf(x...) while(0)
+#endif
 int putc(int ch);
 int getc(void);
 char *readline(const char *prompt);

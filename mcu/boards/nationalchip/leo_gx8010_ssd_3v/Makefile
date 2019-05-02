@@ -7,7 +7,7 @@
 #
 #=================================================================================#
 
-ifeq ($(CONFIG_BOARD_GX8010_NRE_SSD_V3_0), y)
+ifeq ($(CONFIG_BOARD_GX8010_NRE_SSD_3V), y)
     boot_objs += boards/nationalchip/leo_gx8010_ssd_3v/boot_board.o
     dev_objs += boards/nationalchip/leo_gx8010_ssd_3v/audio_board.o
     dev_objs += boards/nationalchip/leo_gx8010_ssd_3v/misc_board.o

@@ -192,13 +192,12 @@ int AudioOutDone()
 
 int AudioOutPlay(const AUDIO_OUT_ROUTE route, const short *frame, const unsigned int size)
 {
-    static int firstboot = 1;
-    if (firstboot)
+    static bool firstboot = true;
+    if(firstboot)
     {
         AudioOutExternCodecInit();
-        firstboot = 0;
+        firstboot=false;
     }
-
     volatile AUDIO_OUT_REGS *regs = (volatile AUDIO_OUT_REGS *)(MCU_REG_BASE_AOUT);
 
     if (route == AUDIO_OUT_ROUTE_PCM1IN) {

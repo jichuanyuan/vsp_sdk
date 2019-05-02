@@ -22,6 +22,7 @@ int VspSetParam(void *param_addr, unsigned int param_size);
 int VspProcessStandby(VSP_CONTEXT *contex);
 int VspProcessActive(VSP_CONTEXT *context);
 int VspProcessModem(VSP_CONTEXT *context);
+int VspProcessTalking(VSP_CONTEXT *context);
 
 int VspSnpuCallback(unsigned int module_id, unsigned int state, void *private_data);
 

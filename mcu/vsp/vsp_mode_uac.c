@@ -26,7 +26,6 @@
 #include <driver/cpu.h>
 #include <driver/dsp.h>
 #include <driver/delay.h>
-#include <driver/udc.h>
 #include <driver/usb_gadget.h>
 #include <driver/vsp_uac_fifo_manager.h>
 #include <driver/spi_flash.h>
@@ -119,7 +118,6 @@ static struct {
 #ifdef CONFIG_VSP_UAC_MODE_ENABLE_SEND_HID
     int             hid_handle;
 #endif
-    int             gs_handle;
     char            hid_key[8];
     unsigned char   mute_enable;
     unsigned char   kws_value;
@@ -528,7 +526,6 @@ static int _UacModeInit(VSP_MODE_TYPE prev_mode)
     uac2_to_ref_channel_config.sample_rate = 48000;
     uac2_to_ref_channel_config.channel_mask = (1 << UAC_PLAYBACK_CHANNEL_NUM) - 1;
 
-    UdcInit();
     UsbCompositeInit(&vsp_to_uac2_channel_config, &uac2_to_ref_channel_config,
             &_uac2_device_description, &s_uac2_callback,
             NULL);
@@ -539,7 +536,7 @@ static int _UacModeInit(VSP_MODE_TYPE prev_mode)
 #endif
 
 #ifdef CONFIG_VSP_UAC_MODE_ENABLE_LED_PLAYER
-    s_uac_state.gs_handle = GsOpen();
+    GsOpen();
 #endif
 
     mdelay(50); // wait LOAD_DSP to initialize
@@ -617,10 +614,9 @@ static void _UacModeDone(VSP_MODE_TYPE next_mode)
 #endif
 
 #ifdef CONFIG_VSP_UAC_MODE_ENABLE_LED_PLAYER
-    GsClose(s_uac_state.gs_handle);
+    GsClose();
 #endif
     UsbCompositeDone();
-    UdcDone();
 
 #ifdef CONFIG_VSP_UAC_MODE_ENABLE_MASS_STORAGE
     MassstorageDone();
@@ -661,7 +657,7 @@ static int _UacGsFetchLedFrame(void)
     int read_cnt = VSP_LED_FRAME_LENGTH;
     char read_buf[VSP_LED_FRAME_LENGTH];
 
-    read_cnt = GsRead(s_uac_state.gs_handle, read_buf, read_cnt);
+    read_cnt = GsRead(read_buf, read_cnt);
 
     if (read_cnt == VSP_LED_FRAME_LENGTH && ((s_vsp_led_queue.write + 1) % s_vsp_led_queue.frame_num) != s_vsp_led_queue.read) {
         memcpy(s_vsp_led_frame + s_vsp_led_queue.write, read_buf, VSP_LED_FRAME_LENGTH);

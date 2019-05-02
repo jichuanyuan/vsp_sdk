@@ -1,6 +1,6 @@
 #
 # Voice Signal Preprocess
-# Copyright (C) 2001-2018 Nationalchip Co., Ltd
+# Copyright (C) 2001-2019 Nationalchip Co., Ltd
 # ALL RIGHTS RESERVED!
 #
 # Makefile: VSP DSP Makefile
@@ -131,7 +131,7 @@ prepare:
 
 output/dsp.elf: $(all_objs) output/lsp/memmap.xmm
 	@echo "[$(CC) Linking $@]"
-	@$(CC) -o $@ $(all_objs) $(LDFLAGS) -Wl,-Map -Wl,$@.map 
+	@$(CC) -o $@ $(all_objs) $(LDFLAGS) -Wl,-Map -Wl,$@.map
 	@size $@
 
 output/dsp.dump.txt: output/dsp.elf
@@ -221,9 +221,9 @@ help:
 	@echo 'ALL RIGHTS RESERVED!'
 	@echo
 	@echo 'Usage: make [TARGET]'
-	@echo 'TARGETS:'  
+	@echo 'TARGETS:'
 	@echo '  all       compile and create elf files(.elf)'
 	@echo '  export    export output to ../output'
-	@echo '  clean     clean all objects and the executable file.'  
-	@echo '  help      print this message.'  
+	@echo '  clean     clean all objects and the executable file.'
+	@echo '  help      print this message.'
 	@echo

@@ -6,12 +6,26 @@
 
 menu "MCU settings"
 
-config MCU_ENABLE_UART_PRINTF
-    bool "Enable UART printf"
+config MCU_ENABLE_PRINTF
+    bool "Enable printf(...) on Mcu"
     default y
 
+if MCU_ENABLE_PRINTF
+choice
+    prompt "Printf method select:"
+    default MCU_ENABLE_UART_PRINTF
+
+    config MCU_ENABLE_UART_PRINTF
+        bool "UART"
+
+    config MCU_ENABLE_USB_PRINTF
+        bool "USB Slave"
+        select MCU_UDC_ENABLE_GS
+endchoice
+endif
+
 config MCU_ENABLE_DEBUG
-    depends on MCU_ENABLE_UART_PRINTF
+    depends on MCU_ENABLE_UART_PRINTF || MCU_ENABLE_USB_PRINTF
     bool "Enable Debug Log"
     default n
 
@@ -80,7 +94,12 @@ config MCU_RESET_SYSTEM_WHILE_CPU_REBOOT
 
 #------------------------------------#
 # Some hidden options
+config MCU_UDC_ENABLED
+    bool
+    default n
+
 config MCU_UDC_ENABLE_UAC2
+    select MCU_UDC_ENABLED
     bool
     default n
 
@@ -95,14 +114,17 @@ config MCU_UDC_UAC2_ENABLE_CAPTURE
     default n
 
 config MCU_UDC_ENABLE_HID
+    select MCU_UDC_ENABLED
     bool
     default n
 
 config MCU_UDC_ENABLE_GS
+    select MCU_UDC_ENABLED
     bool
     default n
 
 config MCU_UDC_ENABLE_MS
+    select MCU_UDC_ENABLED
     bool
     default n
 
@@ -112,6 +134,7 @@ config MCU_UDC_ENABLE_MS_RD_ONLY
     default n
 
 config MCU_UDC_ENABLE_NAKED
+    select MCU_UDC_ENABLED
     bool
     default n
 

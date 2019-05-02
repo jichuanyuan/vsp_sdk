@@ -43,6 +43,8 @@ static const char msg_rcv_magic[MSG_MAGIC_LEN] = {
 };
 static unsigned char msg_seq = 0;
 static unsigned char initialized = 0;
+static MESSAGE prev_snd_msg;
+static MESSAGE prev_rcv_msg;
 static STREAM_READ  StreamRead = NULL;
 static STREAM_WRITE StreamWrite = NULL;
 static STREAM_EMPTY StreamIsEmpty = NULL;
@@ -50,8 +52,8 @@ static STREAM_EMPTY StreamIsEmpty = NULL;
 typedef struct {
      unsigned magic:32;
      unsigned cmd:16;
-     unsigned flags:8;
      unsigned seq:8;
+     unsigned flags:8;
      unsigned length:16;
      unsigned crc32:32;
 } __attribute__((packed)) MESSAGE_HEADER;
@@ -84,6 +86,15 @@ static int MsgFindMagic(void)
         }
     }
     return -1;
+}
+
+static inline uint8_t MsgGetNewSeq(uint8_t seq)
+{
+    uint8_t next_seq;
+
+    next_seq = (seq + 1) & MSG_SEQ_MAX;
+
+    return next_seq == 0 ? next_seq+1 : next_seq;
 }
 
 int MessageReceive(MESSAGE *msg)
@@ -138,6 +149,15 @@ int MessageReceive(MESSAGE *msg)
     msg->flags = msg_header.flags;
     msg->bodylen = bodylen;
 
+    if ((msg->cmd == prev_rcv_msg.cmd) &&
+            (msg->seq == prev_rcv_msg.seq) &&
+            (MSG_TYPE(msg->cmd)) == MSG_TYPE_REQ) {
+        return -1;
+    }
+
+    prev_rcv_msg.cmd = msg->cmd;
+    prev_rcv_msg.seq = msg->seq;
+
     return bodylen;
 }
 
@@ -158,7 +178,12 @@ int MessageSend(MESSAGE *msg)
     if (MSG_TYPE(msg->cmd) == MSG_TYPE_RSP) {
         msg_header.seq = msg->seq;
     } else {
-        msg_seq = (msg_seq + 1) % MSG_SEQ_MAX;
+        if ((msg->cmd == prev_snd_msg.cmd) &&
+            (msg->seq == prev_snd_msg.seq) &&
+            (MSG_TYPE(msg->cmd)) == MSG_TYPE_REQ)
+            msg_seq = prev_snd_msg.seq;
+        else
+            msg_seq = MsgGetNewSeq(msg_seq);
         msg_header.seq = msg_seq;
     }
 
@@ -184,6 +209,11 @@ int MessageSend(MESSAGE *msg)
             StreamWrite((unsigned char *)&body_crc32, MSG_BODY_CHECK_LEN);
     }
 
+    prev_snd_msg.cmd = msg->cmd;
+    prev_snd_msg.seq = msg_seq;
+
+    msg->seq = msg_seq;
+
     return msg->bodylen;
 }
 
@@ -197,6 +227,10 @@ int MessageInit(STREAM_READ read, STREAM_WRITE write, STREAM_EMPTY is_empty)
     StreamWrite = write;
     StreamIsEmpty = is_empty;
     initialized = 1;
+
+    msg_seq = 0;
+    memset(&prev_rcv_msg, 0xFF, sizeof(prev_rcv_msg));
+    memset(&prev_snd_msg, 0xFF, sizeof(prev_snd_msg));
 
     return 0;
 }

@@ -89,6 +89,9 @@ dev_objs += drivers/tpm/tpm_atsha204a.o
 # UART
 dev_objs += drivers/uart/dw_uart.o
 
+# UART MESSAGE
+include drivers/uart_message/*/Makefile
+
 # UDC/UAC2
 dev_objs += drivers/udc/core/udc_eva.o
 

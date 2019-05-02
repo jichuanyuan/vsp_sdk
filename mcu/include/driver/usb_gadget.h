@@ -58,8 +58,6 @@ typedef struct {
     UAC2_AOUTGETSDCADDR_CALLBACK audio_out_get_sdc_addr_callback;
 } UAC2_CALLBACKS;
 
-// uac 下集成的功能
-
 int UsbCompositeInit(const UAC2_CHANNEL_CONFIG *audio_in_config,
         const UAC2_CHANNEL_CONFIG *audio_out_config,
         const UAC2_DEVICE_DESCRIPTION *device_description,
@@ -67,8 +65,12 @@ int UsbCompositeInit(const UAC2_CHANNEL_CONFIG *audio_in_config,
         void *private_data);
 int UsbCompositeDone(void);
 
+// ------------------------------ gadget uac --------------------------------------
+
 unsigned int Uac2GetState(void);
 unsigned int/*UAC2_STATE*/ Uac2HidGetState(void);
+
+// ------------------------------ gadget hid --------------------------------------
 
 int HidOpen(void);
 int HidClose(int handle);
@@ -76,10 +78,10 @@ unsigned int HidWrite(int handle, const char *buffer, unsigned int count);
 
 // ------------------------------ gadget Serial --------------------------------------
 
-int GsOpen(void);
-void GsClose(int handle);
-int GsWrite(int handle, const char *buf, int count);
-int GsRead(int handle, char *buf, int count);
+int  GsOpen(void);
+void GsClose(void);
+int  GsWrite(const char *buf, int count);
+int  GsRead(char *buf, int count);
 
 // ------------------------------ Mass Storage --------------------------------------
 

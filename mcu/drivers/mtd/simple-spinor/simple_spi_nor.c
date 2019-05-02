@@ -1,5 +1,5 @@
 /*****************************************
-  Copyright (c) 2003-2007
+  Copyright (c) 2003-2019
   Nationalchip Science & Technology Co., Ltd. All Rights Reserved
   Proprietary and Confidential
  *****************************************/
@@ -23,20 +23,20 @@
 
 #define CMD_SIZE        6
 typedef struct sflash_otp_info{
-	unsigned int	start_addr;
-	unsigned int	skip_addr;
-	unsigned int	region_size;
-	unsigned int	region_num;
-	unsigned int	flags;
+	unsigned int    start_addr;
+	unsigned int    skip_addr;
+	unsigned int    region_size;
+	unsigned int    region_num;
+	unsigned int    flags;
 }sflash_otp_info;
 
 struct spi_flash
 {
-	int  index;
-	unsigned int  size;
-	sflash_info   *info;
+	int             index;
+	unsigned int    size;
+	sflash_info     *info;
 	sflash_otp_info otp;
-	unsigned char command[CMD_SIZE];
+	unsigned char   command[CMD_SIZE];
 };
 static struct spi_flash g_flash_info = { -1,0,NULL};
 
@@ -118,99 +118,72 @@ static sflash_info sflash_data[] = {
 
 static int xfer_cmd(xfer_cmd_t *xfer)
 {
-    uint32_t ret_len;
-    uint32_t flags = xfer->xfer_len ?\
-    SPI_XFER_BEGIN : SPI_XFER_BEGIN | SPI_XFER_END;
+	uint32_t flags = xfer->xfer_len ?\
+			 SPI_XFER_BEGIN : SPI_XFER_BEGIN | SPI_XFER_END;
 
-    ret_len = simple_xfer(xfer->cmd, NULL, xfer->cmd_len, flags);
+	simple_xfer(xfer->cmd, NULL, xfer->cmd_len, flags);
 
-    if(xfer->xfer_len)
-        ret_len += simple_xfer(xfer->tx, xfer->rx,\
-                                         xfer->xfer_len, SPI_XFER_END);
+	if(xfer->xfer_len)
+		simple_xfer(xfer->tx, xfer->rx,\
+				xfer->xfer_len, SPI_XFER_END);
 
-    return ret_len;
+	return 0;
 }
 
 static int xfer_data(uint8_t *data, int len)
 {
-    return simple_xfer(data, NULL, len, SPI_XFER_BEGIN | SPI_XFER_END);
-}
+	simple_xfer(data, NULL, len, SPI_XFER_BEGIN | SPI_XFER_END);
 
-
-
-/*
- * Read the status register, returning its value in the location
- * Return the status register value.
- * Returns negative if error occurred.
- */
-static char read_sr1(void)
-{
-	int retval;
-	unsigned char val;
-
-	retval = xfer_cmd(&(xfer_cmd_t){
-							.cmd_len = 1,
-							.cmd = {GX_CMD_RDSR1},
-							.xfer_len = 1,
-							.rx = &val
-						});
-
-	if (retval < 0) {
-		printf("error %d reading SR1\n",(int) retval);
-		return retval;
-	}
-
-	return val;
+	return 0;
 }
 
 /*
- * Read the status register, returning its value in the location
+ * Read the status register 1, returning its value in the location
  * Return the status register value.
  * Returns negative if error occurred.
  */
-static char read_sr2(void)
+static int read_sr1(uint8_t* status)
 {
-	int retval;
-	unsigned char val;
+	xfer_cmd(&(xfer_cmd_t){
+			.cmd_len = 1,
+			.cmd = {GX_CMD_RDSR1},
+			.xfer_len = 1,
+			.rx = status
+			});
 
-	retval = xfer_cmd(&(xfer_cmd_t){
-							.cmd_len = 1,
-							.cmd = {GX_CMD_RDSR2},
-							.xfer_len = 1,
-							.rx = &val
-						});
-
-	if (retval < 0) {
-		printf("error %d reading SR2\n",(int) retval);
-		return retval;
-	}
-
-	return val;
+	return 0;
 }
 
+/*
+ * Read the status register 2, returning its value in the location
+ * Return the status register value.
+ * Returns negative if error occurred.
+ */
+static int read_sr2(uint8_t* status)
+{
+	xfer_cmd(&(xfer_cmd_t){
+			.cmd_len = 1,
+			.cmd = {GX_CMD_RDSR2},
+			.xfer_len = 1,
+			.rx = status
+			});
+
+	return 0;
+}
 
 /*
  * Set write enable latch with Write Enable command.
  * Returns negative if error occurred.
  */
-static inline int write_enable(void)
+static int write_enable(void)
 {
-	int retval;
-	unsigned char val;
+	xfer_cmd(&(xfer_cmd_t){
+			.cmd_len = 1,
+			.cmd = {GX_CMD_WREN},
+			.xfer_len = 0
+			});
 
-	retval = xfer_cmd(&(xfer_cmd_t){
-							.cmd_len = 1,
-							.cmd = {GX_CMD_WREN},
-							.xfer_len = 0
-						});
-
-	if (retval < 0) {
-		printf("error %d reading SR2\n",(int) retval);
-		return retval;
-	}
-
-	return val;
-
+	return 0;
 }
 
 /*
@@ -219,17 +192,19 @@ static inline int write_enable(void)
  */
 static int wait_till_ready(void)
 {
-	int sr;
+	uint8_t sr;
+
 	do{
-		sr = read_sr1();
+		read_sr1(&sr);
 	}while (sr & GX_STAT_WIP);
+
 	return 1;
 }
 
 // Write 8bit or 16bit status register
 static int write_sr(u8 *buf, int len, u8 reg_order)
 {
-	u8 tx_buf[3] = {0 ,0 ,0};
+	uint8_t tx_buf[3] = {0 ,0 ,0};
 
 	if(len > 2)
 		return -1;
@@ -262,15 +237,14 @@ static int write_sr(u8 *buf, int len, u8 reg_order)
 
 static int sflash_readid(int * jedec)
 {
-	int retval;
-	int              sr;
-	unsigned char    id[3];
+	uint8_t sr;
+	uint8_t id[3];
 	unsigned long long time_start;
 
 	time_start = get_time_us();
 
 	while(1){
-		sr = read_sr1();
+		read_sr1(&sr);
 		if(!(sr & GX_STAT_WIP))
 			break;
 
@@ -280,17 +254,12 @@ static int sflash_readid(int * jedec)
 		}
 	}
 
-	retval = xfer_cmd(&(xfer_cmd_t){
-							.cmd_len = 1,
-							.cmd = {GX_CMD_READID},
-							.xfer_len = 3,
-							.rx = id
-						});
-
-	if (retval < 0) {
-		printf( "reading JEDEC ID error\n");
-		return -2;
-	}
+	xfer_cmd(&(xfer_cmd_t){
+			.cmd_len = 1,
+			.cmd = {GX_CMD_READID},
+			.xfer_len = 3,
+			.rx = id
+			});
 
 	*jedec = id[0];
 	*jedec = *jedec << 8;
@@ -299,7 +268,6 @@ static int sflash_readid(int * jedec)
 	*jedec |= id[2];
 
 	return 0;
-
 }
 
 /*
@@ -307,7 +275,8 @@ static int sflash_readid(int * jedec)
  */
 static inline int set_4byte(struct spi_flash *flash, int enable)
 {
-	unsigned int jedec_id=flash->info->jedec_id;
+	uint32_t jedec_id=flash->info->jedec_id;
+
 	switch (jedec_id>>16) {
 		case 0xC2 /* MXIC */:
 		case 0xEF /* winbond */:
@@ -333,6 +302,7 @@ static inline int set_4byte(struct spi_flash *flash, int enable)
 			return xfer_data(flash->command, 2);
 	}
 }
+
 //switch from 4-Byte to 3-Byte Address Mode
 void sflash_exit_4byte(void)
 {
@@ -364,6 +334,7 @@ static int sflash_detect(struct spi_flash *flash)
 {
 	int  i        = 0;
 	int  jedec    = 0;
+
 	flash->index  = -1;
 
 	if(sflash_readid(&jedec) != 0)
@@ -404,7 +375,7 @@ static int sflash_detect(struct spi_flash *flash)
 
 static int sflash_chiperase(void)
 {
-	unsigned char command[1];
+	uint8_t command[1];
 
 	wait_till_ready();
 	write_enable();
@@ -434,10 +405,9 @@ static void sflash_blockerase(struct spi_flash *flash, unsigned int addr)
  * GX_PAGESIZE chunks.  The address range may be any size provided
  * it is within the physical boundaries.
  */
-static int sflash_pageprogram(unsigned int to,unsigned char *buf,unsigned int len)
+static int sflash_pageprogram(uint32_t to, uint8_t *buf, uint32_t len)
 {
-	unsigned int page_offset, page_size;
-	int retval;
+	uint32_t page_offset, page_size;
 	struct spi_flash *flash;
 	xfer_cmd_t  xfer;
 
@@ -476,16 +446,16 @@ static int sflash_pageprogram(unsigned int to,unsigned char *buf,unsigned int le
 	/* do all the bytes fit onto one page? */
 	if (page_offset + len <= GX_PAGESIZE) {
 
-		retval = xfer_cmd(&xfer);
+		xfer_cmd(&xfer);
 
 	} else {
-		unsigned int i;
+		uint32_t i;
 
 		/* the size of data remaining on the first page */
 		page_size = GX_PAGESIZE - page_offset;
 
 		xfer.xfer_len = page_size;
-		retval = xfer_cmd(&xfer);
+		xfer_cmd(&xfer);
 
 		/* write everything in PAGESIZE chunks */
 		for (i = page_size; i < len; i += page_size) {
@@ -500,9 +470,10 @@ static int sflash_pageprogram(unsigned int to,unsigned char *buf,unsigned int le
 
 			wait_till_ready();
 			write_enable();
-			retval = xfer_cmd(&xfer);
+			xfer_cmd(&xfer);
 		}
 	}
+
 	return 0;
 }
 
@@ -510,7 +481,7 @@ static int sflash_pageprogram(unsigned int to,unsigned char *buf,unsigned int le
  * Read an address range from the flash chip.  The address range
  * may be any size provided it is within the physical boundaries.
  */
-static int sflash_fread(unsigned int from, unsigned char *buf,unsigned int len)
+static int sflash_fread(uint32_t from, uint8_t *buf, uint32_t len)
 {
 	struct spi_flash *flash;
 	xfer_cmd_t xfer;
@@ -524,29 +495,29 @@ static int sflash_fread(unsigned int from, unsigned char *buf,unsigned int len)
 	if (from + len > flash->size)
 		return -EINVAL;
 
-    if(flash->info->addr_width == 3){
-        xfer.cmd_len = 5,
-        xfer.cmd[0]  = GX_CMD_FAST_READ;
-        xfer.cmd[1]  = 0xff & (from >> 16);
-        xfer.cmd[2]  = 0xff & (from >> 8 );
-        xfer.cmd[3]  = 0xff & (from >> 0 );
-	xfer.cmd[4]  = 0xff;	//dummy
-    }else{
-        xfer.cmd_len = 6,
-        xfer.cmd[0]  = GX_CMD_FAST_READ;
-        xfer.cmd[1]  = 0xff & (from >> 24);
-        xfer.cmd[2]  = 0xff & (from >> 16);
-        xfer.cmd[3]  = 0xff & (from >> 8 );
-        xfer.cmd[4]  = 0xff & (from >> 0 );
-	xfer.cmd[5]  = 0xff;	//dummy
-    }
+	if (flash->info->addr_width == 3) {
+		xfer.cmd_len = 5,
+		xfer.cmd[0]  = GX_CMD_FAST_READ;
+		xfer.cmd[1]  = 0xff & (from >> 16);
+		xfer.cmd[2]  = 0xff & (from >> 8 );
+		xfer.cmd[3]  = 0xff & (from >> 0 );
+		xfer.cmd[4]  = 0xff;	//dummy
+	} else {
+		xfer.cmd_len = 6,
+		xfer.cmd[0]  = GX_CMD_FAST_READ;
+		xfer.cmd[1]  = 0xff & (from >> 24);
+		xfer.cmd[2]  = 0xff & (from >> 16);
+		xfer.cmd[3]  = 0xff & (from >> 8 );
+		xfer.cmd[4]  = 0xff & (from >> 0 );
+		xfer.cmd[5]  = 0xff;	//dummy
+	}
 
-    xfer.xfer_len    = len;
-    xfer.tx          = NULL;
-    xfer.rx          = (uint8_t*)buf;
+	xfer.xfer_len    = len;
+	xfer.tx          = NULL;
+	xfer.rx          = (uint8_t*)buf;
 
-    wait_till_ready();
-    xfer_cmd(&xfer);
+	wait_till_ready();
+	xfer_cmd(&xfer);
 
 	return 0;
 }
@@ -556,6 +527,7 @@ static int sflash_readdata( unsigned int addr,unsigned char *to, unsigned int le
 	struct spi_flash *flash;
 	flash = &g_flash_info;
 	sflash_fread(addr, to, len);
+
 	return 0;
 }
 
@@ -642,7 +614,6 @@ static int sflash_erasedata(unsigned int addr, unsigned int len)
 	return 0;
 }
 
-
 // lock the flash start from address of 0 to protect_addr.
 static int sflash_write_protect_lock(unsigned int protect_addr)
 {
@@ -661,7 +632,7 @@ static int sflash_write_protect_lock(unsigned int protect_addr)
 
 	SFLASH_DBG("bp2_bp0=0x%x\n",bp2_bp0);
 
-	dev_status  = read_sr1();
+	read_sr1(&dev_status);
 	SFLASH_DBG("dev_status=0x%x\n", dev_status);
 
 	dev_status &=~0x7c;
@@ -669,6 +640,7 @@ static int sflash_write_protect_lock(unsigned int protect_addr)
 	SFLASH_DBG("the lock value that will be write is 0x%x\n",dev_status);
 
 	write_sr(&dev_status, 1, 1);
+
 	return 0;
 }
 
@@ -792,7 +764,6 @@ static int sflash_otp_lock(void)
 	struct spi_flash *flash;
 	unsigned char status[3];
 	int region;
-	int retval;
 	xfer_cmd_t  xfer;
 
 	flash = &g_flash_info;
@@ -804,13 +775,13 @@ static int sflash_otp_lock(void)
 	{
 		case 0xef /* winbond */:
 		case 0xe0 /* paragon */:
-			status[0] = read_sr1();
-			status[1] = read_sr2();
+			read_sr1(&status[0]);
+			read_sr2(&status[1]);
 			status[1] |= 1<<(3 + region);
 			write_sr(status, 2, 1);
 			break;
 		case 0xc8 /* gd */:
-			status[1] = read_sr2();
+			read_sr2(&status[1]);
 			status[1] |= 1<<(3 + region);
 			write_sr(&status[1], 1, 2);
 			break;
@@ -821,7 +792,7 @@ static int sflash_otp_lock(void)
 			break;
 		case 0x1c /* eon */:
 			sflash_otp_entry(1);
-			status[0] = read_sr1();
+			read_sr1(&status[0]);
 			status[0] |= 1<<7;
 			write_sr(&status[0], 1, 1);
 			wait_till_ready();
@@ -844,7 +815,7 @@ static int sflash_otp_lock(void)
 			xfer.cmd[0] = status[2];
 			xfer.xfer_len  = 1;
 			xfer.rx = &status[1];
-			retval = xfer_cmd(&xfer);
+			xfer_cmd(&xfer);
 			status[1] |= 1 << (4 + region);
 			xfer_data(status, 2);
 			break;
@@ -862,7 +833,6 @@ static int sflash_otp_status(unsigned char *buf)
 	unsigned char status[3];
 	unsigned int region;
 	unsigned char otp_lock = 0;
-	int retval;
 	xfer_cmd_t  xfer;
 
 	flash = &g_flash_info;
@@ -874,11 +844,11 @@ static int sflash_otp_status(unsigned char *buf)
 	{
 		case 0xef /* winbond */:
 		case 0xe0 /* paragon */:
-			status[0] = read_sr2();
+			read_sr2(&status[0]);
 			otp_lock = (status[0] >> (3 + region)) & 0x01;
 			break;
 		case 0xc8 /* gd */:
-			status[0] = read_sr2();
+			read_sr2(&status[0]);
 			otp_lock = (status[0] >> (3 + region)) & 0x01;
 			break;
 		case 0xc2 /* mxic */:
@@ -886,12 +856,12 @@ static int sflash_otp_status(unsigned char *buf)
 			xfer.cmd[0] = 0x2B; /* read otp status operation */
 			xfer.xfer_len  = 1;
 			xfer.rx = &status[1];
-			retval = xfer_cmd(&xfer);
+			xfer_cmd(&xfer);
 			otp_lock = (status[1] >> 1) & 0x01;
 			break;
 		case 0x1c /* eon */:
 			sflash_otp_entry(1);
-			status[0] = read_sr1();
+			read_sr1(&status[0]);
 			otp_lock = (status[0] >> 7) & 0x01;
 			wait_till_ready();
 			sflash_otp_entry(0);
@@ -909,7 +879,7 @@ static int sflash_otp_status(unsigned char *buf)
 			xfer.cmd[0] = GX_CMD_RDFR;
 			xfer.xfer_len  = 1;
 			xfer.rx = &status[1];
-			retval = xfer_cmd(&xfer);
+			xfer_cmd(&xfer);
 			otp_lock = (status[1] >> (4 + region)) & 0x01;
 			break;
 		default:
@@ -959,6 +929,7 @@ static int sflash_otp_erase(void)
 	xfer_data(flash->command, sflash_cmdsz(flash));
 	wait_till_ready();
 	sflash_otp_entry(0);
+
 	return 0;
 }
 

@@ -90,10 +90,6 @@ void BoardDone(void)
 
 void BoardSuspend(void)
 {
-    // Turn off BT Enable
-    GpioSetLevel(21, GPIO_LEVEL_LOW);
-    GpioSetDirection(21, GPIO_DIRECTION_OUTPUT);
-
     // Turn off LED Output Enable
     GpioSetDirection(35, GPIO_DIRECTION_OUTPUT);
     GpioSetLevel(35, GPIO_LEVEL_LOW);
@@ -115,9 +111,6 @@ void BoardResume(void)
 
     // Turn on LED Output Enable
     GpioSetDirection(35, GPIO_DIRECTION_INPUT);
-
-    // Turn on BT Enable
-    GpioSetDirection(21, GPIO_DIRECTION_INPUT);
 }
 
 //=================================================================================================

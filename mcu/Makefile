@@ -89,7 +89,6 @@ INCLUDE_DIR    += arch/soc/$(CONFIG_SOC_MODEL)/include
 INCLUDE_DIR    += boards/$(CONFIG_BOARD_VENDOR)/$(CONFIG_BOARD_MODEL)/include
 INCLUDE_DIR    += include
 INCLUDE_DIR    += base/include
-INCLUDE_DIR    += vsp
 ifeq ($(CONFIG_MCU_LINK_DSP_FIRMWARE), y)
 INCLUDE_DIR    += ../output
 endif
@@ -118,8 +117,9 @@ include drivers/Makefile
 include framework/Makefile
 include boards/Makefile
 include vsp/Makefile
+include 3rdparty/Makefile
 
-lib_objs        = $(dev_objs) $(base_objs) $(boot_objs)
+lib_objs        = $(dev_objs) $(base_objs) $(boot_objs) $(3rdparty_objs)
 
 all_objs        = $(lib_objs) $(vsp_objs) $(snpu_objs) $(otp_objs) $(uac_objs)
 all_deps        = $(subst .o,.d,$(all_objs))

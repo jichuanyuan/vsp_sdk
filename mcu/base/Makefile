@@ -15,7 +15,7 @@ base_objs += base/src/div64.o
 #base_objs += base/src/hashtable.o
 base_objs += base/src/litelibc.o
 
-#base_objs += base/src/q_malloc.o
+base_objs += base/src/q_malloc.o
 base_objs += base/src/qsort.o
 
 base_objs += base/src/string.o

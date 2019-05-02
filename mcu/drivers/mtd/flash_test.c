@@ -1,3 +1,9 @@
+/*****************************************
+  Copyright (c) 2003-2019
+  Nationalchip Science & Technology Co., Ltd. All Rights Reserved
+  Proprietary and Confidential
+ *****************************************/
+
 #include <stdio.h>
 #include <string.h>
 #include <timer.h>

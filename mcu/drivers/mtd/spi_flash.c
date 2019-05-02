@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2019 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * spi_flash.c: public spi nor/nand flash driver
@@ -13,12 +13,7 @@
 #include "driver/simple_spi.h"
 #include "driver/simple_spi_nand.h"
 #include <string.h>
-
 #include "driver/flash.h"
-
-#define FLASH_SAMPLE 2
-#define FLASH_MAX_HZ 85000000
-#define FLASH_SPI_MODE 0x800
 
 static struct flash_dev *fdev = NULL;
 

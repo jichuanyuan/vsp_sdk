@@ -31,8 +31,12 @@
 #define MAX_FUNC_NUM                4
 #define CONFIG_USB_GADGET_VBUS_DRAW 2
 
-#define ERR(fmt, ...) printf (fmt, ##__VA_ARGS__)
+#define UDC_TAG "[UDC] "
+#define ERR(fmt, ...) printf (UDC_TAG "ERR : " fmt, ##__VA_ARGS__)
 #define DBG(fmt, ...)
+
+#define ARCH_LEO      // have 3 in endpoints, 5 out endponints
+//#define ARCH_LEO_MINI // have 5 in endpoints, 5 out endponints
 
 // data structure
 
@@ -111,7 +115,7 @@ static const struct utf8_table utf8_table[] =
     {   0,     0,     0,             0,             0, /* end of table */}
 };
 
-static u8 string_mem[MAX_FUNC_NUM][144];
+static u8 string_mem[MAX_FUNC_NUM][160];
 static u8 str_cnt = 0;
 
 //  function driver
@@ -227,8 +231,15 @@ struct usb_descriptor_header **usb_copy_descriptors(struct usb_descriptor_header
     bytes += (n_desc + 1) * sizeof(*tmp);
 
     mem = desc_mem[desc_cnt++];
-    if (desc_cnt >= MAX_FUNC_NUM)
-        desc_cnt = 0;
+
+    DBG ("%s, [desc mem] want : %d max : %d\n", __func__, bytes, sizeof(desc_mem[0]));
+    DBG ("%s, [desc cnt] cnt : %d MAX : %d\n", __func__, desc_cnt, MAX_FUNC_NUM);
+
+    if (desc_cnt > MAX_FUNC_NUM) {
+        ERR ("descriptor count is not enough, desc_cnt : %d MAX : %d\n", desc_cnt, MAX_FUNC_NUM);
+        return NULL;
+    }
+
     DBG("desc_cnt %d\n",desc_cnt);
     /* fill in pointers starting at "tmp",
      * to descriptors copied starting at "mem";
@@ -256,9 +267,9 @@ static inline void usb_free_descriptors(struct usb_descriptor_header **v)
 
 void usb_free_all_descriptors(struct usb_function *f)
 {
+    usb_free_descriptors(f->fs_descriptors);
     usb_free_descriptors(f->hs_descriptors);
-
-    return ;
+    usb_free_descriptors(f->ss_descriptors);
 }
 
 
@@ -269,9 +280,21 @@ int usb_assign_descriptors(struct usb_function *f,
 {
     struct usb_gadget *g = f->config->cdev->gadget;
 
+    if (fs) {
+        f->fs_descriptors = usb_copy_descriptors(fs);
+        if (!f->fs_descriptors)
+            goto err;
+    }
+
     if (hs && gadget_is_dualspeed(g)) {
         f->hs_descriptors = usb_copy_descriptors(hs);
         if (!f->hs_descriptors)
+            goto err;
+    }
+
+    if (ss && gadget_is_superspeed(g)) {
+        f->ss_descriptors = usb_copy_descriptors(ss);
+        if (!f->ss_descriptors)
             goto err;
     }
 
@@ -310,30 +333,30 @@ int usb_gadget_ep_match_desc(struct usb_gadget *gadget,
         return 0;
 
     switch (type) {
-    case USB_ENDPOINT_XFER_CONTROL:
-        /* only support ep0 for portable CONTROL traffic */
-        return 0;
-    case USB_ENDPOINT_XFER_ISOC:
-        /* ISO:  limit 1023 bytes full speed, 1024 high/super speed */
-        if (!gadget_is_dualspeed(gadget) && max > 1023)
+        case USB_ENDPOINT_XFER_CONTROL:
+            /* only support ep0 for portable CONTROL traffic */
             return 0;
-        break;
-    case USB_ENDPOINT_XFER_BULK:
-        if (ep_comp) {
-            /* Get the number of required streams from the
-             * EP companion descriptor and see if the EP
-             * matches it
-             */
-            num_req_streams = ep_comp->bmAttributes & 0x1f;
-            if (num_req_streams > ep->max_streams)
+        case USB_ENDPOINT_XFER_ISOC:
+            /* ISO:  limit 1023 bytes full speed, 1024 high/super speed */
+            if (!gadget_is_dualspeed(gadget) && max > 1023)
                 return 0;
-        }
-        break;
-    case USB_ENDPOINT_XFER_INT:
-        /* INT:  limit 64 bytes full speed, 1024 high/super speed */
-        if (!gadget_is_dualspeed(gadget) && max > 64)
-            return 0;
-        break;
+            break;
+        case USB_ENDPOINT_XFER_BULK:
+            if (ep_comp) {
+                /* Get the number of required streams from the
+                 * EP companion descriptor and see if the EP
+                 * matches it
+                 */
+                num_req_streams = ep_comp->bmAttributes & 0x1f;
+                if (num_req_streams > ep->max_streams)
+                    return 0;
+            }
+            break;
+        case USB_ENDPOINT_XFER_INT:
+            /* INT:  limit 64 bytes full speed, 1024 high/super speed */
+            if (!gadget_is_dualspeed(gadget) && max > 64)
+                return 0;
+            break;
     }
 
     return 1;
@@ -354,6 +377,8 @@ struct usb_ep *usb_ep_autoconfig_ss(
         if (usb_gadget_ep_match_desc(gadget, ep, desc, ep_comp))
             goto found_ep;
     }
+
+    ERR("There are no endpoints available\n");
 
     /* Fail */
     return NULL;
@@ -642,6 +667,7 @@ int usb_gadget_probe_driver(struct usb_gadget_driver *driver)
             goto found;
     }
 
+    return -ENODEV;
 found:
     ret = udc_bind_to_driver(udc, driver);
     return ret;
@@ -671,15 +697,15 @@ int usb_gadget_unregister_driver(struct usb_gadget_driver *driver)
 static inline void put_utf16(u16 *s, unsigned c, enum utf16_endian endian)
 {
     switch (endian) {
-    default:
-        *s = (u16) c;
-        break;
-    case UTF16_LITTLE_ENDIAN:
-        *s = cpu_to_le16(c);
-        break;
-    case UTF16_BIG_ENDIAN:
-        *s = cpu_to_be16(c);
-        break;
+        default:
+            *s = (u16) c;
+            break;
+        case UTF16_LITTLE_ENDIAN:
+            *s = cpu_to_le16(c);
+            break;
+        case UTF16_BIG_ENDIAN:
+            *s = cpu_to_be16(c);
+            break;
     }
 
     return ;
@@ -867,8 +893,14 @@ int usb_add_function(struct usb_configuration *config,
      * to avoid bulk and ISO transfers.
      */
 
+    if (!config->fullspeed && function->fs_descriptors)
+        config->fullspeed = true;
     if (!config->highspeed && function->hs_descriptors)
         config->highspeed = true;
+    if (!config->superspeed && function->ss_descriptors)
+        config->superspeed = true;
+
+    DBG ("%s, fs : %d hs : %d ss : %d\n", __func__, config->fullspeed, config->highspeed, config->superspeed);
 
 done:
     if (value)
@@ -1043,6 +1075,24 @@ static int get_string(struct usb_composite_dev *cdev,
     return -EINVAL;
 }
 
+static u8 encode_bMaxPower(enum usb_device_speed speed,
+        struct usb_configuration *c)
+{
+    unsigned val;
+
+    if (c->bMaxPower)
+        val = c->bMaxPower;
+    else
+        val = CONFIG_USB_GADGET_VBUS_DRAW;
+    if (!val)
+        return 0;
+    switch (speed) {
+        case USB_SPEED_SUPER:
+            return DIV_ROUND_UP(val, 8);
+        default:
+            return DIV_ROUND_UP(val, 2);
+    }
+}
 
 static int config_buf(struct usb_configuration *config,
         enum usb_device_speed speed, void *buf, u8 type)
@@ -1063,7 +1113,7 @@ static int config_buf(struct usb_configuration *config,
     c->bConfigurationValue = config->bConfigurationValue;
     c->iConfiguration = config->iConfiguration;
     c->bmAttributes = USB_CONFIG_ATT_ONE | config->bmAttributes;
-    c->bMaxPower = config->bMaxPower ? : (CONFIG_USB_GADGET_VBUS_DRAW / 2);
+    c->bMaxPower = encode_bMaxPower(speed, config);
 
     /* There may be e.g. OTG descriptors */
     if (config->descriptors) {
@@ -1078,10 +1128,17 @@ static int config_buf(struct usb_configuration *config,
     /* add each function's descriptors */
     list_for_each_entry(f, &config->functions, list) {
 
-        if (speed == USB_SPEED_HIGH)
-            descriptors = f->hs_descriptors;
-        else
-            descriptors = f->descriptors;
+        switch (speed) {
+            case USB_SPEED_SUPER:
+                descriptors = f->ss_descriptors;
+                break;
+            case USB_SPEED_HIGH:
+                descriptors = f->hs_descriptors;
+                break;
+            default:
+                descriptors = f->fs_descriptors;
+        }
+
         if (!descriptors)
             continue;
 
@@ -1104,10 +1161,12 @@ static int config_desc(struct usb_composite_dev *cdev, unsigned w_value)
     enum usb_device_speed        speed = USB_SPEED_UNKNOWN;
     struct usb_gadget        *gadget = cdev->gadget;
     u8                type = w_value >> 8;
-    int                             hs = 0;
-    struct usb_configuration    *c;
+    struct usb_configuration        *c;
 
-    if (gadget_is_dualspeed(gadget)) {
+    if (gadget->speed == USB_SPEED_SUPER)
+        speed = gadget->speed;
+    else if (gadget_is_dualspeed(gadget)) {
+        int hs = 0;
         if (gadget->speed == USB_SPEED_HIGH)
             hs = 1;
         if (type == USB_DT_OTHER_SPEED_CONFIG)
@@ -1119,12 +1178,19 @@ static int config_desc(struct usb_composite_dev *cdev, unsigned w_value)
     w_value &= 0xff;
 
     list_for_each_entry(c, &cdev->configs, list) {
-        if (speed == USB_SPEED_HIGH) {
-            if (!c->highspeed)
-                continue;
-        } else {
-            if (!c->fullspeed)
-                continue;
+
+        switch (speed) {
+            case USB_SPEED_SUPER:
+                if (!c->superspeed)
+                    continue;
+                break;
+            case USB_SPEED_HIGH:
+                if (!c->highspeed)
+                    continue;
+                break;
+            default:
+                if (!c->fullspeed)
+                    continue;
         }
         if (w_value == 0)
             return config_buf(c, speed, cdev->req->buf, type);
@@ -1137,19 +1203,26 @@ static int config_desc(struct usb_composite_dev *cdev, unsigned w_value)
 static int count_configs(struct usb_composite_dev *cdev, unsigned type)
 {
     struct usb_gadget        *gadget = cdev->gadget;
+    struct usb_configuration    *c;
     unsigned            count = 0;
     int                hs = 0;
-    struct usb_configuration    *c;
+    int                ss = 0;
 
     if (gadget_is_dualspeed(gadget)) {
         if (gadget->speed == USB_SPEED_HIGH)
             hs = 1;
+        if (gadget->speed == USB_SPEED_SUPER)
+            ss = 1;
         if (type == USB_DT_DEVICE_QUALIFIER)
             hs = !hs;
     }
     list_for_each_entry(c, &cdev->configs, list) {
         /* ignore configs that won't work at this speed */
-        if (hs) {
+
+        if (ss) {
+            if (!c->superspeed)
+                continue;
+        } else if (hs) {
             if (!c->highspeed)
                 continue;
         } else {
@@ -1200,45 +1273,51 @@ static int set_config(struct usb_composite_dev *cdev,
         const struct usb_ctrlrequest *ctrl, unsigned number)
 {
     struct usb_gadget    *gadget = cdev->gadget;
-    unsigned        power = gadget_is_otg(gadget) ? 8 : 100;
-    struct usb_descriptor_header **descriptors;
-    int            result = -EINVAL;
-    struct usb_endpoint_descriptor *ep;
     struct usb_configuration *c = NULL;
-    int                     addr;
+    int            result = -EINVAL;
+    unsigned        power = gadget_is_otg(gadget) ? 8 : 100;
     int            tmp;
-    struct usb_function    *f;
 
-    if (cdev->config)
-        reset_config(cdev);
+    DBG("%s, use %d configuration\n", __func__, number);
 
     if (number) {
         list_for_each_entry(c, &cdev->configs, list) {
             if (c->bConfigurationValue == number) {
+                /*
+                 * We disable the FDs of the previous
+                 * configuration only if the new configuration
+                 * is a valid one
+                 */
+                if (cdev->config)
+                    reset_config(cdev);
+
                 result = 0;
                 break;
             }
         }
         if (result < 0)
             goto done;
-    } else
+    } else { /* Zero configuration value - need to reset the config */
+        if (cdev->config)
+            reset_config(cdev);
         result = 0;
+    }
 
     debug("%s: %s speed config #%d: %s\n", __func__,
             ({ char *speed;
              switch (gadget->speed) {
-             case USB_SPEED_LOW:
-             speed = "low";
-             break;
-             case USB_SPEED_FULL:
-             speed = "full";
-             break;
-             case USB_SPEED_HIGH:
-             speed = "high";
-             break;
-             default:
-             speed = "?";
-             break;
+                 case USB_SPEED_LOW:
+                     speed = "low";
+                     break;
+                 case USB_SPEED_FULL:
+                     speed = "full";
+                     break;
+                 case USB_SPEED_HIGH:
+                     speed = "high";
+                     break;
+                 default:
+                     speed = "?";
+                     break;
              };
              speed;
              }), number, c ? c->label : "unconfigured");
@@ -1246,11 +1325,14 @@ static int set_config(struct usb_composite_dev *cdev,
     if (!c)
         goto done;
 
+    usb_gadget_set_state(gadget, USB_STATE_CONFIGURED);
     cdev->config = c;
 
     /* Initialize all interfaces by setting them to altsetting zero. */
     for (tmp = 0; tmp < MAX_CONFIG_INTERFACES; tmp++) {
-        f = c->interface[tmp];
+        struct usb_function    *f = c->interface[tmp];
+        struct usb_descriptor_header **descriptors;
+
         if (!f)
             break;
 
@@ -1260,12 +1342,21 @@ static int set_config(struct usb_composite_dev *cdev,
          * function's setup callback instead of the current
          * configuration's setup callback.
          */
-        if (gadget->speed == USB_SPEED_HIGH)
-            descriptors = f->hs_descriptors;
-        else
-            descriptors = f->descriptors;
+        switch (gadget->speed) {
+            case USB_SPEED_SUPER:
+                descriptors = f->ss_descriptors;
+                break;
+            case USB_SPEED_HIGH:
+                descriptors = f->hs_descriptors;
+                break;
+            default:
+                descriptors = f->fs_descriptors;
+        }
 
         for (; *descriptors; ++descriptors) {
+            struct usb_endpoint_descriptor *ep;
+            int addr;
+
             if ((*descriptors)->bDescriptorType != USB_DT_ENDPOINT)
                 continue;
 
@@ -1285,7 +1376,7 @@ static int set_config(struct usb_composite_dev *cdev,
     }
 
     /* when we return, be sure our power usage is valid */
-    power = c->bMaxPower ? (2 * c->bMaxPower) : CONFIG_USB_GADGET_VBUS_DRAW;
+    power = c->bMaxPower ? c->bMaxPower : CONFIG_USB_GADGET_VBUS_DRAW;
 done:
     usb_gadget_vbus_draw(gadget, power);
     return result;
@@ -1338,7 +1429,7 @@ int usb_add_config(struct usb_composite_dev *cdev,
 
     status = bind(config);
     if (status < 0) {
-        printf ("%s, Failed to bind config\n", __func__);
+        ERR ("%s, Failed to bind config\n", __func__);
 
         while (!list_empty(&config->functions)) {
             struct usb_function        *f;
@@ -1430,9 +1521,15 @@ static struct usb_gadget_string_container *copy_gadget_strings(
     mem += sizeof(struct usb_gadget_strings) * n_gstrings;
     mem += sizeof(struct usb_string) * (n_strings + 1) * (n_gstrings);
     uc = (void *)string_mem[str_cnt++];
-    if (str_cnt >= MAX_FUNC_NUM)
-        str_cnt = 0;
-    DBG("str_cnt %d\n",str_cnt);
+
+    DBG ("%s, [gadget string mem] want : %d, max : %d\n", __func__, mem, sizeof(string_mem[0]));
+    DBG ("%s, [gadget string cnt] cnt : %d MAX : %d\n", __func__, str_cnt, MAX_FUNC_NUM);
+
+    if (str_cnt > MAX_FUNC_NUM) {
+        ERR("gadget string buff count is not enough. str_cnt : %d\n",str_cnt);
+        return NULL;
+    }
+
     memset(uc, 0, mem);
     gs_array = get_containers_gs(uc);
     stash = uc->stash;
@@ -1484,6 +1581,8 @@ struct usb_string *usb_gstrings_attach(struct usb_composite_dev *cdev,
     if (!uc)
         return NULL;
 
+    DBG ("%s, n_gstrings : %d n_strings : %d\n", __func__, n_gstrings, n_strings);
+
     n_gs = get_containers_gs(uc);
     ret = usb_string_ids_tab(cdev, n_gs[0]->strings);
     if (ret)
@@ -1525,16 +1624,22 @@ int config_ep_by_speed(struct usb_gadget *g,
 
     /* select desired speed */
     switch (g->speed) {
-
-    case USB_SPEED_HIGH:
-        if (gadget_is_dualspeed(g)) {
-            speed_desc = f->hs_descriptors;
+        case USB_SPEED_SUPER:
+            if (gadget_is_superspeed(g)) {
+                speed_desc = f->ss_descriptors;
+                want_comp_desc = 1;
+                break;
+            }
+            /* else: Fall trough */
+        case USB_SPEED_HIGH:
+            if (gadget_is_dualspeed(g)) {
+                speed_desc = f->hs_descriptors;
+                break;
+            }
+            /* else: fall through */
+        default:
+            speed_desc = f->fs_descriptors;
             break;
-        }
-        /* else: fall through */
-    default:
-        speed_desc = f->hs_descriptors;
-        break;
     }
     /* find descriptors */
     for_each_ep_desc(speed_desc, d_spd) {
@@ -1564,15 +1669,15 @@ ep_found:
     _ep->comp_desc = comp_desc;
     if (g->speed == USB_SPEED_SUPER) {
         switch (usb_endpoint_type(_ep->desc)) {
-        case USB_ENDPOINT_XFER_BULK:
-        case USB_ENDPOINT_XFER_INT:
-            _ep->maxburst = comp_desc->bMaxBurst + 1;
-            break;
-        default:
-            if (comp_desc->bMaxBurst != 0)
-                ERR ("ep0 bMaxBurst must be 0\n");
-            _ep->maxburst = 1;
-            break;
+            case USB_ENDPOINT_XFER_BULK:
+            case USB_ENDPOINT_XFER_INT:
+                _ep->maxburst = comp_desc->bMaxBurst + 1;
+                break;
+            default:
+                if (comp_desc->bMaxBurst != 0)
+                    ERR ("ep0 bMaxBurst must be 0\n");
+                _ep->maxburst = 1;
+                break;
         }
     }
     return 0;
@@ -1614,137 +1719,148 @@ static int composite_setup(struct usb_gadget *gadget, const struct usb_ctrlreque
         goto unknown;
 
     switch (ctrl->bRequest) {
-
         /* we handle all standard USB descriptors */
-    case USB_REQ_GET_DESCRIPTOR:
-        if (ctrl->bRequestType != USB_DIR_IN)
-            goto unknown;
-        switch (w_value >> 8) {
-
-        case USB_DT_DEVICE:
-            cdev->desc.bNumConfigurations =
-                count_configs(cdev, USB_DT_DEVICE);
-            cdev->desc.bMaxPacketSize0 =
-                cdev->gadget->ep0->maxpacket;
-            value = min(w_length, (u16) sizeof cdev->desc);
-            memcpy(req->buf, &cdev->desc, value);
+        case USB_REQ_GET_DESCRIPTOR:
+            if (ctrl->bRequestType != USB_DIR_IN)
+                goto unknown;
+            switch (w_value >> 8) {
+                case USB_DT_DEVICE:
+                    cdev->desc.bNumConfigurations =
+                        count_configs(cdev, USB_DT_DEVICE);
+                    cdev->desc.bMaxPacketSize0 =
+                        cdev->gadget->ep0->maxpacket;
+                    if (gadget_is_superspeed(gadget)) {
+                        if (gadget->speed >= USB_SPEED_SUPER) {
+                            cdev->desc.bcdUSB = cpu_to_le16(0x0300);
+                            cdev->desc.bMaxPacketSize0 = 9;
+                        } else {
+                            cdev->desc.bcdUSB = cpu_to_le16(0x0210);
+                        }
+                    } else {
+                        cdev->desc.bcdUSB = cpu_to_le16(0x0200);
+                    }
+                    value = min(w_length, (u16) sizeof cdev->desc);
+                    memcpy(req->buf, &cdev->desc, value);
+                    break;
+                case USB_DT_DEVICE_QUALIFIER:
+                    if (!gadget_is_dualspeed(gadget) ||
+                            gadget->speed >= USB_SPEED_SUPER)
+                        break;
+                    device_qual(cdev);
+                    value = min_t(int, w_length,
+                        sizeof(struct usb_qualifier_descriptor));
+                    break;
+                case USB_DT_OTHER_SPEED_CONFIG:
+                    if (!gadget_is_dualspeed(gadget) ||
+                        gadget->speed >= USB_SPEED_SUPER)
+                    break;
+                case USB_DT_CONFIG:
+                    value = config_desc(cdev, w_value);
+                    if (value >= 0)
+                        value = min(w_length, (u16) value);
+                    break;
+                case USB_DT_STRING:
+                    value = get_string(cdev, req->buf,
+                        w_index, w_value & 0xff);
+                    if (value >= 0)
+                        value = min(w_length, (u16) value);
+                    break;
+                case USB_DT_BOS:
+                    /*
+                     * The USB compliance test (USB 2.0 Command Verifier)
+                     * issues this request. We should not run into the
+                     * default path here. But return for now until
+                     * the superspeed support is added.
+                     */
+                    break;
+                default:
+                    goto unknown;
+            }
             break;
-        case USB_DT_DEVICE_QUALIFIER:
-            if (!gadget_is_dualspeed(gadget))
-                break;
-            device_qual(cdev);
-            value = min_t(int, w_length,
-                    sizeof(struct usb_qualifier_descriptor));
-            break;
-        case USB_DT_OTHER_SPEED_CONFIG:
-            if (!gadget_is_dualspeed(gadget))
-                break;
-
-        case USB_DT_CONFIG:
-            value = config_desc(cdev, w_value);
-            if (value >= 0)
-                value = min(w_length, (u16) value);
-            break;
-        case USB_DT_STRING:
-            value = get_string(cdev, req->buf,
-                    w_index, w_value & 0xff);
-            if (value >= 0)
-                value = min(w_length, (u16) value);
-            break;
-        case USB_DT_BOS:
-            /*
-             * The USB compliance test (USB 2.0 Command Verifier)
-             * issues this request. We should not run into the
-             * default path here. But return for now until
-             * the superspeed support is added.
-             */
-            break;
-        default:
-            goto unknown;
-        }
-        break;
 
         /* any number of configs can work */
-    case USB_REQ_SET_CONFIGURATION:
-        if (ctrl->bRequestType != 0)
-            goto unknown;
-        if (gadget_is_otg(gadget)) {
-            if (gadget->a_hnp_support)
-                printf ("HNP available\n");
-            else if (gadget->a_alt_hnp_support)
-                printf ("HNP on another port\n");
-            else
-                printf ("HNP inactive\n");
-        }
+        case USB_REQ_SET_CONFIGURATION:
+            if (ctrl->bRequestType != 0)
+                goto unknown;
+            if (gadget_is_otg(gadget)) {
+                if (gadget->a_hnp_support)
+                    printf ("HNP available\n");
+                else if (gadget->a_alt_hnp_support)
+                    printf ("HNP on another port\n");
+                else
+                    printf ("HNP inactive\n");
+            }
 
-        value = set_config(cdev, ctrl, w_value);
-        break;
-    case USB_REQ_GET_CONFIGURATION:
-        if (ctrl->bRequestType != USB_DIR_IN)
-            goto unknown;
-        if (cdev->config)
-            *(u8 *)req->buf = cdev->config->bConfigurationValue;
-        else
-            *(u8 *)req->buf = 0;
-        value = min(w_length, (u16) 1);
-        break;
+            value = set_config(cdev, ctrl, w_value);
+            break;
+        case USB_REQ_GET_CONFIGURATION:
+            if (ctrl->bRequestType != USB_DIR_IN)
+                goto unknown;
+            if (cdev->config)
+                *(u8 *)req->buf = cdev->config->bConfigurationValue;
+            else
+                *(u8 *)req->buf = 0;
+            value = min(w_length, (u16) 1);
+            break;
 
         /*
          * function drivers must handle get/set altsetting; if there's
          * no get() method, we know only altsetting zero works.
          */
-    case USB_REQ_SET_INTERFACE:
-        if (ctrl->bRequestType != USB_RECIP_INTERFACE)
-            goto unknown;
-        if (!cdev->config || w_index >= MAX_CONFIG_INTERFACES)
-            break;
-        f = cdev->config->interface[intf];
-        if (!f)
-            break;
-        if (w_value && !f->set_alt)
-            break;
-        value = f->set_alt(f, w_index, w_value);
-        break;
-    case USB_REQ_GET_INTERFACE:
-        if (ctrl->bRequestType != (USB_DIR_IN|USB_RECIP_INTERFACE))
-            goto unknown;
-        if (!cdev->config || w_index >= MAX_CONFIG_INTERFACES)
-            break;
-        f = cdev->config->interface[intf];
-        if (!f)
-            break;
-        /* lots of interfaces only need altsetting zero... */
-        value = f->get_alt ? f->get_alt(f, w_index) : 0;
-        if (value < 0)
-            break;
-        *((u8 *)req->buf) = value;
-        value = min(w_length, (u16) 1);
-        break;
-    default:
-unknown:
-        debug("non-core control req%02x.%02x v%04x i%04x l%d\n",
-                ctrl->bRequestType, ctrl->bRequest,
-                w_value, w_index, w_length);
-
-        /*
-         * functions always handle their interfaces and endpoints...
-         * punt other recipients (other, WUSB, ...) to the current
-         * configuration code.
-         */
-        switch (ctrl->bRequestType & USB_RECIP_MASK) {
-        case USB_RECIP_INTERFACE:
+        case USB_REQ_SET_INTERFACE:
+            if (ctrl->bRequestType != USB_RECIP_INTERFACE)
+                goto unknown;
+            if (!cdev->config || intf >= MAX_CONFIG_INTERFACES)
+                break;
             f = cdev->config->interface[intf];
+            if (!f)
+                break;
+            if (w_value && !f->set_alt)
+                break;
+            value = f->set_alt(f, w_index, w_value);
             break;
+        case USB_REQ_GET_INTERFACE:
+            if (ctrl->bRequestType != (USB_DIR_IN|USB_RECIP_INTERFACE))
+                goto unknown;
+            if (!cdev->config || intf >= MAX_CONFIG_INTERFACES)
+                break;
+            f = cdev->config->interface[intf];
+            if (!f)
+                break;
+            /* lots of interfaces only need altsetting zero... */
+            value = f->get_alt ? f->get_alt(f, w_index) : 0;
+            if (value < 0)
+                break;
+            *((u8 *)req->buf) = value;
+            value = min(w_length, (u16) 1);
+            break;
+        default:
+unknown:
+            debug("non-core control req%02x.%02x v%04x i%04x l%d\n",
+                    ctrl->bRequestType, ctrl->bRequest,
+                    w_value, w_index, w_length);
 
-        case USB_RECIP_ENDPOINT:
-            endp = ((w_index & 0x80) >> 3) | (w_index & 0x0f);
-            list_for_each_entry(f, &cdev->config->functions, list) {
-                if (test_bit(endp, f->endpoints))
+            /*
+             * functions always handle their interfaces and endpoints...
+             * punt other recipients (other, WUSB, ...) to the current
+             * configuration code.
+             */
+            switch (ctrl->bRequestType & USB_RECIP_MASK) {
+                case USB_RECIP_INTERFACE:
+                    if (!cdev->config || intf >= MAX_CONFIG_INTERFACES)
+                        break;
+                    f = cdev->config->interface[intf];
                     break;
-            }
-            if (&f->list == &cdev->config->functions)
-                f = NULL;
-            break;
+
+                case USB_RECIP_ENDPOINT:
+                    endp = ((w_index & 0x80) >> 3) | (w_index & 0x0f);
+                    list_for_each_entry(f, &cdev->config->functions, list) {
+                        if (test_bit(endp, f->endpoints))
+                            break;
+                    }
+                    if (&f->list == &cdev->config->functions)
+                        f = NULL;
+                    break;
             /*
              * dfu-util (version 0.5) sets bmRequestType.Receipent = Device
              * for non-standard request (w_value = 0x21,
@@ -1758,28 +1874,42 @@ unknown:
              * function's setup (f->setup) is called to handle this
              * special non-standard request.
              */
-        case USB_RECIP_DEVICE:
-            debug("cdev->config->next_interface_id: %d intf: %d\n",
-                    cdev->config->next_interface_id, intf);
-            if (cdev->config->next_interface_id == 1)
-                f = cdev->config->interface[intf];
-            break;
-        }
+                case USB_RECIP_DEVICE:
+                    debug("cdev->config->next_interface_id: %d intf: %d\n",
+                            cdev->config->next_interface_id, intf);
+                    if (cdev->config->next_interface_id == 1)
+                        f = cdev->config->interface[intf];
+                    break;
+            }
 
-        if (f && f->setup)
-            value = f->setup(f, ctrl);
-        else {
-            c = cdev->config;
-            if (c && c->setup)
-                value = c->setup(c, ctrl);
-        }
+            if (f && f->setup)
+                value = f->setup(f, ctrl);
+            else {
+                c = cdev->config;
+                if (!c)
+                    goto done;
 
-        goto done;
+                if (c->setup) {
+                    value = c->setup(c, ctrl);
+                    goto done;
+                }
+
+                /* try the only function in the current config */
+                if (!list_is_singular(&c->functions))
+                    goto done;
+                f = list_first_entry(&c->functions, struct usb_function,
+                        list);
+                if (f->setup)
+                    value = f->setup(f, ctrl);
+            }
+
+            goto done;
     }
 
     /* respond with data transfer before status phase? */
     if (value >= 0) {
         req->length = value;
+        req->context = cdev;
         req->zero = value < w_length;
         value = usb_ep_queue(gadget->ep0, req);
         if (value < 0) {
@@ -1806,11 +1936,49 @@ static void composite_disconnect(struct usb_gadget *gadget)
     return ;
 }
 
-static void composite_unbind(struct usb_gadget *gadget)
+void composite_dev_cleanup(struct usb_composite_dev *cdev)
+{
+    struct usb_gadget_string_container *uc, *tmp;
+
+    list_for_each_entry_safe(uc, tmp, &cdev->gstrings, list) {
+        list_del(&uc->list);
+        //        kfree(uc);
+    }
+
+    if (cdev->req) {
+        //        kfree(cdev->req->buf);
+        usb_ep_free_request(cdev->gadget->ep0, cdev->req);
+    }
+
+    cdev->next_string_id = 0;
+}
+
+static void remove_config(struct usb_composite_dev *cdev,
+        struct usb_configuration *config)
+{
+    while (!list_empty(&config->functions)) {
+        struct usb_function     *f;
+
+        f = list_first_entry(&config->functions,
+                struct usb_function, list);
+        list_del(&f->list);
+        if (f->unbind) {
+            DBG(cdev, "unbind function '%s'/%p\n", f->name, f);
+            f->unbind(config, f);
+            /* may free memory for "f" */
+        }
+    }
+    list_del(&config->list);
+    if (config->unbind) {
+        DBG(cdev, "unbind config '%s'/%p\n", config->label, config);
+        config->unbind(config);
+        /* may free memory for "c" */
+    }
+}
+
+static void __composite_unbind(struct usb_gadget *gadget, bool unbind_driver)
 {
     struct usb_composite_dev    *cdev = get_gadget_data(gadget);
-    struct usb_configuration    *c;
-    struct usb_function        *f;
 
     /*
      * composite_disconnect() must already have been called
@@ -1821,35 +1989,25 @@ static void composite_unbind(struct usb_gadget *gadget)
     BUG_ON(cdev->config);
 
     while (!list_empty(&cdev->configs)) {
+        struct usb_configuration    *c;
         c = list_first_entry(&cdev->configs,
                 struct usb_configuration, list);
-        while (!list_empty(&c->functions)) {
-            f = list_first_entry(&c->functions,
-                    struct usb_function, list);
-            list_del(&f->list);
-            if (f->unbind) {
-                debug("unbind function '%s'/%p\n",
-                        f->name, f);
-                f->unbind(c, f);
-            }
-        }
-        list_del(&c->list);
-        if (c->unbind) {
-            debug("unbind config '%s'/%p\n", c->label, c);
-            c->unbind(c);
-        }
+        remove_config(cdev, c);
     }
-    if (composite->unbind)
-        composite->unbind(cdev);
+    if (cdev->driver->unbind && unbind_driver)
+        cdev->driver->unbind(cdev);
 
-    if (cdev->req) {
-        usb_ep_free_request(gadget->ep0, cdev->req);
-    }
+    composite_dev_cleanup(cdev);
+
+    //    free(cdev);
     set_gadget_data(gadget, NULL);
 
     composite = NULL;
+}
 
-    return ;
+static void composite_unbind(struct usb_gadget *gadget)
+{
+    __composite_unbind(gadget, true);
 }
 
 static int composite_bind(struct usb_gadget *gadget/*,struct usb_gadget_driver *gdriver*/)
@@ -1891,8 +2049,9 @@ static int composite_bind(struct usb_gadget *gadget/*,struct usb_gadget_driver *
     return 0;
 
 fail:
-    composite_unbind(gadget);
+    __composite_unbind(gadget, false);
     return status;
+
 }
 
 static void composite_suspend(struct usb_gadget *gadget)
@@ -2778,24 +2937,24 @@ static int __evaudc_ep_enable(struct evausb_ep *ep,
     ep->ep_usb.maxpacket = maxpacket = le16_to_cpu(desc->wMaxPacketSize);
 
     switch (tmp) {
-    case USB_ENDPOINT_XFER_CONTROL:
-        DBG("only one control endpoint\n");
-        /* NON- ISO */
-        ep->is_iso = 0;
-        return -EINVAL;
-    case USB_ENDPOINT_XFER_INT:
-        /* NON- ISO */
-        ep->is_iso = 0;
-        ep->is_int = true;
-        break;
-    case USB_ENDPOINT_XFER_BULK:
-        /* NON- ISO */
-        ep->is_iso = 0;
-        break;
-    case USB_ENDPOINT_XFER_ISOC:
-        /* ISO */
-        ep->is_iso = 1;
-        break;
+        case USB_ENDPOINT_XFER_CONTROL:
+            DBG("only one control endpoint\n");
+            /* NON- ISO */
+            ep->is_iso = 0;
+            return -EINVAL;
+        case USB_ENDPOINT_XFER_INT:
+            /* NON- ISO */
+            ep->is_iso = 0;
+            ep->is_int = true;
+            break;
+        case USB_ENDPOINT_XFER_BULK:
+            /* NON- ISO */
+            ep->is_iso = 0;
+            break;
+        case USB_ENDPOINT_XFER_ISOC:
+            /* ISO */
+            ep->is_iso = 1;
+            break;
     }
 
     evaudc_epconfig(ep, udc);
@@ -2803,9 +2962,11 @@ static int __evaudc_ep_enable(struct evausb_ep *ep,
     DBG("Enable Endpoint %s %d max pkt is %d\n", ep->name,ep->epnumber, maxpacket);
 
     /* Enable the End point.*/
-    epcfg = udc->read_fn((u32)udc->addr + ep->offset);
-    epcfg |= EVAUSB_EP_CFG_VALID_MASK;
-    udc->write_fn(udc->addr, ep->offset, epcfg);
+    if (ep->epnumber) {
+        epcfg = udc->read_fn((u32)udc->addr + ep->offset);
+        epcfg |= EVAUSB_EP_CFG_VALID_MASK;
+        udc->write_fn(udc->addr, ep->offset, epcfg);
+    }
 
     /* Enable the End point int and dma int.  UDC_INIEN_REG_ADDR*/
     ier = udc->read_fn((u32)udc->addr + UDC_INIEN_REG_ADDR);
@@ -2826,7 +2987,7 @@ static int __evaudc_ep_enable(struct evausb_ep *ep,
     if (udc->dma_enabled) {
         dma_ier = udc->read_fn((u32)udc->addr + UDC_DMA_INIEN_REG_ADDR);
         if (!ep->epnumber)
-            dma_ier |= 0X10001;
+            dma_ier |= 0x10001;
         else {
             if (ep->is_in)
                 dma_ier |= (1<<ep->epnumber);
@@ -3388,9 +3549,7 @@ static void evaudc_initep(struct evausb_udc *udc,
 
 static void evaudc_eps_init(struct evausb_udc *udc)
 {
-    u32 epnum = 0;
-
-    evaudc_initep(udc, &udc->ep0,epnum, 0);
+    evaudc_initep(udc, &udc->ep0, 0, 0);
 
     INIT_LIST_HEAD(&udc->gadget.ep_list);
     /* initialise the endpoints now the core has been initialised */
@@ -3401,8 +3560,11 @@ static void evaudc_eps_init(struct evausb_udc *udc)
     evaudc_initep(udc, &udc->ep3_in,3, 1);
     evaudc_initep(udc, &udc->ep3_out,3, 0);
 
+#ifdef ARCH_LEO
     // ep4in can't use
+#else
     evaudc_initep(udc, &udc->ep4_in,4, 1);
+#endif
     evaudc_initep(udc, &udc->ep4_out,4, 0);
     g_ep1in = &(udc->ep1_in.ep_usb);
     g_ep2in = &(udc->ep2_in.ep_usb);
@@ -3430,8 +3592,11 @@ static void evaudc_stop_activity(struct evausb_udc *udc)
     evaudc_nuke(ep, -ESHUTDOWN);
     ep = &udc->ep3_out;
     evaudc_nuke(ep, -ESHUTDOWN);
+#ifdef ARCH_LEO
+#else
     ep = &udc->ep4_in;
     evaudc_nuke(ep, -ESHUTDOWN);
+#endif
     ep = &udc->ep4_out;
     evaudc_nuke(ep, -ESHUTDOWN);
 
@@ -3503,6 +3668,10 @@ static const struct usb_gadget_ops evausb_udc_ops = {
     .udc_start     =  evaudc_start,
     .udc_stop      =  evaudc_stop,
 };
+
+static struct evausb_udc g_eva_udc;
+static struct evausb_req g_eva_status_req;
+static u8 g_req_buff[STATUSBUFF_SIZE];
 
 /**
  * xudc_clear_stall_all_ep - clears stall of every endpoint.
@@ -3582,6 +3751,8 @@ static void evaudc_clear_stall_all_ep(struct evausb_udc *udc)
         udc->write_fn(udc->addr,UDC_TOGRESET_REG_ADDR, epcfgreg);
     }
 
+#ifdef ARCH_LEO
+#else
     ep = &udc->ep4_in;
     epcfgreg = udc->read_fn((u32)udc->addr+ep->offset);
     epcfgreg &= ~EVAUSB_EP_CFG_STALL_MASK;
@@ -3592,6 +3763,7 @@ static void evaudc_clear_stall_all_ep(struct evausb_udc *udc)
         epcfgreg |= 1<<ep->epnumber;
         udc->write_fn(udc->addr,UDC_TOGRESET_REG_ADDR, epcfgreg);
     }
+#endif
     ep = &udc->ep4_out;
     epcfgreg = udc->read_fn((u32)udc->addr+ep->offset);
     epcfgreg &= ~EVAUSB_EP_CFG_STALL_MASK;
@@ -3614,6 +3786,19 @@ static void recover_freq(void);
 
 static int do_adjust_freq = 0;
 static int did_control_transfer = 0;
+
+static void evaudc_suspend_usbphy(void)
+{
+    unsigned int intrreg;
+    struct evausb_udc *udc = &g_eva_udc;
+    /*
+     * 按照 otg 控制器手册中说明的配置（2.10.2），这个操作会关闭 clkusb
+     * 时钟并使外部 UTMI+ 组件（usb phy）进入 suspend 状态，以降低功耗
+     */
+    intrreg = udc->read_fn((u32)udc->addr + UDC_FN_CTRL_REG_ADDR);
+    intrreg = intrreg | (0x1 << 24);
+    udc->write_fn(udc->addr, UDC_FN_CTRL_REG_ADDR, intrreg);
+}
 
 /**
  * evaudc_startup_handler - The usb device controller interrupt handler.
@@ -3644,12 +3829,8 @@ static void evaudc_startup_handler(struct evausb_udc *udc, u32 intrstatus)
         //clear the interrupt
         udc->write_fn(udc->addr,PING_USB_IRQ_REG_ADDR,EVAUSB_STATUS_URESIEIRQ_MASK);
 
-        if (intrstatus & EVAUSB_STATUS_HSPEEDIEIRQ_MASK) {
-            udc->write_fn(udc->addr,PING_USB_IRQ_REG_ADDR,EVAUSB_STATUS_HSPEEDIEIRQ_MASK);
-            udc->gadget.speed = USB_SPEED_HIGH;
-        } else {
-            udc->gadget.speed = USB_SPEED_FULL;
-        }
+        // default is in full speed
+        udc->gadget.speed = USB_SPEED_FULL;
 
 
         /* Set device address and remote wakeup to 0 */
@@ -3690,13 +3871,7 @@ static void evaudc_startup_handler(struct evausb_udc *udc, u32 intrstatus)
             udc->driver->suspend(&udc->gadget);
         }
 
-        /*
-         * 按照 otg 控制器手册中说明的配置（2.10.2），这个操作会关闭 clkusb
-         * 时钟并使外部 UTMI+ 组件（usb phy）进入 suspend 状态，以降低功耗
-         */
-        intrreg = udc->read_fn((u32)udc->addr + UDC_FN_CTRL_REG_ADDR);
-        intrreg = intrreg | (0x1 << 24);
-        udc->write_fn(udc->addr, UDC_FN_CTRL_REG_ADDR, intrreg);
+        evaudc_suspend_usbphy();
 
         //otgreg = udc->read_fn((u32)udc->addr + UDC_OTG_REG_ADDR);
         //otgreg |= (9 << 16);
@@ -3770,56 +3945,59 @@ static void evaudc_getstatus(struct evausb_udc *udc)
     int ret;
 
     switch (udc->setup.bRequestType & USB_RECIP_MASK) {
-    case USB_RECIP_DEVICE:
-        /* Get device status */
-        status = 1 << USB_DEVICE_SELF_POWERED;
-        if (udc->remote_wkp)
-            status |= (1 << USB_DEVICE_REMOTE_WAKEUP);
-        break;
-    case USB_RECIP_INTERFACE:
-        break;
-    case USB_RECIP_ENDPOINT:
-        epnum = udc->setup.wIndex & USB_ENDPOINT_NUMBER_MASK;
-        if (!epnum) {
-            target_ep = &udc->ep0;
-            epcfgreg = udc->read_fn((u32)udc->addr + target_ep->offset);
-            halt = epcfgreg & EVAUSB_EP0_CFG_STALL_MASK;
-        } else {
-            DBG("evaudc_getstatus : epnum %d\n",epnum);
-            if (udc->setup.wIndex & USB_DIR_IN) {
-                if (epnum == 1)
-                    target_ep = &udc->ep1_in;
-                else if (epnum == 2)
-                    target_ep = &udc->ep2_in;
-                else if (epnum == 3)
-                    target_ep = &udc->ep3_in;
-                else if (epnum == 4)
-                    target_ep = &udc->ep4_in;
+        case USB_RECIP_DEVICE:
+            /* Get device status */
+            status = 1 << USB_DEVICE_SELF_POWERED;
+            if (udc->remote_wkp)
+                status |= (1 << USB_DEVICE_REMOTE_WAKEUP);
+            break;
+        case USB_RECIP_INTERFACE:
+            break;
+        case USB_RECIP_ENDPOINT:
+            epnum = udc->setup.wIndex & USB_ENDPOINT_NUMBER_MASK;
+            if (!epnum) {
+                target_ep = &udc->ep0;
+                epcfgreg = udc->read_fn((u32)udc->addr + target_ep->offset);
+                halt = epcfgreg & EVAUSB_EP0_CFG_STALL_MASK;
             } else {
-                if (epnum == 1)
-                    target_ep = &udc->ep1_out;
-                else if (epnum == 2)
-                    target_ep = &udc->ep2_out;
-                else if (epnum == 3)
-                    target_ep = &udc->ep3_out;
-                else if (epnum == 4)
-                    target_ep = &udc->ep4_out;
+                DBG("evaudc_getstatus : epnum %d\n",epnum);
+                if (udc->setup.wIndex & USB_DIR_IN) {
+                    if (epnum == 1)
+                        target_ep = &udc->ep1_in;
+                    else if (epnum == 2)
+                        target_ep = &udc->ep2_in;
+                    else if (epnum == 3)
+                        target_ep = &udc->ep3_in;
+#ifdef ARCH_LEO
+#else
+                    else if (epnum == 4)
+                        target_ep = &udc->ep4_in;
+#endif
+                } else {
+                    if (epnum == 1)
+                        target_ep = &udc->ep1_out;
+                    else if (epnum == 2)
+                        target_ep = &udc->ep2_out;
+                    else if (epnum == 3)
+                        target_ep = &udc->ep3_out;
+                    else if (epnum == 4)
+                        target_ep = &udc->ep4_out;
+                }
+                epcfgreg = udc->read_fn((u32)udc->addr + target_ep->offset);
+                halt = epcfgreg & EVAUSB_EP_CFG_STALL_MASK;
+                if (udc->setup.wIndex & USB_DIR_IN) {
+                    if (!target_ep->is_in)
+                        goto stall;
+                } else {
+                    if (target_ep->is_in)
+                        goto stall;
+                }
             }
-            epcfgreg = udc->read_fn((u32)udc->addr + target_ep->offset);
-            halt = epcfgreg & EVAUSB_EP_CFG_STALL_MASK;
-            if (udc->setup.wIndex & USB_DIR_IN) {
-                if (!target_ep->is_in)
-                    goto stall;
-            } else {
-                if (target_ep->is_in)
-                    goto stall;
-            }
-        }
-        if (halt)
-            status = 1 << USB_ENDPOINT_HALT;
-        break;
-    default:
-        goto stall;
+            if (halt)
+                status = 1 << USB_ENDPOINT_HALT;
+            break;
+        default:
+            goto stall;
     }
 
     req->usb_req.length = 2;
@@ -3852,88 +4030,91 @@ static void evaudc_set_clear_feature(struct evausb_udc *udc)
     int ret;
 
     switch (udc->setup.bRequestType) {
-    case USB_RECIP_DEVICE:
-        switch (udc->setup.wValue) {
-        case USB_DEVICE_TEST_MODE:
-            /*
-             * The Test Mode will be executed
-             * after the status phase.
-             */
+        case USB_RECIP_DEVICE:
+            switch (udc->setup.wValue) {
+                case USB_DEVICE_TEST_MODE:
+                    /*
+                     * The Test Mode will be executed
+                     * after the status phase.
+                     */
+                    break;
+                case USB_DEVICE_REMOTE_WAKEUP:
+                    if (flag)
+                        udc->remote_wkp = 1;
+                    else
+                        udc->remote_wkp = 0;
+                    break;
+                default:
+                    evaudc_ep0_stall(udc);
+                    break;
+            }
             break;
-        case USB_DEVICE_REMOTE_WAKEUP:
-            if (flag)
-                udc->remote_wkp = 1;
-            else
-                udc->remote_wkp = 0;
+        case USB_RECIP_ENDPOINT:
+            if (!udc->setup.wValue) {
+                endpoint = udc->setup.wIndex & USB_ENDPOINT_NUMBER_MASK;
+                outinbit = udc->setup.wIndex & USB_ENDPOINT_DIR_MASK;
+                if (!endpoint) {
+                    target_ep = &udc->ep0;
+                    epcfgreg = udc->read_fn((u32)udc->addr + target_ep->offset);
+                } else {
+                    DBG("evaudc_set_clear_feature : endpoint(%d)\n",endpoint);
+                    if (udc->setup.wIndex & USB_DIR_IN) {
+                        if (endpoint == 1)
+                            target_ep = &udc->ep1_in;
+                        else if(endpoint == 2)
+                            target_ep = &udc->ep2_in;
+                        else if(endpoint == 3)
+                            target_ep = &udc->ep3_in;
+#ifdef ARCH_LEO
+#else
+                        else if(endpoint == 4)
+                            target_ep = &udc->ep4_in;
+#endif
+                    } else {
+                        if(endpoint == 1)
+                            target_ep = &udc->ep1_out;
+                        else if (endpoint == 2)
+                            target_ep = &udc->ep2_out;
+                        else if (endpoint == 3)
+                            target_ep = &udc->ep3_out;
+                        else if (endpoint == 4)
+                            target_ep = &udc->ep4_out;
+                    }
+                }
+                outinbit = outinbit >> 7;
+
+                /* Make sure direction matches.*/
+                if (outinbit != target_ep->is_in) {
+                    evaudc_ep0_stall(udc);
+                    return;
+                }
+                epcfgreg = udc->read_fn((u32)udc->addr + target_ep->offset);
+                if (!endpoint) {
+                    /* Clear the stall.*/
+                    epcfgreg &= ~EVAUSB_EP0_CFG_STALL_MASK;
+                    udc->write_fn(udc->addr, target_ep->offset, epcfgreg);
+                } else {
+                    if (flag) {
+                        epcfgreg |= EVAUSB_EP_CFG_STALL_MASK;
+                        udc->write_fn(udc->addr, target_ep->offset, epcfgreg);
+                    } else {
+                        /* Unstall the endpoint.*/
+                        epcfgreg &= ~(EVAUSB_EP_CFG_STALL_MASK);
+                        udc->write_fn(udc->addr, target_ep->offset, epcfgreg);
+                        /* Reset the toggle bit.*/
+                        epcfgreg = udc->read_fn((u32)udc->addr + UDC_TOGRESET_REG_ADDR);
+                        if (target_ep->is_in)
+                            epcfgreg |= 1<<(target_ep->epnumber);
+                        else
+                            epcfgreg |= 1<<(target_ep->epnumber+16);
+                        udc->write_fn(udc->addr,UDC_TOGRESET_REG_ADDR, epcfgreg);
+                    }
+                }
+            }
             break;
         default:
             evaudc_ep0_stall(udc);
-            break;
-        }
-        break;
-    case USB_RECIP_ENDPOINT:
-        if (!udc->setup.wValue) {
-            endpoint = udc->setup.wIndex & USB_ENDPOINT_NUMBER_MASK;
-            outinbit = udc->setup.wIndex & USB_ENDPOINT_DIR_MASK;
-            if (!endpoint) {
-                target_ep = &udc->ep0;
-                epcfgreg = udc->read_fn((u32)udc->addr + target_ep->offset);
-            } else {
-                DBG("evaudc_set_clear_feature : endpoint(%d)\n",endpoint);
-                if (udc->setup.wIndex & USB_DIR_IN) {
-                    if (endpoint == 1)
-                        target_ep = &udc->ep1_in;
-                    else if(endpoint == 2)
-                        target_ep = &udc->ep2_in;
-                    else if(endpoint == 3)
-                        target_ep = &udc->ep3_in;
-                    else if(endpoint == 4)
-                        target_ep = &udc->ep4_in;
-                } else {
-                    if(endpoint == 1)
-                        target_ep = &udc->ep1_out;
-                    else if (endpoint == 2)
-                        target_ep = &udc->ep2_out;
-                    else if (endpoint == 3)
-                        target_ep = &udc->ep3_out;
-                    else if (endpoint == 4)
-                        target_ep = &udc->ep4_out;
-                }
-            }
-            outinbit = outinbit >> 7;
-
-            /* Make sure direction matches.*/
-            if (outinbit != target_ep->is_in) {
-                evaudc_ep0_stall(udc);
-                return;
-            }
-            epcfgreg = udc->read_fn((u32)udc->addr + target_ep->offset);
-            if (!endpoint) {
-                /* Clear the stall.*/
-                epcfgreg &= ~EVAUSB_EP0_CFG_STALL_MASK;
-                udc->write_fn(udc->addr, target_ep->offset, epcfgreg);
-            } else {
-                if (flag) {
-                    epcfgreg |= EVAUSB_EP_CFG_STALL_MASK;
-                    udc->write_fn(udc->addr, target_ep->offset, epcfgreg);
-                } else {
-                    /* Unstall the endpoint.*/
-                    epcfgreg &= ~(EVAUSB_EP_CFG_STALL_MASK);
-                    udc->write_fn(udc->addr, target_ep->offset, epcfgreg);
-                    /* Reset the toggle bit.*/
-                    epcfgreg = udc->read_fn((u32)udc->addr + UDC_TOGRESET_REG_ADDR);
-                    if (target_ep->is_in)
-                        epcfgreg |= 1<<(target_ep->epnumber);
-                    else
-                        epcfgreg |= 1<<(target_ep->epnumber+16);
-                    udc->write_fn(udc->addr,UDC_TOGRESET_REG_ADDR, epcfgreg);
-                }
-            }
-        }
-        break;
-    default:
-        evaudc_ep0_stall(udc);
-        return;
+            return;
     }
 
     req->usb_req.length = 0;
@@ -3986,37 +4167,37 @@ static void evaudc_handle_setup(struct evausb_udc *udc)
     }
 
     switch (udc->setup.bRequest) {
-    case USB_REQ_GET_STATUS:
-        /* Data+Status phase form udc */
-        if ((udc->setup.bRequestType &
-                    (USB_DIR_IN | USB_TYPE_MASK)) !=
-                (USB_DIR_IN | USB_TYPE_STANDARD))
-            break;
-        evaudc_getstatus(udc);
-        return;
-    case USB_REQ_SET_ADDRESS:
-        /* Status phase from udc */
-        if (udc->setup.bRequestType != (USB_DIR_OUT |
-                    USB_TYPE_STANDARD | USB_RECIP_DEVICE))
-            break;
+        case USB_REQ_GET_STATUS:
+            /* Data+Status phase form udc */
+            if ((udc->setup.bRequestType &
+                        (USB_DIR_IN | USB_TYPE_MASK)) !=
+                        (USB_DIR_IN | USB_TYPE_STANDARD))
+                break;
+            evaudc_getstatus(udc);
+            return;
+        case USB_REQ_SET_ADDRESS:
+            /* Status phase from udc */
+            if (udc->setup.bRequestType != (USB_DIR_OUT |
+                        USB_TYPE_STANDARD | USB_RECIP_DEVICE))
+                break;
 #if 0
         /* Set the address of the device.*/
         dcfg = udc->read_fn((u32)udc->addr+UDC_FN_CTRL_REG_ADDR);
         dcfg |= (udc->setup.wValue & 0x7f) << 16;
         udc->write_fn(udc->addr, UDC_FN_CTRL_REG_ADDR, dcfg);
 #endif
-        evaudc_setaddress(udc);
-        return;
-    case USB_REQ_CLEAR_FEATURE:
-    case USB_REQ_SET_FEATURE:
-        /* Requests with no data phase, status phase from udc */
-        if ((udc->setup.bRequestType & USB_TYPE_MASK)
-                != USB_TYPE_STANDARD)
+            evaudc_setaddress(udc);
+            return;
+        case USB_REQ_CLEAR_FEATURE:
+        case USB_REQ_SET_FEATURE:
+            /* Requests with no data phase, status phase from udc */
+            if ((udc->setup.bRequestType & USB_TYPE_MASK)
+                    != USB_TYPE_STANDARD)
+                break;
+            evaudc_set_clear_feature(udc);
+            return;
+        default:
             break;
-        evaudc_set_clear_feature(udc);
-        return;
-    default:
-        break;
     }
 
     if (udc->driver && udc->driver->setup(&udc->gadget, &setup) < 0)
@@ -4043,33 +4224,32 @@ static void evaudc_ep0_out(struct evausb_udc *udc)
 
     req = list_first_entry(&ep0->queue, struct evausb_req,queue);
     switch (udc->setupseqrx) {
-    case STATUS_PHASE:
-        /*
-         * This resets both state machines for the next
-         * Setup packet.
-         */
-        udc->setupseqrx = SETUP_PHASE;
-        udc->setupseqtx = SETUP_PHASE;
-        req->usb_req.actual = req->usb_req.length;
-        evaudc_done(ep0, req, 0);
-        break;
-    case DATA_PHASE:
-        evaudc_wrstatus(udc);
-        dma_cur_sz = ep0->dma->dmatsize;
-        act_len =  ep0->ep_usb.maxpacket - dma_cur_sz;
-        req->usb_req.actual += act_len;
+        case STATUS_PHASE:
+            /*
+             * This resets both state machines for the next
+             * Setup packet.
+             */
+            udc->setupseqrx = SETUP_PHASE;
+            udc->setupseqtx = SETUP_PHASE;
+            req->usb_req.actual = req->usb_req.length;
+            evaudc_done(ep0, req, 0);
+            break;
+        case DATA_PHASE:
+            evaudc_wrstatus(udc);
+            dma_cur_sz = ep0->dma->dmatsize;
+            act_len =  ep0->ep_usb.maxpacket - dma_cur_sz;
+            req->usb_req.actual += act_len;
 
-        /* Completion */
-        if (req->usb_req.actual == req->usb_req.length) {
-            if (udc->dma_enabled && req->usb_req.length)
-
-                evaudc_done(ep0, req, 0);
-            return;
-        }
-        evaudc_read_fifo(ep0,req);
-        break;
-    default:
-        break;
+            /* Completion */
+            if (req->usb_req.actual == req->usb_req.length) {
+                if (udc->dma_enabled && req->usb_req.length)
+                    evaudc_done(ep0, req, 0);
+                return;
+            }
+            evaudc_read_fifo(ep0,req);
+            break;
+        default:
+            break;
     }
 
     return ;
@@ -4097,44 +4277,44 @@ static void evaudc_ep0_in(struct evausb_udc *udc)
     req = list_first_entry(&ep0->queue, struct evausb_req, queue);
 
     switch (udc->setupseqtx) {
-    case STATUS_PHASE:
-        switch (udc->setup.bRequest) {
-        case USB_REQ_SET_ADDRESS:
-            /* Set the address of the device.*/
-            epcfgreg = udc->read_fn((u32)udc->addr+UDC_FN_CTRL_REG_ADDR);
-            epcfgreg |= (udc->setup.wValue & 0x7f) << 16;
-            udc->write_fn(udc->addr, UDC_FN_CTRL_REG_ADDR, epcfgreg);
-            break;
-        case USB_REQ_SET_FEATURE:
-            if (udc->setup.bRequestType ==
-                    USB_RECIP_DEVICE) {
-                if (udc->setup.wValue ==
-                        USB_DEVICE_TEST_MODE)
-                    epcfgreg = udc->read_fn((u32)udc->addr + HC_PORT_CTRL_REG_ADDR);
-                epcfgreg |= ((test_mode & 0x1f)<<16);
-                udc->write_fn(udc->addr,HC_PORT_CTRL_REG_ADDR,epcfgreg);
+        case STATUS_PHASE:
+            switch (udc->setup.bRequest) {
+                case USB_REQ_SET_ADDRESS:
+                    /* Set the address of the device.*/
+                    epcfgreg = udc->read_fn((u32)udc->addr+UDC_FN_CTRL_REG_ADDR);
+                    epcfgreg |= (udc->setup.wValue & 0x7f) << 16;
+                    udc->write_fn(udc->addr, UDC_FN_CTRL_REG_ADDR, epcfgreg);
+                    break;
+                case USB_REQ_SET_FEATURE:
+                    if (udc->setup.bRequestType ==
+                            USB_RECIP_DEVICE) {
+                        if (udc->setup.wValue ==
+                                USB_DEVICE_TEST_MODE)
+                            epcfgreg = udc->read_fn((u32)udc->addr + HC_PORT_CTRL_REG_ADDR);
+                        epcfgreg |= ((test_mode & 0x1f)<<16);
+                        udc->write_fn(udc->addr,HC_PORT_CTRL_REG_ADDR,epcfgreg);
+                    }
+                    break;
             }
+            req->usb_req.actual = req->usb_req.length;
+            evaudc_done(ep0, req, 0);
             break;
-        }
-        req->usb_req.actual = req->usb_req.length;
-        evaudc_done(ep0, req, 0);
-        break;
-    case DATA_PHASE:
-        evaudc_wrstatus(udc);
-        dma_cur_sz = ep0->dma->dmatsize;
-        act_len = req->real_dma_length - dma_cur_sz;
-        req->usb_req.actual += act_len;
-        /* Completion */
-        if (req->usb_req.actual == req->usb_req.length) {
-            if (udc->dma_enabled && req->usb_req.length)
-                evaudc_done(ep0, req, 0);
+        case DATA_PHASE:
+            evaudc_wrstatus(udc);
+            dma_cur_sz = ep0->dma->dmatsize;
+            act_len = req->real_dma_length - dma_cur_sz;
+            req->usb_req.actual += act_len;
+            /* Completion */
+            if (req->usb_req.actual == req->usb_req.length) {
+                if (udc->dma_enabled && req->usb_req.length)
+                    evaudc_done(ep0, req, 0);
 
-            return;
-        }
-        evaudc_write_fifo(ep0, req);
-        break;
-    default:
-        break;
+                return;
+            }
+            evaudc_write_fifo(ep0, req);
+            break;
+        default:
+            break;
     }
 
     return ;
@@ -4213,8 +4393,11 @@ static void evaudc_nonctrl_ep_dma_handler(struct evausb_udc *udc, u8 epnum,bool 
             ep = &udc->ep2_in;
         else if (epnum == 3)
             ep = &udc->ep3_in;
+#ifdef ARCH_LEO
+#else
         else if (epnum == 4)
             ep = &udc->ep4_in;
+#endif
     } else {
         if (epnum == 1)
             ep = &udc->ep1_out;
@@ -4461,16 +4644,10 @@ int evaudc_irq(int irq, void *_udc)
  * Return: 0 for success and error value on failure
  */
 
-static struct evausb_udc g_eva_udc;
-static struct evausb_req g_eva_status_req;
-static u8 g_req_buff[STATUSBUFF_SIZE];
-
 int evaudc_hw_init(void)
 {
     struct evausb_udc *udc;
     int ret;
-    //u32 crtlreg;
-    u8 *buff;
     u32 i = 0;
     udc = &g_eva_udc;
     memset(udc, 0, sizeof(*udc));
@@ -4479,11 +4656,11 @@ int evaudc_hw_init(void)
     udc->req = &g_eva_status_req;
     memset(udc->req, 0, sizeof(struct evausb_req));
 
-    buff = g_req_buff;
-    udc->req->usb_req.buf = buff;
+    udc->req->usb_req.buf = g_req_buff;
 
     /* Map the registers */
     udc->addr = (void *)MCU_REG_BASE_USB_SLAVE;
+
     /* Setup gadget structure */
     udc->gadget.ops = &evausb_udc_ops;
     udc->gadget.max_speed = USB_SPEED_HIGH;
@@ -4491,13 +4668,10 @@ int evaudc_hw_init(void)
     udc->gadget.ep0 = &udc->ep0.ep_usb;
     udc->gadget.name = driver_name;
 
-
     /* Check for IP endianness */
     udc->write_fn = evaudc_write32;
     udc->read_fn = evaudc_read32;
 
-    //crtlreg = udc->read_fn(udc->addr + UDC_OTG_REG_ADDR);
-    //printf("UDC_OTG_REG_ADDR :0x%x\n",crtlreg);
     evaudc_eps_init(udc);
     udc->dma = (volatile struct general_dma*)((u32)udc->addr + UDC_DMASTART);
 
@@ -4529,6 +4703,20 @@ int evaudc_hw_init(void)
     return 0;
 fail:
     return ret;
+}
+
+static void evaudc_hw_simple_init(void)
+{
+    struct evausb_udc *udc = &g_eva_udc;
+
+    memset(udc, 0, sizeof(*udc));
+
+    /* Map the registers */
+    udc->addr = (void *)MCU_REG_BASE_USB_SLAVE;
+
+    /* Check for IP endianness */
+    udc->write_fn = evaudc_write32;
+    udc->read_fn = evaudc_read32;
 }
 
 static void udc_cold_reset_release(void)
@@ -4661,6 +4849,43 @@ int UdcDone(void)
     gx_free_irq(IRQ_USB_SLAVE_DMA);
     *g_eva_udc.fnaddr = 0x0;
     g_eva_udc.dma_enabled = false;
+
+    ClockDisable(CLOCK_UDC);
+
+    return 0;
+}
+
+#define MAX_TRY_TIMES 50
+int UdcDisable(void)
+{
+    struct evausb_udc *udc = &g_eva_udc;
+    unsigned int regs;
+    int count = 0;
+
+    ClockEnable(CLOCK_UDC);
+
+    usb_pll_en_clear();
+    udc_cold_reset();
+    usb_pll_en_set();
+    udc_cold_reset_release();
+    evaudc_hw_simple_init();
+
+    // check suspend status
+    while (1) {
+        count++;
+
+        regs = udc->read_fn((u32)udc->addr + PING_USB_IRQ_REG_ADDR);
+        if (regs & EVAUSB_STATUS_SUSPIEIRQ_MASK)
+            break;
+
+        if (count == MAX_TRY_TIMES)
+            break;
+
+        mdelay(1);
+    }
+
+    if (regs & EVAUSB_STATUS_SUSPIEIRQ_MASK)
+        evaudc_suspend_usbphy();
 
     ClockDisable(CLOCK_UDC);
 

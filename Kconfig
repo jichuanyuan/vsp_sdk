@@ -73,6 +73,24 @@ config VSP_I2C_BRIDGE_ENABLE
     bool "Enable I2C Bridge"
     default n
 
+config VSP_UART_MESSAGE_ENABLE
+    bool "Enable Uart communication protocol"
+    depends on BOARD_HAS_UART_RESPONSE
+    default y
+
+if VSP_UART_MESSAGE_ENABLE
+
+choice
+    prompt "Uart communication protocol version selects:"
+    default VSP_UART_MESSAGE_ENABLE_V1_0
+
+    config VSP_UART_MESSAGE_ENABLE_V1_0
+        bool "V1.0"
+
+endchoice
+
+endif # ENABLE UART COMMUNICATION PROTOCOL
+
 endmenu # "LED Ring settings"
 
 #---------------------------------------------------------------------------------#
@@ -229,3 +247,8 @@ source "mcu/vsp/Kconfig"
 comment ""
 source "dsp/vpa/Kconfig"
 
+#---------------------------------------------------------------------------------#
+# USB endpoint number judgment
+if MCU_UDC_ENABLE_UAC2 && MCU_UDC_ENABLE_HID && MCU_UDC_ENABLE_GS
+    comment "[ERROR]More than the number of USB endpoints available"
+endif

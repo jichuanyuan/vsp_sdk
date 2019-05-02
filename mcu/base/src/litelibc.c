@@ -168,7 +168,7 @@ static void *malloc_basic(unsigned int size)
 {
 	int i;
 	void *p;
-	
+
 	for (i=0; i < count; i++) {
 		if ((p = qm_malloc(mem_block[i].block, size)))
 			return p;
@@ -540,10 +540,35 @@ void putnstr( const char* str, int n)
 	}
 }
 
-#ifdef CONFIG_MCU_ENABLE_UART_PRINTF
+#define PRINTF_BUFF_SIZE 256
+
+#ifdef CONFIG_MCU_ENABLE_USB_PRINTF
+#include <driver/usb_gadget.h>
+
+#define USB_PRINT_BUFF_SIZE (2 * PRINTF_BUFF_SIZE)
+static char tmp_buff[USB_PRINT_BUFF_SIZE];
+
+static void gs_puts(const char *str)
+{
+	int  n = strlen(str);
+	int  i = 0;
+
+	for (i = 0; n > 0 && (i < sizeof(tmp_buff)); n--) {
+		if (*str == '\n')
+			tmp_buff[i++] = '\r';
+		tmp_buff[i++] = *str;
+
+		str++;
+	}
+
+	GsWrite(tmp_buff, i);
+}
+#endif
+
+#ifdef CONFIG_MCU_ENABLE_PRINTF
 int printf(const char *fmt, ...)
 {
-	char buf[256];
+	char buf[PRINTF_BUFF_SIZE];
 
 	va_list args;
 	int i;
@@ -552,14 +577,15 @@ int printf(const char *fmt, ...)
 	i = vsprintf(buf, fmt, args);	/* hopefully i < sizeof(buf) */
 	va_end(args);
 
+#ifdef CONFIG_MCU_ENABLE_UART_PRINTF
 	puts(buf);
+#endif
+
+#ifdef CONFIG_MCU_ENABLE_USB_PRINTF
+	gs_puts(buf);
+#endif
 
 	return i;
-}
-#else
-int printf(const char *fmt, ...)
-{
-	return 0;
 }
 #endif
 

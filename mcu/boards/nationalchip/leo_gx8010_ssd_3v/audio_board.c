@@ -139,8 +139,10 @@ int AudioOutBoardInit()
 
 int AudioOutExternCodecInit(void)
 {
+#ifdef CONFIG_BOARD_GX8010_NRE_SSD_3V0
     const int i2c_bus  = 0;
     const int gpio_dsp_rst = 6;
     CodecAd82584fInit(i2c_bus, gpio_dsp_rst);
+#endif
     return 0;
 }

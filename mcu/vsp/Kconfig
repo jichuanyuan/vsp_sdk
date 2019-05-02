@@ -166,7 +166,6 @@ comment "--- GX8008 ---"
 menuconfig VSP_HAS_UAC_MODE
     bool "Has UAC workmode"
     default n
-    select MCU_UDC_ENABLE_UAC2
     help
       If you need UAC workmode, say Y here!
 
@@ -192,7 +191,7 @@ if VSP_HAS_UAC_MODE
 
     config VSP_UAC_MODE_ENABLE_SEND_HID
         bool "Enable Send Hid"
-        default y
+        default n
         select MCU_UDC_ENABLE_HID
 
     config VSP_UAC_MODE_ENABLE_PLAYBACK
@@ -328,7 +327,6 @@ endif
 menuconfig VSP_HAS_PLC_MODE
     bool "Has PLC workmode"
     default n
-    select MCU_UDC_ENABLE_UAC2
     help
       If you need PLC workmode, say Y here!
 
@@ -356,6 +354,22 @@ if VSP_HAS_PLC_MODE
         bool "Enable Send Hid"
         default n
         select MCU_UDC_ENABLE_HID
+
+     config VSP_PLC_MODE_ENABLE_WATCHDOG
+        bool "Enable WatchDog"
+        default n
+
+     config VSP_PLC_WATCHDOG_RESET_TIMEOUT
+        int "Watchdog Reset Timeout, Range 1 to 65535 (in unit of ms)"
+        depends on VSP_PLC_MODE_ENABLE_WATCHDOG
+        range 1 65535
+        default 10000
+
+     config VSP_PLC_WATCHDOG_LEVEL_TIMEOUT
+        int "Watchdog Level Timeout, Should be less than reset timeout (in unit of ms)"
+        depends on VSP_PLC_MODE_ENABLE_WATCHDOG
+        range 0 VSP_PLC_WATCHDOG_RESET_TIMEOUT
+        default 5000
 
     config VSP_PLC_MODE_ENABLE_STANDBY
         bool "Enable Standby"
@@ -425,9 +439,29 @@ if VSP_HAS_PLC_MODE
         default y
         depends on BOARD_HAS_UART_RESPONSE
 
+    config VSP_PLC_MODE_ENABLE_UART_SEND_OUTPUT_DATA
+        bool "Enable Uart Send Output Data"
+        default y
+        depends on BOARD_SUPPORT_UART_SEND_WAV
+
     config VSP_PLC_MODE_ENABLE_VOICE_BROADCAST
         bool "Enable Voice Broadcast"
         default y
+
+    if VSP_PLC_MODE_ENABLE_VOICE_BROADCAST
+
+        choice
+            prompt "Voice Broadcast Type:"
+            default VSP_PLC_MODE_ENABLE_VOICE_BROADCAST_WAV
+
+            config VSP_PLC_MODE_ENABLE_WAV_VOICE_BROADCAST
+                bool "WAV"
+
+            config VSP_PLC_MODE_ENABLE_MP3_VOICE_BROADCAST
+                bool "MP3"
+        endchoice
+
+    endif
 
     config VSP_PLC_MODE_ENABLE_VOICE_BROADCAST_FROM_HOST
         bool "Enable Voice Broadcast From Host(Uart Cmd)"

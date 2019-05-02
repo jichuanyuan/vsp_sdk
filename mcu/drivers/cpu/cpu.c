@@ -131,7 +131,7 @@ int CpuReboot(void)
 {
 #ifdef CONFIG_MCU_RESET_SYSTEM_WHILE_CPU_REBOOT
     // Start Watch Dog Timer without Feed
-    WatchdogInit(1);
+    WatchdogInit(1, 0, NULL);
     while (1);
 #else
     volatile A7_ENABLE *a7_enable = (volatile A7_ENABLE *)(MCU_REG_BASE_CONFIG + REG_OFFSET_A7_ENABLE);

@@ -68,6 +68,9 @@ config BOARD_HAS_IRR_RESPONSE
 config BOARD_HAS_UART_RESPONSE
     bool
 
+config BOARD_SUPPORT_UART_SEND_WAV
+    bool
+
 config BOARD_HAS_VOICE_BROADCAST_FROM_HOST
     bool
 

@@ -18,7 +18,6 @@
 #include <driver/delay.h>
 #include <driver/irq.h>
 #include <driver/usb_gadget.h>
-#include <driver/udc.h>
 #include <driver/clock.h>
 #include <driver/cpu.h>
 
@@ -112,7 +111,6 @@ void VspUpgrade(void)
         mode->boot_uart = BOOT_MODE_UART;
     }else{
         serial_init_port(CONFIG_SERIAL_BAUD_RATE);
-        UdcInit();
         UsbslaveDownloaderInit();
         UsbslaveInit();
         UsbslaveEnterDownloadMode();

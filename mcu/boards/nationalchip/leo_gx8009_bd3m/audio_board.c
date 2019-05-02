@@ -44,6 +44,7 @@ const AUDIO_IN_SOURCE_CTRL _source_ctrl = {
 
 const AUDIO_IN_CHANNEL_SEL _channel_sel = {
     .bits = {
+#if CONFIG_MIC_ARRAY_MIC_NUM == 2
         .channel_0_sel = 0xf,
         .channel_1_sel = 0xf,
         .channel_2_sel = 0xf,
@@ -52,6 +53,16 @@ const AUDIO_IN_CHANNEL_SEL _channel_sel = {
         .channel_5_sel = 0xf,
         .channel_6_sel = 5,
         .channel_7_sel = 6,
+#else
+        .channel_0_sel = 0xf,
+        .channel_1_sel = 0xf,
+        .channel_2_sel = 1,
+        .channel_3_sel = 2,
+        .channel_4_sel = 3,
+        .channel_5_sel = 4,
+        .channel_6_sel = 5,
+        .channel_7_sel = 6,
+#endif
     }
 };
 

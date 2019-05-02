@@ -20,6 +20,11 @@
 #define ERR(fmt, ...) printf (fmt, ##__VA_ARGS__)
 #define DBG(fmt, ...)
 
+// 支持下行 hid
+//#define ENABLE_DOWNSTREAM
+
+#define REPORT_LENGTH 128
+
 struct f_hidg_req_list {
     struct usb_request    *req;
     unsigned int           pos;
@@ -34,12 +39,19 @@ struct f_hidg {
     unsigned char           *report_desc;
     unsigned short           report_length;
 
+#ifdef ENABLE_DOWNSTREAM
+    unsigned int            qlen;
+#endif
     /* send report */
     bool                     write_pending;
     struct usb_request      *req;
     struct usb_function      func;
     struct usb_ep           *in_ep;
+#ifdef ENABLE_DOWNSTREAM
+    struct usb_ep            *out_ep;
+#endif
     bool                     is_open;
+    bool                    running;
 };
 
 static inline struct f_hidg *func_to_hidg(struct usb_function *f)
@@ -55,7 +67,11 @@ static struct usb_interface_descriptor hidg_interface_desc = {
     .bDescriptorType      =  USB_DT_INTERFACE,
     /* .bInterfaceNumber     = DYNAMIC */
     .bAlternateSetting    =  0,
-    .bNumEndpoints        =  1,
+#ifdef ENABLE_DOWNSTREAM
+    .bNumEndpoints        = 2,
+#else
+    .bNumEndpoints        = 1,
+#endif
     .bInterfaceClass      =  USB_CLASS_HID,
     /* .bInterfaceSubClass    = DYNAMIC */
     /* .bInterfaceProtocol    = DYNAMIC */
@@ -85,7 +101,8 @@ static struct usb_endpoint_descriptor hidg_hs_in_ep_desc = {
                                 * (struct hidg_func_descriptor)
                                 */
 };
-#if 0
+
+#ifdef ENABLE_DOWNSTREAM
 static struct usb_endpoint_descriptor hidg_hs_out_ep_desc = {
     .bLength             = USB_DT_ENDPOINT_SIZE,
     .bDescriptorType     = USB_DT_ENDPOINT,
@@ -98,11 +115,14 @@ static struct usb_endpoint_descriptor hidg_hs_out_ep_desc = {
                                */
 };
 #endif
+
 static struct usb_descriptor_header *hidg_hs_descriptors[] = {
     (struct usb_descriptor_header *)&hidg_interface_desc,
     (struct usb_descriptor_header *)&hidg_desc,
     (struct usb_descriptor_header *)&hidg_hs_in_ep_desc,
-    //(struct usb_descriptor_header *)&hidg_hs_out_ep_desc,
+#ifdef ENABLE_DOWNSTREAM
+    (struct usb_descriptor_header *)&hidg_hs_out_ep_desc,
+#endif
     NULL,
 };
 
@@ -119,7 +139,8 @@ static struct usb_endpoint_descriptor hidg_fs_in_ep_desc = {
                                  * (struct hidg_func_descriptor)
                                  */
 };
-#if 0
+
+#ifdef ENABLE_DOWNSTREAM
 static struct usb_endpoint_descriptor hidg_fs_out_ep_desc = {
     .bLength        = USB_DT_ENDPOINT_SIZE,
     .bDescriptorType    = USB_DT_ENDPOINT,
@@ -132,11 +153,14 @@ static struct usb_endpoint_descriptor hidg_fs_out_ep_desc = {
                              */
 };
 #endif
+
 static struct usb_descriptor_header *hidg_fs_descriptors[] = {
     (struct usb_descriptor_header *)&hidg_interface_desc,
     (struct usb_descriptor_header *)&hidg_desc,
     (struct usb_descriptor_header *)&hidg_fs_in_ep_desc,
-    //(struct usb_descriptor_header *)&hidg_fs_out_ep_desc,
+#ifdef ENABLE_DOWNSTREAM
+    (struct usb_descriptor_header *)&hidg_fs_out_ep_desc,
+#endif
     NULL,
 };
 
@@ -173,7 +197,7 @@ static struct f_hidg g_hidg;
 static struct f_hid_opts g_hid_opts;
 #define MAX_REPORT_LEN 8
 //#define MAX_Q_LEN 4
-static u8 g_report_rbuf/*[MAX_Q_LEN+1]*/[MAX_REPORT_LEN];
+static u8 g_report_rbuf[REPORT_LENGTH];
 
 
 /* hid descriptor for a keyboard temperarily*/
@@ -181,7 +205,7 @@ static struct hidg_func_descriptor our_hid_data = {
     .subclass            = 0, /* No subclass */
     .protocol            = 1, /* Keyboard */
     //.protocol        = 0, /* NULL */
-    .report_length       = 8,
+    .report_length        = REPORT_LENGTH,
     .report_desc_length  = 63,
     .report_desc         = {
         0x05, 0x01,    /* USAGE_PAGE (Generic Desktop)              */
@@ -246,6 +270,8 @@ unsigned int HidWrite(int handle, const char *buffer, unsigned int count)
     ssize_t status = -ENOMEM;
     char max_wait_count = 3;
 
+    if (!hidg->running)
+        return -ENXIO;
     if (!hidg->is_open)
         return -ENXIO;
 
@@ -304,11 +330,73 @@ int HidOpen(void)
 
 /*-------------------------------------------------------------------------*/
 /*                                usb_function                             */
+#ifdef ENABLE_DOWNSTREAM
+static unsigned char req_buff[REPORT_LENGTH];
+struct usb_request *alloc_ep_req(struct usb_ep *ep, int len, int default_len)
+{
+    struct usb_request      *req;
+
+    req = usb_ep_alloc_request(ep);
+    if (!req) {
+        printf ("%s, alloc req failed\n", __func__);
+        return NULL;
+    }
+
+    req->length = len;
+    req->buf    = req_buff;
+
+    if (len > REPORT_LENGTH) {
+        printf ("%s, buff is too small, want : %d, actual : %d\n", __func__, len, REPORT_LENGTH);
+        usb_ep_free_request(ep, req);
+        req = NULL;
+    }
+
+    return req;
+}
+
 static inline struct usb_request *hidg_alloc_ep_req(struct usb_ep *ep,
         unsigned length)
 {
     return alloc_ep_req(ep, length, length);
 }
+
+static void pt_buf(unsigned char *buff, unsigned int len)
+{
+    unsigned int i;
+
+    printf ("buff : ");
+
+    for (i = 0; i < len; i++) {
+        if (i % 16 == 0)
+            printf ("\n");
+
+        printf ("%02x ", buff[i]);
+    }
+
+    printf ("\n");
+}
+
+static void hidg_set_report_complete(struct usb_ep *ep, struct usb_request *req)
+{
+    struct f_hidg *hidg = (struct f_hidg *) req->context;
+    int status;
+
+    if (req->status) {
+        printf ("%s, req status : %d\n", __func__, req->status);
+        return ;
+    }
+
+    printf ("%s, received, req len : %d, actual : %d, status : %d\n", __func__, req->length, req->actual, req->status);
+    pt_buf(req->buf, req->length);
+
+    if (!hidg->running)
+        return ;
+
+    status = usb_ep_queue(hidg->out_ep, req);
+    if (status)
+        printf("%s queue req error --> %d\n", hidg->out_ep->name, status);
+}
+#endif
 
 static int hidg_setup(struct usb_function *f,
         const struct usb_ctrlrequest *ctrl)
@@ -411,7 +499,29 @@ respond:
 static void hidg_disable(struct usb_function *f)
 {
     struct f_hidg *hidg = func_to_hidg(f);
+
     usb_ep_disable(hidg->in_ep);
+#ifdef ENABLE_DOWNSTREAM
+    usb_ep_disable(hidg->out_ep);
+#endif
+
+    return ;
+}
+
+static void hidg_resume(struct usb_function *f)
+{
+    struct f_hidg *hidg = func_to_hidg(f);
+
+    hidg->running = 1;
+
+    return ;
+}
+
+static void hidg_suspend(struct usb_function *f)
+{
+    struct f_hidg *hidg = func_to_hidg(f);
+
+    hidg->running = 0;
 
     return ;
 }
@@ -424,6 +534,7 @@ static int hidg_set_alt(struct usb_function *f, unsigned intf, unsigned alt)
     struct f_hidg *hidg = func_to_hidg(f);
     int status = 0;
 
+    hidg->running = 0;
     DBG("hidg_set_alt intf:%d alt:%d\n", intf, alt);
     if (hidg->in_ep != NULL) {
         /* restart endpoint */
@@ -432,16 +543,59 @@ static int hidg_set_alt(struct usb_function *f, unsigned intf, unsigned alt)
         status = config_ep_by_speed(f->config->cdev->gadget, f,
                 hidg->in_ep);
         if (status) {
-            DBG("config_ep_by_speed FAILED!\n");
+            printf ("config_ep_by_speed in FAILED!\n");
             goto fail;
         }
         status = usb_ep_enable(hidg->in_ep);
         if (status < 0) {
-            DBG("Enable IN endpoint FAILED!\n");
+            printf ("Enable IN endpoint FAILED!\n");
             goto fail;
         }
         hidg->in_ep->driver_data = hidg;
     }
+#ifdef ENABLE_DOWNSTREAM
+    if (hidg->out_ep != NULL) {
+        int i;
+        usb_ep_disable(hidg->out_ep);
+
+        status = config_ep_by_speed(f->config->cdev->gadget, f,
+                hidg->out_ep);
+        if (status) {
+            printf ("config_ep_by_speed out FAILED!\n");
+            goto fail;
+        }
+
+        status = usb_ep_enable(hidg->out_ep);
+        if (status < 0) {
+            printf ("Enable OUT endpoint FAILED!\n");
+            goto fail;
+        }
+
+        hidg->out_ep->driver_data = hidg;
+
+        /*
+         * allocate a bunch of read buffers and queue them all at once.
+         */
+        for (i = 0; i < hidg->qlen && status == 0; i++) {
+            struct usb_request *req =
+                hidg_alloc_ep_req(hidg->out_ep,
+                        hidg->report_length);
+            if (req) {
+                req->complete = hidg_set_report_complete;
+                req->context  = hidg;
+                status = usb_ep_queue(hidg->out_ep, req);
+                if (status)
+                    printf ("%s queue req --> %d\n", hidg->out_ep->name, status);
+            } else {
+                usb_ep_disable(hidg->out_ep);
+                status = -ENOMEM;
+                goto fail;
+            }
+        }
+    }
+#endif
+
+    hidg->running = 1;
 #ifdef CONFIG_MCU_UDC_ENABLE_UAC2
     our_callback_ops.state |= (1<<UAC2_HID_STATE_BIT);
     if (our_callback_ops.callback_ops.notify_callback)
@@ -491,6 +645,13 @@ static int hidg_bind(struct usb_configuration *c, struct usb_function *f)
     if (!ep)
         goto fail;
     hidg->in_ep = ep;
+#ifdef ENABLE_DOWNSTREAM
+    status = -ENODEV;
+    ep = usb_ep_autoconfig(c->cdev->gadget, &hidg_fs_out_ep_desc);
+    if (!ep)
+        goto fail;
+    hidg->out_ep = ep;
+#endif
     /* preallocate request and buffer */
     status = -ENOMEM;
     hidg->req = usb_ep_alloc_request(hidg->in_ep);
@@ -502,8 +663,13 @@ static int hidg_bind(struct usb_configuration *c, struct usb_function *f)
     /* set descriptor dynamic values */
     hidg_interface_desc.bInterfaceSubClass = hidg->bInterfaceSubClass;
     hidg_interface_desc.bInterfaceProtocol = hidg->bInterfaceProtocol;
+
     hidg_hs_in_ep_desc.wMaxPacketSize = cpu_to_le16(hidg->report_length);
     hidg_fs_in_ep_desc.wMaxPacketSize = cpu_to_le16(hidg->report_length);
+#ifdef ENABLE_DOWNSTREAM
+    hidg_hs_out_ep_desc.wMaxPacketSize = cpu_to_le16(hidg->report_length);
+    hidg_fs_out_ep_desc.wMaxPacketSize = cpu_to_le16(hidg->report_length);
+#endif
 
     /*
      * We can use hidg_desc struct here but we should not relay
@@ -515,6 +681,10 @@ static int hidg_bind(struct usb_configuration *c, struct usb_function *f)
 
     hidg_hs_in_ep_desc.bEndpointAddress =
         hidg_fs_in_ep_desc.bEndpointAddress;
+#ifdef ENABLE_DOWNSTREAM
+    hidg_hs_out_ep_desc.bEndpointAddress =
+        hidg_fs_out_ep_desc.bEndpointAddress;
+#endif
 
     status = usb_assign_descriptors(f, hidg_fs_descriptors,
             hidg_hs_descriptors, NULL);
@@ -577,6 +747,9 @@ static void hidg_unbind(struct usb_configuration *c, struct usb_function *f)
 
     /* disable/free request and end point */
     usb_ep_disable(hidg->in_ep);
+#ifdef ENABLE_DOWNSTREAM
+    usb_ep_disable(hidg->out_ep);
+#endif
     usb_ep_free_request(hidg->in_ep, hidg->req);
     usb_free_all_descriptors(f);
 
@@ -611,6 +784,13 @@ static struct usb_function *hidg_alloc(struct usb_function_instance *fi)
     hidg->func.disable = hidg_disable;
     hidg->func.setup   = hidg_setup;
     hidg->func.free_func = hidg_free;
+    hidg->func.resume  = hidg_resume;
+    hidg->func.suspend = hidg_suspend;
+
+    hidg->running      = 0;
+#ifdef ENABLE_DOWNSTREAM
+    hidg->qlen = 1;
+#endif
 
     return &hidg->func;
 }

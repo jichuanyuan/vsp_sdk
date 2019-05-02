@@ -208,6 +208,9 @@ static int _VspProcess(VSP_PROCESS_TYPE type, VSP_CONTEXT *context, unsigned int
         case VSP_PROCESS_STANDBY:
             result = VspProcessStandby(context);
             break;
+        case VSP_PROCESS_TALKING:
+            result = VspProcessTalking(context);
+            break;
 #ifdef CONFIG_VSP_ENABLE_MODEM
         case VSP_PROCESS_MODEM:
             result = VspProcessModem(context);

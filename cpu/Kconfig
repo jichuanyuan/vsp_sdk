@@ -43,6 +43,10 @@ config CPU_KERNEL_PATH
     help
       We need a kernel tree path to build the vsp.ko
 
+config CPU_EXTRA_COMPILE_FLAGS
+    string "Extra Compile FLAGS (Only for cpu/test)"
+    default "-static"
+
 comment ""
 
 config CPU_DRV_LINK_MCU_FIRMWARE

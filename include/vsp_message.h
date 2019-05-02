@@ -14,6 +14,7 @@
 #define VSP_MESSAGE_VERSION_BTW_MCU_CPU 0x20180903
 
 // Note: If you modify the message type or message structure between mcu and dsp, you must update this version.
+// 2019035: VSP_PROCESS_TYPE add VSP_PROCESS_TALKING
 #define VSP_MESSAGE_VERSION_BTW_MCU_DSP 0x20180517
 
 //=================================================================================================
@@ -290,6 +291,7 @@ typedef enum {
     VSP_PROCESS_STANDBY,
     VSP_PROCESS_CTC,
     VSP_PROCESS_MODEM,
+    VSP_PROCESS_TALKING,
 } VSP_PROCESS_TYPE;
 
 //-------------------------------------------------------------------------------------------------

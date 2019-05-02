@@ -281,6 +281,7 @@ int AudioInInit(const AUDIO_IN_CONFIG *config, int enable_avad)
 #ifdef CONFIG_BOARD_ANALOG_VAD
         unsigned int vad_ch = regs->channel_sel.bits.channel_7_sel;
 
+        regs->adc_set.value               = 0x44444444;
         regs->adc_pga_pd.bits.adc_pd      = 0xff;
         regs->adc_ldo_set.bits.chopper_en = 0;
         regs->adc_pga_pd.bits.adc_vad_pd  = ~(1 << vad_ch) & 0xff;
@@ -320,6 +321,9 @@ void AudioInDone(void)
 
     // Turn Off LDO
     regs->adc_ldo_pd.bits.adc_ldo_pd = 1;
+
+    // Turn Off VAD
+    regs->adc_set.value = 0x44444444;
 
     // Disable Audio PCM Capture
     _AudioInReset();

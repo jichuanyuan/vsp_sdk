@@ -59,6 +59,12 @@ typedef struct {
     unsigned bodylen:16;
 } __attribute__((packed)) MESSAGE;
 
+#define __MSG_INIT(name) {.seq = 0, .flags = 0, .body = NULL, .bodylen = 0}
+
+/* Decalre a meaasge */
+#define DECLARE_MSG(name) \
+    MESSAGE name = __MSG_INIT(name)
+
 /* Stream read callback */
 typedef int (*STREAM_READ)(unsigned char *buf, int len);
 

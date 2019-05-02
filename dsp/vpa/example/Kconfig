@@ -48,6 +48,10 @@ config VSP_VPA_EXAMPLE_ENABLE_FEATURES
     bool "Enable Features Extraction"
     default n
 
+config VSP_VPA_ENABLE_TALKING
+    bool "Enable vpa for talking"
+    default y
+
 if VSP_VPA_EXAMPLE_ENABLE_FEATURES
 
     # the Feature dim

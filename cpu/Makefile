@@ -19,7 +19,7 @@ ifeq ($(CONFIG_CPU_ARCH), "arm")
         CROSS_COMPILE = "arm-linux-gnueabihf-"
     endif
     ifeq ($(CONFIG_CPU_TOOLCHAIN_OTHER), y)
-        CROSS_COMPILE = $(CPU_TOOLCHAIN_OTHER_PREFIX)
+        CROSS_COMPILE = $(CONFIG_CPU_TOOLCHAIN_OTHER_PREFIX)
     endif
 else
     $(error Unspport CPU_ARCH)
@@ -58,6 +58,11 @@ endif
 
 # The options used in archive as well as in any direct use of ar.
 ARFLAGS         = -rcs
+
+# Compile mode option for demo in test directory
+ifneq ($(CONFIG_CPU_EXTRA_COMPILE_FLAGS), "")
+    CCFLAGS    +=  $(CONFIG_CPU_EXTRA_COMPILE_FLAGS)
+endif
 
 #---------------------------------------------------------------------------------#
 
@@ -157,7 +162,7 @@ endif
 
 $(test_bin):%:test/%.c
 	@echo [$(CC) compiling $@]
-	@$(CC) $(CCFLAGS) -static $< -o output/$@
+	@$(CC) $(CCFLAGS) $< -o output/$@
 
 %.o:%.S
 	@echo [$(CC) assembling $@]

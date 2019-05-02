@@ -511,7 +511,10 @@ enum {
     STR_AS_IN_ALT0,
     STR_AS_IN_ALT1,
 #endif
+
+#ifdef CONFIG_MCU_UDC_UAC2_ENABLE_PLAYBACK
     STR_FEATURE_UNIT,
+#endif
 };
 
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_CAPTURE
@@ -546,7 +549,10 @@ static struct usb_string strings_fn[] = {
     [STR_AS_IN_ALT0].s   =  "Capture Inactive",
     [STR_AS_IN_ALT1].s   =  "Capture Active",
 #endif
-    [STR_FEATURE_UNIT].s =  "Feature Unit",
+
+#ifdef CONFIG_MCU_UDC_UAC2_ENABLE_PLAYBACK
+    [STR_FEATURE_UNIT].s = "Feature Unit",
+#endif
     { },
 };
 
@@ -685,25 +691,25 @@ static struct uac2_output_terminal_descriptor io_out_ot_desc = {
 };
 #endif
 
-DECLARE_UAC2_FEATURE_UNIT_DESCRIPTOR(0);
-struct uac2_feature_unit_descriptor_0 feature_unit_desc = {
-    .bLength            =  UAC2_DT_FEATURE_UNIT_SIZE(0),
-    .bDescriptorType    =  USB_DT_CS_INTERFACE,
+DECLARE_UAC2_FEATURE_UNIT_DESCRIPTOR(2);
+struct uac2_feature_unit_descriptor_2 feature_unit_desc = {
+    .bLength = UAC2_DT_FEATURE_UNIT_SIZE(2),
+    .bDescriptorType = USB_DT_CS_INTERFACE,
 
-    .bDescriptorSubtype =  UAC_FEATURE_UNIT,
-    .bUnitID            =  FEATURE_UNIT_ID,
-    .bSourceID          =  USB_OUT_IT_ID,
-    .bmaControls[0]     =  cpu_to_le16((0x3 << 0) | (0x3 << 2)), // mute control && volume control
+    .bDescriptorSubtype = UAC_FEATURE_UNIT,
+    .bUnitID = FEATURE_UNIT_ID,
+    .bSourceID = USB_OUT_IT_ID,
+    .bmaControls[0] = cpu_to_le16((0x3 << 0) | (0x3 << 2)), // mute control && volume control
 };
 
 static struct uac2_ac_header_descriptor ac_hdr_desc = {
     .bLength            =  sizeof ac_hdr_desc,
     .bDescriptorType    =  USB_DT_CS_INTERFACE,
 
-    .bDescriptorSubtype =  UAC_MS_HEADER,
-    .bcdADC             =  cpu_to_le16(0x200),
-    .bCategory          =  UAC2_FUNCTION_IO_BOX,
-    .wTotalLength       =
+    .bDescriptorSubtype = UAC_MS_HEADER,
+    .bcdADC = cpu_to_le16(0x200),
+    .bCategory = UAC2_FUNCTION_IO_BOX,
+    .wTotalLength = sizeof ac_hdr_desc +
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_CAPTURE
         sizeof in_clk_src_desc  +
 #endif
@@ -716,10 +722,11 @@ static struct uac2_ac_header_descriptor ac_hdr_desc = {
         sizeof usb_in_ot_desc   +
 #endif
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_PLAYBACK
-        sizeof io_out_ot_desc   +
+        sizeof io_out_ot_desc    +
+        sizeof feature_unit_desc +
 #endif
-        sizeof feature_unit_desc,
-    .bmControls         =  0,
+        0,
+    .bmControls = 0,
 };
 
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_PLAYBACK
@@ -950,8 +957,8 @@ static struct usb_descriptor_header *fs_audio_desc[] = {
 #endif
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_PLAYBACK
     (struct usb_descriptor_header *)&io_out_ot_desc,
-#endif
     (struct usb_descriptor_header *)&feature_unit_desc,
+#endif
 
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_CAPTURE
     (struct usb_descriptor_header *)&std_as_in_if0_desc,
@@ -1000,8 +1007,8 @@ static struct usb_descriptor_header *hs_audio_desc[] = {
 #endif
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_PLAYBACK
     (struct usb_descriptor_header *)&io_out_ot_desc,
-#endif
     (struct usb_descriptor_header *)&feature_unit_desc,
+#endif
 
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_CAPTURE
     (struct usb_descriptor_header *)&std_as_in_if0_desc,
@@ -1176,8 +1183,9 @@ static int afunc_bind(struct usb_configuration *cfg, struct usb_function *fn)
 #endif
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_PLAYBACK
     io_out_ot_desc.iTerminal = us[STR_IO_OT].id;
-#endif
     feature_unit_desc.iFeature = us[STR_FEATURE_UNIT].id;
+#endif
+
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_PLAYBACK
     std_as_out_if0_desc.iInterface = us[STR_AS_OUT_ALT0].id;
     std_as_out_if1_desc.iInterface = us[STR_AS_OUT_ALT1].id;

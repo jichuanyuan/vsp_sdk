@@ -137,6 +137,18 @@ int VspProcessStandby(VSP_CONTEXT *context)
 
 //=================================================================================================
 
+int VspProcessTalking(VSP_CONTEXT *context)
+{
+#ifdef CONFIG_VSP_VPA_ENABLE_TALKING
+/*
+    TODO:
+*/
+#endif
+    return 0;
+}
+
+//=================================================================================================
+
 int VspSnpuCallback(unsigned int module_id, unsigned int state, void *private_data)
 {
 #ifdef CONFIG_VSP_VPA_EXAMPLE_ENABLE_KWS
