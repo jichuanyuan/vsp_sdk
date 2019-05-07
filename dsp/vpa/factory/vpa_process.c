@@ -146,8 +146,7 @@ static int _CalcSnr(VSP_CONTEXT *context)
         }
         fft_realf_ie(fft_cpl_out, x, (complex_float *)&twd512, 1, fft_size);
 
-        // float energy_max = 0;
-        // int fre_max_index = 0;
+
         for(int i=0; i<fft_size/2+1; i++) {
             float real  = crealf(fft_cpl_out[i]);
             float image = cimagf(fft_cpl_out[i]);
