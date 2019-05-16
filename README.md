@@ -35,7 +35,7 @@
 
 ## 2. MCU工具链和安装
 下载地址:
-工具链下载地址： 
+工具链下载地址：https://yunpan.360.cn/surl_yLFTxCS5bYK （提取码：2f31） 
 
 安装:
 
