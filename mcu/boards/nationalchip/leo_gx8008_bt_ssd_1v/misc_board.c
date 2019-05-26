@@ -127,13 +127,13 @@ int LedDone(void)
 
 //=================================================================================================
 static int s_connect_state = -1;                  //0: bluetooth connect;1: bt connected，ble unconnected;2:ble connected，bt unconnected; 3:bt,ble connected;
-static int s_wav_stream_state = 0;                //0:stop wav stream; 1:start wav stream;
+static int s_wav_stream_state = 0;                //0:stop wav stream; 1:start pcm wav stream;2:start opus wav stream;
 static int s_music_state = -1;                    //0: pause; 1: play
 static int s_led_state = -1;                      //led state, default;
 static int s_mtc_flag = 0;                        //MTC;
 //=================================================================================================
 
-static char _UartGetState()
+static char _UartGetState(void)
 {
     switch (UartGetCommandID()) {
         case UCI_NOTIFY_RX_CONNECT_STATE:
@@ -179,6 +179,10 @@ int BoardProcessUartSendWavEnd(void)
     return UartSendWavEnd();
 }
 
+int BoardProcessUartSendOpusData(char *data_addr, unsigned int data_length)
+{
+    return UartSendCompressedAudio(data_addr, data_length);
+}
 //=================================================================================================
 // Board Event Process
 int BoardProcessInit(void)
@@ -195,26 +199,22 @@ int BoardProcessUart(unsigned char event_id) {
     static unsigned int send_wav_flag = 0;
     static unsigned int index = 0;
     switch(event_id) {
-        case 104:
-            //_UartSendRest();
-            //_UartUpdateBlueToothChip();//write bk3266 test;
-            break;
-        case 106:
+        case 105:
             UartSendCommand(UCI_NOTIFY_TX_MUSIC_STATE, UCA_VOLUME_UP);
             break;
-        case 107:
+        case 106:
             UartSendCommand(UCI_NOTIFY_TX_MUSIC_STATE, UCA_VOLUME_DOWN);
             break;
-        case 110:
+        case 103:
             UartSendCommand(UCI_NOTIFY_TX_MUSIC_STATE, UCA_MUSIC_PAUSE);
             break;
-        case 111:
+        case 104:
             UartSendCommand(UCI_NOTIFY_TX_MUSIC_STATE, UCA_MUSIC_PLAY);
             break;
-        case 112:
+        case 113:
             UartSendCommand(UCI_NOTIFY_TX_MUSIC_STATE, UCA_MUSIC_NEXT);
             break;
-        case 113:
+        case 112:
             UartSendCommand(UCI_NOTIFY_TX_MUSIC_STATE, UCA_MUSIC_PREV);
             break;
         case 114:
@@ -223,15 +223,19 @@ int BoardProcessUart(unsigned char event_id) {
         case 115:
             UartSendCommand(UCI_NOTIFY_TX_CALLING_STATE, UCA_PHONE_REJECT);
             break;
+        case 101:
         case 100:
             UartSendCommand(UCI_NOTIFY_TX_WAKEUP_STATE, UCA_WAKE_UP);
             //s_wav_stream_state = 1;
             index = 0;
         case DSP_PROCESS_DONE_EVENT_ID: // event : DSP callback
             {
-                if (s_wav_stream_state) {
+                if (s_wav_stream_state == 1) {
                     send_wav_flag = 1;
                     return UPR_SEND_WAV;
+                } else if (s_wav_stream_state == 2) {
+                    send_wav_flag = 1;
+                    return UPR_SEND_OPUS_DATA;
                 } else if (send_wav_flag) {
                     send_wav_flag = 0;
                     return UPR_SEND_WAV_END;
@@ -293,5 +297,12 @@ int BoardProcessTick(void)
     }
 
     return 0;
+}
+
+//=================================================================================================
+int BoardGetTalkingStatus(void)
+{
+    if (1 == s_wav_stream_state) return 1;
+    else return 0;
 }
 

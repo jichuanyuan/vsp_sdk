@@ -30,7 +30,14 @@ XTENSA          = $(CONFIG_DSP_TOOLCHAIN_PATH)
 XTENSA_CORE     = $(CONFIG_DSP_CORE_CONFIG)
 XTENSA_SYSTEM   = $(XTENSA)/XtDevTools/install/builds/RG-2017.8-linux/$(XTENSA_CORE)/config
 
+ifeq ($(CONFIG_DSP_ENABLE_XIP), y)
+ifndef CONFIG_DSP_LOAD_FROM
+$(error "DSP run xip need define CONFIG_DSP_LOAD_FROM")
+endif
+LSP_PATH        = arch/$(CONFIG_DSP_ARCH)/$(CONFIG_DSP_TYPE)/$(CONFIG_DSP_LSP_XIP)
+else
 LSP_PATH        = arch/$(CONFIG_DSP_ARCH)/$(CONFIG_DSP_TYPE)/$(CONFIG_DSP_LSP)
+endif
 LSP_FLAGS       = -mlsp=./output/lsp
 
 CORE_FLAGS      = --xtensa-system=$(XTENSA_SYSTEM) --xtensa-core=$(XTENSA_CORE)
@@ -103,6 +110,19 @@ LSP_CPP_FLAGS  += -DCONFIG_DSP_SRAM_BASE=$(shell printf "0x%x" $(DSP_SRAM_BASE))
 LSP_CPP_FLAGS  += -DCONFIG_DSP_SRAM_SIZE=$(shell printf "0x%x" $(DSP_SRAM_SIZE))
 LSP_CPP_FLAGS  += -DCONFIG_DSP_SRAM_END=$(shell printf "0x%x" $(DSP_SRAM_END))
 
+ifeq ($(CONFIG_DSP_ENABLE_XIP), y)
+#DSP_HEAD_SIZE is VSP_FIRMWARE_DSP_HEADER struct size.DSP_XIP_BASE must 64 align
+DSP_HEADER_SIZE = 0x40
+DSP_XIP_OFFSET  = 0x10000000
+DSP_XIP_BASE    = $$(( $(CONFIG_DSP_LOAD_FROM) + $(DSP_HEADER_SIZE) + $(DSP_XIP_OFFSET) ))
+DSP_XIP_SIZE    = $$(( $(CONFIG_DSP_XIP_SIZE_KB) * 1024 ))
+DSP_XIP_END     = $$(( $(DSP_XIP_BASE) + $(DSP_XIP_SIZE) - 1 ))
+
+LSP_CPP_FLAGS  += -DCONFIG_DSP_XIP_BASE=$(shell printf "0x%x" $(DSP_XIP_BASE))
+LSP_CPP_FLAGS  += -DCONFIG_DSP_XIP_SIZE=$(shell printf "0x%x" $(DSP_XIP_SIZE))
+LSP_CPP_FLAGS  += -DCONFIG_DSP_XIP_END=$(shell printf "0x%x" $(DSP_XIP_END))
+endif
+
 #=================================================================================#
 
 #lib_objs        = $(base_objs)
@@ -155,6 +175,16 @@ output/dsp_sram.h: output/dsp.elf
 	@$(DUMPELF) --base=$(DSP_SRAM_BASE) --size=$(DSP_SRAM_SIZE) $(DUMPELF_FLAGS) --sparse  $^ > $@.txt
 	@sed -e '1iconst long long dsp_sram[] = {' -e 's/^/0x/' -e 's/$$/,/' -e '$$a};' -e '/@/d' $@.txt > $@
 
+ifeq ($(CONFIG_DSP_ENABLE_XIP), y)
+output/dsp_xip.h: output/dsp.elf
+	@echo "[$(DUMPELF) Dumping $@]"
+	@$(DUMPELF) --base=$(DSP_XIP_BASE) --size=$(DSP_XIP_SIZE) $(DUMPELF_FLAGS) --sparse  $^ > $@.txt
+	@sed -e '1ilong long dsp_xip[] = {' -e 's/^/0x/' -e 's/$$/,/' -e '$$a};' -e '/@/d' $@.txt > $@
+endif
+
+ifeq ($(CONFIG_DSP_ENABLE_XIP), y)
+export: output/dsp_xip.h
+endif
 export: output/dsp_ptcm.h output/dsp_dtcm.h output/dsp_sram.h output/dsp.elf
 	@echo "[Exporting $^]"
 	@cp -f $^ ../output

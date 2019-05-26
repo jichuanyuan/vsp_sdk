@@ -20,7 +20,8 @@ typedef struct {
     unsigned int sram_base;
     unsigned int ddr_size;
     unsigned int ddr_base;
-    unsigned int reserved[8];
+    unsigned int xip_size;
+    unsigned int reserved[7];
 } VSP_FIRMWARE_DSP_HEADER;
 
 typedef struct {

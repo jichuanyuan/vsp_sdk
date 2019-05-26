@@ -720,7 +720,6 @@ void gs_close(void)
 int acm_write( const unsigned char *buf, int count)
 {
     struct gs_port    *port = &gport;
-    int        status;
 
     pr_vdebug("gs_write: ttyGS%d writing %d bytes\n", port->port_num, count);
 
@@ -731,7 +730,7 @@ int acm_write( const unsigned char *buf, int count)
     }
     /* treat count == 0 as flush_chars() */
     if (port->port_usb)
-        status = gs_start_tx(port);
+        gs_start_tx(port);
 
     return count;
 }

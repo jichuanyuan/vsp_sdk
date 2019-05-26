@@ -340,11 +340,11 @@ enum {
 typedef union {
     uint32_t value;
     struct {
-        unsigned int boot_uart:1;
+        unsigned int uart_boot:1;
         unsigned int :3;
-        unsigned int boot_usb:2;
+        unsigned int usb_boot:2;
         unsigned int :2;
-        unsigned int boot_spi:8;
+        unsigned int flash_boot:8;
         unsigned int :16;
     };
 } BOOT_MODE;

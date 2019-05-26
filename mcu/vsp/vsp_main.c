@@ -25,7 +25,6 @@
 #include <driver/rtc.h>
 #include <driver/otp.h>
 #include <driver/usb_gadget.h>
-#include <framework/xfer.h>
 #include <driver/udc.h>
 
 #include <vsp_message.h>
@@ -40,7 +39,7 @@
 static void _SystemInit(void)
 {
     BoardInit();
-    UartInit();
+    ConsoleInit();
     DelayInit();
     GsOpen();
 
@@ -66,7 +65,7 @@ static void _SystemInit(void)
     gx_irq_init();
     TimerInit(10);
     CacheInit();
-    XferInit();
+    CpuWatchdogInit();
 
 #if defined(CONFIG_VSP_INIT_WORKMODE_UAC) || defined(CONFIG_VSP_INIT_WORKMODE_PLC) || \
     defined(CONFIG_VSP_INIT_WORKMODE_CODEC) || defined(CONFIG_VSP_INIT_WORKMODE_FACTORY)
@@ -80,7 +79,6 @@ static void _SystemInit(void)
 
 static void _SystemDone(void)
 {
-    XferDone();
     DspDone();
     GsClose();
     CacheDone();

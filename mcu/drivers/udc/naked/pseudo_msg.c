@@ -19,7 +19,6 @@
 
 #include <soc_config.h>
 #include "crc32.h"
-#include <framework/xfer.h>
 
 #if 0
 #define DBG(fmt, ...) printf (fmt, ##__VA_ARGS__)
@@ -1554,10 +1553,7 @@ int  mass_storage_mod_done(void)
 
 int NakedDoConfig(struct usb_configuration *c)
 {
-    struct fsg_opts *opts;
     int ret;
-
-    opts = fsg_opts_from_func_inst(fi_msg);
 
     f_msg = usb_get_function(fi_msg);
     if (!f_msg){
@@ -1666,13 +1662,6 @@ int UsbslaveWrite(void *buff, unsigned int len)
     return fsg_write(buff, len);
 }
 
-static struct xfer_ops usb_ops = {
-    .read          =  UsbslaveRead,
-    .read_noblock  =  UsbslaveReadNoblock,
-    .write         =  UsbslaveWrite,
-    .write_noblock =  UsbslaveWrite,
-};
-
 #define USBSLAVE_DMA_BUFF_SIZE 512
 static u8 usbslave_dma_buff1[USBSLAVE_DMA_BUFF_SIZE] __attribute__((aligned(4)));
 static u8 usbslave_dma_buff2[USBSLAVE_DMA_BUFF_SIZE] __attribute__((aligned(4)));
@@ -1683,7 +1672,7 @@ static u8 usbslave_dma_buff2[USBSLAVE_DMA_BUFF_SIZE] __attribute__((aligned(4)))
 int UsbslaveInit(void)
 {
     struct fsg_buffhd *bh;
-    //    struct fsg_common *common = g_fsg_common;
+    //struct fsg_common *common = g_fsg_common;
 
     fsg_buff_len  = USBSLAVE_DMA_BUFF_SIZE;
 
@@ -1695,8 +1684,7 @@ int UsbslaveInit(void)
     ++bh;
     bh->inreq->buf = bh->outreq->buf = bh->buf = g_buffhd_buf1;
 
-    XferOperationRegsiter(XFER_MEDIUM_USB, &usb_ops);
-    //    usb_gadget_connect(common->gadget);
+    //usb_gadget_connect(common->gadget);
 
     return 0;
 }
@@ -1718,7 +1706,6 @@ int UsbslaveDestroy(void)
     ++bh;
     bh->inreq->buf = bh->outreq->buf = bh->buf = g_buffhd_buf1;
 
-    XferOperationUnregister(XFER_MEDIUM_USB);
     //usb_gadget_disconnect(common->gadget);
 
     return 0;

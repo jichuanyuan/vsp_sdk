@@ -9,6 +9,18 @@
 #include <autoconf.h>
 #include <board_config.h>
 
+#ifdef CONFIG_MCU_ENABLE_JTAG_DEBUG
+# define STAGE1_TEXT_LMA
+# define STAGE1_DATA_LMA
+# define STAGE2_TEXT_LMA
+# define STAGE2_DATA_LMA
+#else
+# define STAGE1_TEXT_LMA AT(0)
+# define STAGE1_DATA_LMA AT(SIZEOF(.stage1_text))
+# define STAGE2_TEXT_LMA AT(LENGTH(stage1_dram)-4)
+# define STAGE2_DATA_LMA AT(LENGTH(stage1_dram)-4+SIZEOF(.stage2_text))
+#endif
+
 ENTRY(boot_start);
 
 MEMORY
@@ -21,11 +33,7 @@ MEMORY
 
 SECTIONS
 {
-#ifdef CONFIG_MCU_ENABLE_JTAG_DEBUG
-    .stage1_text :
-#else
-    .stage1_text : AT(0)
-#endif
+    .stage1_text : STAGE1_TEXT_LMA
     {
         . = ALIGN(4);
         _stage1_start_text_ = .;
@@ -45,11 +53,7 @@ SECTIONS
         . += SIZEOF(.stage1_text);
     } > stage1_dram
 
-#ifdef CONFIG_MCU_ENABLE_JTAG_DEBUG
-    .stage1_data :
-#else
-    .stage1_data : AT(SIZEOF(.stage1_text))
-#endif
+    .stage1_data : STAGE1_DATA_LMA
     {
         . = ALIGN(4);
         _stage1_start_data_ = .;
@@ -61,16 +65,18 @@ SECTIONS
     } > stage1_dram
 
     . = ALIGN(2048);
-#ifdef CONFIG_MCU_ENABLE_JTAG_DEBUG
-    .stage2_text :
-#else
-    .stage2_text : AT(LENGTH(stage1_dram)-4)
-#endif
+    .stage2_text : STAGE2_TEXT_LMA
     {
         _stage2_start_text_ = .;
         arch/mcu/csky/ck802/main.o(.text*)
         *(.text*)
+        *(.sram.text*)
+        *(.xip.text*)
+
         *(.rodata*)
+        *(.sram.rodata*)
+        *(.xip.rodata*)
+
         . = ALIGN(4);
         _stage2_end_text_ = .;
     } > stage2_iram
@@ -80,11 +86,7 @@ SECTIONS
         . += SIZEOF(.stage2_text);
     } > stage2_dram
 
-#ifdef CONFIG_MCU_ENABLE_JTAG_DEBUG
-    .stage2_data :
-#else
-    .stage2_data ALIGN(4) : AT(LENGTH(stage1_dram)-4+SIZEOF(.stage2_text))
-#endif
+    .stage2_data ALIGN(4) : STAGE2_DATA_LMA
     {
         _stage2_start_data_ = .;
         *(.data*)

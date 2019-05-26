@@ -9,8 +9,13 @@
 boot_objs += boot/boot_main.o
 boot_objs += boot/boot_restart.o
 boot_objs += boot/boot_uart.o
-boot_objs += boot/boot_spi.o
-boot_objs += boot/boot_spi_nand.o
-boot_objs += boot/boot_spi_nor.o
 boot_objs += boot/boot_padmux.o
 boot_objs += boot/boot_gpio.o
+boot_objs += boot/boot_spi_nor.o
+
+ifeq ($(CONFIG_GX8008B), y)
+    boot_objs += boot/boot_flash_spi.o
+else ifeq ($(CONFIG_GX8010NRE), y)
+    boot_objs += boot/boot_spi.o
+    boot_objs += boot/boot_spi_nand.o
+endif

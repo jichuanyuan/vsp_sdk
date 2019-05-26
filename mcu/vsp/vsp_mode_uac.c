@@ -41,8 +41,6 @@
 #include "vsp_buffer.h"
 #include "vsp_vpa.h"
 
-#include <framework/xfer.h>
-
 #define LOG_TAG "[UAC]"
 
 // Configuration Check
@@ -131,6 +129,7 @@ static struct {
     unsigned int    ctx_last_index;
 } s_uac_state = {0};
 
+#ifdef CONFIG_VSP_UAC_MODE_ENABLE_SEND_HID
 static const VSP_UAC_HID_VAD_TABLE s_uac_hid_vad_table[] = {
     {  0, 0x14}, // vad == 0       -> 'q'
     {  1, 0x1A}, // vad == 1       -> 'w'
@@ -149,6 +148,7 @@ static const VSP_UAC_HID_KWS_TABLE s_uac_hid_kws_table[] = {
     {111, 0x0D}, // 最低亮度        -> 'j'
     {112, 0x0E}, // 最高亮度        -> 'k'
 };
+#endif
 
 static void _UacSubModeVadProce(void)
 {
@@ -441,7 +441,6 @@ static int _UacAudioInRecordCallback(int frame_index, void *priv)
 
 #ifdef CONFIG_VSP_UAC_MODE_ENABLE_UPGRADE
 static u8 xfer_buff[64];
-static int xfer_fd;
 #endif
 
 static int _UacModeInit(VSP_MODE_TYPE prev_mode)
@@ -495,7 +494,7 @@ static int _UacModeInit(VSP_MODE_TYPE prev_mode)
     AUDIO_OUT_BUFFER_CONFIG buffer_config = {
         .sample_rate = AUDIO_OUT_SAMPLE_RATE_48000,
         .channel_type = AUDIO_OUT_CHANNEL_STEREO,
-        .buffer_addr = (const short *)(s_audio_out_buffer - 0x40000000),
+        .buffer_addr = (const short *)((unsigned int)s_audio_out_buffer - 0x40000000),
         .buffer_size = AUDIO_OUT_BUFFER_SIZE
     };
     AudioOutInit(NULL, &buffer_config);
@@ -516,7 +515,7 @@ static int _UacModeInit(VSP_MODE_TYPE prev_mode)
 #endif
 
     // Start UAC
-#define UAC_CAPTURE_CHANNEL_NUM ((CONFIG_VSP_OUT_NUM * 16000) / VSP_UAC_MODE_CAPTURE_SAMPLE_RATE)
+#define UAC_CAPTURE_CHANNEL_NUM ((CONFIG_VSP_OUT_NUM * VSP_SAMPLE_RATE) / VSP_UAC_MODE_CAPTURE_SAMPLE_RATE)
 #define UAC_PLAYBACK_CHANNEL_NUM 2
     UAC2_CHANNEL_CONFIG vsp_to_uac2_channel_config;
     vsp_to_uac2_channel_config.sample_rate = VSP_UAC_MODE_CAPTURE_SAMPLE_RATE;
@@ -588,12 +587,6 @@ static int _UacModeInit(VSP_MODE_TYPE prev_mode)
 
 #ifdef CONFIG_VSP_UAC_MODE_ENABLE_UPGRADE
     UsbslaveInit();
-
-    xfer_fd = XferOpen(XFER_MEDIUM_USB, XFER_FLAGS_DEFAULT | XFER_FLAGS_NONLOCK);
-    if (xfer_fd < 0) {
-        printf (LOG_TAG"Xfer Open Failed\n");
-        return -1;
-    }
 #endif
 
     printf(LOG_TAG"Init UAC mode done with %d ms\n", get_time_ms() - start);
@@ -605,7 +598,6 @@ static int _UacModeInit(VSP_MODE_TYPE prev_mode)
 static void _UacModeDone(VSP_MODE_TYPE next_mode)
 {
 #ifdef CONFIG_VSP_UAC_MODE_ENABLE_UPGRADE
-    XferClose(xfer_fd);
     UsbslaveDestroy();
 #endif
 
@@ -729,7 +721,7 @@ static void _UacModeTick(void)
     int  len;
 
     memset(xfer_buff, 0, sizeof(xfer_buff));
-    len = XferRead(xfer_fd, xfer_buff, sizeof(xfer_buff));
+    len = UsbslaveReadNoblock(xfer_buff, sizeof(xfer_buff));
     if (len > 0) {
         if (strcmp((char *)xfer_buff, "upgrade") == 0) {
             printf ("Received upgrade request\n");

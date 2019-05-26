@@ -11,7 +11,11 @@
 dev_objs += drivers/amplifier/amp_eua2811.o
 
 # Audio In
-dev_objs += drivers/audio_in/audio_in_nre.o
+ifeq ($(CONFIG_GX8010NRE), y)
+dev_objs += drivers/audio_in/audio_in_leo.o
+else ifeq ($(CONFIG_GX8008B), y)
+dev_objs += drivers/audio_in/audio_in_leo_mini.o
+endif
 
 # Audio Out
 dev_objs += drivers/audio_out/audio_out.o
@@ -30,6 +34,7 @@ dev_objs += drivers/cpu/cpu.o
 # DMA
 dev_objs += drivers/dma/dma.o
 dev_objs += drivers/dma/dw/dw_dmac.o
+dev_objs += drivers/dma/dw_dmac_axi/dw_dmac_axi.o
 
 # DSP
 dev_objs += drivers/dsp/dsp.o
@@ -59,7 +64,11 @@ dev_objs += drivers/misc/drv_misc.o
 -include drivers/otp/Makefile
 
 # PADMUX
-dev_objs += drivers/padmux/padmux.o
+ifeq ($(CONFIG_GX8008B), y)
+dev_objs += drivers/padmux/padmux_leo_mini.o
+else ifeq ($(CONFIG_GX8010NRE), y)
+dev_objs += drivers/padmux/padmux_leo.o
+endif
 
 # PMU
 dev_objs += drivers/pmu/pmu.o
@@ -79,15 +88,20 @@ dev_objs += drivers/fifo/sw_fifo.o
 # SPI Flash
 dev_objs += drivers/mtd/flash.o
 dev_objs += drivers/mtd/spi_flash.o
-dev_objs += drivers/mtd/simple_spi.o
-dev_objs += drivers/mtd/simple-spinor/simple_spi_nor.o
-dev_objs += drivers/mtd/simple-spinand/simple_spi_nand.o
+ifeq ($(CONFIG_GX8008B), y)
+    dev_objs += drivers/mtd/simple-spinor/flash_spi.o
+else
+    dev_objs += drivers/mtd/simple_spi.o
+    dev_objs += drivers/mtd/simple-spinor/simple_spi_nor.o
+    dev_objs += drivers/mtd/simple-spinand/simple_spi_nand.o
+endif
 
 # TPM
 dev_objs += drivers/tpm/tpm_atsha204a.o
 
 # UART
 dev_objs += drivers/uart/dw_uart.o
+dev_objs += drivers/uart/console.o
 
 # UART MESSAGE
 include drivers/uart_message/*/Makefile
@@ -116,7 +130,11 @@ endif
 
 # Debug
 ifeq ($(CONFIG_MCU_ENABLE_DEBUG), y)
-dev_objs += drivers/audio_in/audio_in_nre_debug.o
+ifeq ($(CONFIG_GX8010NRE), y)
+dev_objs += drivers/audio_in/audio_in_leo_debug.o
+else ifeq ($(CONFIG_GX8008B), y)
+dev_objs += drivers/audio_in/audio_in_leo_mini_debug.o
+endif
 dev_objs += drivers/audio_out/audio_out_debug.o
 dev_objs += drivers/dsp/dsp_debug.o
 endif

@@ -30,6 +30,9 @@ choice
     config BOARD_GX8008_NRE_UAC_1V4
         bool "V1.4"
 
+    config BOARD_GX8008_NRE_UAC_1V5
+        bool "V1.5"
+
 endchoice
 
 #-------------------------------------------------#

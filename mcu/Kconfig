@@ -71,6 +71,27 @@ config MCU_ENABLE_SPI_DMA_FOR_FLASH
     help
       speed up FLASH read or write operations
 
+if GX8008B
+choice
+    prompt "Flash SPI Frame Format"
+    default MCU_FLASH_SPI_DUAL
+    help
+      select data frame format for transmiiting/receiving the data
+
+    config MCU_FLASH_SPI_DUAL
+        bool "dual"
+
+    config MCU_FLASH_SPI_QUAD
+        bool "quad"
+
+    config MCU_FLASH_SPI_AUTO
+        bool "auto"
+        help
+          select data frame format just according to Flash chip capability
+
+endchoice
+endif
+
 comment ""
 
 config MCU_MAIN_STACK_SIZE
@@ -91,6 +112,31 @@ config MCU_RESET_DDR_WHILE_CPU_START
 config MCU_RESET_SYSTEM_WHILE_CPU_REBOOT
     bool "Reset System while CPU Reboots"
     default y
+
+menuconfig MCU_ENABLE_XIP
+    bool "Enable XIP"
+    depends on GX8008B
+    default n
+    help
+      Run in nor flash directly by xip. Please use V3.8.12+ toolchain
+
+if MCU_ENABLE_XIP
+choice
+    prompt "XIP Strategy"
+
+    config MCU_DEFAULT_TEXT_IN_SRAM
+        bool "Default Text In Sram"
+        help
+          The .text .rodata .sram.text and .sram.rodata are placed in sram.
+          The .xip.text and .xip.rodata are placed in flash.
+
+    config MCU_DEFAULT_TEXT_IN_FLASH
+        bool "Default Text In Flash"
+        help
+          The .text .rodata .xip.text and .xip.rodata are placed in flash
+          The .sram.text and .sram.rodata are placed in sram.
+endchoice
+endif
 
 #------------------------------------#
 # Some hidden options

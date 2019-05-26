@@ -7,6 +7,4 @@
 #
 #=================================================================================#
 
-ifeq ($(CONFIG_GX8010NRE), y)
-include arch/soc/gx8010nre/Makefile
-endif
+include arch/soc/$(strip $(subst ", ,$(CONFIG_SOC_MODEL)))/Makefile

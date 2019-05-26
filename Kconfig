@@ -16,6 +16,9 @@ choice
     config GX8010NRE
         bool "Leo Family [GX8008|GX8010]"
 
+    config GX8008B
+        bool "Leo Mini Family [GX8008B]"
+
 endchoice
 
 source "mcu/arch/Kconfig"

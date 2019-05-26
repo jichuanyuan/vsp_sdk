@@ -908,7 +908,26 @@ int AudioInSetAvadParamUsing(AUDIO_IN_READ_ITPARAM_TYPE type, uint32_t value)
     return 0;
 }
 
+int AudioInSetDigitalVadParamUsing(AUDIO_IN_READ_ITPARAM_TYPE type, uint32_t value)
+{
+    volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
+
+    if (AUDIO_IN_READ_ITPARAM_ITL == type)
+        regs->itl_reg.value = value;
+    else
+        regs->itu_reg.value = value;
+
+    return 0;
+}
+
 uint32_t AudioInGetAvadParamUsing(AUDIO_IN_READ_ITPARAM_SEL sel, AUDIO_IN_READ_ITPARAM_TYPE type)
+{
+    volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
+    regs->avad_ctrl.bits.read_itpara_sel = (AIN_AVAD_READ_ITPARAM_SEL)sel;
+    return AUDIO_IN_READ_ITPARAM_ITL == type ? regs->itl_using.value : regs->itu_using.value;
+}
+
+uint32_t AudioInGetDigitalvadParamUsing(AUDIO_IN_READ_ITPARAM_SEL sel, AUDIO_IN_READ_ITPARAM_TYPE type)
 {
     volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
     regs->avad_ctrl.bits.read_itpara_sel = (AIN_AVAD_READ_ITPARAM_SEL)sel;

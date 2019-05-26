@@ -13,13 +13,9 @@ int SnpuInit(void);
 int SnpuLoadFirmware(void);
 int SnpuDone(void);
 
-#ifdef CONFIG_GX8010NRE
 typedef short SNPU_FLOAT;
 int SnpuFloat32To16(unsigned int *in_data, SNPU_FLOAT *out_data, int data_num);
 int SnpuFloat16To32(SNPU_FLOAT *in_data, unsigned int *out_data, int data_num);
-#else
-typedef float SNPU_FLOAT;
-#endif
 
 typedef enum {
     SNPU_IDLE,

@@ -30,6 +30,32 @@ struct padmux_config {
     unsigned char function;
 };
 
+#if defined(CONFIG_GX8008B)
+/* DON'T EDIT! Default setup all pad to GPIO */
+static const struct padmux_config _padmux_table[] = {
+/*   id | bit0 | bit1   | bit2   func    function0    | function1   | function2   | function3  | function4 */
+    { 1,  1,  PMUX_INV, PMUX_INV, 1},  // UART1RX     | PD1PORT01
+    { 2,  2,  PMUX_INV, PMUX_INV, 1},  // UART0RX     | PD1PORT02
+    { 3,  4,  PMUX_INV, PMUX_INV, 1},  // UART0TX     | PD1PORT03
+    { 4,  5,        75, PMUX_INV, 2},  // UART1TX     | OTP_AVDD_EN | PD1PORT04
+    { 5,  3,        64,       96, 4},  // SDBGTDI     | DDBGTDI     | UART0_RTS   | SDA0       | PD1PORT05
+    { 6,  6,        65,       97, 4},  // SDBGTDO     | DDBGTDO     | UART0_CTS   | SCL0       | PD1PORT06
+    { 7,  7,        66,       98, 4},  // SDBGTMS     | DDBGTMS     | SDA1        | PCM1INBCLK | PD1PORT07
+    { 8,  8,        67,       99, 4},  // SDBGTCK     | DDBGTCK     | SDA1        | PCM1INLRCK | PD1PORT08
+    { 9,  9,        68,      100, 4},  // SDBGTRST    | DDBGTRST    | SCL1        | PCM1INDAT0 | PD1PORT09
+    {10, 13,        69,      101, 4},  // PCM0OUTMCLK | DUARTTX     | SDA0        | SPI1SCK    | PD1PORT14
+    {11, 14,        70, PMUX_INV, 3},  // PCM0OUTAT0  | SPI1MOSI    | SCL0        | PD1PORT15
+    {12, 15,        71, PMUX_INV, 2},  // PCM0OUTLRCK | SPI1CSn     | PD1PORT16
+    {13, 16,        72, PMUX_INV, 2},  // PCM0OUTBCLK | SPI1MISO    | PD1PORT17
+    {14, 27,        76, PMUX_INV, 2},  // SPI0WP      | SDA1        | PD1PORT28
+    {15, 28,        77, PMUX_INV, 2},  // SPI0HOLD    | SCL1        | PD1PORT29
+    {16, 30,        78, PMUX_INV, 2},  // PCM0INDAT0  | IR          | PD1PORT31
+    {17, 31,        79, PMUX_INV, 2},  // PCM0INMCLK  | PDMDAT1     | PD1PORT32
+    {18, 32,        80, PMUX_INV, 3},  // PCM0INLRCK  | PDMDAT0     | PCM0OUTLRCK | PD1PORT33
+    {19, 33,        81, PMUX_INV, 3},  // PCM0INBCLK  | PDMCLK      | PCM0OUTBCLK | PD1PORT34
+
+};
+#elif defined(CONFIG_GX8010NRE)
 /* DON'T EDIT! Default setup all pad to GPIO */
 static const struct padmux_config _padmux_table[] = {
     //id|bit0 | bit1  | bit2  | func  // function0  | function1 | function2   | function3  | function4
@@ -68,6 +94,9 @@ static const struct padmux_config _padmux_table[] = {
     {34, 33,       81, PMUX_INV, 3},  // PCM0INBCLK | PDMCLK    | PCM0OUTBCLK | PD1PORT34
     {35, 34, PMUX_INV, PMUX_INV, 1},  // IR         | PD1PORT35
 };
+#else
+# error Unknow ARCH!
+#endif
 
 static void _PadMuxWriteBit(int bit, int value)
 {

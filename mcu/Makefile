@@ -114,7 +114,6 @@ include arch/Makefile
 include boot/Makefile
 include base/Makefile
 include drivers/Makefile
-include framework/Makefile
 include boards/Makefile
 include vsp/Makefile
 include 3rdparty/Makefile
@@ -174,7 +173,12 @@ output/mcu.elf : output/mcu.ld $(all_objs) lib/libsnpu.a lib/libotp.a lib/libuac
 #---------------------------------------------------------------------------------#
 BOOTLOADER_MAGIC_NAND='BB55BB55'
 BOOTLOADER_MAGIC_NOR='AA55AA55'
-GX8010NRE_STAGE1_SIZE=0x8000
+
+ifeq ($(CONFIG_GX8008B), y)
+    SOC_STAGE1_SIZE=0x4000
+else
+    SOC_STAGE1_SIZE=0x8000
+endif
 
 # 生成经过CRC校验的bin文件
 # $1 name (spi_nor/spi_nand/boot......)
@@ -186,7 +190,7 @@ define CREATE_MCU
 	@mkdir -p output/$1
 	@sed '1i$2' output/TEMP_FILE1 > output/TEMP_FILE2
 	@xxd -r -c4 -p output/TEMP_FILE2 > tmp.bin
-	@./loader_write tmp.bin output/$1/$4 $(GX8010NRE_STAGE1_SIZE) $3
+	@./loader_write tmp.bin output/$1/$4 $(SOC_STAGE1_SIZE) $3
 	@rm -rf tmp.bin loader_write
 endef
 

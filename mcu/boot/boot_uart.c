@@ -25,6 +25,7 @@
 #define  DSW_MCR  0x10
 #define  DSW_USR  0x7c
 #define  DSW_LCR  0xc
+#define  DSW_DLF  0xc0
 
 #define  DSW_USR_BUSY 0x0
 #define  DSW_LSR_TEMT 0x6
@@ -56,6 +57,9 @@ static void _UartInit(int baudrate)
     writel(0x80, (dw_serialbase + DSW_LCR));
     writel(clkdiv & 0xff, (dw_serialbase + DSW_DLL));
     writel((clkdiv >> 8) & 0xff, (dw_serialbase + DSW_DLH));
+#ifdef CONFIG_GX8008B
+    writel(CONFIG_SPL_DESIGNWARE_UART_CLKDLF & 0xff, (dw_serialbase + DSW_DLF));
+#endif
 
     DW_WAIT_IDLE(dw_serialbase, DSW_USR, _usr, DSW_USR_BUSY);
     writel(0x03, (dw_serialbase + DSW_LCR));

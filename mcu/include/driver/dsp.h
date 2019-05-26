@@ -30,9 +30,10 @@ typedef struct {
 } DSP_SECTION;
 
 typedef struct {
-	DSP_SECTION ptcm;
-	DSP_SECTION dtcm;
+    DSP_SECTION ptcm;
+    DSP_SECTION dtcm;
     DSP_SECTION sram;
+    DSP_SECTION xip;
     void       *sram_base;
 } DSP_CONFIG;
 

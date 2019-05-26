@@ -26,7 +26,8 @@
 #include "vsp_buffer.h"
 #include "vsp_plc_event.h"
 #include "mad.h"
-
+#include "vsp_ext.h"
+#include <vsp_context.h>
 #define LOG_TAG "[PLC_EVENT]"
 
 //=================================================================================================
@@ -79,12 +80,16 @@ static MP3_INFO g_mp3_info;
 
 #else
 
+# if defined CONFIG_VSP_OUT_INTERLACED
+#define DEINTERLACE_BUFF_LEN  1024
+static short s_deinterlace_buff[DEINTERLACE_BUFF_LEN];
+# endif
+
 static struct {
     unsigned char  event_id;
 } s_plc_event = {.event_id = 0};
 
 #endif
-
 //=================================================================================================
 #ifdef CONFIG_VSP_PLC_MODE_ENABLE_VOICE_BROADCAST
 static int _PlcEventLoadConfig(void)
@@ -169,7 +174,11 @@ static int _PlcEventProcWav(int wav_offset, unsigned int wav_size)
     if (!wav_size) return 0;
 
     AUDIO_OUT_BUFFER_CONFIG buffer_config = {
+#ifdef CONFIG_VSP_PLC_WAV_BROADCAST_SAMPLE_RATE_16K
         .sample_rate = AUDIO_OUT_SAMPLE_RATE_16000,
+#elif defined CONFIG_VSP_PLC_WAV_BROADCAST_SAMPLE_RATE_8K
+        .sample_rate = AUDIO_OUT_SAMPLE_RATE_8000,
+#endif
         .channel_type = AUDIO_OUT_CHANNEL_MONO,
         .buffer_addr = (const short *)MCU_TO_DEV(s_plc_event_play_wav.play_wav_addr),
         .buffer_size = CONFIG_VSP_PLC_WAV_FRAME_SIZE * 2 / 1024 * 1024,
@@ -385,36 +394,87 @@ static int _PlcEventProcLed(unsigned char event_id)
 static int _PlcUartSendOutputData(int value)
 {
 #ifdef CONFIG_VSP_PLC_MODE_ENABLE_UART_SEND_OUTPUT_DATA
-
     VSP_CONTEXT *ctx_buffer;
+    unsigned int ctx_size;
+    int current_context_index = 0;
+    int max_index_in_channel  = 0;
     static int index = 0;
-    switch(value) {
+    VspGetSRAMContext(current_context_index, &ctx_buffer, &ctx_size);
+    VSP_CONTEXT_HEADER *context_header = (VSP_CONTEXT_HEADER *)DEV_TO_MCU(ctx_buffer->ctx_header);
+    int context_num_per_channel = context_header->frame_num_per_channel / context_header->frame_num_per_context;
+    switch (value) {
         case UPR_SEND_WAV:
             {
-                unsigned int ctx_size;
-                unsigned int max = 0;
-
                 if (index == 0) {
-                    for (int i = 0; i < CONFIG_VSP_SRAM_CONTEXT_NUM; i++) {
+                    for (int i = 0; i < context_num_per_channel; i++) {
                         VspGetSRAMContext(i, &ctx_buffer, &ctx_size);
-                        if (ctx_buffer->ctx_index > max) max = ctx_buffer->ctx_index;
+                        if (ctx_buffer->ctx_index > max_index_in_channel) max_index_in_channel = ctx_buffer->ctx_index;
                     }
-                    VspGetSRAMContext(max, &ctx_buffer, &ctx_size);
-                    index = max + 1;
+                    VspGetSRAMContext(max_index_in_channel, &ctx_buffer, &ctx_size);
+                    current_context_index = max_index_in_channel % context_num_per_channel;
+                    index = max_index_in_channel + 1;
                 } else {
                     VspGetSRAMContext(index, &ctx_buffer, &ctx_size);
+                    current_context_index = index % context_num_per_channel;
                     index ++;
                 }
-                unsigned int output_addr = (unsigned int) DEV_TO_MCU(ctx_buffer->out_buffer);
-                VSP_CONTEXT_HEADER *context_header = (VSP_CONTEXT_HEADER *)DEV_TO_MCU(ctx_buffer->ctx_header);
-                unsigned int output_length = context_header->out_buffer_size;
-                BoardProcessUartSendWav((char *)output_addr, output_length);
 
+                int frame_length       = context_header->frame_length * context_header->sample_rate / 1000;
+                int context_sample_num = frame_length * context_header->frame_num_per_context;
+#if defined CONFIG_VSP_PLC_MODE_UART_SEND_OUTPUT_CHANNLE_DATA
+                short *send_addr = (short *)DEV_TO_MCU(ctx_buffer->out_buffer);
+#elif defined CONFIG_VSP_PLC_MODE_UART_SEND_MIC_CHANNLE_DATA
+                short *send_addr = (((short *)DEV_TO_MCU(context_header->mic_buffer)) + context_sample_num * current_context_index);
+#endif
+
+#if defined (CONFIG_VSP_OUT_INTERLACED) && (defined CONFIG_VSP_PLC_MODE_UART_SEND_OUTPUT_CHANNLE_DATA)
+                if (context_sample_num > DEINTERLACE_BUFF_LEN) {
+                    printf(LOG_TAG"s_deinterlace_buff is smaller\n");
+                    return -1;
+                }
+
+                //Deinterlace
+                int out_num = context_header->out_num;
+                for(int i = 0; i < context_sample_num; i++) {
+                    s_deinterlace_buff[i] = send_addr[out_num*i];
+                }
+                BoardProcessUartSendWav((char *)s_deinterlace_buff, context_sample_num * sizeof(short));
+#else
+                BoardProcessUartSendWav((char *)send_addr, context_sample_num * sizeof(short));
+#endif
+                break;
+            }
+        case UPR_SEND_OPUS_DATA:
+            {
+                int frame_num_per_context = context_header->frame_num_per_context;
+                int frame_num_per_channel = context_header->frame_num_per_channel;
+                max_index_in_channel = 0;
+                if (index == 0) {
+                    for (int i = 0; i < context_num_per_channel; i++) {
+                        VspGetSRAMContext(i, &ctx_buffer, &ctx_size);
+                        if (ctx_buffer->ctx_index > max_index_in_channel) max_index_in_channel = ctx_buffer->ctx_index;
+                    }
+                    VspGetSRAMContext(max_index_in_channel, &ctx_buffer, &ctx_size);
+                    current_context_index = max_index_in_channel * frame_num_per_context % frame_num_per_channel;
+                    index = max_index_in_channel + 1;
+                } else {
+                    VspGetSRAMContext(index, &ctx_buffer, &ctx_size);
+                    current_context_index = index * frame_num_per_context % frame_num_per_channel;
+                    index ++;
+                }
+
+                VSP_EXT_BUFFER *ext_buffer = DEV_TO_MCU((ctx_buffer->ext_buffer));
+                unsigned int output_addr = (unsigned int) DEV_TO_MCU((ext_buffer->buffer.codec_data.data));
+                unsigned int output_length = 0;
+                for (int i = 0; i < 3; i++) {
+                    output_length += ext_buffer->buffer.codec_data.codec_size[i];
+                }
+                BoardProcessUartSendOpusData((char *)output_addr, output_length);
                 break;
             }
         case UPR_SEND_WAV_END:
-                index = 0;
-                //BoardProcessUartSendWavEnd();
+            index = 0;
+            // BoardProcessUartSendWavEnd();
             break;
         default:
             break;

@@ -134,9 +134,10 @@ int UsbslaveDestroy(void);
 // 用于模拟 rom 从 usb 接收 boot 文件的 stage1
 int UsbslaveEnterDownloadMode(void);
 
-// 无协议的 usb 读写，上层可基于如下两个 api 去封装协议
+// 无协议的 usb 读写，上层可基于如下 api 去封装协议
 int UsbslaveRead (void *buff, unsigned int len);
 int UsbslaveWrite(void *buff, unsigned int len);
+int UsbslaveReadNoblock(void *buff, unsigned int len);
 
 //=================================================================================================
 

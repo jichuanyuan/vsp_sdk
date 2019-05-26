@@ -1,0 +1,25 @@
+# Voice Signal Preprocess
+# Copyright (C) 2001-2018 NationalChip Co., Ltd
+# ALL RIGHTS RESERVED!
+#
+# Kconfig: LEO MINI Default Settings
+#
+
+if GX8008B
+
+config SOC_MODEL
+    default "gx8008b"
+
+config MCU_ARCH
+    default "csky"
+
+config MCU_TYPE
+    default "ck802"
+
+config MCU_LINK_SCRIPT
+    default "arch/soc/gx8008b/link.ld"
+
+config SOC_SRAM_SIZE_KB
+    default 1536
+
+endif # GX8008B

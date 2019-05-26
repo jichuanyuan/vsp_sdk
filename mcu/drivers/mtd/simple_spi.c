@@ -381,3 +381,4 @@ void simple_spi_init(int sample, int cs, int speed, int mode)
 
 	dw_writel(spi_priv.regs, SPIM_ENR, 0);
 }
+

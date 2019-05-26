@@ -20,7 +20,7 @@
 //=================================================================================================
 
 typedef enum {
-    // CPU to MCU Message: Request  11
+    // CPU to MCU Message: Request  13
     VMT_CM_HELLO = 0x0,
     VMT_CM_LOAD_MCU,                // Load MCU Firmware from DDR
     VMT_CM_LOAD_DSP,                // Load DSP Firmware from DDR
@@ -35,7 +35,7 @@ typedef enum {
     VMT_CM_EXIT_VSP,
     VMT_CM_ENTER_UPGRADE,
 
-    // MCU to CPU Message: Response 10
+    // MCU to CPU Message: Response 13
     VMT_MC_MCU_INFO = 0x0,
     VMT_MC_LOAD_MCU_DONE,           // Load MCU done
     VMT_MC_LOAD_DSP_DONE,           // Load DSP done

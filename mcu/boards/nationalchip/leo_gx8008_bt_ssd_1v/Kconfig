@@ -65,6 +65,12 @@ config BOARD_SUPPORT_UART_SEND_WAV
     default y
 
 #-------------------------------------------------#
+# Support Talking Mode
+
+config BOARD_SUPPORT_TALKING_MODE
+    default y
+
+#-------------------------------------------------#
 # Has Led Response
 
 config BOARD_HAS_LED_RESPONSE

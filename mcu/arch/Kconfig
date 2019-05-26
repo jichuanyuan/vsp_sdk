@@ -6,22 +6,22 @@
 #
 
 config MCU_ARCH
-	string
-	default "csky" if GX8010NRE
-	help
-	  This option should contain the architecture name to build the
-	  appropriate arch/cpu/<CONFIG_MCU_ARCH> directory.
-	  All the architectures should specify this option correctly.
+    string
+    default "csky" if (GX8010NRE || GX8008B)
+    help
+      This option should contain the architecture name to build the
+      appropriate arch/cpu/<CONFIG_MCU_ARCH> directory.
+      All the architectures should specify this option correctly.
 
 config MCU_TYPE
-	string
-    default "ck802" if GX8010NRE
-	help
-	  This option should contain the CPU name to build the correct
-	  arch/cpu/<CONFIG_MCU_TYPE> directory.
+    string
+    default "ck802" if (GX8010NRE || GX8008B)
+    help
+      This option should contain the CPU name to build the correct
+      arch/cpu/<CONFIG_MCU_TYPE> directory.
 
-	  This is optional.  For those targets without the CPU directory,
-	  leave this option empty.
+      This is optional.  For those targets without the CPU directory,
+      leave this option empty.
 
 config MCU_LINK_SCRIPT
     string
@@ -29,14 +29,15 @@ config MCU_LINK_SCRIPT
       This option should contain the MCU Link Script path.
 
 config SOC_MODEL
-	string
+    string
     default "gx8010nre" if GX8010NRE
-	help
-	  This option should contain the SoC name to build the directory
-	  arch/soc/<CONFIG_SOC_MODEL>.
+    default "gx8008b" if GX8008B
+    help
+      This option should contain the SoC name to build the directory
+      arch/soc/<CONFIG_SOC_MODEL>.
 
-	  This is optional.  For those targets without the SoC directory,
-	  leave this option empty.
+      This is optional.  For those targets without the SoC directory,
+      leave this option empty.
 
 config SOC_SRAM_SIZE_KB
     int
@@ -44,3 +45,4 @@ config SOC_SRAM_SIZE_KB
       This option describe the SRAM size in SOC.
 
 source "mcu/arch/soc/gx8010nre/Kconfig"
+source "mcu/arch/soc/gx8008b/Kconfig"

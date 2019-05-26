@@ -237,7 +237,7 @@ void gx_free_irq(int irq)
 	s_irq_info[irq_num[irq]].pdata = 0;
 }
 
-void gx_irq_handler(void)
+SECTION_SRAM_TEXT void gx_irq_handler(void)
 {
 	int i = 0;
 	unsigned int mask = 1;
@@ -313,7 +313,7 @@ void gx_free_fiq(int fiq)
 	s_fiq_info[fiq].pdata = NULL;
 }
 
-void gx_fiq_handler(void)
+SECTION_SRAM_TEXT void gx_fiq_handler(void)
 {
 	int i;
 	unsigned int mask;
@@ -347,21 +347,17 @@ void gx_request_wake(unsigned int wake_source, wiq_handler_t handler, void *pdat
     s_wake_info.handler = handler;
     s_wake_info.pdata   = pdata;
 
-#if defined CONFIG_GX8010NRE
     writel(WAKE_TYPE, CK802_VIC_IWER);
     writel(wake_source, MCU_REG_BASE_WAKE_SOURCE);
     __asm__ __volatile__ ("stop\n nop\n nop\n nop\n nop\n nop\n");
-#endif
 }
 
-void gx_wake_handler(void)
+SECTION_SRAM_TEXT void gx_wake_handler(void)
 {
-#ifdef CONFIG_GX8010NRE
     unsigned int status = readl(MCU_REG_BASE_WAKE_STATUS);
     writel(0x0, MCU_REG_BASE_WAKE_SOURCE);
     if (s_wake_info.handler)
         s_wake_info.handler(status, s_wake_info.pdata);
-#endif
 }
 
 //=================================================================================================

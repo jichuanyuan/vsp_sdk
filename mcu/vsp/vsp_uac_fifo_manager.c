@@ -178,6 +178,8 @@ void * AudioBuffProduce(unsigned int handle,void *buff,unsigned int size)
 
 void * AudioBuffConsume(unsigned int handle,unsigned int size)
 {
+    int is_first = 0;
+
     if (handle == (unsigned int)&bm)
     {
         if(bm.ain_first_read || bm.need_recover)
@@ -215,12 +217,17 @@ void * AudioBuffConsume(unsigned int handle,unsigned int size)
 
                 bm.ain_first_read = false;
                 bm.need_recover   = false;
+
+                is_first = 1;
             } else
                 return NULL;
         }
 
         if (bm.used_seg & (1 << bm.rd_seg)) {
-            bm.rd_ptr += size;
+            // 第一次从 context 中取数据时,从头开始取。后面再取数据时，根据前一次取的数据量更新指针
+            if (!is_first)
+                bm.rd_ptr += size;
+
             if (bm.rd_ptr == (bm.ctx[bm.rd_seg].out_buff_addr + bm.ctx[bm.rd_seg].out_buff_size)) {
                 bm.used_seg &= ~(1 << bm.rd_seg);
                 bm.rd_seg++;

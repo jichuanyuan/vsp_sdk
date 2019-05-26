@@ -324,6 +324,7 @@ static void set_bulk_out_req_length(struct fsg_common *common,
 
 static int fsg_set_halt(struct fsg_dev *fsg, struct usb_ep *ep)
 {
+#if 0
     const char    *name;
 
     if (ep == fsg->bulk_in)
@@ -333,6 +334,8 @@ static int fsg_set_halt(struct fsg_dev *fsg, struct usb_ep *ep)
     else
         name = ep->name;
     DBG("%s set halt\n", name);
+#endif
+
     return usb_ep_set_halt(ep);
 }
 
@@ -511,12 +514,12 @@ static int ms_write(unsigned int addr, unsigned char *buf, unsigned int len)
     int blk_start_addr,blk_end_addr;
     int blk_start_offset,blk_end_offset;
     unsigned int phy_blk_start_addr, phy_blk_end_addr;
-    int page_num_in_block;
+    //int page_num_in_block;
 
     if(read_only == 1)
         return len;
 
-    page_num_in_block = flash.blk_size/flash.page_size;
+    //page_num_in_block = flash.blk_size/flash.page_size;
 
     //because the data len won't beyond 1 blks, so we just get the start blk and end blk
     blk_start_nm = addr/flash.blk_size;
@@ -914,7 +917,7 @@ static int do_write(struct fsg_common *common)
     struct fsg_buffhd    *bh;
     int            get_some_more;
     u32            amount_left_to_req, amount_left_to_write;
-    unsigned int        usb_offset, file_offset, file_offset_tmp;
+    unsigned int        usb_offset, file_offset;
     unsigned int        amount;
     ssize_t            nwritten;
     //int            rc;
@@ -1072,8 +1075,8 @@ static int do_write(struct fsg_common *common)
                 goto empty_write;
 
             /* Perform the write */
-            file_offset_tmp = file_offset;
 #if 0
+            file_offset_tmp = file_offset;
             nwritten = vfs_write(curlun->filp,
                     (char __user *)bh->buf,
                     amount, &file_offset_tmp);
@@ -1508,17 +1511,17 @@ static int check_command(struct fsg_common *common, int cmnd_size,
 
 static int do_prevent_allow(struct fsg_common *common)
 {
+#if 0
     //struct fsg_lun    *curlun = common->curlun;
     int        prevent;
-#if 0
     if (!common->curlun) {
         return -EINVAL;
     } else if (!common->curlun->removable) {
         common->curlun->sense_data = SS_INVALID_COMMAND;
         return -EINVAL;
     }
-#endif
     prevent = common->cmnd[4] & 0x01;
+#endif
     if ((common->cmnd[4] & ~0x01) != 0) {    /* Mask away Prevent */
         //curlun->sense_data = SS_INVALID_FIELD_IN_CDB;
         return -EINVAL;
@@ -2479,10 +2482,7 @@ static struct usb_function_driver msg_usb_func = {
 
 int MsgDoConfig(struct usb_configuration *c)
 {
-    struct fsg_opts *opts;
     int ret;
-
-    opts = fsg_opts_from_func_inst(fi_msg);
 
     f_msg = usb_get_function(fi_msg);
     if (!f_msg){

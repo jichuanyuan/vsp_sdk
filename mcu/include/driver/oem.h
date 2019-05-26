@@ -17,7 +17,7 @@ int OEMGetSoftwareCRC32(unsigned int *crc32);
 int OEMGetVenderId(unsigned short *vender_id);
 int OEMGetProductId(unsigned short *product_id);
 int OEMGetSN(unsigned char *sn);
-int OEMInit(void);
+int OEMInit(unsigned int offset);
 void OEMDone(void);
 
 #endif /* __OEM_H__ */

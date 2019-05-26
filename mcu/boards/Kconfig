@@ -92,6 +92,9 @@ config BOARD_HAS_TPM
 config BOARD_SUPPORT_VAD_WAKEUP
     bool
 
+config BOARD_SUPPORT_TALKING_MODE
+    bool
+
 #---------------------------------------------------------------------------------#
 
 choice

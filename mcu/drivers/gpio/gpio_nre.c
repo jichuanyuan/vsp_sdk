@@ -56,8 +56,12 @@ typedef struct {
 #define PWM_CHANNEL_MASK                0xf
 #define PWM_CHANNEL_WIDTH               0x4
 
+#ifdef CONFIG_GX8010NRE
 #define PWM_SEL_CHANGE(data, shift) (((data >> 3 * shift) & 0x7) << (shift * 4))
 #define PWM_SEL_READ(data) (PWM_SEL_CHANGE(data,0) | PWM_SEL_CHANGE(data,1) | PWM_SEL_CHANGE(data,2) | PWM_SEL_CHANGE(data,3) | PWM_SEL_CHANGE(data,4) | PWM_SEL_CHANGE(data,5) | PWM_SEL_CHANGE(data,6) | PWM_SEL_CHANGE(data,7))
+#else
+#define PWM_SEL_READ(data) (data)
+#endif
 
 #define ARRAY_MAX_COUNT 1000
 #define NSEC_PER_SEC    1000000000L

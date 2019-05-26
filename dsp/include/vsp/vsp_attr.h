@@ -1,0 +1,27 @@
+/* Voice Signal Preprocess
+ * Copyright (C) 2001-2019 NationalChip Co., Ltd
+ * ALL RIGHTS RESERVED!
+ *
+ * vsp_attr.h: Provide attribute define
+ *
+ */
+
+#ifndef __VSP_ATTR_H__
+#define __VSP_ATTR_H__
+
+#define ALIGNED_ATTR(x)    __attribute__((aligned(x)))
+
+#define IRAM0_TEXT_ATTR    __attribute__((section(".iram0.text")))
+#define DRAM0_BSS_ATTR     __attribute__((section(".dram0.bss")))
+#define DRAM0_DATA_ATTR    __attribute__((section(".dram0.data")))
+#define DRAM0_RODATA_ATTR  __attribute__((section(".dram0.rodata")))
+
+#define SRAM_TEXT_ATTR     __attribute__((section(".sram.text")))
+#define SRAM_BSS_ATTR      __attribute__((section(".sram.bss")))
+#define SRAM_DATA_ATTR     __attribute__((section(".sram.data")))
+#define SRAM_RODATA_ATTR   __attribute__((section(".sram.rodata")))
+
+#define XIP_TEXT_ATTR      __attribute__((section(".xip.text")))
+#define XIP_RODATA_ATTR    __attribute__((section(".xip.rodata")))
+
+#endif  /* __VSP_ATTR_H__ */

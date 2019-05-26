@@ -420,6 +420,13 @@ if VSP_HAS_PLC_MODE
 
     endchoice
 
+    config VSP_PLC_ESR_TIMEOUT_COUNT
+        int "ESR Timeout Count(The unit is milliseconds)"
+        default 10000
+        depends on VSP_PLC_ESR_WAKEUP_AFTER_KWS
+        help
+          ESR Wakeup After KWS Timeout Count By Plc
+
     config VSP_PLC_LOAD_DSP_FROM
         hex "DSP Firmware Position on Flash"
         default 0x100000
@@ -434,6 +441,11 @@ if VSP_HAS_PLC_MODE
         default y
         depends on BOARD_HAS_IRR_RESPONSE
 
+    config VSP_PLC_MODE_ENABLE_TALKING_MODE
+        bool "Enable Talking Mode"
+        default y
+        depends on BOARD_SUPPORT_TALKING_MODE
+
     config VSP_PLC_MODE_ENABLE_UART_RESPONSE
         bool "Enable Uart Response"
         default y
@@ -443,6 +455,21 @@ if VSP_HAS_PLC_MODE
         bool "Enable Uart Send Output Data"
         default y
         depends on BOARD_SUPPORT_UART_SEND_WAV
+
+    if VSP_PLC_MODE_ENABLE_UART_SEND_OUTPUT_DATA
+
+        choice
+            prompt "Send Data Channel Selection:"
+            default VSP_PLC_MODE_UART_SEND_OUTPUT_CHANNLE_DATA
+
+            config VSP_PLC_MODE_UART_SEND_OUTPUT_CHANNLE_DATA
+                bool "OUTPUT_0"
+
+            config VSP_PLC_MODE_UART_SEND_MIC_CHANNLE_DATA
+                bool "MIC_0"
+        endchoice
+
+    endif
 
     config VSP_PLC_MODE_ENABLE_VOICE_BROADCAST
         bool "Enable Voice Broadcast"
@@ -459,6 +486,21 @@ if VSP_HAS_PLC_MODE
 
             config VSP_PLC_MODE_ENABLE_MP3_VOICE_BROADCAST
                 bool "MP3"
+        endchoice
+
+    endif
+
+    if VSP_PLC_MODE_ENABLE_WAV_VOICE_BROADCAST
+
+        choice
+            prompt "Wav Sample Rate Settings"
+            default VSP_PLC_WAV_BROADCAST_SAMPLE_RATE_16K
+
+            config VSP_PLC_WAV_BROADCAST_SAMPLE_RATE_16K
+                bool "16KHz"
+
+            config VSP_PLC_WAV_BROADCAST_SAMPLE_RATE_8K
+                bool "8KHz"
         endchoice
 
     endif

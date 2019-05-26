@@ -21,6 +21,7 @@ if MCU_BOOT_ENABLE_SPIFLASH_LOADER
 
     config MCU_ENABLE_BOOT_LOAD_UBOOT_STAGE1
         bool "Boot Load U-Boot Stage 1 from FLASH"
+        depends on GX8010NRE
         default y
 
     config MCU_ENABLE_BOOT_LOAD_UBOOT_FROM

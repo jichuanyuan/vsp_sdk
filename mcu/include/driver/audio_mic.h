@@ -14,6 +14,15 @@
 
 //=================================================================================================
 // Initialize and Done
+typedef enum {
+    AUDIO_IN_BIT_16,
+    AUDIO_IN_BIT_24,
+} AUDIO_IN_BIT_SIZE;
+
+typedef enum {
+    AUDIO_IN_ENDIAN_BIG,
+    AUDIO_IN_ENDIAN_LITTLE,
+} AUDIO_IN_ENDIAN;
 
 typedef int (*AUDIO_IN_RECORDER_CB)(int frame_index, void *priv);
 typedef int (*AUDIO_IN_AVAD_CB)(uint8_t state, void *priv);
@@ -28,6 +37,12 @@ typedef struct {
     unsigned int sample_rate;
     AUDIO_IN_RECORDER_CB record_callback;
     AUDIO_IN_AVAD_CB avad_callback;
+
+    short       *mic_buffer_addr;
+    short       *ref_buffer_addr;
+    AUDIO_IN_BIT_SIZE bit_size;
+    AUDIO_IN_ENDIAN endian;
+
     void *priv;
 } AUDIO_IN_CONFIG;
 
@@ -144,11 +159,51 @@ typedef enum {
 } AUDIO_IN_POWER_MODE;
 
 int AudioInSetPowerMode(AUDIO_IN_POWER_MODE power_mode);
-
 int AudioInSetAvadParamUsing(AUDIO_IN_READ_ITPARAM_TYPE type, uint32_t value);
+int AudioInSetDigitalVadParamUsing(AUDIO_IN_READ_ITPARAM_TYPE type, uint32_t value); //replace API <<int AudioInSetAvadParamUsing(...)>>
 uint32_t AudioInGetAvadParamUsing(AUDIO_IN_READ_ITPARAM_SEL sel, AUDIO_IN_READ_ITPARAM_TYPE type);
-
+uint32_t AudioInGetDigitalVadParamUsing(AUDIO_IN_READ_ITPARAM_SEL sel, AUDIO_IN_READ_ITPARAM_TYPE type); //replace API <<uint32_t AudioInGetAvadParamUsing(...)>>
 uint8_t AudioInGetAvadState(void);
+
+typedef enum {
+    AUDIO_IN_AVAD_THRESHOLD_VOLTAGE_560, //mV
+    AUDIO_IN_AVAD_THRESHOLD_VOLTAGE_430,
+    AUDIO_IN_AVAD_THRESHOLD_VOLTAGE_310,
+    AUDIO_IN_AVAD_THRESHOLD_VOLTAGE_200,
+    AUDIO_IN_AVAD_THRESHOLD_VOLTAGE_97,
+    AUDIO_IN_AVAD_THRESHOLD_VOLTAGE_47,
+    AUDIO_IN_AVAD_THRESHOLD_VOLTAGE_22,
+    AUDIO_IN_AVAD_THRESHOLD_VOLTAGE_11,
+} AUDIO_IN_AVAD_THRESHOLD_VOLTAGE;
+
+typedef enum {
+    AUDIO_IN_AVAD_PREAMP_0, //dB
+    AUDIO_IN_AVAD_PREAMP_20,
+    AUDIO_IN_AVAD_PREAMP_22,
+    AUDIO_IN_AVAD_PREAMP_24,
+    AUDIO_IN_AVAD_PREAMP_26,
+    AUDIO_IN_AVAD_PREAMP_28,
+    AUDIO_IN_AVAD_PREAMP_30,
+    AUDIO_IN_AVAD_PREAMP_32,
+    AUDIO_IN_AVAD_PREAMP_34,
+    AUDIO_IN_AVAD_PREAMP_36,
+    AUDIO_IN_AVAD_PREAMP_38,
+    AUDIO_IN_AVAD_PREAMP_40,
+    AUDIO_IN_AVAD_PREAMP_42,
+    AUDIO_IN_AVAD_PREAMP_44,
+    AUDIO_IN_AVAD_PREAMP_46,
+    AUDIO_IN_AVAD_PREAMP_48,
+    AUDIO_IN_AVAD_PREAMP_50,
+    AUDIO_IN_AVAD_PREAMP_52,
+    AUDIO_IN_AVAD_PREAMP_54,
+    AUDIO_IN_AVAD_PREAMP_56,
+    AUDIO_IN_AVAD_PREAMP_58,
+    AUDIO_IN_AVAD_PREAMP_60
+} AUDIO_IN_AVAD_PREAMP;
+
+int AudioInSetAnalogVadParamUsing(AUDIO_IN_AVAD_THRESHOLD_VOLTAGE voltage, AUDIO_IN_AVAD_PREAMP preamp);
+void AudioInGetAnalogVadParamUsing(AUDIO_IN_AVAD_THRESHOLD_VOLTAGE *voltage, AUDIO_IN_AVAD_PREAMP *preamp);
+uint8_t AudioInGetVadState(void);
 
 //-------------------------------------------------------------------------------------------------
 //Mic
@@ -202,8 +257,8 @@ typedef enum {
     AUDIO_IN_REF_SOURCE_AMIC,
     AUDIO_IN_REF_SOURCE_DMIC,
     AUDIO_IN_REF_SOURCE_INTERNAL_LOOP,
-    AUDIO_IN_REF_SOURCE_I2S_MASTER,     // Device as Master, LEO as Slave
-    AUDIO_IN_REF_SOURCE_I2S_SLAVE       // Device as Slave, LEO as Master
+    AUDIO_IN_REF_SOURCE_I2S_MASTER,     // Device as Master, LEO as Slave, PCM1INPUT
+    AUDIO_IN_REF_SOURCE_I2S_SLAVE       // Device as Slave, LEO as Master, PCM0INPUT
 } AUDIO_IN_REF_SOURCE;
 
 int AudioInSetRefSource(AUDIO_IN_REF_SOURCE source, int left_channel, int right_channel);

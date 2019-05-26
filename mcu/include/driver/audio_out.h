@@ -74,13 +74,8 @@ unsigned int AudioOutGetSdcAddr(void);
 //=================================================================================================
 // For Boards
 
-typedef struct {
-    AUDIO_OUT_CHANNEL_TYPE channel_type;
-
-} AUDIO_OUT_I2S_CONFIG;
-
-int AudioOutSetupI2S(const AUDIO_OUT_I2S_CONFIG *i2s_config);
 int AudioOutSetupDAC(void);
+int AudioOutAutoMuteDAC(int enable);
 int AudioOutBoardInit(void);
 int AudioOutExternCodecInit(void);
 

@@ -442,18 +442,17 @@ unsigned int htoi(const char *str)
 }
 
 //=================================================================================================
-extern void serial_compatible_putc(int ch);
-extern int serial_getc(void);
-extern int serial_tstc(void);
+#include <driver/uart.h>
+
 inline int tstc()
 {
-	return serial_tstc();
+	return ConsoleTstc();
 }
 
 
 inline int putc(int ch)
 {
-	serial_compatible_putc(ch);
+	ConsoleCompatiblePutChar(ch);
 
 	return 0;
 }
@@ -461,7 +460,7 @@ inline int putc(int ch)
 #if 0
 inline int getc(void)
 {
-	return serial_getc();
+	return ConsoleGetChar();
 }
 #endif
 
@@ -479,13 +478,13 @@ char *gets(char *str, int maxlen, int flag)
 	if (flag & GETSTR_APPEND) {
 		while (str[pos] != 0) {
 			if (flag & GETSTR_APPENDDISP)
-				serial_compatible_putc(str[pos]);
+				ConsoleCompatiblePutChar(str[pos]);
 			++pos;
 		}
 	}
 
 	for (;;) {
-		ch = serial_getc();
+		ch = ConsoleGetChar();
 
 		// escape sequence (0x1b, ...)
 		if (ch == 0x1b) {
@@ -501,17 +500,17 @@ char *gets(char *str, int maxlen, int flag)
 			ch = '\r';
 
 		if (ch != '\b')
-			serial_compatible_putc(ch);
+			ConsoleCompatiblePutChar(ch);
 		if (ch == '\r') {
-			serial_compatible_putc('\n');
+			ConsoleCompatiblePutChar('\n');
 			break;
 		}
 		else if (ch == '\b') {
 			if (pos > 0) {
 				--pos;
-				serial_compatible_putc(ch);
-				serial_compatible_putc(' ');
-				serial_compatible_putc(ch);
+				ConsoleCompatiblePutChar(ch);
+				ConsoleCompatiblePutChar(' ');
+				ConsoleCompatiblePutChar(ch);
 			}
 		}
 		else {
@@ -528,13 +527,13 @@ char *gets(char *str, int maxlen, int flag)
 
 void puts(const char *t)
 {
-    while (*t) serial_compatible_putc(*t++);
+    while (*t) ConsoleCompatiblePutChar(*t++);
 }
 
 void putnstr( const char* str, int n)
 {
 	while (n && *str != '\0') {
-		serial_compatible_putc(*str) ;
+		ConsoleCompatiblePutChar(*str) ;
 		str++;
 		n--;
 	}

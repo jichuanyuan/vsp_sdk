@@ -95,12 +95,12 @@ int AudioInBoardInit()
     AudioInSetMicDcEnable(1);
     AudioInSetRefDcEnable(1);
     AudioInSetMicEnable(0xff);
-    AudioInSetMicGain(36);
+    AudioInSetMicGain(30);
 
     // Set Audio REF from ADC
     AudioInSetRefSource(AUDIO_IN_REF_SOURCE_AMIC, 5, 6);
     AudioInSetRefEnable(0xff);
-    AudioInSetRefGain(6);
+    AudioInSetRefGain(4);
 
     return 0;
 }

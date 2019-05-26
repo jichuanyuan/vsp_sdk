@@ -70,5 +70,7 @@ int UartGetCommandID(void);
 
 int UartGetCommandState(void);
 
+char UartSendCompressedAudio(char *outbuff, char length);
+
 #endif
 

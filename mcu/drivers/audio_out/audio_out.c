@@ -71,13 +71,14 @@ int AudioRefInit(const AUDIO_REF_CONFIG *config)
 
     regs->audio_play_ctrl.bits.pcm_w_endian = AUDIO_REF_PCM_ENDIAN_LITTLE;
     regs->audio_play_ctrl.bits.pcm_w_source_sel = AUDIO_REF_SOURCE_INTERNAL;
-
+#ifndef CONFIG_GX8008B
     if (config->sample_rate == 8000)
         regs->audio_play_ctrl.bits.pcm_w_fs_sel = AUDIO_REF_SAMPLE_RATE_08KHZ;
     else if (config->sample_rate == 16000)
         regs->audio_play_ctrl.bits.pcm_w_fs_sel = AUDIO_REF_SAMPLE_RATE_16KHZ;
     else
         regs->audio_play_ctrl.bits.pcm_w_fs_sel = AUDIO_REF_SAMPLE_RATE_48KHZ;
+#endif
 
     //regs->audio_play_pcm_w_num.value = config->frame_size / 128 * 64;
     regs->audio_play_pcm_w_buffer_saddr.value = (uint32_t)(config->buffer_addr);
@@ -264,6 +265,7 @@ int AudioOutSetVolume(const AUDIO_OUT_ROUTE route, const unsigned int volume)
 
     if (route == AUDIO_OUT_ROUTE_PCM1IN) {
         regs->audio_play_route[0].vol_ctrl.bits.vol_level = volume;
+        regs->audio_play_route[0].set_newframe_ctrl.value = 2;
         return 0;
     }
     else if (route == AUDIO_OUT_ROUTE_BUFFER) {
@@ -312,7 +314,6 @@ unsigned int AudioOutGetSdcAddr(void)
 }
 
 //=================================================================================================
-
 int AudioOutSetupDAC(void)
 {
     ClockEnable(CLOCK_AUDIO_DAC);
@@ -347,9 +348,28 @@ int AudioOutSetupDAC(void)
     acc_reg->value = ((3<<12)|(0x76<<4)|(1<<2)|(1<<0));
     acc_reg->audio_dac_sfrclk = 1; acc_reg->audio_dac_sfrclk = 0;
 
-    // Start ?
+    // Bit, I2S Mode
     acc_reg->value = ((2<<12)|(0x38<<4)|(1<<2)|(1<<0));
     acc_reg->audio_dac_sfrclk = 1; acc_reg->audio_dac_sfrclk = 0;
 
     return 0;
 }
+
+int AudioOutAutoMuteDAC(int enable)
+{
+#ifdef CONFIG_GX8008B
+    volatile AUDIO_OUT_REGS *regs = (volatile AUDIO_OUT_REGS *)(MCU_REG_BASE_AOUT);
+    volatile AUDIO_CODEC_CONFIG *acf_reg = (volatile AUDIO_CODEC_CONFIG *)(MISC_REG_AUDIO_CODEC_CONFIG);
+
+    acf_reg->soft_source_sel = 0x1;
+    acf_reg->pop_ctrl_mode   = 0x4;
+    acf_reg->pdm_en          = 0x1;
+    acf_reg->pdm_out         = 0x8000;
+
+    regs->audio_play_dac_lowpower_para.bits.lp_en  = enable;
+    regs->audio_play_dac_highpower_para.bits.hp_en = enable;
+
+#endif
+    return 0;
+}
+

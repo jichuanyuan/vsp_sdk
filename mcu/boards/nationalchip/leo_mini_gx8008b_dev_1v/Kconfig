@@ -1,0 +1,71 @@
+
+#---------------------------------------------------------------------------------#
+
+if BOARD_GX8008B_DEV_V1
+
+config BOARD_MODEL
+    default "leo_mini_gx8008b_dev_1v"
+
+config BOARD_VENDOR
+    default "nationalchip"
+
+config SYS_CONFIG_NAME
+    default "leo_mini_gx8008b_dev_1v"
+
+#-------------------------------------------------#
+
+choice
+    prompt "Microphone board selects: "
+
+config BOARD_LEO_MINI_DEV_1V_DMIC_4
+    bool "DMIC 4 Channels"
+
+config BOARD_LEO_MINI_DEV_1V_AMIC_4
+    bool "AMIC 4 Channels"
+
+endchoice
+
+#-------------------------------------------------#
+# MIC Number Setting
+
+if BOARD_LEO_MINI_DEV_1V_DMIC_4
+config BOARD_MIC_NUM
+    default 4
+endif
+
+if BOARD_LEO_MINI_DEV_1V_AMIC_4
+config BOARD_MIC_NUM
+    default 4
+endif
+
+#-------------------------------------------------#
+# LED Number Setting
+
+if BOARD_LEO_MINI_DEV_1V_DMIC_4
+config BOARD_LED_NUM
+    default 0
+endif
+
+if BOARD_LEO_MINI_DEV_1V_AMIC_4
+config BOARD_LED_NUM
+    default 0
+endif
+
+#-------------------------------------------------#
+# Has PMU
+
+config BOARD_HAS_PMU
+    default n
+
+#-------------------------------------------------#
+# Support Vad Wakeup
+
+config BOARD_SUPPORT_VAD_WAKEUP
+    depends on VSP_PLC_MODE_ENABLE_STANDBY
+    default y
+
+#-------------------------------------------------#
+
+endif
+
+#---------------------------------------------------------------------------------#

@@ -17,7 +17,7 @@
 
 //=================================================================================================
 // GPIO For LED
-#ifdef CONFIG_BOARD_GX8008_NRE_UAC_1V4
+#if defined (CONFIG_BOARD_GX8008_NRE_UAC_1V4) || defined (CONFIG_BOARD_GX8008_NRE_UAC_1V5)
 
 #define UAC_LED_PORT_R 5
 #define UAC_LED_PORT_G 6
@@ -43,7 +43,7 @@
 
 //=================================================================================================
 // The table is for GX8008
-#ifdef CONFIG_BOARD_GX8008_NRE_UAC_1V4
+#if defined (CONFIG_BOARD_GX8008_NRE_UAC_1V4) || defined (CONFIG_BOARD_GX8008_NRE_UAC_1V5)
 static const PADMUX_PAD_CONFIG _pad_configs[] = {
 /*   id| func // function0  | function1 | function2   | function3  | function4 */
   //{ 1, 1},  // POWERDOWN  |*PD1PORT01 |
@@ -140,7 +140,7 @@ void BoardDone(void)
 
 }
 //-------------------------------------------------------------------------------------------------
-#ifdef CONFIG_BOARD_GX8008_NRE_UAC_1V4
+#if defined (CONFIG_BOARD_GX8008_NRE_UAC_1V4) || defined (CONFIG_BOARD_GX8008_NRE_UAC_1V5)
 void BoardSuspend(void)
 {
     // Turn off External Amplifier

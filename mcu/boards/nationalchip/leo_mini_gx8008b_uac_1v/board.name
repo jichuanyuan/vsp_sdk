@@ -1,0 +1,3 @@
+config BOARD_GX8008B_UAC_1V
+    bool "GX8008B USB Audio Device Board V1.0"
+    depends on GX8008B && BOARD_VENDOR_NATIONALCHIP

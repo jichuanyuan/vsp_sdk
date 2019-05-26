@@ -9,6 +9,7 @@
 #include <driver/spi_flash.h>
 #include "driver/simple_spi_nor.h"
 #include "driver/flash.h"
+#include "driver/delay.h"
 
 #ifdef CONFIG_GX8010NRE
 #include <misc_regs.h>
@@ -19,6 +20,11 @@
 extern struct flash_dev spi_nor_flash_dev;
 extern struct flash_dev spi_nand_flash_dev;
 
+static inline int is_timeout(unsigned long long time_start)
+{
+	return (get_time_us() - time_start) >= 5000000;
+}
+
 struct flash_dev *spi_flash_probe(unsigned int sample, unsigned int cs,
 		unsigned int max_hz, unsigned int spi_mode)
 {
@@ -27,20 +33,39 @@ struct flash_dev *spi_flash_probe(unsigned int sample, unsigned int cs,
 #ifdef CONFIG_GX8010NRE
 	volatile BOOT_MODE *mode;
 	mode = (volatile BOOT_MODE *)GXSCPU_COMMON_BOOT_MODE;
-	if(mode->boot_spi == BOOT_MODE_SPI_NAND){
+	if(mode->flash_boot == BOOT_MODE_SPI_NAND){
 		return spi_nand_flash_dev.init(sample, cs, max_hz, spi_mode);
-	}else if(mode->boot_spi == BOOT_MODE_SPI_NOR_3B ||
-		mode->boot_spi == BOOT_MODE_SPI_NOR_4B){
+	}else if(mode->flash_boot == BOOT_MODE_SPI_NOR_3B ||
+		mode->flash_boot == BOOT_MODE_SPI_NOR_4B){
 		return spi_nor_flash_dev.init(sample, cs, max_hz, spi_mode);
 	}
 #endif
 
+#ifdef CONFIG_GX8008B
+	extern struct flash_dev flash_spi_dev;
+	unsigned long long time_start;
+
+	time_start = get_time_us();
+
+	while(1) {
+		spi_flash_dev = flash_spi_dev.init(sample, cs, max_hz, spi_mode);
+
+		if (spi_flash_dev != NULL)
+			return spi_flash_dev;
+
+		if (is_timeout(time_start)) {
+			printf("flash probe waitting timeout.\n");
+			return NULL;
+		}
+	}
+#else
 	spi_flash_dev = spi_nor_flash_dev.init(sample, cs, max_hz, spi_mode);
 	if (spi_flash_dev != NULL)
 		return spi_flash_dev;
 	spi_flash_dev = spi_nand_flash_dev.init(sample, cs, max_hz, spi_mode);
 	if (spi_flash_dev != NULL)
 		return spi_flash_dev;
+#endif
 
 	return spi_flash_dev;
 }
@@ -331,7 +356,6 @@ int spi_flash_area_erase(struct flash_dev *devp,
 	unsigned int phy_start, unsigned int phy_end)
 {
 	unsigned int blk_size = 0, erase_start;
-	int i = 0;
 
 	if(!devp->getsize || !devp->erasedata)
 		return -1;
@@ -343,7 +367,6 @@ int spi_flash_area_erase(struct flash_dev *devp,
 		return -1;
 	}
 
-	i = 0;
 	erase_start = phy_start;
 	while(erase_start < phy_end){
 		if(!devp->block_isbad(erase_start))

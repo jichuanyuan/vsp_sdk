@@ -33,23 +33,18 @@
 
 void ClockInit(void)
 {
-#ifdef CONFIG_GX8010NRE
     *(volatile unsigned int *)(CONFIG_BASE + SRAM_CLK_GATE) = 0x01;
     *(volatile unsigned int *)(CONFIG_BASE + MCU_CLK_GATE) = MCU_IDLE_CLK_GATE;
     ClockDisable(CLOCK_MODULES);
-#endif
 }
 
 void ClockEnable(CLOCK_TYPE clock_type)
 {
-#ifdef CONFIG_GX8010NRE
     *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_GATE_1) &= ~clock_type;
-#endif
 }
 
 void ClockDisable(CLOCK_TYPE clock_type)
 {
-#ifdef CONFIG_GX8010NRE
     if (CLOCK_AUDIO_IN == clock_type) {
         if (0 == MultiCoreTryLock(MULTICORE_LOCK_OTP)) {
             *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_GATE_1) |= clock_type;
@@ -58,7 +53,6 @@ void ClockDisable(CLOCK_TYPE clock_type)
     } else {
         *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_GATE_1) |= clock_type;
     }
-#endif
 }
 
 typedef struct {

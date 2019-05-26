@@ -22,6 +22,7 @@
 #define Tranverse32(x)  ((0x00ff & (x   >> 24)) | ((0xff0000 & (x)) >> 8 )    |\
 ((0xff00 & (x)) << 8 )  | ((0x0000ff & (x)) << 24))
 
+#ifndef CONFIG_GX8008B
 typedef struct{
     uint8_t  cmd_len;
     uint8_t  cmd[5];
@@ -71,24 +72,52 @@ static void s_flash_read(char *buf, unsigned int addr, unsigned int len)
     cmd.rx          = (uint8_t*)buf;
     spl_cmd(&cmd);
 }
+#endif
 
 /* NOR SPL functions */
 int BootLoadSpiNorImage(void)
 {
+#ifndef CONFIG_GX8008B
     spl_spi_init(CONFIG_SF_SAMPLE_DELAY, 0, CONFIG_SF_DEFAULT_SPEED, 0x800);
+#endif
 
     // Load Main
-    uint32_t image_addr = CONFIG_STAGE1_DRAM_SIZE;
+    uint32_t image_addr;
     uint32_t image_size = CONFIG_STAGE2_DRAM_SIZE;
+
+#ifdef CONFIG_GX8008B
+    image_addr = boot_info.info.norflash.boot_addr + CONFIG_STAGE1_DRAM_SIZE;
+#else
+    image_addr = CONFIG_STAGE1_DRAM_SIZE;
+#endif
+
 #ifdef CONFIG_BOARD_SUPPORT_MULTIBOOT
     BootBoardGetImageInfo(&image_addr, &image_size);
 #endif
+
+#ifdef CONFIG_GX8008B
+    extern int sflash_readdata(unsigned int offset, void *to, unsigned int len);
+# ifdef CONFIG_MCU_ENABLE_XIP
+    extern int _stage2_xip_start_text_, _stage2_xip_end_text_;
+    extern int _stage2_sram_start_text_, _stage2_sram_end_text_;
+    extern int _stage2_sram_start_data_, _stage2_sram_end_data_;
+    uint32_t stage2_xip_text_len  = (uint32_t)&_stage2_xip_end_text_  - (uint32_t)&_stage2_xip_start_text_;
+    uint32_t stage2_sram_text_len = (uint32_t)&_stage2_sram_end_text_ - (uint32_t)&_stage2_sram_start_text_;
+    uint32_t stage2_sram_data_len = (uint32_t)&_stage2_sram_end_data_ - (uint32_t)&_stage2_sram_start_data_;
+    uint32_t stage2_sram_text_offset = image_addr + stage2_xip_text_len;
+    uint32_t stage2_sram_data_offset = image_addr + stage2_xip_text_len + stage2_sram_text_len;
+    sflash_readdata(stage2_sram_text_offset, (void *)&_stage2_sram_start_text_, stage2_sram_text_len);
+    sflash_readdata(stage2_sram_data_offset, (void *)&_stage2_sram_start_data_, stage2_sram_data_len);
+# else /* CONFIG_MCU_ENABLE_XIP */
+    sflash_readdata(image_addr, (char *)CONFIG_STAGE2_DRAM_BASE, image_size);
+# endif /* CONFIG_MCU_ENABLE_XIP */
+#else /* CONFIG_GX8008B */
     s_flash_read((char *)CONFIG_STAGE2_DRAM_BASE, image_addr, image_size);
+#endif /* CONFIG_GX8008B */
 
     // Load Uboot Stage1
 #ifdef CONFIG_MCU_ENABLE_BOOT_LOAD_UBOOT_STAGE1
-    s_flash_read((char *)CONFIG_UBOOT_STAGE1_RAM_BASE,
-                 CONFIG_MCU_ENABLE_BOOT_LOAD_UBOOT_FROM, CONFIG_UBOOT_STAGE1_SIZE);
+    s_flash_read((char *)CONFIG_UBOOT_STAGE1_RAM_BASE, CONFIG_MCU_ENABLE_BOOT_LOAD_UBOOT_FROM, CONFIG_UBOOT_STAGE1_SIZE);
 #endif
     return 0;
 }

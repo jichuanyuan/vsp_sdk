@@ -15,7 +15,6 @@
 #define LOG_TAG "[OEM]"
 
 #define OEM_MAGIC       0x4F454D48 // "OEMH"
-#define OEM_INFO_OFFSET 0xF0000    // 1M-64k
 #define OEM_CRC32_LEN   4
 #define OEM_SN_LEN      8
 
@@ -69,7 +68,7 @@ int OEMGetSoftwareCRC32(unsigned int *crc32)
     return 0;
 }
 
-int OEMInit(void)
+int OEMInit(unsigned int offset)
 {
     unsigned int oem_crc32 = 0;
 
@@ -78,7 +77,7 @@ int OEMInit(void)
         return -1;
     }
 
-    SpiFlashRead(OEM_INFO_OFFSET, (unsigned char *)&oem_info, sizeof(OEM_INFO));
+    SpiFlashRead(offset, (unsigned char *)&oem_info, sizeof(OEM_INFO));
     if (oem_info.magic != OEM_MAGIC) {
         printf(LOG_TAG"OEM partition magic error! oem magic 0x%x, read 0x%x\n",
                 OEM_MAGIC, oem_info.magic);

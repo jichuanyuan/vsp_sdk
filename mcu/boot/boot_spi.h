@@ -16,7 +16,12 @@
 }while(0)
 
 #define SPI_BASE_ADDR           (0xa0303000)
+#ifdef CONFIG_GX8010NRE
 #define SPI_CS_ADDR             (0xa030a168)
+#elif defined CONFIG_GX8008B
+#define SPI_CS_ADDR             (0xa030a164)
+#define SPIM_ENHENCE_BASE        0x54000000
+#endif
 
 #define SPIM_CTRLR0             0x00
 #define SPIM_CTRLR1             0x04

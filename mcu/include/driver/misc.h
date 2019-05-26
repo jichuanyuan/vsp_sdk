@@ -34,11 +34,6 @@ typedef union {
     } bits;
 } LED_PIXEL;
 
-typedef enum {
-    UPR_SEND_WAV = 100,
-    UPR_SEND_WAV_END,
-} UART_PROCESS_RESULT;
-
 int LedInit(void);
 int LedSetPixel(unsigned int index, LED_PIXEL pixel);
 int LedFlush(void);
@@ -49,6 +44,14 @@ int LedDone(void);
 int TPMGetAuthorizeKey(void *digest, void *cipher);
 
 //=================================================================================================
+// Uart Process Result
+typedef enum {
+    UPR_SEND_WAV = 100,
+    UPR_SEND_WAV_END,
+    UPR_SEND_OPUS_DATA
+} UART_PROCESS_RESULT;
+
+//=================================================================================================
 // Board Event Process
 int BoardProcessLed(unsigned char event_id);
 int BoardProcessUart(unsigned char event_id);
@@ -57,6 +60,8 @@ int BoardProcessGetHostEventId(void);
 int BoardProcessInit(void);
 int BoardProcessTick(void);
 int BoardProcessUartSendWav(char *wav_addr, unsigned int wav_length);
+int BoardProcessUartSendOpusData(char *data_addr, unsigned int data_length);
 int BoardProcessUartSendWavEnd(void);
+int BoardGetTalkingStatus(void);
 
 #endif // __MISC_H__

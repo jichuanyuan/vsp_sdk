@@ -93,9 +93,9 @@ void VspUpgrade(void)
     CacheInit();
     DelayInit();
     gx_irq_init();
-    mode->boot_spi = 0;
-    mode->boot_uart = 0;
-    mode->boot_usb = 0;
+    mode->flash_boot = 0;
+    mode->uart_boot  = 0;
+    mode->usb_boot   = 0;
 
     serial_init_port(57600);
     start = get_time_us();
@@ -108,13 +108,13 @@ void VspUpgrade(void)
     }
     if ((ret == 0) && (c == 'Y')){
         _SerialDown(STAGE1_SRAM_BASE, STAGE1_LEN);
-        mode->boot_uart = BOOT_MODE_UART;
+        mode->uart_boot = BOOT_MODE_UART;
     }else{
         serial_init_port(CONFIG_SERIAL_BAUD_RATE);
         UsbslaveDownloaderInit();
         UsbslaveInit();
         UsbslaveEnterDownloadMode();
-        mode->boot_usb = BOOT_MODE_USB_HIGH;
+        mode->usb_boot = BOOT_MODE_USB_HIGH;
     }
     RunBootFileStage1();
 }

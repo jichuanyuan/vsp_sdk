@@ -41,6 +41,10 @@ ifeq ($(quiet),silent_)
 silent := -s
 endif
 
+ifneq (,$(wildcard $(CURDIR)/.config))
+include $(CURDIR)/.config
+endif
+
 menuconfig : $(obj)/mconf $(obj)/conf
 	$(Q)$< $(CONFIG_KCONFIG)
 	@scripts/autoconf.sh > /dev/null
@@ -64,7 +68,11 @@ post_config:
 ###################################################################################
 .PHONY: clean distclean help export
 
+ifeq ($(CONFIG_GX8008B), y)
+build: .config prepare output/dsp.elf output/mcu.elf checkbin
+else
 build: .config prepare output/dsp.elf output/mcu.elf output/vsp.ko checkbin
+endif
 
 .config:
 	@make menuconfig
@@ -154,6 +162,6 @@ unpackota:
 	$(Q)make -C tools/ota unpackota
 
 vsp.bin: mkoem mcu dsp bin
-	$(Q)./scripts/mkfw.sh output/mcu_nor.bin 0 output/dsp.fw 131072 output/$@
+	$(Q)./scripts/mkimage.sh $$(($(CONFIG_TOTAL_IMAGE_SIZE))) output/mcu_nor.bin 0 output/dsp.fw 131072 output/$@
 	$(Q)./tools/oem/mkoem -S $(VSP_VERSION) -f output/$@ -o output/oem.bin
 	$(Q)cat output/oem.bin >> output/$@

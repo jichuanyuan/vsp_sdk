@@ -42,6 +42,20 @@ const AUDIO_IN_SOURCE_CTRL _source_ctrl = {
     }
 };
 
+#ifdef CONFIG_BOARD_GX8008_NRE_UAC_1V5
+const AUDIO_IN_CHANNEL_SEL _channel_sel = {
+    .bits = {
+        .channel_0_sel = 0xf,
+        .channel_1_sel = 0xf,
+        .channel_2_sel = 0xf,
+        .channel_3_sel = 0xf,
+        .channel_4_sel = 0xf,
+        .channel_5_sel = 0xf,
+        .channel_6_sel = 5,
+        .channel_7_sel = 6,
+    }
+};
+#else
 const AUDIO_IN_CHANNEL_SEL _channel_sel = {
     .bits = {
         .channel_0_sel = 0xf,
@@ -54,6 +68,7 @@ const AUDIO_IN_CHANNEL_SEL _channel_sel = {
         .channel_7_sel = 5,
     }
 };
+#endif
 
 const AUDIO_IN_AVAD_CTRL _avad_ctrl = {
     .bits = {
@@ -98,7 +113,7 @@ int AudioInBoardInit()
     AudioInSetMicDcEnable(AUDIO_IN_MIC_PRE_DC_FILTER_ENABLE | AUDIO_IN_MIC_POST_DC_FILTER_ENABLE);
     AudioInSetRefDcEnable(AUDIO_IN_REF_PRE_DC_FILTER_ENABLE | AUDIO_IN_REF_POST_DC_FILTER_ENABLE);
     AudioInSetMicEnable(0xff);
-    AudioInSetMicGain(34);
+    AudioInSetMicGain(48);
 
     // Set Audio REF (Internal Loop)
     AudioInSetRefSource(AUDIO_IN_REF_SOURCE_INTERNAL_LOOP, 0, 1);
@@ -109,7 +124,7 @@ int AudioInBoardInit()
 }
 
 //=================================================================================================
-#ifdef CONFIG_BOARD_GX8008_NRE_UAC_1V4
+#if defined (CONFIG_BOARD_GX8008_NRE_UAC_1V4) || defined (CONFIG_BOARD_GX8008_NRE_UAC_1V5)
 int AudioOutBoardInit()
 {
     GpioSetDirection(32, GPIO_DIRECTION_INPUT);

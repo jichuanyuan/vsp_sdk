@@ -289,6 +289,21 @@ int CpuResumeDDR(void)
 
 //=================================================================================================
 
+static int _CpuWatchdogIsr(int irq, void *pdata)
+{
+    WatchdogInit(1, 0, NULL);
+    while (1);
+    return 0;
+}
+
+int CpuWatchdogInit(void)
+{
+    gx_request_irq(MCU_IRQ_A7_WDT, _CpuWatchdogIsr, NULL);
+    return 0;
+}
+
+//=================================================================================================
+
 #ifdef CONFIG_MCU_ENABLE_DEBUG
 static void _CpuDumpCKA7IRQFlags(CK_A7_INT flags)
 {

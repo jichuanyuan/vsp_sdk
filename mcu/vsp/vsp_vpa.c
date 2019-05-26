@@ -222,20 +222,23 @@ int VspHaltVpa(void)
 }
 
 //=================================================================================================
-
 int VspLoadVpaFromFlash(unsigned int offset, void *dma_buffer, unsigned int dma_size)
 {
+    VSP_FIRMWARE_DSP_HEADER dsp_header;
+
+#ifdef CONFIG_MCU_ENABLE_XIP
+    memcpy((unsigned char *)&dsp_header, MCU_FLASH_XIP_BASE+offset, sizeof(VSP_FIRMWARE_DSP_HEADER));
+#else
     if (SpiFlashInit(dma_buffer, dma_size) != 0) {
         printf(LOG_TAG"Failed to initialize SPI Flash Driver!\n");
         return -1;
     }
-
-    VSP_FIRMWARE_DSP_HEADER dsp_header;
-
     SpiFlashRead(offset, (unsigned char *)&dsp_header, sizeof(VSP_FIRMWARE_DSP_HEADER));
+#endif
 
     printf(LOG_TAG" dsp_header.magic = %x\n", dsp_header.magic);
     printf(LOG_TAG" dsp_header.message_version = %x\n", dsp_header.message_version);
+    printf(LOG_TAG" dsp_header.xip_size = %d\n", dsp_header.xip_size);
     printf(LOG_TAG" dsp_header.ptcm_size = %d\n", dsp_header.ptcm_size);
     printf(LOG_TAG" dsp_header.dtcm_size = %d\n", dsp_header.dtcm_size);
     printf(LOG_TAG" dsp_header.sram_size = %d\n", dsp_header.sram_size);
@@ -256,11 +259,22 @@ int VspLoadVpaFromFlash(unsigned int offset, void *dma_buffer, unsigned int dma_
     dsp_config.sram.addr = (void *)((unsigned int)dsp_config.dtcm.addr + dsp_header.dtcm_size);
     dsp_config.sram.size = dsp_header.sram_size;
     dsp_config.sram_base = (void *)dsp_header.sram_base;
+    dsp_config.xip.addr  = (void *)(offset + sizeof(VSP_FIRMWARE_DSP_HEADER));
+    dsp_config.xip.size  = dsp_header.xip_size;
 
-    SpiFlashRead(offset + sizeof(VSP_FIRMWARE_DSP_HEADER), (unsigned char *)dsp_config.ptcm.addr, dsp_config.ptcm.size);
-    SpiFlashRead(offset + sizeof(VSP_FIRMWARE_DSP_HEADER) + dsp_config.ptcm.size, (unsigned char *)dsp_config.dtcm.addr, dsp_config.dtcm.size);
-    SpiFlashRead(offset + sizeof(VSP_FIRMWARE_DSP_HEADER) + dsp_config.ptcm.size + dsp_config.dtcm.size, (unsigned char *)dsp_config.sram.addr, dsp_config.sram.size);
+    uint32_t ptcm_offset = offset + sizeof(VSP_FIRMWARE_DSP_HEADER) + dsp_config.xip.size;
+    uint32_t dtcm_offset = ptcm_offset + dsp_config.ptcm.size;
+    uint32_t sram_offset = dtcm_offset + dsp_config.dtcm.size;
+#ifdef CONFIG_MCU_ENABLE_XIP
+    memcpy((unsigned char *)dsp_config.ptcm.addr, MCU_FLASH_XIP_BASE + ptcm_offset, dsp_config.ptcm.size);
+    memcpy((unsigned char *)dsp_config.dtcm.addr, MCU_FLASH_XIP_BASE + dtcm_offset, dsp_config.dtcm.size);
+    memcpy((unsigned char *)dsp_config.sram.addr, MCU_FLASH_XIP_BASE + sram_offset, dsp_config.sram.size);
+#else
+    SpiFlashRead(ptcm_offset, (unsigned char *)dsp_config.ptcm.addr, dsp_config.ptcm.size);
+    SpiFlashRead(dtcm_offset, (unsigned char *)dsp_config.dtcm.addr, dsp_config.dtcm.size);
+    SpiFlashRead(sram_offset, (unsigned char *)dsp_config.sram.addr, dsp_config.sram.size);
     SpiFlashDone();
+#endif
 
     DspInit(&dsp_config);
 

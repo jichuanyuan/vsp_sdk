@@ -103,6 +103,11 @@ unsigned short ENDIAN_SWITCH16(unsigned short value);
 #define _SPL_BUILD	0
 #endif
 
+#define SECTION_SRAM_TEXT    __attribute__((section(".sram.text")))
+#define SECTION_SRAM_RODATA  __attribute__((section(".sram.rodata")))
+#define SECTION_XIP_TEXT     __attribute__((section(".xip.text")))
+#define SECTION_XIP_RODATA   __attribute__((section(".xip.rodata")))
+
 /* Define this at the top of a file to add a prefix to debug messages */
 #ifndef pr_fmt
 #define pr_fmt(fmt) fmt
@@ -155,7 +160,6 @@ typedef void (interrupt_handler_t)(void *);
 
 //=================================================================================================
 
-#include <display_options.h>
 
 /* common/main.c */
 void	main_loop	(void);

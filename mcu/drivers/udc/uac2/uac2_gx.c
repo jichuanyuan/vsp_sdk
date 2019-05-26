@@ -23,9 +23,13 @@
 
 #include <driver/vsp_uac_fifo_manager.h>
 
-unsigned int get_next_buff(void);
-void uac_core_playback_callback (unsigned int recv_size);
-void uac_core_capture_callback (unsigned int send_size);
+extern unsigned int get_next_buff(void);
+extern void uac_core_playback_callback(unsigned int recv_size);
+extern void uac_core_capture_callback(unsigned int send_size);
+extern void uac_core_playback_start_callback(void);
+extern void uac_core_playback_stop_callback(void);
+extern void uac_core_capture_start_callback(void);
+extern void uac_core_capture_stop_callback(void);
 
 #define ERR(fmt, ...) printf (fmt, ##__VA_ARGS__)
 #define DBG(fmt, ...)
@@ -305,16 +309,15 @@ static void agdev_iso_complete(struct usb_ep *ep, struct usb_request *req)
     struct uac2_rtd_params *prm = ur->pp;
     struct snd_uac2_chip *uac2 = prm->uac2;
     void * ret_buf = NULL;
-    struct audio_dev *agdev;
-    agdev = &g_agdev;
 
-    unsigned int ain_handle, aout_handle;
+    unsigned int ain_handle;
+    //unsigned int aout_handle;
 
     unsigned long long cur_time, time_interval;
     static unsigned long long prev_time;
 
     ain_handle  = our_callback_ops.callback_ops.ain_buff_handle;
-    aout_handle = our_callback_ops.callback_ops.aout_buff_handle;
+    //aout_handle = our_callback_ops.callback_ops.aout_buff_handle;
 
     /* i/f shutting down */
     if (!prm->ep_enabled || req->status == -ESHUTDOWN)
@@ -1389,10 +1392,6 @@ static void afunc_unbind(struct usb_configuration *c, struct usb_function *f)
     return ;
 }
 
-unsigned char uac_config_changed = 0;
-unsigned char uac_playback_status = 0;
-unsigned char uac_record_status = 0;
-
 static int afunc_set_alt(struct usb_function *fn, unsigned intf, unsigned alt)
 {
     struct audio_dev *agdev = func_to_agdev(fn);
@@ -1416,7 +1415,6 @@ static int afunc_set_alt(struct usb_function *fn, unsigned intf, unsigned alt)
         return -EINVAL;
     }
 
-    uac_config_changed = 1;
     DBG ("%s, intf : %d, alt : %d\n", __func__, intf, alt);
 
     if (intf == agdev->ac_intf) {
@@ -1505,11 +1503,11 @@ static int afunc_set_alt(struct usb_function *fn, unsigned intf, unsigned alt)
     if (alt == 0) {
         if (intf == agdev->as_out_intf) {
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_PLAYBACK
-            uac_playback_status = 0;
+            uac_core_playback_stop_callback();
 #endif
         } else if (intf == agdev->as_in_intf) {
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_CAPTURE
-            uac_record_status = 0;
+            uac_core_capture_stop_callback();
             AudioBuffConsumeStop(our_callback_ops.callback_ops.ain_buff_handle);
 #endif
         }
@@ -1520,11 +1518,11 @@ static int afunc_set_alt(struct usb_function *fn, unsigned intf, unsigned alt)
 
     if (intf == agdev->as_out_intf) {
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_PLAYBACK
-        uac_playback_status = 1;
+        uac_core_playback_start_callback();
 #endif
     } else if (intf == agdev->as_in_intf) {
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_CAPTURE
-        uac_record_status = 1;
+        uac_core_capture_start_callback();
         uac_up_left_pkt_num = 0;
         last_xfer_size  = 0;
         first_xfer      = 1;
@@ -1961,8 +1959,8 @@ static void afunc_suspend(struct usb_function *func)
     AudioBuffConsumeStop(our_callback_ops.callback_ops.ain_buff_handle);
     afunc_disable(func);
 
-    uac_playback_status = 0;
-    uac_record_status   = 0;
+    uac_core_playback_stop_callback();
+    uac_core_capture_stop_callback();
 
     return ;
 }

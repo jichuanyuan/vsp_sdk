@@ -79,9 +79,8 @@ static struct {
 //=================================================================================================
 
 #ifdef CONFIG_VSP_PLC_ESR_WAKEUP_AFTER_KWS
-// Esr timeout count
-#define ESR_TIMEOUT_COUNT    (10000) // The unit is milliseconds
-
+// Major Wake Up Kws Value
+#define VSP_MAJOR_KWS_VALUE 100
 static struct {
     unsigned char process_flag;       // 1: open esr; 0: close esr
     unsigned int  process_count_down;
@@ -228,7 +227,7 @@ static int _PlcDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
     }
 #endif
     if (request->header.type == VMT_DM_PROCESS_DONE) {
-        if (request->header.param == VSP_PROCESS_ACTIVE) {
+        if (request->header.param == VSP_PROCESS_ACTIVE || request->header.param == VSP_PROCESS_TALKING) {
             VSP_CONTEXT *context = DEV_TO_MCU(request->process_done.context_addr);
             short *out_buffer = DEV_TO_MCU(context->out_buffer);
 #ifdef CONFIG_VSP_PLC_MODE_ENABLE_UART_SEND_OUTPUT_DATA
@@ -313,10 +312,10 @@ static int _PlcDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
 
 #ifdef CONFIG_VSP_PLC_ESR_WAKEUP_AFTER_KWS
             if (context->kws) {
-                if(context->kws == CONFIG_VSP_VPA_KWS_VALUE) {
+                if(context->kws == VSP_MAJOR_KWS_VALUE) {
                     s_esr_state.process_flag = 1;
                 }
-                if (s_esr_state.process_flag || context->kws == CONFIG_VSP_VPA_KWS_VALUE) {
+                if (s_esr_state.process_flag || context->kws == VSP_MAJOR_KWS_VALUE) {
                     s_esr_state.process_count_down = 0;
 
                     s_uac_state.kws_value = context->kws;
@@ -387,7 +386,15 @@ static int _PlcAudioInRecordCallback(int frame_index, void *priv)
         // Send a context to DSP
         VSP_MSG_MCU_DSP message;
         message.header.type = VMT_MD_PROCESS;
+#ifdef CONFIG_VSP_PLC_MODE_ENABLE_TALKING_MODE
+        if (BoardGetTalkingStatus()) {
+            message.header.param = VSP_PROCESS_TALKING;
+        } else {
+            message.header.param = VSP_PROCESS_ACTIVE;
+        }
+#else
         message.header.param = VSP_PROCESS_ACTIVE;
+#endif
         message.header.magic = context_index;
         message.header.size = sizeof(VMB_MD_PROCESS) / sizeof(unsigned int);
         message.process.context_addr = (void *)MCU_TO_DEV(ctx_addr);
@@ -686,7 +693,7 @@ static void _PlcModeTick(void)
 #endif
 
     int context_length = ctx_header->frame_length * ctx_header->frame_num_per_context;
-    if ((s_esr_state.process_count_down * context_length) >= ESR_TIMEOUT_COUNT) {
+    if ((s_esr_state.process_count_down * context_length) >= CONFIG_VSP_PLC_ESR_TIMEOUT_COUNT) {
         s_esr_state.process_flag       = 0;
         s_esr_state.process_count_down = 0;
 
