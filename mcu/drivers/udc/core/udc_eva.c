@@ -3508,16 +3508,18 @@ static int evaudc_pullup(struct usb_gadget *gadget, int is_on)
     crtlreg = udc->read_fn((u32)udc->addr + UDC_USB_CTRL_REG_ADDR);
     if (is_on)
         crtlreg &= ~EVAUSB_CONTROL_USB_READY_MASK;
+#if 0 // Using this method to disconnect the device is not very good
     else
         crtlreg |= EVAUSB_CONTROL_USB_READY_MASK;
+#endif
 
+    udc->write_fn(udc->addr, UDC_USB_CTRL_REG_ADDR, crtlreg);
 #if 0
     DBG("%s, config start : %s\n", __func__, is_on ? "connect" : "disconnect");
     otgreg = udc->read_fn((u32)udc->addr + UDC_OTG_REG_ADDR);
     DBG("%s, otgreg : %x\n", __func__, otgreg);
 #endif
 
-    udc->write_fn(udc->addr, UDC_USB_CTRL_REG_ADDR, crtlreg);
     if (is_on) {
         /* Enable the interrupts. */
         ier = EVAUSB_STATUS_HSPEEDIEIRQ_MASK|

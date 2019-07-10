@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2019 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  * vsp_mode_idle.c: VSP IDLE mode
  *
@@ -64,27 +64,32 @@ static int _IdleModeProcPmRequest(volatile VSP_MSG_CPU_MCU *request)
 
 static int _IdleModeProcLoadDSPFirmware(volatile VSP_MSG_CPU_MCU *request)
 {
-    DSP_CONFIG dsp_config;
+    unsigned int ptcm_addr = (unsigned int)request->load_dsp.ptcm_addr + CONFIG_STAGE1_DRAM_BASE;
+    unsigned int dtcm_addr = (unsigned int)request->load_dsp.dtcm_addr + CONFIG_STAGE1_DRAM_BASE;
+    unsigned int sram_addr = (unsigned int)request->load_dsp.sram_addr + CONFIG_STAGE1_DRAM_BASE;
 
-    dsp_config.ptcm.addr = (void *)((unsigned int)request->load_dsp.ptcm_addr + CONFIG_STAGE1_DRAM_BASE);
-    dsp_config.dtcm.addr = (void *)((unsigned int)request->load_dsp.dtcm_addr + CONFIG_STAGE1_DRAM_BASE);
-    dsp_config.sram.addr = (void *)((unsigned int)request->load_dsp.sram_addr + CONFIG_STAGE1_DRAM_BASE);
+    unsigned int ptcm_size = request->load_dsp.ptcm_size;
+    unsigned int dtcm_size = request->load_dsp.dtcm_size;
+    unsigned int sram_size = request->load_dsp.sram_size;
 
-    dsp_config.ptcm.size = request->load_dsp.ptcm_size;
-    dsp_config.dtcm.size = request->load_dsp.dtcm_size;
-    dsp_config.sram.size = request->load_dsp.sram_size;
-
-    dsp_config.sram_base = request->load_dsp.sram_base;
+    unsigned int sram_base = (unsigned int)DEV_TO_MCU(request->load_dsp.sram_base);
 
     printf(LOG_TAG"Load DSP Firmware from:\n");
-    printf(LOG_TAG"DSP SRAM base:      0x%08x\n", (unsigned int)dsp_config.sram_base);
-    printf(LOG_TAG"DSP PTCM addr|size: 0x%08x|%d\n", (unsigned int)dsp_config.ptcm.addr, dsp_config.ptcm.size);
-    printf(LOG_TAG"DSP DTCM addr|size: 0x%08x|%d\n", (unsigned int)dsp_config.dtcm.addr, dsp_config.dtcm.size);
-    printf(LOG_TAG"DSP SRAM addr|size: 0x%08x|%d\n", (unsigned int)dsp_config.sram.addr, dsp_config.sram.size);
-    if (DspInit(&dsp_config)) {
-        printf(LOG_TAG"Failed to Load DSP!\n");
+    printf(LOG_TAG"DSP SRAM base:      0x%08x\n", sram_base);
+    printf(LOG_TAG"DSP PTCM addr|size: 0x%08x|%d\n", ptcm_addr, ptcm_size);
+    printf(LOG_TAG"DSP DTCM addr|size: 0x%08x|%d\n", dtcm_addr, dtcm_size);
+    printf(LOG_TAG"DSP SRAM addr|size: 0x%08x|%d\n", sram_addr, sram_size);
+
+    if (sram_base < CONFIG_DSP_SRAM_BASE) {
+        printf("DSP SRAM section is in MCU region: %08X\n", sram_base);
         return -1;
     }
+
+    DspInit();
+    DspLoadPTCMSection((unsigned char *)ptcm_addr, ptcm_size);
+    DspLoadDTCMSection((unsigned char *)dtcm_addr, dtcm_size);
+    DspLoadSRAMSection((unsigned char *)sram_base, (unsigned char *)sram_addr, sram_size);
+    DspRun();
 
     VSP_MSG_MCU_CPU response;
 

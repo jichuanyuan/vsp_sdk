@@ -1,66 +1,85 @@
 /* Voice Signal Preprocess
- * Copyright (C) 1991-2017 NationalChip Co., Ltd
+ * Copyright (C) 1991-2019 NationalChip Co., Ltd
+ * ALL RIGHTS RESERVED!
  *
- * uart.h: MCU UART driver header
+ * uart.h: MCU UART device driver
  *
  */
 
 #ifndef __MCU_UART__
 #define __MCU_UART__
 
-#include <common.h>
-
 #define UART_PORT0 0
 #define UART_PORT1 1
 
-int UartInit(int port, uint32_t baudrate);
-int UartSetBaudrate(int port, uint32_t baudrate);
-void UartPutChar(int port, int ch);
-int UartGetChar(int port);
-int UartTryGetChar(int port, char *c);
-void UartCompatiblePutChar(int port, int ch);
-void UartEmptyFifo(int port);
-int UartTstc(int port);
+//=================================================================================================
+// Initialize and Done
+int UartInit(int port, unsigned int baudrate);
+int UartDone(int port);
 
-/**
- * Get free tx fifo length, that can be wrote by user
- * @param[in]   port : port number
- * @return      < 0: failure; >= 0: free tx fifo length
- */
-int UartGetFreeTxFifoLen(int port);
+int UartSetBaudrate(int port, unsigned int baudrate);
 
-/**
- * Write data to tx fifo
- * @param[in]   port : port number
- *              data : buffer start addr used for write
- *              len  : buffer length used for write
- * @return      < 0: failure; >= 0: actual size of the write
- */
-int UartWrite(int port, const uint8_t *data, uint32_t len);
+//-------------------------------------------------------------------------------------------------
+// FIFO Related
 
-/**
- * Get received data length in rx fifo, that has't been read by user
- * @param[in]   port : port number
- * @return      < 0: failure; >= 0: received data length
- */
-int UartGetUsedRxFifoLen(int port);
+typedef enum {
+    UART_FIFO_SEND_THRESHOLD_EMPTY,      // empty
+    UART_FIFO_SEND_THRESHOLD_2,          // 2 byte
+    UART_FIFO_SEND_THRESHOLD_QUARTER,    // 25%
+    UART_FIFO_SEND_THRESHOLD_HALF,       // 50%
+} UART_FIFO_SEND_THRESHOLD;
 
-/**
- * Read data from rx fifo
- * @param[in]   port : port number
- *              data : buffer start addr used for read
- *              len  : buffer length used for read
- * @return      < 0: failure; >= 0: actual size of the read
- */
-int UartRead(int port, uint8_t *data, uint32_t len);
+typedef enum {
+    UART_FIFO_RECV_THRESHOLD_ONE_BYTE,   // 1 byte
+    UART_FIFO_RECV_THRESHOLD_QUARTER,    // 25%
+    UART_FIFO_RECV_THRESHOLD_HALF,       // 50%
+    UART_FIFO_RECV_THRESHOLD_FULL,       // Almost Full
+} UART_FIFO_RECV_THRESHOLD;
 
+int UartSetSendFIFOThreshold(int port, UART_FIFO_SEND_THRESHOLD threshold);
+int UartSetRecvFIFOThreshold(int port, UART_FIFO_RECV_THRESHOLD threshold);
 
-int ConsoleInit(void);
-void ConsolePutChar(int ch);
-int ConsoleGetChar(void);
-void ConsoleCompatiblePutChar(int ch);
-int ConsoleTryGetChar(char *c);
-int ConsoleTstc(void);
-void ConsoleEmptyFifo(void);
+void UartFlushSendFIFO(int port);
+void UartFlushRecvFIFO(int port);
 
-#endif
+//-------------------------------------------------------------------------------------------------
+// Sync API
+// Caller is hold until transfer is finished.
+
+// Send
+void UartSendByte(int port, unsigned char byte);
+int UartTrySendByte(int port, unsigned char byte);
+int UartCanSendByte(int port);
+
+// Recv
+unsigned char UartRecvByte(int port);
+int UartTryRecvByte(int port, unsigned char *byte);
+int UartCanRecvByte(int port);
+
+//-------------------------------------------------------------------------------------------------
+// Async API Mode 1 (Interrupt Mode)
+
+typedef int (*UART_CAN_SEND_CALLBACK)(int port, int length, void *priv);
+typedef int (*UART_CAN_RECV_CALLBACK)(int port, int length, void *priv);
+
+int UartStartAsyncSend(int port, UART_CAN_SEND_CALLBACK callback, void *priv);
+int UartStopAsyncSend(int port);
+
+int UartStartAsyncRecv(int port, UART_CAN_RECV_CALLBACK callback, void *priv);
+int UartStopAsyncRecv(int port);
+
+// No check FIFO status in these function
+int UartSendBuffer(int port, unsigned char *buffer, int length);
+int UartRecvBuffer(int port, unsigned char *buffer, int length);
+
+//-------------------------------------------------------------------------------------------------
+// Async API Mode 2 (DMA Mode)
+//   In Leo, it is implemented by interrupt mode
+
+typedef int (*UART_SEND_DONE_CALLBACK)(int port, void *priv);
+typedef int (*UART_RECV_DONE_CALLBACK)(int port, void *priv);
+
+int UartAsyncSendBuffer(int port, unsigned char *buffer, int length, UART_SEND_DONE_CALLBACK callback, void *priv);
+int UartAsyncRecvBuffer(int port, unsigned char *buffer, int length, UART_RECV_DONE_CALLBACK callback, void *priv);
+
+#endif /* __MCU_UART__ */

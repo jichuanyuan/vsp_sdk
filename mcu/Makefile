@@ -63,11 +63,12 @@ ifeq ($(CONFIG_MCU_BUILD_SCHEMA_OPTIMIZED_SIZE), y)
     CCFLAGS    += -Os
 endif
 
-# The git version of vsp
-VSP_VERSION     = `git describe --tags`
-CCFLAGS        += -DVSP_VERSION=\"$(VSP_VERSION)\"
+# The git version of mcu
+MCU_VERSION    := "$(shell git describe --dirty --always --tags)"
+CCFLAGS        += -DMCU_VERSION=\"$(MCU_VERSION)\"
+ASFLAGS        += -DMCU_VERSION=\"$(MCU_VERSION)\"
 
-# The build time of vsp
+# The build time of mcu
 BUILD_TIME      = $(shell date +"%Y-%m-%d,\ %H:%M:%S")
 CCFLAGS        += -DBUILD_TIME=\"$(BUILD_TIME)\"
 

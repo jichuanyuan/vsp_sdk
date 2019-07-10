@@ -908,6 +908,13 @@ int AudioInSetAvadParamUsing(AUDIO_IN_READ_ITPARAM_TYPE type, uint32_t value)
     return 0;
 }
 
+uint32_t AudioInGetAvadParamUsing(AUDIO_IN_READ_ITPARAM_SEL sel, AUDIO_IN_READ_ITPARAM_TYPE type)
+{
+    volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
+    regs->avad_ctrl.bits.read_itpara_sel = (AIN_AVAD_READ_ITPARAM_SEL)sel;
+    return AUDIO_IN_READ_ITPARAM_ITL == type ? regs->itl_using.value : regs->itu_using.value;
+}
+
 int AudioInSetDigitalVadParamUsing(AUDIO_IN_READ_ITPARAM_TYPE type, uint32_t value)
 {
     volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
@@ -920,19 +927,91 @@ int AudioInSetDigitalVadParamUsing(AUDIO_IN_READ_ITPARAM_TYPE type, uint32_t val
     return 0;
 }
 
-uint32_t AudioInGetAvadParamUsing(AUDIO_IN_READ_ITPARAM_SEL sel, AUDIO_IN_READ_ITPARAM_TYPE type)
-{
-    volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
-    regs->avad_ctrl.bits.read_itpara_sel = (AIN_AVAD_READ_ITPARAM_SEL)sel;
-    return AUDIO_IN_READ_ITPARAM_ITL == type ? regs->itl_using.value : regs->itu_using.value;
-}
-
 uint32_t AudioInGetDigitalvadParamUsing(AUDIO_IN_READ_ITPARAM_SEL sel, AUDIO_IN_READ_ITPARAM_TYPE type)
 {
     volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
     regs->avad_ctrl.bits.read_itpara_sel = (AIN_AVAD_READ_ITPARAM_SEL)sel;
     return AUDIO_IN_READ_ITPARAM_ITL == type ? regs->itl_using.value : regs->itu_using.value;
 }
+
+int AudioInSetAnalogVadParamUsing(AUDIO_IN_AVAD_THRESHOLD_VOLTAGE voltage, AUDIO_IN_AVAD_PREAMP preamp)
+{
+    volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
+
+    unsigned int vad_sh    = 0;
+    unsigned int ch_vad_en = regs->avad_ctrl.bits.ch_avad_en & 0xff;
+
+    regs->adc_vad_sh.value = 0;
+
+    switch(voltage) {
+        case AUDIO_IN_AVAD_THRESHOLD_VOLTAGE_11:
+            vad_sh = 0x3;
+            break;
+        case AUDIO_IN_AVAD_THRESHOLD_VOLTAGE_22:
+            vad_sh = 0x2;
+            break;
+        case AUDIO_IN_AVAD_THRESHOLD_VOLTAGE_47:
+            vad_sh = 0x1;
+            break;
+        case AUDIO_IN_AVAD_THRESHOLD_VOLTAGE_97:
+            vad_sh = 0x0;
+            break;
+        default:
+            vad_sh = 0x0;
+            break;
+    }
+
+    for (int i = 0; i < 8; i++) {
+        if (ch_vad_en >> i & 0x1) {
+            unsigned int ch_sel = regs->channel_sel.value >> (i*4) & 0xf;
+            if (ch_sel < 0x8)
+                regs->adc_vad_sh.value |= vad_sh << (ch_sel*2);
+        }
+    }
+
+    return 0;
+}
+
+int AudioInGetAnalogVadParamUsing(AUDIO_IN_AVAD_THRESHOLD_VOLTAGE *voltage, AUDIO_IN_AVAD_PREAMP *preamp)
+{
+    volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
+
+    unsigned int vad_sh = 0;
+    unsigned int ch_vad_en = regs->avad_ctrl.bits.ch_avad_en & 0xf;
+
+    *voltage = AUDIO_IN_AVAD_THRESHOLD_VOLTAGE_INVALID;
+    *preamp  = AUDIO_IN_AVAD_PREAMP_INVALID;
+
+    for (int i = 0; i < 8; i++) {
+        if (ch_vad_en >> i & 0x1) {
+            unsigned int ch_sel = regs->channel_sel.value >> (i*4) & 0xf;
+            if (ch_sel < 0x8) {
+                vad_sh = regs->adc_vad_sh.value >> (ch_sel*2) & 0x3;
+                switch (vad_sh) {
+                    case 0:
+                        *voltage = AUDIO_IN_AVAD_THRESHOLD_VOLTAGE_97;
+                        break;
+                    case 1:
+                        *voltage = AUDIO_IN_AVAD_THRESHOLD_VOLTAGE_47;
+                        break;
+                    case 2:
+                        *voltage = AUDIO_IN_AVAD_THRESHOLD_VOLTAGE_22;
+                        break;
+                    case 3:
+                        *voltage = AUDIO_IN_AVAD_THRESHOLD_VOLTAGE_11;
+                        break;
+                    default:
+                        *voltage = AUDIO_IN_AVAD_THRESHOLD_VOLTAGE_INVALID;
+                }
+
+                return 0;
+            }
+        }
+    }
+
+    return 0;
+}
+
 
 uint8_t AudioInGetAvadState(void)
 {

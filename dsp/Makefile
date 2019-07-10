@@ -45,6 +45,16 @@ LDFLAGS         = $(CORE_FLAGS) $(LSP_FLAGS) -lstdc++ -lreftb -Wl,-gc-sections
 CFLAGS          = $(CORE_FLAGS) -std=gnu99 -Wall -ffunction-sections -mlongcalls -mcoproc
 CPPFLAGS        = $(CORE_FLAGS) -std=gnu++98 -Wall -ffunction-sections -fexceptions -mlongcalls -mcoproc
 
+# The git version of dsp
+DSP_VERSION     = `git describe --tags`
+CFLAGS         += -DDSP_VERSION=\"$(DSP_VERSION)\"
+CPPFLAGS       += -DDSP_VERSION=\"$(DSP_VERSION)\"
+
+# The build time of dsp
+BUILD_TIME      = $(shell date +"%Y-%m-%d,\ %H:%M:%S")
+CFLAGS         += -DBUILD_TIME=\"$(BUILD_TIME)\"
+CPPFLAGS       += -DBUILD_TIME=\"$(BUILD_TIME)\"
+
 # Schema Flags
 ifeq ($(CONFIG_DSP_BUILD_SCHEMA_DEBUG), y)
     CFLAGS     += -g

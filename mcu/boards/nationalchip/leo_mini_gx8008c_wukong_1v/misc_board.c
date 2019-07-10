@@ -40,7 +40,7 @@ static const PADMUX_PAD_CONFIG _pad_configs[] = {
 //  {13, 2},  // PCM0OUTBCLK | SPI1MISO    | PD1PORT17
     {14, 0},  // SPI0WP      | SDA1        | PD1PORT28
     {15, 0},  // SPI0HOLD    | SCL1        | PD1PORT29
-//  {16, 0},  // PCM0INDAT0  | IR          | PD1PORT31
+//  {16, 2},  // PCM0INDAT0  | IR          | PD1PORT31
 //  {17, 2},  // PCM0INMCLK  | PDMDAT1     | PD1PORT32
 //  {18, 3},  // PCM0INLRCK  | PDMDAT0     | PCM0OUTLRCK | PD1PORT33
 //  {19, 3},  // PCM0INBCLK  | PDMCLK      | PCM0OUTBCLK | PD1PORT34

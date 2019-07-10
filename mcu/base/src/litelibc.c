@@ -442,98 +442,17 @@ unsigned int htoi(const char *str)
 }
 
 //=================================================================================================
-#include <driver/uart.h>
-
-inline int tstc()
-{
-	return ConsoleTstc();
-}
-
-
-inline int putc(int ch)
-{
-	ConsoleCompatiblePutChar(ch);
-
-	return 0;
-}
-
-#if 0
-inline int getc(void)
-{
-	return ConsoleGetChar();
-}
-#endif
-
-enum { GETSTR_ESCAPE = 0x01, GETSTR_APPEND = 0x02, GETSTR_APPENDDISP = 0x04 };
-
-#if 0
-char *gets(char *str, int maxlen, int flag)
-{
-	int pos = 0;
-	int ch;
-
-	if (maxlen < 0)
-		maxlen = 256;
-
-	if (flag & GETSTR_APPEND) {
-		while (str[pos] != 0) {
-			if (flag & GETSTR_APPENDDISP)
-				ConsoleCompatiblePutChar(str[pos]);
-			++pos;
-		}
-	}
-
-	for (;;) {
-		ch = ConsoleGetChar();
-
-		// escape sequence (0x1b, ...)
-		if (ch == 0x1b) {
-			if (flag & GETSTR_ESCAPE) {
-				str[pos] = 0;
-				return NULL;
-			}
-		}
-
-		if (ch == 0x7f)	// DEL
-			ch = '\b';
-		else if (ch == '\n')
-			ch = '\r';
-
-		if (ch != '\b')
-			ConsoleCompatiblePutChar(ch);
-		if (ch == '\r') {
-			ConsoleCompatiblePutChar('\n');
-			break;
-		}
-		else if (ch == '\b') {
-			if (pos > 0) {
-				--pos;
-				ConsoleCompatiblePutChar(ch);
-				ConsoleCompatiblePutChar(' ');
-				ConsoleCompatiblePutChar(ch);
-			}
-		}
-		else {
-			if (pos < maxlen - 2)
-				str[pos++] = ch;
-		}
-	}
-
-	str[pos] = 0;
-
-	return str;
-}
-#endif
+#include <driver/console.h>
 
 void puts(const char *t)
 {
-    while (*t) ConsoleCompatiblePutChar(*t++);
+    while (*t) ConsoleCompatibleSendChar(*t++);
 }
 
 void putnstr( const char* str, int n)
 {
 	while (n && *str != '\0') {
-		ConsoleCompatiblePutChar(*str) ;
+		ConsoleCompatibleSendChar(*str) ;
 		str++;
 		n--;
 	}
@@ -587,81 +506,3 @@ int printf(const char *fmt, ...)
 	return i;
 }
 #endif
-
-#define GETCMD_MAXBUF       1
-#define GETCMD_MAXLEN       512
-
-#if 0
-char *readline(const char *prompt)
-{
-	static char s_cmdbuf[GETCMD_MAXBUF][GETCMD_MAXLEN];
-	static int s_cmdnum = 0;
-	static char str[GETCMD_MAXLEN];
-
-	int i, ch, len, cmdpos = s_cmdnum;
-	int flag = GETSTR_ESCAPE | GETSTR_APPEND;
-
-	str[0] = 0;
-	printf(prompt);
-
-	while (gets(str, GETCMD_MAXLEN, flag) == NULL) {
-		// get the escape sequence
-		ch = getc();
-		if (ch != 0x5b)
-			continue;
-		ch = getc();
-
-		if (ch == 0x33) {
-			ch = getc();
-			continue;
-		} else if (ch == 0x41) {	// up
-			if (cmdpos == 0)
-				continue;
-			--cmdpos;
-		} else if (ch == 0x42) {	// down
-			if (cmdpos == s_cmdnum)
-				continue;
-			++cmdpos;
-		} else
-			continue;
-
-		// clear line
-		for (len = strlen(str); len > 0; --len) {
-			putc('\b');
-			putc(' ');
-			putc('\b');
-		}
-
-		// redisplay line
-		if (cmdpos == s_cmdnum)
-			str[0] = 0;
-		else {
-			strcpy(str, s_cmdbuf[cmdpos]);
-			puts(str);
-		}
-	}
-
-	if (str[0] != 0) {
-		// process '!' history
-		if (str[0] == '!') {
-			for (i = s_cmdnum - 1; i >= 0; --i)
-				if (strncmp(s_cmdbuf[i], str + 1, strlen(str) - 1) == 0) {
-					strcpy(str, s_cmdbuf[i]);
-					break;
-				}
-		}
-		// append new command
-		if (s_cmdnum > 0 && strcmp(s_cmdbuf[s_cmdnum - 1], str) == 0) ;
-		else if (s_cmdnum == GETCMD_MAXBUF) {
-			for (i = 0; i < GETCMD_MAXBUF - 1; ++i)
-				strcpy(s_cmdbuf[i], s_cmdbuf[i + 1]);
-		} else
-			++s_cmdnum;
-
-		strcpy(s_cmdbuf[s_cmdnum - 1], str);
-	}
-
-	return str;
-}
-#endif
-

@@ -14,7 +14,8 @@
 	__addr - (__addr >= 0xa0000000 ? 0xa0000000 : 0x40000000);    \
 })
 
-static void (*dw_dma_callback[DW_DMAC_MAX_CH])(void);
+static void (*dw_dma_callback[DW_DMAC_MAX_CH])(void *);
+static void *dw_dma_callback_param[DW_DMAC_MAX_CH];
 
 static int is_debug = 0;
 
@@ -115,15 +116,27 @@ static void dw_dma_channel_enable(int dma_channel)
 	dma_write_reg(DMA_CHENREG, reg_value);
 }
 
-#if 0
+static void dw_dma_channel_suspend(int dma_channel)
+{
+	unsigned long long reg_value;
+
+	reg_value = dma_read_reg(DMA_CHENREG);
+	reg_value |= ((1<<DMAC_CHAN_SUSP_SHIFT) |(1<<DMAC_CHAN_SUSP_WE_SHIFT)) << dma_channel;
+	dma_write_reg(DMA_CHENREG, reg_value);
+
+}
+
 static void dw_dma_channel_disable(int dma_channel)
 {
 	unsigned long long reg_value;
 	reg_value = dma_read_reg(DMA_CHENREG);
-	reg_value &= ~(((1<<DMAC_CHAN_EN_SHIFT) |(1<<DMAC_CHAN_EN_WE_SHIFT)) << dma_channel);
+	reg_value &= ~((1<<DMAC_CHAN_EN_SHIFT) << dma_channel);
+	reg_value |= ((1<<DMAC_CHAN_EN_WE_SHIFT) << dma_channel);
+
 	dma_write_reg(DMA_CHENREG, reg_value);
+
 }
-#endif
+
 
 static void dw_dma_enable_int(int dma_channel)
 {
@@ -134,12 +147,21 @@ static void dw_dma_enable_int(int dma_channel)
 	dma_write_reg(DMA_CHXINTSIGNALEN(dma_channel),reg_value);
 }
 
+static void dw_dma_disable_int(int dma_channel)
+{
+	unsigned long long reg_value;
+
+	reg_value = dma_read_reg(DMA_CHXINTSIGNALEN(dma_channel));
+	reg_value &= ~(DWAXIDMAC_IRQ_DMA_TRF);
+	dma_write_reg(DMA_CHXINTSIGNALEN(dma_channel),reg_value);
+}
+
 static void dw_dma_enable_status(int dma_channel)
 {
 	unsigned long long reg_value;
 
 	reg_value = dma_read_reg(DMA_CHXINTSTATUSEN(dma_channel));
-	reg_value = DWAXIDMAC_IRQ_DMA_TRF;
+	reg_value = DWAXIDMAC_IRQ_DMA_TRF | DWAXIDMAC_IRQ_SUSPENDED | DWAXIDMAC_IRQ_DISABLED;
 	dma_write_reg(DMA_CHXINTSTATUSEN(dma_channel),reg_value);
 }
 
@@ -154,18 +176,19 @@ static void dw_dma_clear_int(int dma_channel)
 
 static int dw_dma_complete(int irq, void *pdata)
 {
-	int channel,i;
+	int channel;
 
-	for (i=0;i<6;i++) {
-		if(0 != dma_read_reg(DMA_CHXINTSTATUS(i))) {
-			channel = i;
-			dw_dma_callback[channel]();
+	for (channel=0; channel<DW_DMAC_MAX_CH; channel++) {
+		if(0 != dma_read_reg(DMA_CHXINTSTATUS(channel))) {
 			dw_dma_clear_int(channel);
+			dw_dma_disable_int(channel);
+			if (dw_dma_callback[channel])
+				dw_dma_callback[channel](dw_dma_callback_param[channel]);
 		}
 		//printf("channel %d isr int status is %llx\n",i, dma_read_reg(DMA_CHXINTSTATUS(i)));
 	}
 	//printf("channel %d dma_complete int\n",channel);
-	gx_free_irq(MCU_IRQ_DMA);
+	//gx_free_irq(IRQ_NUM_DMA);
 	return 0;
 }
 
@@ -183,9 +206,10 @@ int dw_dma_select_channel()
 	return -1;
 }
 
-void dw_dma_register_complete_callback(int channel, void *func)
+void dw_dma_register_complete_callback(int channel, void *func, void *param)
 {
 	dw_dma_callback[channel] = func;
+	dw_dma_callback_param[channel] = param;
 	return;
 }
 
@@ -194,7 +218,6 @@ int dw_dma_channel_config(int dma_channel, DW_DMAC_CH_CONFIG config)
 	unsigned long long reg_value;
 	int ret = 0;
 
-	dma_reset();
 	/////////////////////////////////////////////////////////////
 	//now setting CHXCTL REG
 	reg_value = dma_read_reg(DMA_CHXCTL(dma_channel));
@@ -300,6 +323,55 @@ int dw_dma_xfer(void *dst, void *src, int len, int dma_channel)
 	return 0;
 }
 
+// the procedure(channel disable prior to transfer completion without suspend)
+// follows the guide in the page 90 of the user manual
+static int dw_dmac_channel_abort(int dma_channel)
+{
+	unsigned long long reg_value;
+
+	dw_dma_channel_suspend(dma_channel);
+
+	//wait disable finished
+	while(1) {
+		reg_value = dma_read_reg(DMA_CHXINTSTATUS(dma_channel));
+		if ((DWAXIDMAC_IRQ_SUSPENDED & reg_value) > 0)
+			break;
+	}
+
+	//disable dma channel
+	dw_dma_channel_disable(dma_channel);
+
+	//wait disable finished
+	while(1) {
+		reg_value = dma_read_reg(DMA_CHXINTSTATUS(dma_channel));
+		if ((DWAXIDMAC_IRQ_DISABLED & reg_value) > 0 )
+			break;
+	}
+
+	dw_dma_clear_int(dma_channel);
+	return 0;
+}
+
+int dw_dma_wait_complete_timeout(int dma_channel, unsigned int timeout_ms)
+{
+	unsigned long long reg_value;
+	unsigned int start;
+	start = get_time_ms();
+	while((get_time_ms() - start) < timeout_ms) {
+		reg_value = dma_read_reg(DMA_CHXINTSTATUS(dma_channel));
+		reg_value &= (DWAXIDMAC_IRQ_DMA_TRF);
+		if (DWAXIDMAC_IRQ_DMA_TRF == reg_value) {
+			//printf("dma finish\n");
+			dw_dma_clear_int(dma_channel);
+			return 0;
+		}
+	}
+	printf("dma timeout and abort\n");
+	dw_dmac_channel_abort(dma_channel);
+	return -1;
+}
+
+
 int dw_dma_wait_complete(int dma_channel)
 {
 	unsigned long long reg_value;
@@ -330,11 +402,11 @@ int dw_dma_xfer_int(void *dst, void *src, int len, int dma_channel)
 {
 	unsigned long long reg_value;
 
-	dw_dma_clear_int(dma_channel);
+	//dw_dma_clear_int(dma_channel);
 	dw_dma_enable_int(dma_channel);
 	dw_dma_enable_status(dma_channel);
 
-	gx_request_irq(MCU_IRQ_DMA, dw_dma_complete, NULL);
+	//gx_request_irq(IRQ_NUM_DMA, (irq_handler_t)dw_dma_complete, NULL);
 
 	//set src/dst address
 	reg_value = (unsigned long long)(CPU_ADDR_TO_DMA(src));
@@ -359,6 +431,7 @@ int dw_dma_xfer_int(void *dst, void *src, int len, int dma_channel)
 void dw_dmac_init(void)
 {
 	dma_reset();
+	gx_request_irq(MCU_IRQ_DMA, (irq_handler_t)dw_dma_complete, NULL);
 	is_debug = 0;
 }
 

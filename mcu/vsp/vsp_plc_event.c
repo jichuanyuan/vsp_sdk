@@ -101,10 +101,7 @@ static int _PlcEventLoadConfig(void)
         return -1;
     }
 
-    int ret = 0;
-    ret = SpiFlashRead(offset, (unsigned char *)(s_plc_event.event_info), CONFIG_VSP_PLC_EVENT_CONFIG_NUM * sizeof(PLC_EVENT_INFO));
-
-    return 0;
+    return SpiFlashRead(offset, (unsigned char *)(s_plc_event.event_info), CONFIG_VSP_PLC_EVENT_CONFIG_NUM * sizeof(PLC_EVENT_INFO));
 }
 
 static int _PlcEventLoadVoiceData(unsigned int voice_data_offset, void* voice_data_addr, unsigned int voice_data_len)

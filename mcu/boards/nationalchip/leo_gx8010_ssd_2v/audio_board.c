@@ -91,12 +91,15 @@ int AudioInBoardInit()
     regs->adc_ldo_set.bits.ldo_voltage = 0x4;
 
     regs->adc_clk_inv.value     = 0x00000000;
-    regs->adc_vad_sh.value      = 0x00000000;
 
     regs->i2s_adcinfo.bits.second_sdata_en = 0;
 
-    AudioInSetAvadParamUsing(AUDIO_IN_READ_ITPARAM_ITL, 0x20000);
-    AudioInSetAvadParamUsing(AUDIO_IN_READ_ITPARAM_ITU, 0x20000);
+#ifdef CONFIG_BOARD_ANALOG_VAD
+    AudioInSetAnalogVadParamUsing(AUDIO_IN_AVAD_THRESHOLD_VOLTAGE_97, AUDIO_IN_AVAD_PREAMP_INVALID);
+#else
+    AudioInSetDigitalVadParamUsing(AUDIO_IN_READ_ITPARAM_ITL, 0x20000);
+    AudioInSetDigitalVadParamUsing(AUDIO_IN_READ_ITPARAM_ITU, 0x20000);
+#endif
     AudioInSetMicDcEnable(AUDIO_IN_MIC_PRE_DC_FILTER_ENABLE | AUDIO_IN_MIC_POST_DC_FILTER_ENABLE);
     AudioInSetRefDcEnable(AUDIO_IN_REF_PRE_DC_FILTER_ENABLE | AUDIO_IN_REF_POST_DC_FILTER_ENABLE);
     AudioInSetMicEnable(0xff);

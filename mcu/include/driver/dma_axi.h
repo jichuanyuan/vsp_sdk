@@ -140,36 +140,35 @@ enum {
  * @DWAXIDMAC_IRQ_ALL_ERR: Bitmask of all error interrupts
  * @DWAXIDMAC_IRQ_ALL: Bitmask of all interrupts
  */
-typedef enum {
-	DWAXIDMAC_IRQ_NONE          = 0,
-	DWAXIDMAC_IRQ_BLOCK_TRF     = DMA_BIT(0),
-	DWAXIDMAC_IRQ_DMA_TRF       = DMA_BIT(1),
-	DWAXIDMAC_IRQ_SRC_TRAN      = DMA_BIT(3),
-	DWAXIDMAC_IRQ_DST_TRAN      = DMA_BIT(4),
-	DWAXIDMAC_IRQ_SRC_DEC_ERR   = DMA_BIT(5),
-	DWAXIDMAC_IRQ_DST_DEC_ERR   = DMA_BIT(6),
-	DWAXIDMAC_IRQ_SRC_SLV_ERR   = DMA_BIT(7),
-	DWAXIDMAC_IRQ_DST_SLV_ERR   = DMA_BIT(8),
-	DWAXIDMAC_IRQ_LLI_RD_DEC_ERR = DMA_BIT(9),
-	DWAXIDMAC_IRQ_LLI_WR_DEC_ERR = DMA_BIT(10),
-	DWAXIDMAC_IRQ_LLI_RD_SLV_ERR = DMA_BIT(11),
-	DWAXIDMAC_IRQ_LLI_WR_SLV_ERR = DMA_BIT(12),
-	DWAXIDMAC_IRQ_INVALID_ERR = DMA_BIT(13),
-	DWAXIDMAC_IRQ_MULTIBLKTYPE_ERR = DMA_BIT(14),
-	DWAXIDMAC_IRQ_DEC_ERR       = DMA_BIT(16),
-	DWAXIDMAC_IRQ_WR2RO_ERR     = DMA_BIT(17),
-	DWAXIDMAC_IRQ_RD2RWO_ERR    = DMA_BIT(18),
-	DWAXIDMAC_IRQ_WRONCHEN_ERR  = DMA_BIT(19),
-	DWAXIDMAC_IRQ_SHADOWREG_ERR = DMA_BIT(20),
-	DWAXIDMAC_IRQ_WRONHOLD_ERR  = DMA_BIT(21),
-	DWAXIDMAC_IRQ_LOCK_CLEARED  = DMA_BIT(27),
-	DWAXIDMAC_IRQ_SRC_SUSPENDED = DMA_BIT(28),
-	DWAXIDMAC_IRQ_SUSPENDED     = DMA_BIT(29),
-	DWAXIDMAC_IRQ_DISABLED      = DMA_BIT(30),
-	DWAXIDMAC_IRQ_ABORTED       = DMA_BIT(31),
-	DWAXIDMAC_IRQ_ALL_ERR       = (GENMASK(21, 16) | GENMASK(14, 5)),
-	DWAXIDMAC_IRQ_ALL           = GENMASK(31, 0)
-}DMA_INT;
+
+#define	DWAXIDMAC_IRQ_NONE           0
+#define	DWAXIDMAC_IRQ_BLOCK_TRF      DMA_BIT(0)
+#define	DWAXIDMAC_IRQ_DMA_TRF        DMA_BIT(1)
+#define	DWAXIDMAC_IRQ_SRC_TRAN       DMA_BIT(3)
+#define	DWAXIDMAC_IRQ_DST_TRAN       DMA_BIT(4)
+#define	DWAXIDMAC_IRQ_SRC_DEC_ERR    DMA_BIT(5)
+#define	DWAXIDMAC_IRQ_DST_DEC_ERR    DMA_BIT(6)
+#define	DWAXIDMAC_IRQ_SRC_SLV_ERR    DMA_BIT(7)
+#define	DWAXIDMAC_IRQ_DST_SLV_ERR    DMA_BIT(8)
+#define	DWAXIDMAC_IRQ_LLI_RD_DEC_ERR  DMA_BIT(9)
+#define	DWAXIDMAC_IRQ_LLI_WR_DEC_ERR  DMA_BIT(10)
+#define	DWAXIDMAC_IRQ_LLI_RD_SLV_ERR  DMA_BIT(11)
+#define	DWAXIDMAC_IRQ_LLI_WR_SLV_ERR  DMA_BIT(12)
+#define	DWAXIDMAC_IRQ_INVALID_ERR  DMA_BIT(13)
+#define	DWAXIDMAC_IRQ_MULTIBLKTYPE_ERR  DMA_BIT(14)
+#define	DWAXIDMAC_IRQ_DEC_ERR        DMA_BIT(16)
+#define	DWAXIDMAC_IRQ_WR2RO_ERR      DMA_BIT(17)
+#define	DWAXIDMAC_IRQ_RD2RWO_ERR     DMA_BIT(18)
+#define	DWAXIDMAC_IRQ_WRONCHEN_ERR   DMA_BIT(19)
+#define	DWAXIDMAC_IRQ_SHADOWREG_ERR  DMA_BIT(20)
+#define	DWAXIDMAC_IRQ_WRONHOLD_ERR   DMA_BIT(21)
+#define	DWAXIDMAC_IRQ_LOCK_CLEARED   DMA_BIT(27)
+#define	DWAXIDMAC_IRQ_SRC_SUSPENDED  DMA_BIT(28)
+#define	DWAXIDMAC_IRQ_SUSPENDED      DMA_BIT(29)
+#define	DWAXIDMAC_IRQ_DISABLED       DMA_BIT(30)
+#define	DWAXIDMAC_IRQ_ABORTED        DMA_BIT(31)
+#define	DWAXIDMAC_IRQ_ALL_ERR        (GENMASK(21, 16) | GENMASK(14, 5))
+#define	DWAXIDMAC_IRQ_ALL            GENMASK(31, 0)
 
 typedef enum {
 	DWAXIDMAC_TRANS_WIDTH_8     = 0,
@@ -256,6 +255,15 @@ int dw_dma_xfer(void *dst, void *src, int len, int dma_channel);
 int dw_dma_wait_complete(int dma_channel);
 
 /**
+@brief wait a dma tranfer complete with timeout
+@param dma_channel: selected dma channel for this dma transfer
+@param timeout_ms: timeout in ms
+@return 0 for success
+       -1 for timeout
+*/
+int dw_dma_wait_complete_timeout(int dma_channel, unsigned int timeout_ms);
+
+/**
 @brief start a dma tranfer using poll mode, dw_dma_xfer_poll = dw_dma_xfer + dw_dma_wait_complete
 @param dst: destination address
 @param src: source address
@@ -279,9 +287,10 @@ int dw_dma_xfer_int(void *dst, void *src, int len, int dma_channel);
 @brief app can register a function to know when the dma transfer finishes
 @param dma_channel: selected dma channel for this dma transfer
 @param func: function pointer to the callback function
+@param para: the param of callback function
 @return return void
 */
-void dw_dma_register_complete_callback(int dma_channel, void *func);
+void dw_dma_register_complete_callback(int dma_channel, void *func, void *para);
 
 /**
 @brief enable/disable debug mode

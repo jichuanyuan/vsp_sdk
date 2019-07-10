@@ -7,8 +7,6 @@
 #ifndef __DW_UART_H__
 #define __DW_UART_H__
 
-#include <driver/sw_fifo.h>
-
 #define UART_FIFO_DEPTH 128
 
 /* Register offsets */
@@ -148,7 +146,9 @@
 #define UART_FLOWCTRL_NONE (UART_MCR_DTR | UART_MCR_RTS)
 #define UART_FLOWCTRL_AUTO (UART_MCR_RTS | UART_MCR_AFE)
 
-#define RX_BUF_SIZE 128
+#define UART_ASYNC_MODE_NONE      0x00
+#define UART_ASYNC_MODE_INTERRUPT 0x01
+#define UART_ASYNC_MODE_DMA       0x02
 
 typedef struct dw_uart {
     int port;
@@ -162,11 +162,27 @@ typedef struct dw_uart {
     int stop_bits;
     int flow;
     int parity;
-    int dma_mode;
+    int use_dma;
 
     int irq_num;
-    uint8_t rx_buf[RX_BUF_SIZE];
-    SW_FIFO rx_fifo;
+
+    int async_mode;
+
+    void *can_send_callback;
+    void *can_send_priv;
+
+    void *can_recv_callback;
+    void *can_recv_priv;
+
+    void *recv_done_callback;
+    void *recv_done_priv;
+    unsigned char *recv_buffer;
+    unsigned int recv_length;
+
+    void *send_done_callback;
+    void *send_done_priv;
+    unsigned char *send_buffer;
+    unsigned int send_length;
 } DW_UART;
 
 #endif

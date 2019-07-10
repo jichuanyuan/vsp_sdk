@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2019 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED
  *
  * audio_out.c: MCU AudioOut HAL
@@ -9,10 +9,12 @@
 
 #include <autoconf.h>
 
+#include <stdio.h>
 #include <base_addr.h>
 #include <audio_out_regs.h>
 #include <misc_regs.h>
 
+#include <driver/dto.h>
 #include <driver/audio_ref.h>
 #include <driver/audio_out.h>
 #include <driver/irq.h>
@@ -22,12 +24,83 @@
 typedef struct {
     AUDIO_OUT_PLAY_CB play_callback;
 
+    unsigned int fre_div;
+    unsigned int fre_adjust;
+    unsigned int fre_adjust_step;
+    unsigned long long old_time;
+    unsigned long long cur_time;
+
     void *priv;
 } AUDIO_OUT_STATE;
 
-static AUDIO_OUT_STATE s_audio_out_state;
+typedef enum {
+    PCM1IN_FIFO_FULL,
+    PCM1IN_FIFO_EMPTY
+} AUDIO_OUT_PCM1IN_TYPE;
 
+static AUDIO_OUT_STATE s_audio_out_state;
 //=================================================================================================
+static int _AudioOutPcm1InAdjust(AUDIO_OUT_PCM1IN_TYPE type)
+{
+// 策略参数
+#define TIME_WEIGHT             (10)
+#define DEFAULT_FRE_ADJUST_STEP (2)
+
+// 固定参数
+#define PCM1IN_SAMPLES_NUM (32)
+#define AUDIO_OUT_SYSCLK   (12288000)
+#define FREQ_THRESHOLD     (1500)
+#define CAL_MULTI          (1000)
+
+    volatile AUDIO_OUT_REGS *regs = (volatile AUDIO_OUT_REGS *)(MCU_REG_BASE_AOUT);
+
+    unsigned long long dto = DTO_FREQ_FROM_STEP(DtoGetStep(DTO_AUDIO_OUT));
+    unsigned long long time_us = 0;
+    unsigned long long frequence = 0;
+
+    if (s_audio_out_state.fre_div <= 0)
+        return -1;
+
+    unsigned int sample_rate = dto/s_audio_out_state.fre_div;
+    s_audio_out_state.cur_time = get_time_us();
+    time_us = s_audio_out_state.cur_time - s_audio_out_state.old_time;
+
+    unsigned long long time_weight = TIME_WEIGHT*PCM1IN_SAMPLES_NUM*1000/(sample_rate/1000);
+    if ((time_us <= 0) || (time_us < time_weight))
+        return 0;
+
+    unsigned int samples_num = PCM1IN_SAMPLES_NUM;
+    if (s_audio_out_state.fre_adjust_step == DEFAULT_FRE_ADJUST_STEP) {
+        unsigned int fifo_cap = regs->audio_play_i2s_in_info.bits.i2s_in_full_cap;
+        samples_num = (type == PCM1IN_FIFO_FULL) ? PCM1IN_SAMPLES_NUM-fifo_cap:fifo_cap;
+    }
+
+    frequence = (unsigned long long)samples_num*1000000*CAL_MULTI/time_us;
+    frequence = frequence * s_audio_out_state.fre_div / CAL_MULTI;
+    frequence = frequence * s_audio_out_state.fre_adjust_step;
+
+    if (frequence > (FREQ_THRESHOLD*s_audio_out_state.fre_adjust_step)) {
+    #if 0
+        printf("So big frequence, cur dto:%lld, %s\n", dto, ((type == PCM1IN_FULL)?"Full":"Empty"));
+    #endif
+        return 0;
+    }
+
+    if (type == PCM1IN_FIFO_FULL) {
+        dto += frequence;
+        printf("\t Full, frequence: %lld, curDto:%lld, dstDto:%lld\n", frequence, dto-frequence, dto);
+    } else if (type == PCM1IN_FIFO_EMPTY) {
+        dto -= frequence;
+        printf("\t Empty, frequence: %lld, curDto:%lld, dstDto:%lld\n", frequence, dto+frequence, dto);
+    }
+    DtoSetStep(DTO_AUDIO_OUT, DTO_STEP_FROM_FREQ(dto));
+
+    s_audio_out_state.fre_adjust_step = 1;
+    s_audio_out_state.old_time = get_time_us();
+
+    return 0;
+}
+
 int _AudioOutISR(int irq, void *pdata)
 {
     if (irq != MCU_IRQ_AUDIO_OUT)
@@ -40,6 +113,18 @@ int _AudioOutISR(int irq, void *pdata)
             s_audio_out_state.play_callback(regs->audio_play_route[1].buffer_sdc_addr.value, s_audio_out_state.priv);
 
         regs->audio_play_int.value = (1 << 1); // clear route[1] int
+    }
+
+    if (regs->audio_play_int_en.bits.i2s_in_pcm_read_err_int_en &&
+            regs->audio_play_int.bits.i2s_in_pcm_read_err_int) {
+        _AudioOutPcm1InAdjust(PCM1IN_FIFO_EMPTY);
+        regs->audio_play_int.value = (1 << 7);
+    }
+
+    if (regs->audio_play_int_en.bits.i2s_in_pcm_read_err2_int_en &&
+            regs->audio_play_int.bits.i2s_in_pcm_read_err2_int) {
+        _AudioOutPcm1InAdjust(PCM1IN_FIFO_FULL);
+        regs->audio_play_int.value = (1 << 6);
     }
 
     return 0;
@@ -122,6 +207,11 @@ int AudioOutInit(const AUDIO_OUT_PCM1IN_CONFIG *pcm1in_config, const AUDIO_OUT_B
 
     // Route 0
     if (pcm1in_config) {
+        s_audio_out_state.fre_div  = 0;
+        s_audio_out_state.old_time = 0;
+        s_audio_out_state.cur_time = 0;
+        s_audio_out_state.fre_adjust_step = DEFAULT_FRE_ADJUST_STEP;
+
         regs->audio_play_i2s_in_info.bits.i2s_in_data_format = 0x0;
         regs->audio_play_i2s_in_info.bits.i2s_in_bclk_inv_en = 0x0;
         regs->audio_play_i2s_in_info.bits.i2s_in_lrclk_inv_en = 0x0;
@@ -131,6 +221,40 @@ int AudioOutInit(const AUDIO_OUT_PCM1IN_CONFIG *pcm1in_config, const AUDIO_OUT_B
 
         regs->audio_play_route[0].indata.bits.src_sel = 0;
         regs->audio_play_route[0].vol_ctrl.bits.vol_level = 0x80;
+
+        switch(pcm1in_config->sample_rate) {
+        case AUDIO_PLAY_SMAPLE_RATE_48000:
+            s_audio_out_state.fre_div = AUDIO_OUT_SYSCLK/48000;
+            break;
+        case AUDIO_PLAY_SAMPLE_RATE_44100:
+            s_audio_out_state.fre_div = AUDIO_OUT_SYSCLK/44100;
+            break;
+        case AUDIO_PLAY_SAMPLE_RATE_32000:
+            s_audio_out_state.fre_div = AUDIO_OUT_SYSCLK/32000;
+            break;
+        case AUDIO_PLAY_SAMPLE_RATE_24000:
+            s_audio_out_state.fre_div = AUDIO_OUT_SYSCLK/24000;
+            break;
+        case AUDIO_PLAY_SAMPLE_RATE_22050:
+            s_audio_out_state.fre_div = AUDIO_OUT_SYSCLK/22050;
+            break;
+        case AUDIO_PLAY_SAMPLE_RATE_16000:
+            s_audio_out_state.fre_div = AUDIO_OUT_SYSCLK/16000;
+            break;
+        case AUDIO_PLAY_SAMPLE_RATE_11025:
+            s_audio_out_state.fre_div = AUDIO_OUT_SYSCLK/11025;
+            break;
+        case AUDIO_PLAY_SAMPLE_RATE_8000:
+            s_audio_out_state.fre_div = AUDIO_OUT_SYSCLK/8000;
+            break;
+        }
+
+        if (pcm1in_config->clock_type == AUDIO_OUT_CLOCK_ASYNC) {
+            s_audio_out_state.fre_adjust = 1;
+            regs->audio_play_int_en.bits.i2s_in_pcm_read_err_int_en  = 1;
+            regs->audio_play_int_en.bits.i2s_in_pcm_read_err2_int_en = 1;
+            gx_request_irq(MCU_IRQ_AUDIO_OUT, _AudioOutISR, NULL);
+        }
     }
 
     // Route 1
@@ -179,6 +303,12 @@ int AudioOutDone()
         // audio out is working
         if (s_audio_out_state.play_callback)
             regs->audio_play_int.value = (1 << 1); // clear route[1] int
+
+        if (s_audio_out_state.fre_adjust) {
+            regs->audio_play_int.value = (1 << 6);
+            regs->audio_play_int.value = (1 << 7);
+        }
+
         regs->audio_play_int.value = (1 << 22); // cpu stop audio play request
         while (!regs->audio_play_int.bits.axi_state_idle);
         regs->audio_play_ctrl.bits.work_soft_rstn = 1;
@@ -205,6 +335,7 @@ int AudioOutPlay(const AUDIO_OUT_ROUTE route, const short *frame, const unsigned
         regs->audio_play_ctrl.bits.r1_mix_en  = 1;
         regs->audio_play_ctrl.bits.r1_work_en = 1;
         regs->audio_play_i2s_in_info.bits.i2s_in_work_en = 0x1;
+        s_audio_out_state.old_time = get_time_us();
     }
     else if (route == AUDIO_OUT_ROUTE_BUFFER) {
         regs->audio_play_route[1].new_frame_start_addr.value = (unsigned int)frame;
@@ -290,6 +421,24 @@ int AudioOutSetMute(const AUDIO_OUT_ROUTE route, const unsigned int mute)
     }
     else
         return -1;
+
+    return 0;
+}
+
+int AudioOutSetTrack(AUDIO_OUT_TRACK track)
+{
+    volatile AUDIO_OUT_REGS *regs = (volatile AUDIO_OUT_REGS *)(MCU_REG_BASE_AOUT);
+
+    if (track == AUDIO_OUT_STEREO_TRACK) {
+        regs->audio_play_i2s_dacinfo.bits.play_channel_0_sel = 0;
+        regs->audio_play_i2s_dacinfo.bits.play_channel_1_sel = 1;
+    } else if (track == AUDIO_OUT_LEFT_TRACK) {
+        regs->audio_play_i2s_dacinfo.bits.play_channel_0_sel = 0;
+        regs->audio_play_i2s_dacinfo.bits.play_channel_1_sel = 0;
+    } else if (track == AUDIO_OUT_RIGHT_TRACK) {
+        regs->audio_play_i2s_dacinfo.bits.play_channel_0_sel = 1;
+        regs->audio_play_i2s_dacinfo.bits.play_channel_1_sel = 1;
+    }
 
     return 0;
 }

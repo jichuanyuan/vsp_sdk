@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2019 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * vsp_vpa.c: API for Voice Process Algorithm
@@ -8,10 +8,9 @@
 
 #include <autoconf.h>
 
-#include <autoconf.h>
-
 #include <stdio.h>
 #include <base_addr.h>
+#include <soc_config.h>
 
 #include <driver/snpu.h>
 #include <driver/dsp.h>
@@ -222,6 +221,17 @@ int VspHaltVpa(void)
 }
 
 //=================================================================================================
+static void _VspDumpFirmwareDspHeader(VSP_FIRMWARE_DSP_HEADER dsp_header)
+{
+    printf(LOG_TAG" dsp_header.magic = %x\n", dsp_header.magic);
+    printf(LOG_TAG" dsp_header.message_version = %x\n", dsp_header.message_version);
+    printf(LOG_TAG" dsp_header.xip_size = %d\n", dsp_header.xip_size);
+    printf(LOG_TAG" dsp_header.ptcm_size = %d\n", dsp_header.ptcm_size);
+    printf(LOG_TAG" dsp_header.dtcm_size = %d\n", dsp_header.dtcm_size);
+    printf(LOG_TAG" dsp_header.sram_size = %d\n", dsp_header.sram_size);
+    printf(LOG_TAG" dsp_header.sram_base = %x\n", dsp_header.sram_base);
+}
+
 int VspLoadVpaFromFlash(unsigned int offset, void *dma_buffer, unsigned int dma_size)
 {
     VSP_FIRMWARE_DSP_HEADER dsp_header;
@@ -236,47 +246,57 @@ int VspLoadVpaFromFlash(unsigned int offset, void *dma_buffer, unsigned int dma_
     SpiFlashRead(offset, (unsigned char *)&dsp_header, sizeof(VSP_FIRMWARE_DSP_HEADER));
 #endif
 
-    printf(LOG_TAG" dsp_header.magic = %x\n", dsp_header.magic);
-    printf(LOG_TAG" dsp_header.message_version = %x\n", dsp_header.message_version);
-    printf(LOG_TAG" dsp_header.xip_size = %d\n", dsp_header.xip_size);
-    printf(LOG_TAG" dsp_header.ptcm_size = %d\n", dsp_header.ptcm_size);
-    printf(LOG_TAG" dsp_header.dtcm_size = %d\n", dsp_header.dtcm_size);
-    printf(LOG_TAG" dsp_header.sram_size = %d\n", dsp_header.sram_size);
-    printf(LOG_TAG" dsp_header.sram_base = %x\n", dsp_header.sram_base);
+    _VspDumpFirmwareDspHeader(dsp_header);
 
-    if (dsp_header.message_version != VSP_MESSAGE_VERSION_BTW_MCU_DSP)
-    {
+    if (dsp_header.message_version != VSP_MESSAGE_VERSION_BTW_MCU_DSP) {
         printf(LOG_TAG"The VPA is not compatiale with us!\n");
         return -1;
     }
 
-    DSP_CONFIG dsp_config;
-    // TODO: Error
-    dsp_config.ptcm.addr = DEV_TO_MCU(dsp_header.sram_base);
-    dsp_config.ptcm.size = dsp_header.ptcm_size;
-    dsp_config.dtcm.addr = (void *)((unsigned int)dsp_config.ptcm.addr + dsp_header.ptcm_size);
-    dsp_config.dtcm.size = dsp_header.dtcm_size;
-    dsp_config.sram.addr = (void *)((unsigned int)dsp_config.dtcm.addr + dsp_header.dtcm_size);
-    dsp_config.sram.size = dsp_header.sram_size;
-    dsp_config.sram_base = (void *)dsp_header.sram_base;
-    dsp_config.xip.addr  = (void *)(offset + sizeof(VSP_FIRMWARE_DSP_HEADER));
-    dsp_config.xip.size  = dsp_header.xip_size;
+    if (DEV_TO_MCU(dsp_header.sram_base) < CONFIG_DSP_SRAM_BASE) {
+        printf("DSP SRAM section is in MCU region: %08X\n", DEV_TO_MCU(dsp_header.sram_base));
+        return -1;
+    }
 
-    uint32_t ptcm_offset = offset + sizeof(VSP_FIRMWARE_DSP_HEADER) + dsp_config.xip.size;
-    uint32_t dtcm_offset = ptcm_offset + dsp_config.ptcm.size;
-    uint32_t sram_offset = dtcm_offset + dsp_config.dtcm.size;
+    // Init dsp
+    DspInit();
+
+    // Load dsp firmware
+    uint32_t ptcm_offset = offset + sizeof(VSP_FIRMWARE_DSP_HEADER) + dsp_header.xip_size;
+    uint32_t dtcm_offset = ptcm_offset + dsp_header.ptcm_size;
+    uint32_t sram_offset = dtcm_offset + dsp_header.dtcm_size;
 #ifdef CONFIG_MCU_ENABLE_XIP
-    memcpy((unsigned char *)dsp_config.ptcm.addr, MCU_FLASH_XIP_BASE + ptcm_offset, dsp_config.ptcm.size);
-    memcpy((unsigned char *)dsp_config.dtcm.addr, MCU_FLASH_XIP_BASE + dtcm_offset, dsp_config.dtcm.size);
-    memcpy((unsigned char *)dsp_config.sram.addr, MCU_FLASH_XIP_BASE + sram_offset, dsp_config.sram.size);
+    // Load ptcm from flash
+    void *ptcm_buffer = (void *)(MCU_FLASH_XIP_BASE + ptcm_offset);
+    DspLoadPTCMSection(ptcm_buffer, dsp_header.ptcm_size);
+
+    // Load dtcm from flash
+    void *dtcm_buffer = (void *)(MCU_FLASH_XIP_BASE + dtcm_offset);
+    DspLoadDTCMSection(dtcm_buffer, dsp_header.dtcm_size);
+
+    // Load sram from flash
+    void *sram_buffer = DEV_TO_MCU(dsp_header.sram_base);
+    DspLoadSRAMSection((unsigned char *)sram_buffer, MCU_FLASH_XIP_BASE + sram_offset, dsp_header.sram_size);
 #else
-    SpiFlashRead(ptcm_offset, (unsigned char *)dsp_config.ptcm.addr, dsp_config.ptcm.size);
-    SpiFlashRead(dtcm_offset, (unsigned char *)dsp_config.dtcm.addr, dsp_config.dtcm.size);
-    SpiFlashRead(sram_offset, (unsigned char *)dsp_config.sram.addr, dsp_config.sram.size);
+    // Load ptcm from flash
+    void *ptcm_buffer = DEV_TO_MCU(dsp_header.sram_base);
+    SpiFlashRead(ptcm_offset, (unsigned char *)ptcm_buffer, dsp_header.ptcm_size);
+    DspLoadPTCMSection(ptcm_buffer, dsp_header.ptcm_size);
+
+    // Load dtcm from flash
+    void *dtcm_buffer = DEV_TO_MCU(dsp_header.sram_base);
+    SpiFlashRead(dtcm_offset, (unsigned char *)dtcm_buffer, dsp_header.dtcm_size);
+    DspLoadDTCMSection(dtcm_buffer, dsp_header.dtcm_size);
+
+    // Load sram from flash
+    void *sram_buffer = DEV_TO_MCU(dsp_header.sram_base);
+    SpiFlashRead(sram_offset, (unsigned char *)sram_buffer, dsp_header.sram_size);
+
     SpiFlashDone();
 #endif
 
-    DspInit(&dsp_config);
+    // Run dsp
+    DspRun();
 
     return 0;
 }

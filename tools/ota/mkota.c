@@ -10,15 +10,15 @@
 #include <stdlib.h>
 
 #include "../libs/crc.h"
-#include "../oem/oem.h"
+#include "../imageinfo/imageinfo.h"
 #include "ota.h"
 
 #define MKOTA_VERSION "0.1.0"
-#define OEM_OFFSET_DEFAULT 0xF0000 // 1M-64k
+#define IMAGEINFO_OFFSET_DEFAULT 0xF0000 // 1M-64k
 
 static const struct option longopts[] = {
     {"chipid",           required_argument, NULL, 't'},
-    {"oem-offset",       required_argument, NULL, 's'},
+    {"imageinfo-offset", required_argument, NULL, 's'},
     {"firmwall",         required_argument, NULL, 'f'},
     {"output",           required_argument, NULL, 'o'},
     {"help",             no_argument,       NULL, 'h'},
@@ -32,12 +32,12 @@ static void usage(FILE *out)
     fputs("make binary fot ota upgrade.\n", out);
 
     fputs("\nOptions:\n", out);
-    fputs("  -t, --chipid <chipid>          compatible chip id\n", out);
-    fputs("  -s, --oem-offset <offset>      oem offset in firmwall\n", out);
-    fputs("  -f, --firmwall <file>          firmwall bin file\n", out);
-    fputs("  -o, --output <file>            place the output into <file>\n", out);
-    fputs("  -h, --help                     display this help and exit\n", out);
-    fputs("  -v, --version                  output version information and exit\n", out);
+    fputs("  -t, --chipid <chipid>            compatible chip id\n", out);
+    fputs("  -s, --imageinfo-offset <offset>  imageinfo offset in firmwall\n", out);
+    fputs("  -f, --firmwall <file>            firmwall bin file\n", out);
+    fputs("  -o, --output <file>              place the output into <file>\n", out);
+    fputs("  -h, --help                       display this help and exit\n", out);
+    fputs("  -v, --version                    output version information and exit\n", out);
 }
 
 static size_t GetFileSize(FILE *fp)
@@ -62,9 +62,9 @@ int main(int argc, char *argv[])
     uint32_t chipid = 0;
     uint32_t fw_version = 0;
     uint32_t fw_size = 0;
-    uint32_t oem_offset = OEM_OFFSET_DEFAULT;
+    uint32_t imageinfo_offset = IMAGEINFO_OFFSET_DEFAULT;
     uint32_t ota_crc32 = 0;
-    OEM_INFO oem_info;
+    IMAGE_INFO imageinfo;
     OTA_INFO ota_info;
 
     if (argc < 2) {
@@ -81,7 +81,7 @@ int main(int argc, char *argv[])
             chipid = strtoul(optarg, NULL, 0);
             break;
         case 's':
-            oem_offset = strtoul(optarg, NULL, 0);
+            imageinfo_offset = strtoul(optarg, NULL, 0);
             break;
         case 'f':
             fw_path = optarg;
@@ -106,8 +106,8 @@ int main(int argc, char *argv[])
         goto error4;
     }
 
-    if (readoem(fw_path, oem_offset, &oem_info) < 0) {
-        printf("read oem info fail!\n");
+    if (readimageinfo(fw_path, imageinfo_offset, &imageinfo) < 0) {
+        printf("read image info fail!\n");
         goto error4;
     }
 
@@ -136,7 +136,7 @@ int main(int argc, char *argv[])
 
     ota_info.magic = OTA_MAGIC;
     ota_info.chipid = chipid;
-    ota_info.fw_version = oem_info.software_version;
+    ota_info.fw_version = imageinfo.image_version;
     ota_info.fw_length = fw_size;
 
     ota_crc32 = crc32(0, (unsigned char *)&ota_info, sizeof(OTA_INFO));

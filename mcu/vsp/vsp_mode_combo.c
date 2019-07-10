@@ -475,13 +475,8 @@ static int _StandbyModeInit(VSP_MODE_TYPE prev_mode)
     VspInitializeVpa(VspGetSRAMContextHeader(), _ComboDspCallback, NULL);
 #endif
 #if defined(CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_KWS) || defined(CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_VAD)
-#ifndef CONFIG_VSP_COMBO_MODE_KEEP_DATA_BEFORE_VAD
-    if (_ComboInitAudioIn(1))
-        return -1;
-#else
     if (_ComboInitAudioIn(0))
         return -1;
-#endif
 #endif
 
 #if defined(CONFIG_VSP_COMBO_MODE_KEEP_DATA_BEFORE_VAD) && defined(CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_KWS)

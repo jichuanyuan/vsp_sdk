@@ -174,6 +174,8 @@ typedef enum {
     AUDIO_IN_AVAD_THRESHOLD_VOLTAGE_47,
     AUDIO_IN_AVAD_THRESHOLD_VOLTAGE_22,
     AUDIO_IN_AVAD_THRESHOLD_VOLTAGE_11,
+
+    AUDIO_IN_AVAD_THRESHOLD_VOLTAGE_INVALID = 0xffffffff
 } AUDIO_IN_AVAD_THRESHOLD_VOLTAGE;
 
 typedef enum {
@@ -198,11 +200,13 @@ typedef enum {
     AUDIO_IN_AVAD_PREAMP_54,
     AUDIO_IN_AVAD_PREAMP_56,
     AUDIO_IN_AVAD_PREAMP_58,
-    AUDIO_IN_AVAD_PREAMP_60
+    AUDIO_IN_AVAD_PREAMP_60,
+
+    AUDIO_IN_AVAD_PREAMP_INVALID = 0xffffffff
 } AUDIO_IN_AVAD_PREAMP;
 
 int AudioInSetAnalogVadParamUsing(AUDIO_IN_AVAD_THRESHOLD_VOLTAGE voltage, AUDIO_IN_AVAD_PREAMP preamp);
-void AudioInGetAnalogVadParamUsing(AUDIO_IN_AVAD_THRESHOLD_VOLTAGE *voltage, AUDIO_IN_AVAD_PREAMP *preamp);
+int AudioInGetAnalogVadParamUsing(AUDIO_IN_AVAD_THRESHOLD_VOLTAGE *voltage, AUDIO_IN_AVAD_PREAMP *preamp);
 uint8_t AudioInGetVadState(void);
 
 //-------------------------------------------------------------------------------------------------

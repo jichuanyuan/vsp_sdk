@@ -45,19 +45,19 @@ Usage: mkota [OPTION]...
 make binary fot ota upgrade.
 
 Options:
-  -t, --chipid <chipid>          compatible chip id
-  -s, --oem-offset <offset>      oem offset in firmwall
-  -f, --firmwall <file>          firmwall bin file
-  -o, --output <file>            place the output into <file>
-  -h, --help                     display this help and exit
-  -v, --version                  output version information and exit
+  -t, --chipid <chipid>            compatible chip id
+  -s, --imageinfo-offset <offset>  imageinfo offset in firmwall
+  -f, --firmwall <file>            firmwall bin file
+  -o, --output <file>              place the output into <file>
+  -h, --help                       display this help and exit
+  -v, --version                    output version information and exit
 
 ```
 
 * -t, --chipid <chipid>
     升级固件适配的芯片chipid, -t 0x17341234 表示固件适配chipid为0x17341234的芯片
-* -s, --oem-offset <offset>
-    oem分区在完整固件中的偏移地址，默认为1M-64k地址
+* -s, --imageinfo-offset <offset>
+    imageinfo分区在完整固件中的偏移地址，默认为1M-64k地址
 * -f, --firmwall <file>
     指定用于烧录的固件路径，默认为./vsp.bin
 * -o, --output <file>

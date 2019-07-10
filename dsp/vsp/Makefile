@@ -1,3 +1,11 @@
+#
+# Voice Signal Preprocess
+# Copyright (C) 2001-2019 Nationalchip Co., Ltd
+# ALL RIGHTS RESERVED!
+#
+# Makefile: source list in dsp/vsp
+#
+#=================================================================================#
 
 vsp_objs    += vsp/vsp_queue.o
 vsp_objs    += vsp/vsp_main.o

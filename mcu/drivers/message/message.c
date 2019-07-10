@@ -12,8 +12,8 @@
 
 #define MSG_HOST 0 /* 1: Host side, 0: Slave side */
 
-#define MSG_HOST_MAGIC  0x12345678
-#define MSG_SLAVE_MAGIC 0x12345678
+#define MSG_HOST_MAGIC  0x5A494D49
+#define MSG_SLAVE_MAGIC 0x494D495A
 
 #if MSG_HOST == 1
 # define MSG_SND_MAGIC MSG_HOST_MAGIC

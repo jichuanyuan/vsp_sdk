@@ -87,11 +87,14 @@ int AudioInBoardInit()
     regs->adc_ldo_set.bits.ldo_voltage = 0x4;
 
     regs->adc_clk_inv.value     = 0x00000000;
-    regs->adc_vad_sh.value      = 0x00000000;
 
     // TODO: Experience Value, need tuning
-    AudioInSetAvadParamUsing(AUDIO_IN_READ_ITPARAM_ITL, 0x5000);
-    AudioInSetAvadParamUsing(AUDIO_IN_READ_ITPARAM_ITU, 0x5000);
+#ifdef CONFIG_BOARD_ANALOG_VAD
+    AudioInSetAnalogVadParamUsing(AUDIO_IN_AVAD_THRESHOLD_VOLTAGE_97, AUDIO_IN_AVAD_PREAMP_INVALID);
+#else
+    AudioInSetDigitalVadParamUsing(AUDIO_IN_READ_ITPARAM_ITL, 0x5000);
+    AudioInSetDigitalVadParamUsing(AUDIO_IN_READ_ITPARAM_ITU, 0x5000);
+#endif
     AudioInSetMicDcEnable(1);
     AudioInSetRefDcEnable(1);
     AudioInSetMicEnable(0xff);
@@ -100,7 +103,7 @@ int AudioInBoardInit()
     // Set Audio REF from ADC
     AudioInSetRefSource(AUDIO_IN_REF_SOURCE_AMIC, 5, 6);
     AudioInSetRefEnable(0xff);
-    AudioInSetRefGain(4);
+    AudioInSetRefGain(2);
 
     return 0;
 }

@@ -19,6 +19,9 @@ MainEntry:
     .long   vec88
     .long   vec8c
 
+    .ascii MCU_VERSION
+
+    .align 4
 main_start:
     lrw     r3, main_abs_start
     jmp     r3

@@ -61,43 +61,35 @@ static unsigned char _UartCalcCheckSum(unsigned char *buff, int length)
 static char _UartSendMessage(UART_COMMAND_PACKET_TX *ptx, unsigned char len)
 {
     for (int i = 0; i < len; i++)
-        UartPutChar(UART_PORT0, (int)*(((char *)ptx) + i));
+        UartSendByte(UART_PORT0, (int)*(((char *)ptx) + i));
 
     return 0;
 }
 
 char UartGetPacket(void)
 {
-    unsigned char * workbuff = (unsigned char *)&s_command_packet;
-    unsigned char datalen = UartGetUsedRxFifoLen(UART_PORT0);
+    unsigned char *buff = (unsigned char *)&s_command_packet;
+    unsigned char ch = 0;
+    while (UartTryRecvByte(UART_PORT0, &ch) == 0) {
+        if (ch == 0x04) {
+            buff[0] = ch;
+            ch = UartRecvByte(UART_PORT0);
+            if (ch == 0xff) {
+                buff[1] = ch;
+                buff[2] = UartRecvByte(UART_PORT0);
+                if (buff[2] < 12)
+                    for (int i = 0; i < buff[2]; i++) buff[i + 3] = UartRecvByte(UART_PORT0);
+                else
+                    return -1;
 
-    if (datalen > 10) {
-        while (datalen > 0) {
-            unsigned char headCheck = UartGetChar(UART_PORT0);
-            --datalen;
-            if (headCheck == 0x04) {
-                workbuff[0] = headCheck;
-                headCheck = UartGetChar(UART_PORT0);
-                --datalen;
-                if (headCheck == 0xFF) {
-                    workbuff[1] = headCheck;
-                    workbuff[2] = UartGetChar(UART_PORT0); // get packet length;
-                    if (workbuff[2] < 12)
-                        UartRead(UART_PORT0, (uint8_t *)&workbuff[3], (unsigned int)workbuff[2]);
-                    else
-                        return -1;
-
-                    datalen = 0;
-                    UART_COMMAND_PACKET_RX *pCommandPacket = (UART_COMMAND_PACKET_RX *)workbuff;
-                    if (_UartCalcCheckSum(&(pCommandPacket->payload_length), pCommandPacket->payload_length + 1) == pCommandPacket->command_data[1])
-                        return 0;
-                }
+                UART_COMMAND_PACKET_RX *pCommandPacket = (UART_COMMAND_PACKET_RX *)buff;
+                if (_UartCalcCheckSum(&(pCommandPacket->payload_length), pCommandPacket->payload_length + 1) == pCommandPacket->command_data[1])
+                    return 0;
             }
         }
     }
 
     return -1;
-
 }
 
 char UartSendCommand(UART_COMMAND_ID cmd, UART_COMMAND_ACTION data)
@@ -152,7 +144,7 @@ char UartSendWav(char *outbuff, unsigned int outbuff_length)
     };
     _UartSendMessage(&tx_buff, 10);
     for (int i = 0; i < outbuff_length; i++)
-        UartPutChar(UART_PORT0, (int)outbuff[i]);
+        UartSendByte(UART_PORT0, (int)outbuff[i]);
 
     return 0;
 }
@@ -166,6 +158,7 @@ int UartGetCommandState(void)
 {
     return (int)s_command_packet.command_data[0];
 }
+
 char UartSendCompressedAudio(char *outbuff, char length)
 {
     UART_COMMAND_PACKET_TX tx_buff = {
@@ -184,8 +177,8 @@ char UartSendCompressedAudio(char *outbuff, char length)
     temp_checksum += _UartCalcCheckSum((unsigned char *)outbuff, length);
     _UartSendMessage(&tx_buff, 10);
     for (int i = 0; i < length; i++)
-        UartPutChar(UART_PORT0, (int)outbuff[i]);
-    UartPutChar(UART_PORT0, (int) temp_checksum);
+        UartSendByte(UART_PORT0, (int)outbuff[i]);
+    UartSendByte(UART_PORT0, (int) temp_checksum);
 
     return 0;
 }
@@ -198,27 +191,27 @@ static void _StayInRomBT(void)
 {
     char buff[6] = {0x01, 0xe0, 0xfc, 0x02, 0xaa, 0x55};
     for (int i = 0; i < 6; i++)
-        UartPutChar(UART_PORT0, buff[i]);
+        UartSendByte(UART_PORT0, buff[i]);
 }
 
 static void _CleanBTFlash4K(unsigned char addr[4])
 {
     char head[8] = {0x1, 0xe0, 0xfc, 0xff, 0xf4, 0x05, 0x00, 0x0b};
     for (int i = 0; i < 8; i++)
-        UartPutChar(UART_PORT0, head[i]);
+        UartSendByte(UART_PORT0, head[i]);
     for (int i = 0; i < 4; i++)
-        UartPutChar(UART_PORT0, addr[i]);
+        UartSendByte(UART_PORT0, addr[i]);
 }
 
 static void _WriteBTFlash4K(unsigned char addr[4], unsigned char *data)
 {
     char head[8] = {0x01, 0xe0, 0xfc, 0xff, 0xf4, 0x05, 0x10, 0x07};
     for (int i = 0; i < 8; i++)
-        UartPutChar(UART_PORT0, head[i]);
+        UartSendByte(UART_PORT0, head[i]);
     for (int i = 0; i < 4; i++)
-        UartPutChar(UART_PORT0, addr[i]);
+        UartSendByte(UART_PORT0, addr[i]);
     for (int i = 0; i < 4096; i++)
-        UartPutChar(UART_PORT0, data[i]);
+        UartSendByte(UART_PORT0, data[i]);
 }
 
 static char _WriteModeAckCheck(char *inbuff, char state, unsigned char *addr)
@@ -271,7 +264,7 @@ static char _WriteModeUartGet(char stage, unsigned char addr[4])
     switch(stage) {
         case 0x00: {
             if (UartGetUsedRxFifoLen() >= 14) {
-                UartRead(inbuff, 14);
+                UartRecvBuffer(inbuff, 14);
                 if (_WriteModeAckCheck(inbuff, stage, addr))
                     state = 0;
             }
@@ -279,7 +272,7 @@ static char _WriteModeUartGet(char stage, unsigned char addr[4])
         }
         case 0x01: {
             if (UartGetUsedRxFifoLen() >= 8) {
-                UartRead(inbuff, 8);
+                UartRecvBuffer(inbuff, 8);
                 if (_WriteModeAckCheck(inbuff, stage, addr))
                     state = 1;
             }
@@ -287,7 +280,7 @@ static char _WriteModeUartGet(char stage, unsigned char addr[4])
         }
         case 0x02: {
             if (UartGetUsedRxFifoLen() >= 15) {
-                UartRead(inbuff, 15);
+                UartRecvBuffer(inbuff, 15);
                 if (_WriteModeAckCheck(inbuff, stage, addr))
                     state = 2;
                 }
@@ -295,7 +288,7 @@ static char _WriteModeUartGet(char stage, unsigned char addr[4])
         }
         case 0x03: {
             if (UartGetUsedRxFifoLen() >= 15) {
-                UartRead(inbuff, 15);
+                UartRecvBuffer(inbuff, 15);
                 if (_WriteModeAckCheck(inbuff, stage, addr))
                     state = 3;
             }

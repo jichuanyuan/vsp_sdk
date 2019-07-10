@@ -20,32 +20,19 @@ int ConsoleInit(void)
     return UartInit(console_port, CONSOLE_BAUDRATE);
 }
 
-void ConsolePutChar(int ch)
+void ConsoleSendChar(int ch)
 {
-    UartPutChar(console_port, ch);
+    UartSendByte(console_port, ch);
 }
 
-int ConsoleGetChar(void)
+void ConsoleCompatibleSendChar(char ch)
 {
-    return UartGetChar(console_port);
-}
-
-void ConsoleCompatiblePutChar(int ch)
-{
-    UartCompatiblePutChar(console_port, ch);
-}
-
-int ConsoleTryGetChar(char *c)
-{
-    return UartTryGetChar(console_port, c);
+    if (ch == '\n')
+        UartSendByte(console_port, '\r');
+    UartSendByte(console_port, ch);
 }
 
 int ConsoleTstc(void)
 {
-    return UartTstc(console_port);
-}
-
-void ConsoleEmptyFifo(void)
-{
-    UartEmptyFifo(console_port);
+    return UartCanRecvByte(console_port);
 }

@@ -1,0 +1,3 @@
+config BOARD_GX8009B_SAC_1V
+    bool "GX8009B Smart Alarm Clock V1.0"
+    depends on GX8010NRE && BOARD_VENDOR_NATIONALCHIP

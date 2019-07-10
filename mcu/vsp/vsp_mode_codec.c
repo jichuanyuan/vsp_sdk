@@ -89,34 +89,30 @@ static int _CodecDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
         if (request->header.param == VSP_PROCESS_ACTIVE) {
 
             VSP_CONTEXT *context = (VSP_CONTEXT *)DEV_TO_MCU(request->process_done.context_addr);
-            if (context->ctx_index < 3)
-                return 0;
 
-            // We delay 3 context to send out data
             VSP_CONTEXT *ctx_buffer;
             unsigned int ctx_size;
-            VspGetSRAMContext(context->ctx_index - 3, &ctx_buffer, &ctx_size);
-#if 0
-            // Output Context to UART
-            if (context->vad) {
-                uart_printf("context->vad = %d\n", context->vad);
-            }
-
-            if (context->kws) {
-                uart_printf("context->kws = %d\n", context->kws);
-            }
-#endif
+            VspGetSRAMContext(context->ctx_index, &ctx_buffer, &ctx_size);
 
             if (context->kws){
                 s_codec_state.kws_value = context->kws;
             }
 
 #ifdef CONFIG_VSP_CODEC_OUT_ROUTE_I2S
-            // Send out OUT through IIS or DAC
             VSP_CONTEXT_HEADER *ctx_header = VspGetSRAMContextHeader();
-            AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER,
-                         (void *)((unsigned int)ctx_buffer->out_buffer - (unsigned int)ctx_header->ctx_buffer),
-                         ctx_header->out_buffer_size / 8 * 8);
+#if defined CONFIG_VSP_CODEC_SOURCE_FROM_MIC0
+            int frame_length       = ctx_header->frame_length * ctx_header->sample_rate / 1000;
+            int context_sample_num = frame_length * ctx_header->frame_num_per_context;
+            int context_num_per_channel = ctx_header->frame_num_per_channel / ctx_header->frame_num_per_context;
+            int current_context_index = context->ctx_index % context_num_per_channel;
+            unsigned int current_mic_addr = (unsigned int)(ctx_header->mic_buffer + context_sample_num * current_context_index);
+            void *play_addr = (void *)(current_mic_addr - (unsigned int)ctx_header->mic_buffer);
+#elif defined CONFIG_VSP_CODEC_SOURCE_FROM_OUTPUT0
+            void *play_addr = (void *)((unsigned int)ctx_buffer->out_buffer - (unsigned int)ctx_header->ctx_buffer);
+#endif
+            int   play_size = (ctx_header->out_buffer_size / ctx_header->out_num) / 8 * 8;
+
+            AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, play_addr, play_size);
 #endif
          }
     }
@@ -155,35 +151,31 @@ static int _CodecModeInit(VSP_MODE_TYPE prev_mode)
 #elif defined(CONFIG_VSP_SAMPLE_RATE_16K)
     buffer_config.sample_rate = AUDIO_OUT_SAMPLE_RATE_16000;
 #elif defined(CONFIG_VSP_SAMPLE_RATE_48K)
-    buffer_config.sample_rate = AUDIO_OUT_SMAPLE_RATE_48000;
+    buffer_config.sample_rate = AUDIO_OUT_SAMPLE_RATE_48000;
 #else
 #error "OUT sample rate is not supported!"
 #endif
 
-#if CONFIG_VSP_OUT_NUM == 1
     buffer_config.channel_type = AUDIO_OUT_CHANNEL_MONO;
-#elif CONFIG_VSP_OUT_NUM == 2 && defined(CONFIG_VSP_OUT_INTERLACED)
-    buffer_config.channel_type = AUDIO_OUT_CHANNEL_STEREO;
-#else
-#error "OUT channel number and type are not supported!"
-#endif
+
     VSP_CONTEXT_HEADER *ctx_header = VspGetSRAMContextHeader();
+#if defined CONFIG_VSP_CODEC_SOURCE_FROM_MIC0
+    buffer_config.buffer_addr = (const short *)ctx_header->mic_buffer;
+    buffer_config.buffer_size = ctx_header->mic_buffer_size / 1024 * 1024;
+#elif defined CONFIG_VSP_CODEC_SOURCE_FROM_OUTPUT0
     buffer_config.buffer_addr = (const short *) ctx_header->ctx_buffer;
-    buffer_config.buffer_size = ctx_header->ctx_size * ctx_header->ctx_num * 1024 / 1024;
+    buffer_config.buffer_size = ctx_header->ctx_size * ctx_header->ctx_num / 1024 * 1024;
+#endif
 #define _BUFFER_CONFIG_ &buffer_config
 #else
 #define _BUFFER_CONFIG_ NULL
 #endif
 
 #ifdef CONFIG_VSP_CODEC_ENABLE_PCM1IN_PLAYER
-    // Initialize Audio Playback
-//    VSP_CONTEXT_HEADER *ctx_header = VspGetSRAMContextHeader();
-//    AudioOutInit(AUDIO_OUT_SAMPLE_RATE_16000, AUDIO_OUT_CHANNEL_MONO,
-//                 (const short *)(ctx_header->ref_buffer) ,
-//                 (ctx_header->ref_buffer_size) * 1024 / 1024);
     AUDIO_OUT_PCM1IN_CONFIG pcm1in_config;
-    pcm1in_config.sample_rate = AUDIO_OUT_SMAPLE_RATE_48000;
+    pcm1in_config.sample_rate = AUDIO_OUT_SAMPLE_RATE_48000;
     pcm1in_config.channel_type = AUDIO_OUT_CHANNEL_STEREO;
+    pcm1in_config.clock_type = AUDIO_OUT_CLOCK_SYNC;
 #define _PCM1IN_CONFIG_ &pcm1in_config
 #else
 #define _PCM1IN_CONFIG_ NULL

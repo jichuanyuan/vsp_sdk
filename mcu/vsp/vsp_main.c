@@ -13,7 +13,7 @@
 
 #include <base_addr.h>
 
-#include <driver/uart.h>
+#include <driver/console.h>
 #include <driver/irq.h>
 #include <driver/delay.h>
 #include <driver/timer.h>
@@ -26,6 +26,7 @@
 #include <driver/otp.h>
 #include <driver/usb_gadget.h>
 #include <driver/udc.h>
+#include <driver/dma_axi.h>
 
 #include <vsp_message.h>
 
@@ -39,6 +40,10 @@
 static void _SystemInit(void)
 {
     BoardInit();
+    gx_irq_init();
+#ifdef CONFIG_GX8008B
+    dw_dmac_init();
+#endif
     ConsoleInit();
     DelayInit();
     GsOpen();
@@ -49,7 +54,7 @@ static void _SystemInit(void)
     printf("Hello MCU! [Mcu<->Cpu MsgVer: %0X]\n", VSP_MESSAGE_VERSION_BTW_MCU_CPU);
     printf("           [Mcu<->Dsp MsgVer: %0X]\n", VSP_MESSAGE_VERSION_BTW_MCU_DSP);
     printf("Board Model [%s]\n", CONFIG_BOARD_MODEL);
-    printf("Vsp Version [%s]\n", VSP_VERSION);
+    printf("MCU Version [%s]\n", MCU_VERSION);
     printf("Build Time  [%s]\n", BUILD_TIME);
 
     OtpInit(OTP_MODE_READONLY);
@@ -62,7 +67,6 @@ static void _SystemInit(void)
     printf("PUBLIC ID: %016llx\n", public_id);
     OtpDone();
 
-    gx_irq_init();
     TimerInit(10);
     CacheInit();
     CpuWatchdogInit();

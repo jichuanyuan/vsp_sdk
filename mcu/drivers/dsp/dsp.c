@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2019 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * vsp_dsp.c: DSP Driver
@@ -9,6 +9,7 @@
 #include <autoconf.h>
 #include <board_config.h>
 
+#include <string.h>
 #include <base_addr.h>
 #include <dsp_regs.h>
 #include <misc_regs.h>
@@ -100,21 +101,15 @@ int DspSendVspMessage(const uint32_t *request, const uint32_t size,
 
 //=================================================================================================
 
-int DspInit(const DSP_CONFIG *config)
+int DspInit(void)
 {
-    ClockEnable(CLOCK_DSP);
     volatile DSP_REGS *dsp_regs = (volatile DSP_REGS *)(MCU_REG_BASE_DSP);
     volatile RESET_REGS *rst_regs = (volatile RESET_REGS *)(MCU_REG_BASE_RESET);
-    
-    unsigned int dsp_sram_base = (unsigned int)DEV_TO_MCU(config->sram_base);
-    if (dsp_sram_base < CONFIG_DSP_SRAM_BASE) {
-        printf("DSP SRAM section is in MCU region: %08X\n", (unsigned int)config->sram_base);
-        return -1;
-    }
-    
+
+    ClockEnable(CLOCK_DSP);
+
     // Check DSP is not run
-    
-    
+
     // RunStall DSP and reset DSP
     dsp_regs->dsp_runstall.runstall = 1;
 
@@ -129,38 +124,56 @@ int DspInit(const DSP_CONFIG *config)
     rst_regs->mepg_cld_rst_norm.bits.dsp_cold_rst_n = 0;
     rst_regs->mepg_hot_rst_norm.bits.dsp_hot_rst_n = 0;
 
-    // Load Firmware
-    if (config->ptcm.addr && config->ptcm.size) {
-        volatile uint32_t *src_buffer = config->ptcm.addr;
-        volatile uint32_t *dst_buffer = (volatile uint32_t *)(CONFIG_DSP_PTCM_BASE + 0x40000000);
-        for (int i = 0; i < config->ptcm.size; i +=4) {
-            *dst_buffer = *src_buffer;
-            dst_buffer ++;
-            src_buffer ++;
-        }
-    }
-    if (config->dtcm.addr && config->dtcm.size) {
-        volatile uint32_t *src_buffer = config->dtcm.addr;
-        volatile uint32_t *dst_buffer = (volatile uint32_t *)(CONFIG_DSP_DTCM_BASE + 0x40000000);
-        for (int i = 0; i < config->dtcm.size; i +=4) {
-            *dst_buffer = *src_buffer;
-            dst_buffer ++;
-            src_buffer ++;
-        }
-    }
-    if (config->sram.addr && config->sram.size) {
-        volatile uint32_t *src_buffer = config->sram.addr;
-        volatile uint32_t *dst_buffer = (volatile uint32_t *)dsp_sram_base;
-        for (int i = 0; i < config->sram.size; i +=4) {
-            *dst_buffer = *src_buffer;
-            dst_buffer ++;
-            src_buffer ++;
-        }
-    }
-    
-    // Run DSP
+    return 0;
+}
+
+int DspLoadPTCMSection(const uint8_t *src, uint32_t length)
+{
+    volatile uint32_t *src_buffer = (uint32_t *)src;
+    volatile uint32_t *dst_buffer = (volatile uint32_t *)(CONFIG_DSP_PTCM_BASE + 0x40000000);
+
+    for (int i = 0; i < length; i += 4)
+        *dst_buffer++ = *src_buffer++;
+
+    return 0;
+}
+
+int DspLoadDTCMSection(const uint8_t *src, uint32_t length)
+{
+    volatile uint32_t *src_buffer = (uint32_t *)src;
+    volatile uint32_t *dst_buffer = (volatile uint32_t *)(CONFIG_DSP_DTCM_BASE + 0x40000000);
+
+    for (int i = 0; i < length; i += 4)
+        *dst_buffer++ = *src_buffer++;
+
+    return 0;
+}
+
+int DspLoadSRAMSection(uint8_t *dst, const uint8_t *src, uint32_t length)
+{
+    if (dst == src)
+        return 0;
+
+    memcpy(dst, src, length);
+
+    return 0;
+}
+
+int DspRun(void)
+{
+    volatile DSP_REGS *dsp_regs = (volatile DSP_REGS *)(MCU_REG_BASE_DSP);
+
     dsp_regs->dsp_runstall.runstall = 0;
-    
+
+    return 0;
+}
+
+int DspStop(void)
+{
+     volatile DSP_REGS *dsp_regs = (volatile DSP_REGS *)(MCU_REG_BASE_DSP);
+
+    dsp_regs->dsp_runstall.runstall = 1;
+
     return 0;
 }
 

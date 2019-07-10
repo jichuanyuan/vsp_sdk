@@ -982,10 +982,33 @@ int AudioInSetAnalogVadParamUsing(AUDIO_IN_AVAD_THRESHOLD_VOLTAGE voltage, AUDIO
 
     for (int i = 0; i < 8; i++) {
         if (ch_vad_en >> i & 0x1) {
-            unsigned int ch_sel  = regs->channel_sel.value >> (i*4) & 0xf;
+            unsigned int ch_sel = regs->channel_sel.value >> (i*4) & 0xf;
             if (ch_sel < 0x8) {
-                regs->adc_vad_set[i/4].value |= voltage << (ch_sel%4*8);
-                regs->adc_vad_set[i/4].value |= preamp  << (ch_sel%4*8+3);
+                regs->adc_vad_set[ch_sel/4].value |= voltage << (ch_sel%4*8);
+                regs->adc_vad_set[ch_sel/4].value |= preamp  << (ch_sel%4*8+3);
+            }
+        }
+    }
+
+    return 0;
+}
+
+int AudioInGetAnalogVadParamUsing(AUDIO_IN_AVAD_THRESHOLD_VOLTAGE *voltage, AUDIO_IN_AVAD_PREAMP *preamp)
+{
+    volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
+
+    unsigned int ch_vad_en = regs->avad_ctrl.bits.ch_avad_en & 0xf;
+
+    *voltage = AUDIO_IN_AVAD_THRESHOLD_VOLTAGE_INVALID;
+    *preamp  = AUDIO_IN_AVAD_PREAMP_INVALID;
+
+    for (int i = 0; i < 8; i++) {
+        if (ch_vad_en >> i & 0x1) {
+            unsigned int ch_sel = regs->channel_sel.value >> (i*4) & 0xf;
+            if (ch_sel < 0x8) {
+                *voltage = regs->adc_vad_set[ch_sel/4].value >> (ch_sel%4*8) & 0x7;
+                *preamp  = regs->adc_vad_set[ch_sel/4].value >> (ch_sel%4*8+3) & 0x1f;
+                return 0;
             }
         }
     }

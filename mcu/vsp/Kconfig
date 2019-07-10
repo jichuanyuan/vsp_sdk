@@ -420,6 +420,12 @@ if VSP_HAS_PLC_MODE
 
     endchoice
 
+    if VSP_PLC_ESR_WAKEUP_AFTER_KWS
+        config VSP_MAJOR_KWS_VALUE
+            int "Major key word value"
+            default 100
+    endif
+
     config VSP_PLC_ESR_TIMEOUT_COUNT
         int "ESR Timeout Count(The unit is milliseconds)"
         default 10000
@@ -568,6 +574,19 @@ if VSP_HAS_CODEC_MODE
         depends on !VSP_CODEC_OUT_ROUTE_I2S
         help
           Enable it to play stream from PCM1IN (PCM1INBCLK, PCM1INLRCK and PCM1INDAT0).
+
+    if VSP_CODEC_OUT_ROUTE_I2S
+        choice
+             prompt "VSP Codec Source Select:"
+             default VSP_CODEC_SOURCE_FROM_OUTPUT0
+
+             config VSP_CODEC_SOURCE_FROM_OUTPUT0
+                 bool "OUTPUT_0"
+
+             config VSP_CODEC_SOURCE_FROM_MIC0
+                 bool "MIC0"
+         endchoice
+     endif
 
     config VSP_CODEC_LOAD_DSP_FROM
         hex "DSP Firmware Position on Flash"

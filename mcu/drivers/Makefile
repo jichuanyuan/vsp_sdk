@@ -101,7 +101,9 @@ dev_objs += drivers/tpm/tpm_atsha204a.o
 
 # UART
 dev_objs += drivers/uart/dw_uart.o
-dev_objs += drivers/uart/console.o
+
+# CONSOLE
+dev_objs += drivers/console/console.o
 
 # UART MESSAGE
 include drivers/uart_message/*/Makefile
@@ -148,5 +150,5 @@ dev_objs += drivers/multicore_lock/multicore_lock.o
 # message
 dev_objs += drivers/message/message.o
 
-# oem
-dev_objs += drivers/oem/oem.o
+# imageinfo
+dev_objs += drivers/imageinfo/imageinfo.o

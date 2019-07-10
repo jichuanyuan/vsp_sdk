@@ -1,0 +1,80 @@
+
+#---------------------------------------------------------------------------------#
+
+if BOARD_GX8009B_SAC_1V
+
+config BOARD_MODEL
+    default "leo_gx8009b_sac_1v"
+
+config BOARD_VENDOR
+    default "nationalchip"
+
+config SYS_CONFIG_NAME
+    default "leo_gx8009b_sac_1v"
+
+#-------------------------------------------------#
+# Board Version
+
+choice
+    prompt "Board version selects: "
+
+    config BOARD_GX8009B_SAC_1V_AMIC_4_BUTTON_1
+        bool "AMIC 4 Channels and 1 Buttons"
+endchoice
+
+#-------------------------------------------------#
+# MIC Number Setting
+
+config BOARD_MIC_NUM
+    default 4
+
+#-------------------------------------------------#
+# LED Number Setting
+
+config BOARD_LED_NUM
+    default 4
+
+#-------------------------------------------------#
+# Has PMU
+
+config BOARD_HAS_PMU
+    default n
+
+#-------------------------------------------------#
+# Has Mute Button
+
+config BOARD_HAS_MUTE_BTN
+    default y
+
+#-------------------------------------------------#
+# Button Gpio Port Setting
+config BOARD_HAS_WAKEUP_BUTTON_GPIO
+    bool
+    default y
+
+config BOARD_HAS_WAKEUP_WIFI_GPIO
+    bool
+    default y
+
+config BOARD_HAS_WAKEUP_CHARGE_GPIO
+    bool
+    default n
+
+#-------------------------------------------------#
+# Board Support Standby
+
+config BOARD_SUPPORT_STANDBY
+    default y
+
+#-------------------------------------------------#
+# Support Vad Wakeup
+
+config BOARD_SUPPORT_VAD_WAKEUP
+    depends on VSP_HAS_STANDBY_MODE
+    default y
+
+#-------------------------------------------------#
+
+endif
+
+#---------------------------------------------------------------------------------#

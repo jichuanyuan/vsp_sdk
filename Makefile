@@ -16,15 +16,6 @@
 # what you are doing.
 #
 ###################################################################################
-VERSION=1
-PATCHLEVEL=0
-SUBLEVEL=0
-
-define get_vsp_version
-	$(shell echo $$(($(VERSION)<<16|$(PATCHLEVEL)<<8|$(SUBLEVEL))))
-endef
-
-VSP_VERSION=$(call get_vsp_version)
 
 .PHONY: menuconfig post_config autoconf
 
@@ -68,7 +59,7 @@ post_config:
 ###################################################################################
 .PHONY: clean distclean help export
 
-ifeq ($(CONFIG_GX8008B), y)
+ifeq ($(findstring gx8008, $(CONFIG_BOARD_MODEL)), gx8008)
 build: .config prepare output/dsp.elf output/mcu.elf checkbin
 else
 build: .config prepare output/dsp.elf output/mcu.elf output/vsp.ko checkbin
@@ -100,7 +91,7 @@ clean:
 	@-make -C dsp clean
 	@-make -C mcu clean
 	@-make -C cpu clean
-	@-make -C tools/oem clean
+	@-make -C tools/imageinfo clean
 	@-make -C tools/ota clean
 	@-rm include/autoconf.h
 	@-rm -rf output
@@ -135,7 +126,7 @@ help:
 
 ###################################################################################
 # Some help phony
-.PHONY: dsp mcu cpu bin mkoem vsp.bin
+.PHONY: dsp mcu cpu bin mkimageinfo vsp.bin
 
 dsp: prepare
 	$(Q)make -C dsp
@@ -149,11 +140,11 @@ cpu: prepare
 bin:
 	$(Q)make -C bin
 
-mkoem:
-	$(Q)make -C tools/oem mkoem
+mkimageinfo:
+	$(Q)make -C tools/imageinfo mkimageinfo
 
-readoem:
-	$(Q)make -C tools/oem readoem
+readimageinfo:
+	$(Q)make -C tools/imageinfo readimageinfo
 
 mkota:
 	$(Q)make -C tools/ota mkota
@@ -161,7 +152,10 @@ mkota:
 unpackota:
 	$(Q)make -C tools/ota unpackota
 
-vsp.bin: mkoem mcu dsp bin
+IMAGE_VERSION=$(shell cat mcu/boards/$(CONFIG_BOARD_VENDOR)/$(CONFIG_BOARD_MODEL)/image_version | \
+			  awk -F . '{printf (lshift($$1, 16) + lshift($$2, 8) + $$3)}')
+
+vsp.bin: mkimageinfo mcu dsp bin
 	$(Q)./scripts/mkimage.sh $$(($(CONFIG_TOTAL_IMAGE_SIZE))) output/mcu_nor.bin 0 output/dsp.fw 131072 output/$@
-	$(Q)./tools/oem/mkoem -S $(VSP_VERSION) -f output/$@ -o output/oem.bin
-	$(Q)cat output/oem.bin >> output/$@
+	$(Q)./tools/imageinfo/mkimageinfo -S $(IMAGE_VERSION) -f output/$@ -o output/imageinfo.bin
+	$(Q)cat output/imageinfo.bin >> output/$@

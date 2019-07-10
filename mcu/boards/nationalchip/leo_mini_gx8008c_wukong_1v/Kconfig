@@ -13,6 +13,20 @@ config SYS_CONFIG_NAME
     default "leo_mini_gx8008c_wukong_1v"
 
 #-------------------------------------------------#
+# Board Version
+
+choice
+    prompt "Board version selects: "
+
+    config BOARD_GX8008C_WUKONG_1V0
+        bool "V1.0"
+
+    config BOARD_GX8008C_WUKONG_1V1
+        bool "V1.1"
+
+endchoice
+
+#-------------------------------------------------#
 # MIC Number Setting
 
 config BOARD_MIC_NUM

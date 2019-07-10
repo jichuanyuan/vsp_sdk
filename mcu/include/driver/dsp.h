@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2019 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * dsp.h: MCU DSP Driver
@@ -23,23 +23,14 @@ int DspSendVspMessage(const uint32_t *request, const uint32_t size,
                       DSP_VSP_CALLBACK callback, void *priv, unsigned int timeout_ms);
 
 //-------------------------------------------------------------------------------------------------
-
-typedef struct {
-    void       *addr;
-    uint32_t    size;
-} DSP_SECTION;
-
-typedef struct {
-    DSP_SECTION ptcm;
-    DSP_SECTION dtcm;
-    DSP_SECTION sram;
-    DSP_SECTION xip;
-    void       *sram_base;
-} DSP_CONFIG;
-
-int DspInit(const DSP_CONFIG *config);
+int DspInit(void);
 int DspDone(void);
 void DspReset(void);
+int DspLoadPTCMSection(const uint8_t *src, uint32_t length);
+int DspLoadDTCMSection(const uint8_t *src, uint32_t length);
+int DspLoadSRAMSection(uint8_t *dst, const uint8_t *src, uint32_t length);
+int DspRun(void);
+int DspStop(void);
 
 //=================================================================================================
 #ifdef CONFIG_MCU_ENABLE_DEBUG

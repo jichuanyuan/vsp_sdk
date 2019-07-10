@@ -72,7 +72,7 @@ const AUDIO_IN_AVAD_FRAME_INFO _avad_frame_info = {
 const AUDIO_IN_CHANNEL_SEL _channel_sel = {
     .bits = {
         .channel_0_sel = 3,
-        .channel_1_sel = 5,
+        .channel_1_sel = 4,
         .channel_2_sel = 0xf,
         .channel_3_sel = 0xf,
         .channel_4_sel = 0xf,
@@ -106,10 +106,17 @@ int AudioInBoardInit()
     AudioInSetMicEnable(0xff);
     AudioInSetMicGain(30);
 
+#ifdef CONFIG_BOARD_GX8008C_WUKONG_1V0
+    //  Set Audio REF (From Amic)
+    AudioInSetRefSource(AUDIO_IN_REF_SOURCE_AMIC, 5, 6);
+    AudioInSetRefEnable(0xff);
+    AudioInSetRefGain(2);
+#elif defined CONFIG_BOARD_GX8008C_WUKONG_1V1
     //  Set Audio REF (Internal Loop)
     AudioInSetRefSource(AUDIO_IN_REF_SOURCE_INTERNAL_LOOP, 0, 1);
     AudioInSetRefEnable(0xff);
     AudioInSetRefGain(0);
+#endif
 
     return 0;
 }

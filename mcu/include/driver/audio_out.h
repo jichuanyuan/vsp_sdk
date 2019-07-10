@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2019 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * audio_out.h: MCU AudioOut Driver HAL
@@ -30,9 +30,15 @@ typedef enum {
     AUDIO_OUT_CHANNEL_STEREO    = 0x01,
 } AUDIO_OUT_CHANNEL_TYPE;
 
+typedef enum {
+    AUDIO_OUT_CLOCK_SYNC  = 0x00,
+    AUDIO_OUT_CLOCK_ASYNC = 0X01,
+} AUDIO_OUT_CLOCK_TYPE;
+
 typedef struct {
     AUDIO_OUT_SAMPLE_RATE sample_rate;
     AUDIO_OUT_CHANNEL_TYPE channel_type;
+    AUDIO_OUT_CLOCK_TYPE clock_type;
 } AUDIO_OUT_PCM1IN_CONFIG;
 
 typedef int (*AUDIO_OUT_PLAY_CB)(unsigned int sdc_addr, void *priv);
@@ -64,6 +70,14 @@ int AudioOutRefresh(const AUDIO_OUT_ROUTE route);
 
 int AudioOutSetVolume(const AUDIO_OUT_ROUTE route, const unsigned int volume);
 int AudioOutSetMute(const AUDIO_OUT_ROUTE route, const unsigned int mute);
+
+typedef enum {
+    AUDIO_OUT_STEREO_TRACK,
+    AUDIO_OUT_LEFT_TRACK,
+    AUDIO_OUT_RIGHT_TRACK
+} AUDIO_OUT_TRACK;
+
+int AudioOutSetTrack(const AUDIO_OUT_TRACK track);
 
 //-------------------------------------------------------------------------------------------------
 // For UAC sync (Route Buffer Only)

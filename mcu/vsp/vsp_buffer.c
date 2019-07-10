@@ -137,8 +137,8 @@ int VspInitSRAMBuffer(void)
     s_context_header.features_dim_per_frame = 0;
 #endif
 
-#ifdef CONFIG_VSP_VPA_SNPU_BUFFER_SIZE
-    s_context_header.snpu_buffer_size = CONFIG_VSP_VPA_SNPU_BUFFER_SIZE * sizeof(SNPU_FLOAT);
+#ifdef CONFIG_VPA_SNPU_BUFFER_SIZE
+    s_context_header.snpu_buffer_size = CONFIG_VPA_SNPU_BUFFER_SIZE * sizeof(SNPU_FLOAT);
 #else
     s_context_header.snpu_buffer_size = 0;
 #endif
@@ -210,7 +210,7 @@ int VspGetSRAMContext(unsigned int index, VSP_CONTEXT **context, unsigned int *s
 #else
     context_buffer->context.features    = NULL;
 #endif
-#ifdef CONFIG_VSP_VPA_SNPU_BUFFER_SIZE
+#ifdef CONFIG_VPA_SNPU_BUFFER_SIZE
     context_buffer->context.snpu_buffer = MCU_TO_DEV(&context_buffer->snpu_buffer);
 #else
     context_buffer->context.snpu_buffer = NULL;
@@ -375,8 +375,8 @@ int VspInitDDRBuffer(void)
     ctx_header->ctx_num = sc_ddr_buffer_spec.context_num;
     ctx_header->ctx_size = sizeof(VSP_CONTEXT_BUFFER);
 
-#ifdef CONFIG_VSP_VPA_SNPU_BUFFER_SIZE
-    ctx_header->snpu_buffer_size = CONFIG_VSP_VPA_SNPU_BUFFER_SIZE * sizeof(SNPU_FLOAT);
+#ifdef CONFIG_VPA_SNPU_BUFFER_SIZE
+    ctx_header->snpu_buffer_size = CONFIG_VPA_SNPU_BUFFER_SIZE * sizeof(SNPU_FLOAT);
 #else
     ctx_header->snpu_buffer_size = 0;
 #endif
@@ -454,7 +454,7 @@ int VspGetDDRContext(unsigned int index, VSP_CONTEXT **context, unsigned int *si
 #else
     context_buffer->context.features    = NULL;
 #endif
-#ifdef CONFIG_VSP_VPA_SNPU_BUFFER_SIZE
+#ifdef CONFIG_VPA_SNPU_BUFFER_SIZE
     context_buffer->context.snpu_buffer = MCU_TO_DEV(&context_buffer->snpu_buffer);
 #else
     context_buffer->context.snpu_buffer = NULL;

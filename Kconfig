@@ -231,7 +231,7 @@ if VSP_BUFFER_HAS_SRAM_MIC || VSP_BUFFER_HAS_SRAM_REF || VSP_BUFFER_HAS_SRAM_CTX
 
     config VSP_SRAM_CONTEXT_NUM
         int "Context Number"
-        range VSP_CONTEXT_GAP 10
+        range VSP_CONTEXT_GAP 40
         default 8
         depends on VSP_BUFFER_HAS_SRAM_CTX
 

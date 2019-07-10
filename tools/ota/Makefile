@@ -11,7 +11,7 @@ PWD=$(shell pwd)
 CC = gcc
 
 mkota_src = $(PWD)/mkota.c
-mkota_src += $(PWD)/../oem/readoem.c
+mkota_src += $(PWD)/../imageinfo/readimageinfo.c
 mkota_src += $(PWD)/../libs/crc32.c
 
 unpackota_src = $(PWD)/unpack_ota.c

@@ -80,7 +80,6 @@ static struct {
 
 #ifdef CONFIG_VSP_PLC_ESR_WAKEUP_AFTER_KWS
 // Major Wake Up Kws Value
-#define VSP_MAJOR_KWS_VALUE 100
 static struct {
     unsigned char process_flag;       // 1: open esr; 0: close esr
     unsigned int  process_count_down;
@@ -141,6 +140,7 @@ static struct {
     unsigned int    ctx_last_index;
 } s_uac_state = {0};
 
+#ifdef CONFIG_VSP_PLC_MODE_ENABLE_SEND_HID
 static const VSP_UAC_HID_VAD_TABLE s_uac_hid_vad_table[] = {
     {  0, 0x14}, // vad == 0       -> 'q'
     {  1, 0x1A}, // vad == 1       -> 'w'
@@ -161,6 +161,7 @@ static const VSP_UAC_HID_KWS_TABLE s_uac_hid_kws_table[] = {
     {111, 0x0F}, //      -> 'l'
     {112, 0x10}, //      -> 'm'
 };
+#endif
 
 //=================================================================================================
 
@@ -312,10 +313,10 @@ static int _PlcDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
 
 #ifdef CONFIG_VSP_PLC_ESR_WAKEUP_AFTER_KWS
             if (context->kws) {
-                if(context->kws == VSP_MAJOR_KWS_VALUE) {
+                if(context->kws == CONFIG_VSP_MAJOR_KWS_VALUE) {
                     s_esr_state.process_flag = 1;
                 }
-                if (s_esr_state.process_flag || context->kws == VSP_MAJOR_KWS_VALUE) {
+                if (s_esr_state.process_flag || context->kws == CONFIG_VSP_MAJOR_KWS_VALUE) {
                     s_esr_state.process_count_down = 0;
 
                     s_uac_state.kws_value = context->kws;
@@ -406,6 +407,7 @@ static int _PlcAudioInRecordCallback(int frame_index, void *priv)
 }
 //=================================================================================================
 
+#ifdef CONFIG_VSP_PLC_MODE_ENABLE_WATCHDOG
 static int _PlcWatchDogLevelCallback(int tmp, void *priv)
 {
     AudioInDone();
@@ -451,6 +453,7 @@ static int _PlcWatchDogLevelCallback(int tmp, void *priv)
 
     return 0;
 }
+#endif
 
 //=================================================================================================
 

@@ -258,6 +258,8 @@ int main(int argc, char **argv)
     printf("Copyright (C) 2001-2018 NationalChip Co., Ltd\n");
     printf("ALL RIGHTS RESERVED!\n");
     printf("Hello DSP! [Mcu<->Dsp MsgVer: %0X]\n", VSP_MESSAGE_VERSION_BTW_MCU_DSP);
+    printf("DSP Version [%s]\n", DSP_VERSION);
+    printf("Build Time  [%s]\n", BUILD_TIME);
 
     // Initialize the task queue
     VspQueueInit(&s_task_queue, s_task_queue_buffer, TASK_QUEUE_BUFFER_SIZE);

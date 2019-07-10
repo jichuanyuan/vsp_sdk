@@ -35,14 +35,8 @@ int printf(const char *fmt, ...);
 #else
 #define printf(x...) while(0)
 #endif
-int putc(int ch);
-int getc(void);
-char *readline(const char *prompt);
-int tstc(void);
 
 void puts(const char *t);
-void putnstr(const char *t, int size);
-char *gets(char *str, int maxlen, int flag);
 
 void heap_init(void *startptr, unsigned int size);
 void *malloc(unsigned int size);

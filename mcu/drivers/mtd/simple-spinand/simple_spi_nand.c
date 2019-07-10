@@ -350,6 +350,15 @@ static int32_t  snand_page_program(uint32_t page_id,                           \
 	   uint16_t offset, uint16_t len, uint8_t* wbuf)
 {
 	uint8_t status;
+	int i;
+
+	/* 跳过数据全为0xff页 */
+	for (i = 0; i < len; i++){
+		if (wbuf[i] != 0xff)
+			break;
+	}
+	if (i == len)
+		return 0;
 
 	//针对Dosilicon的DS35Q2GA做特殊处理,DS35Q2GA只有一个die,每个die有两个plane.
 	//当block number为奇数,选择另外一个plane.
