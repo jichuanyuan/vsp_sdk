@@ -27,7 +27,12 @@
 static const PADMUX_PAD_CONFIG _pad_configs[] = {
 /*   id| func // function0  | function1 | function2   | function3  | function4 */
     { 1, 0},  // POWERDOWN  | PD1PORT01 |
+#ifdef CONFIG_BOARD_GX8009B_SSD_LP_1V_AMIC_4_BUTTON_4
     { 2, 0},  // UART0RX    | PD1PORT02 |
+#endif
+#ifdef CONFIG_BOARD_GX8009B_SSD_LP_1V3_AMIC_4_BUTTON_4
+    { 2, 1},  // UART0RX    | PD1PORT02 |
+#endif
     { 3, 0},  // UART0TX    | PD1PORT03 |
   //{ 4, 1},  // OTPAVDDEN  | PD1PORT04 |
   //{ 5, 3},  // SDBGTDI    | DDBGTDI   | SNDBGTDI    | PD1PORT05
@@ -38,7 +43,12 @@ static const PADMUX_PAD_CONFIG _pad_configs[] = {
     {11, 0},  // PCM1INBCLK | PD1PORT11
     {12, 0},  // PCM1INLRCK | PD1PORT12
     {13, 0},  // PCM1INDAT0 | PD1PORT13
+#ifdef CONFIG_BOARD_GX8009B_SSD_LP_1V_AMIC_4_BUTTON_4
     {14, 1},  // PCMOUTMCLK | DUARTTX   | SNUARTTX    | PD1PORT14
+#endif
+#ifdef CONFIG_BOARD_GX8009B_SSD_LP_1V3_AMIC_4_BUTTON_4
+    {14, 3},  // PCMOUTMCLK | DUARTTX   | SNUARTTX    | PD1PORT14
+#endif
     {15, 0},  // PCMOUTDAT0 | SPDIF     | PD1PORT15
     {16, 0},  // PCMOUTLRCK | PD1PORT16
     {17, 0},  // PCMOUTBCLK | PD1PORT17
@@ -54,11 +64,20 @@ static const PADMUX_PAD_CONFIG _pad_configs[] = {
   //{27, 1},  // SCL0       | PD1PORT27
     {28, 0},  // SDA1       | PD1PORT28
     {29, 0},  // SCL1       | PD1PORT29
+#ifdef CONFIG_BOARD_GX8009B_SSD_LP_1V_AMIC_4_BUTTON_4
     {30, 0},  // PCM0INDAT1 | PDMDAT3   | PD1PORT30
     {31, 0},  // PCM0INDAT0 | PDMDAT2   | PD1PORT31
   //{32, 2},  // PCM0INMCLK | PDMDAT1   | PD1PORT32
     {33, 0},  // PCM0INLRCK | PDMDAT0   | PCM0OUTLRCK | PD1PORT33
     {34, 0},  // PCM0INBCLK | PDMCLK    | PCM0OUTBCLK | PD1PORT34
+#endif
+#ifdef CONFIG_BOARD_GX8009B_SSD_LP_1V3_AMIC_4_BUTTON_4
+    {30, 2},  // PCM0INDAT1 | PDMDAT3   | PD1PORT30
+    {31, 2},  // PCM0INDAT0 | PDMDAT2   | PD1PORT31
+  //{32, 2},  // PCM0INMCLK | PDMDAT1   | PD1PORT32
+    {33, 3},  // PCM0INLRCK | PDMDAT0   | PCM0OUTLRCK | PD1PORT33
+    {34, 3},  // PCM0INBCLK | PDMCLK    | PCM0OUTBCLK | PD1PORT34
+#endif
   //{35, 1},  // IR         | PD1PORT35
 };
 void BoardInit(void)
@@ -74,7 +93,9 @@ void BoardInit(void)
                    _pad_configs[i].pad_id,
                    _pad_configs[i].pad_function, pad_function);
     }
-
+#ifdef CONFIG_BOARD_GX8009B_SSD_LP_1V3_AMIC_4_BUTTON_4
+    GpioEnablePWM(31, 32768, 50); // ap bluetooth clk
+#endif
     PadMuxDumpRegs();
 }
 

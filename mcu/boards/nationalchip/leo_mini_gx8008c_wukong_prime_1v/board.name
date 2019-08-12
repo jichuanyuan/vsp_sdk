@@ -1,0 +1,3 @@
+config BOARD_GX8008C_WUKONG_PRIME_1V
+    bool "GX8008C Wukong Prime Device Board V1.0"
+    depends on GX8008B && BOARD_VENDOR_NATIONALCHIP

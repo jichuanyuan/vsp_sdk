@@ -9,7 +9,7 @@
 
 ifeq ($(CONFIG_BOARD_GX8009B_SSD_LP_1V), y)
     boot_objs += boards/nationalchip/leo_gx8009b_ssd_lp_1v/boot_board.o
-     dev_objs += boards/nationalchip/leo_gx8009b_ssd_lp_1v/audio_board.o
-     dev_objs += boards/nationalchip/leo_gx8009b_ssd_lp_1v/misc_board.o
+    dev_objs += boards/nationalchip/leo_gx8009b_ssd_lp_1v/audio_board.o
+    dev_objs += boards/nationalchip/leo_gx8009b_ssd_lp_1v/misc_board.o
 endif
 

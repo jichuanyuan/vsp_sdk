@@ -68,7 +68,7 @@ int main(int argc, char **argv)
     while (1) {
         result = ioctl(fd, VSP_IOC_GET_CONTEXT, &context);
         if (result) {
-            printf("Failed to Get Context!\n");
+            //printf("Failed to Get Context!\n");
             usleep(10000);
             continue;
         }

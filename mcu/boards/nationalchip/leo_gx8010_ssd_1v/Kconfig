@@ -109,10 +109,15 @@ config BOARD_SUPPORT_STANDBY
 
 #-------------------------------------------------#
 # Support Vad Wakeup
-
-config BOARD_SUPPORT_VAD_WAKEUP
-    depends on VSP_HAS_STANDBY_MODE
+if BOARD_NRE_SSD_1V_AMIC_4_LINEAR_BOARD
+config BOARD_SUPPORT_ANALOG_VAD_WAKEUP
     default y
+endif
+
+if BOARD_NRE_SSD_1V_AMIC_6_LED_12_BUTTON_4
+config BOARD_SUPPORT_ANALOG_VAD_WAKEUP
+    default y
+endif
 
 #-------------------------------------------------#
 

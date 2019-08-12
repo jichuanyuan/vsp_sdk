@@ -2,7 +2,7 @@
  * Copyright (C) 2001-2019 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
- * board_config.h: Board configuration for GX8008C_WUKONG_V1.0_20190522 board
+ * board_config.h: Board configuration for GX8008C_WUKONG_PRIME_V1.0_20190522 board
  *
  */
 
@@ -15,7 +15,7 @@
 /*
  * Some macro used by link.ld
  */
-#define CONFIG_BOARD_PATH           boards/nationalchip/leo_mini_gx8008c_wukong_1v
+#define CONFIG_BOARD_PATH           boards/nationalchip/leo_mini_gx8008c_wukong_prime_1v
 
 #define CONFIG_DW_UART_CLK          29491200
 #define CONFIG_SPL_DESIGNWARE_UART_CLKDIV 16  /* (CONFIG_DW_UART_CLK + (8 * baudrate)) / (16 * baudrate) */

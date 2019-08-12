@@ -1,14 +1,20 @@
 #
 # Voice Signal Preprocess
-# Copyright (C) 2001-2018 NationalChip Co., Ltd
+# Copyright (C) 2001-2019 NationalChip Co., Ltd
 # ALL RIGHTS RESERVED!
 #
 # Makefile: VSP source list
 #
 #=================================================================================#
 
+ifeq ($(CONFIG_MCU_ENABLE_CPU), y)
 vsp_objs += vsp/vsp_main.o
-#vsp_objs += vsp/vsp_queue.o
+else
+vsp_objs += vsp/vsp_main_standalone.o
+endif
+
+vsp_objs += vsp/vsp_queue.o
+
 vsp_objs += vsp/vsp_buffer.o
 vsp_objs += vsp/vsp_led_player.o
 vsp_objs += vsp/vsp_vpa.o

@@ -1,6 +1,6 @@
 #
 # Voice Signal Preprocess
-# Copyright (C) 2001-2018 NationalChip Co., Ltd
+# Copyright (C) 2001-2019 NationalChip Co., Ltd
 # ALL RIGHTS RESERVED!
 #
 # Makefile: CPU Top Makefile
@@ -11,7 +11,7 @@
 include ../.config
 
 ifeq ($(CONFIG_CPU_ARCH), "arm")
-    ARCH            = arm
+    ARCH = arm
     ifeq ($(CONFIG_CPU_TOOLCHAIN_OPENWRT), y)
         CROSS_COMPILE = "arm-openwrt-linux-"
     endif
@@ -22,7 +22,7 @@ ifeq ($(CONFIG_CPU_ARCH), "arm")
         CROSS_COMPILE = $(CONFIG_CPU_TOOLCHAIN_OTHER_PREFIX)
     endif
 else
-    $(error Unspport CPU_ARCH)
+    $(error Unsupport CPU_ARCH)
 endif
 
 AR              = $(CROSS_COMPILE)ar

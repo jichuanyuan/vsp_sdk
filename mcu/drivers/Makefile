@@ -83,7 +83,9 @@ dev_objs += drivers/rtc/rtc.o
 dev_objs += drivers/fifo/sw_fifo.o
 
 # SNPU
+ifeq ($(CONFIG_GX8010NRE), y)
 -include drivers/snpu/Makefile
+endif
 
 # SPI Flash
 dev_objs += drivers/mtd/flash.o

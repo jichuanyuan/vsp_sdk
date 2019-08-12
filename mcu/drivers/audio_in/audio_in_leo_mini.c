@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2019 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * audio_in.c: MCU AudioIn Driver Common
@@ -212,7 +212,6 @@ static int _AudioInUpdateADC(void)
         regs->adc_bias_gain.bits.adc_boost_gain_pd     |= s_audio_in_state.ref_mask;
     }
 
-#ifdef CONFIG_MCU_ENABLE_CHOPPER_FILTER
     regs->adc_ldo_set.bits.chopper_en = 0x1;
     if (!s_audio_in_state.mic_chopper_state && !s_audio_in_state.ref_chopper_state) {
         regs->adc_ldo_set.bits.chopper_en  = 0x0;
@@ -226,10 +225,6 @@ static int _AudioInUpdateADC(void)
         regs->adc_ldo_set.bits.chopper_clk = s_audio_in_state.ref_chopper_clock;
         s_audio_in_state.mic_chopper_clock = s_audio_in_state.ref_chopper_clock;
     }
-
-#else
-    regs->adc_ldo_set.bits.chopper_en = 0x0;
-#endif
 
     return 0;
 }

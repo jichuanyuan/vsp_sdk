@@ -59,10 +59,10 @@ config BOARD_HAS_PMU
 
 #-------------------------------------------------#
 # Support Vad Wakeup
-
-config BOARD_SUPPORT_VAD_WAKEUP
-    depends on VSP_HAS_STANDBY_MODE
+if BOARD_GX8010_NRE_DEV_V1_0_AMIC_8
+config BOARD_SUPPORT_ANALOG_VAD_WAKEUP
     default y
+endif
 
 #-------------------------------------------------#
 

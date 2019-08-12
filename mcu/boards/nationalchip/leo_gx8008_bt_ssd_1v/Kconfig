@@ -79,11 +79,23 @@ config BOARD_HAS_LED_RESPONSE
 #-------------------------------------------------#
 # Support Vad Wakeup
 
-config BOARD_SUPPORT_VAD_WAKEUP
-    depends on VSP_PLC_MODE_ENABLE_STANDBY
+config BOARD_SUPPORT_ANALOG_VAD_WAKEUP
     default y
 
 #-------------------------------------------------#
+config BOARD_SUPPORT_MULTIBOOT
+    bool "Enable Multi-Boot"
+    default n
+
+config BOARD_GX8008_BT_SSD_V1_SECOND_IMAGE_ADDR
+    hex "Second Image Address"
+    default 0x200000
+    depends on BOARD_SUPPORT_MULTIBOOT
+
+config BOARD_GX8008_BT_SSD_V1_SECOND_IMAGE_SIZE_KB
+    int "Second Image Size(KB)"
+    default 512
+    depends on BOARD_SUPPORT_MULTIBOOT
 
 endif
 

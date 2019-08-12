@@ -2,7 +2,7 @@
  * Copyright (C) 2001-2019 NationalChip Co., Ltd
  * All Rights Reserved!
  *
- * audio_board.c: Audio Driver for GX8008C_WUKONG_V1.0_20190522 board
+ * audio_board.c: Audio Driver for GX8008C_WUKONG_ZERO_DEV_V1.0_20190621 board
  *
  */
 
@@ -104,19 +104,12 @@ int AudioInBoardInit()
     AudioInSetMicDcEnable(AUDIO_IN_MIC_PRE_DC_FILTER_ENABLE | AUDIO_IN_MIC_POST_DC_FILTER_ENABLE);
     AudioInSetRefDcEnable(AUDIO_IN_REF_PRE_DC_FILTER_ENABLE | AUDIO_IN_REF_POST_DC_FILTER_ENABLE);
     AudioInSetMicEnable(0xff);
-    AudioInSetMicGain(30);
+    AudioInSetMicGain(24);
 
-#ifdef CONFIG_BOARD_GX8008C_WUKONG_1V0
     //  Set Audio REF (From Amic)
     AudioInSetRefSource(AUDIO_IN_REF_SOURCE_AMIC, 5, 6);
     AudioInSetRefEnable(0xff);
     AudioInSetRefGain(2);
-#elif defined CONFIG_BOARD_GX8008C_WUKONG_1V1
-    //  Set Audio REF (Internal Loop)
-    AudioInSetRefSource(AUDIO_IN_REF_SOURCE_INTERNAL_LOOP, 0, 1);
-    AudioInSetRefEnable(0xff);
-    AudioInSetRefGain(0);
-#endif
 
     return 0;
 }

@@ -1,16 +1,16 @@
 
 #---------------------------------------------------------------------------------#
 
-if BOARD_GX8008C_WUKONG_1V
+if BOARD_GX8008C_WUKONG_PRIME_1V
 
 config BOARD_MODEL
-    default "leo_mini_gx8008c_wukong_1v"
+    default "leo_mini_gx8008c_wukong_prime_1v"
 
 config BOARD_VENDOR
     default "nationalchip"
 
 config SYS_CONFIG_NAME
-    default "leo_mini_gx8008c_wukong_1v"
+    default "leo_mini_gx8008c_wukong_prime_1v"
 
 #-------------------------------------------------#
 # Board Version
@@ -18,10 +18,7 @@ config SYS_CONFIG_NAME
 choice
     prompt "Board version selects: "
 
-    config BOARD_GX8008C_WUKONG_1V0
-        bool "V1.0"
-
-    config BOARD_GX8008C_WUKONG_1V1
+    config BOARD_GX8008C_WUKONG_PRIME_1V1
         bool "V1.1"
 
 endchoice
@@ -37,18 +34,6 @@ config BOARD_MIC_NUM
 
 config BOARD_LED_NUM
     default 0
-
-#-------------------------------------------------#
-# Has PMU
-
-config BOARD_HAS_PMU
-    default n
-
-#-------------------------------------------------#
-# Has IRR
-
-config BOARD_HAS_IRR_RESPONSE
-    default n
 
 #-------------------------------------------------#
 # Has Mute Button
@@ -76,8 +61,7 @@ config BOARD_GX8008B_UAC_V1_SECOND_IMAGE_SIZE_KB
 #-------------------------------------------------#
 # Support Vad Wakeup
 
-config BOARD_SUPPORT_VAD_WAKEUP
-    depends on VSP_PLC_MODE_ENABLE_STANDBY
+config BOARD_SUPPORT_ANALOG_VAD_WAKEUP
     default y
 
 #-------------------------------------------------#

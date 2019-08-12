@@ -74,6 +74,7 @@ endif # BOARD_LED_NUM != 0
 
 config VSP_I2C_BRIDGE_ENABLE
     bool "Enable I2C Bridge"
+    depends on CPU_ENABLE
     default n
 
 config VSP_UART_MESSAGE_ENABLE
@@ -94,7 +95,7 @@ endchoice
 
 endif # ENABLE UART COMMUNICATION PROTOCOL
 
-endmenu # "LED Ring settings"
+endmenu # "VSP Device settings"
 
 #---------------------------------------------------------------------------------#
 

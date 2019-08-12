@@ -41,4 +41,12 @@ endif
 
 endmenu
 
+if VSP_FRAME_NUM_PER_CONTEXT != 3
+    comment "[ERROR]Frame / Context should be 3"
+endif
+
+if !VSP_FRAME_LENGTH_10MS
+    comment "[ERROR]Frame Length should be 10ms"
+endif
+
 endif

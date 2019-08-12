@@ -1,6 +1,7 @@
 # Voice Signal Preprocess
-# Copyright (C) 2001-2018 NationalChip Co., Ltd
+# Copyright (C) 2001-2019 NationalChip Co., Ltd
 # ALL RIGHTS RESERVED!
+#
 # Kconfig: MCU Boot related setting
 #
 #---------------------------------------------------------------------------------#
@@ -17,7 +18,7 @@ config MCU_BOOT_ENABLE_SPIFLASH_LOADER
     help
       If you want to load MAIN, UBOOT, DSP from SPI Flash while booting, set Y here.
 
-if MCU_BOOT_ENABLE_SPIFLASH_LOADER
+if MCU_BOOT_ENABLE_SPIFLASH_LOADER && MCU_ENABLE_CPU
 
     config MCU_ENABLE_BOOT_LOAD_UBOOT_STAGE1
         bool "Boot Load U-Boot Stage 1 from FLASH"

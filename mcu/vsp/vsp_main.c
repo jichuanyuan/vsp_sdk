@@ -1,8 +1,10 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2019 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
- * vsp_main.c: MCU main routine
+ * vsp_main.c: MCU main routine for 8010
+ *             This code should work with CPU. If you want modify the code for standalone mode,
+ *             please modify the vsp_main_standalone.c
  *
  */
 
@@ -26,7 +28,6 @@
 #include <driver/otp.h>
 #include <driver/usb_gadget.h>
 #include <driver/udc.h>
-#include <driver/dma_axi.h>
 
 #include <vsp_message.h>
 
@@ -39,24 +40,27 @@
 //=================================================================================================
 static void _SystemInit(void)
 {
-    BoardInit();
+    CacheInit();
     gx_irq_init();
-#ifdef CONFIG_GX8008B
-    dw_dmac_init();
-#endif
+
+    BoardInit();
     ConsoleInit();
     DelayInit();
+
     GsOpen();
 
+    // Print out system information
     printf("Voice Signal Preprocess\n");
-    printf("Copyright (C) 2001-2018 NationalChip Co., Ltd\n");
+    printf("Copyright (C) 2001-2019 NationalChip Co., Ltd\n");
     printf("ALL RIGHTS RESERVED!\n");
-    printf("Hello MCU! [Mcu<->Cpu MsgVer: %0X]\n", VSP_MESSAGE_VERSION_BTW_MCU_CPU);
-    printf("           [Mcu<->Dsp MsgVer: %0X]\n", VSP_MESSAGE_VERSION_BTW_MCU_DSP);
-    printf("Board Model [%s]\n", CONFIG_BOARD_MODEL);
-    printf("MCU Version [%s]\n", MCU_VERSION);
-    printf("Build Time  [%s]\n", BUILD_TIME);
+    printf("Hello MCU!\n");
+    printf("MCU<->CPU Message Version:[%0X]\n", VSP_MESSAGE_VERSION_BTW_MCU_CPU);
+    printf("MCU<->DSP Message Version:[%0X]\n", VSP_MESSAGE_VERSION_BTW_MCU_DSP);
+    printf("Board Model: [%s]\n", CONFIG_BOARD_MODEL);
+    printf("MCU Version: [%s]\n", MCU_VERSION);
+    printf("Build Time:  [%s]\n", BUILD_TIME);
 
+    // Print out chip information
     OtpInit(OTP_MODE_READONLY);
     char chip_name[OTP_CHIP_NAME_LENGTH + 1] = {0};
     OtpGetChipName(chip_name, OTP_CHIP_NAME_LENGTH);
@@ -67,16 +71,10 @@ static void _SystemInit(void)
     printf("PUBLIC ID: %016llx\n", public_id);
     OtpDone();
 
+    // 
     TimerInit(10);
-    CacheInit();
     CpuWatchdogInit();
-
-#if defined(CONFIG_VSP_INIT_WORKMODE_UAC) || defined(CONFIG_VSP_INIT_WORKMODE_PLC) || \
-    defined(CONFIG_VSP_INIT_WORKMODE_CODEC) || defined(CONFIG_VSP_INIT_WORKMODE_FACTORY)
-#ifndef CONFIG_MCU_UDC_ENABLED
-    UdcDisable();
-#endif
-#endif
+    
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -85,10 +83,10 @@ static void _SystemDone(void)
 {
     DspDone();
     GsClose();
-    CacheDone();
     TimerDone();
     BoardDone();
     gx_disable_all_interrupt();
+    CacheDone();
 }
 
 //=================================================================================================
@@ -263,14 +261,6 @@ int main(int argc, char **argv)
 
 #if defined(CONFIG_VSP_INIT_WORKMODE_BOOT)
         VspInitMode(VSP_MODE_BOOT);
-#elif defined(CONFIG_VSP_INIT_WORKMODE_UAC)
-        VspInitMode(VSP_MODE_UAC);
-#elif defined(CONFIG_VSP_INIT_WORKMODE_CODEC)
-        VspInitMode(VSP_MODE_CODEC);
-#elif defined(CONFIG_VSP_INIT_WORKMODE_PLC)
-        VspInitMode(VSP_MODE_PLC);
-#elif defined(CONFIG_VSP_INIT_WORKMODE_FACTORY)
-        VspInitMode(VSP_MODE_FACTORY);
 #else
         VspInitMode(VSP_MODE_IDLE);
 #endif

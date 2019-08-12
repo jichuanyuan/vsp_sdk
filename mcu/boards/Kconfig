@@ -89,7 +89,7 @@ config BOARD_HAS_WAKEUP_CHARGE_GPIO
 config BOARD_HAS_TPM
     bool
 
-config BOARD_SUPPORT_VAD_WAKEUP
+config BOARD_SUPPORT_ANALOG_VAD_WAKEUP
     bool
 
 config BOARD_SUPPORT_TALKING_MODE
@@ -98,7 +98,7 @@ config BOARD_SUPPORT_TALKING_MODE
 #---------------------------------------------------------------------------------#
 
 choice
-    prompt "Vendor select:"
+    prompt "Vendor selects:"
     default BOARD_VENDOR_NATIONALCHIP
 
     source "mcu/boards/*/vendor.name"
@@ -106,7 +106,7 @@ choice
 endchoice
 
 choice
-    prompt "Board select:"
+    prompt "Board selects:"
     default BOARD_GX8010_NRE_SSD_V1_0 if GX8010NRE
 
     source "mcu/boards/*/*/board.name"
@@ -117,17 +117,16 @@ source "mcu/boards/*/*/Kconfig"
 
 #---------------------------------------------------------------------------------#
 # VAD Mode Select
-if BOARD_SUPPORT_VAD_WAKEUP
 choice
-    prompt "VAD Mode select:"
+    prompt "VAD Mode selects:"
+    default BOARD_ANALOG_VAD if BOARD_SUPPORT_ANALOG_VAD_WAKEUP
 
     config BOARD_DIGITAL_VAD
-         bool "Digital VAD"
+        bool "Digital VAD"
 
     config BOARD_ANALOG_VAD
-         bool "Analog VAD"
-         help
-             Only support Amic
+        depends on BOARD_SUPPORT_ANALOG_VAD_WAKEUP
+        bool "Analog VAD"
+
 endchoice
-endif
 #---------------------------------------------------------------------------------#

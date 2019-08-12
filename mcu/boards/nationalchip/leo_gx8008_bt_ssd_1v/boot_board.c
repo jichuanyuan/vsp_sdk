@@ -7,6 +7,8 @@
  */
 
 #include <autoconf.h>
+#include <boot/boot_padmux.h>
+#include <boot/boot_gpio.h>
 
 //#define ARM_CONFIG_BY_CK
 //#define MCU_OVER_CLOCK
@@ -158,3 +160,16 @@ void BootBoardInit(void)
     gx_setup_pll_mini_controller();
     gx_setup_pll_full_controller();
 }
+
+#ifdef CONFIG_BOARD_SUPPORT_MULTIBOOT
+int BootBoardGetImageInfo(unsigned int *image_addr, unsigned int *image_size)
+{
+    BootPadMuxSetFunction(7, 4);
+    BootGpioSetDirection(7, GPIO_DIRECTION_INPUT);
+    if (BootGpioGetLevel(7) == GPIO_LEVEL_LOW) {
+        *image_addr = CONFIG_BOARD_GX8008_BT_SSD_V1_SECOND_IMAGE_ADDR;
+        *image_size = CONFIG_BOARD_GX8008_BT_SSD_V1_SECOND_IMAGE_SIZE_KB * 1024;
+    }
+    return 0;
+}
+#endif

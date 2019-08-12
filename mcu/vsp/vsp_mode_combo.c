@@ -180,7 +180,6 @@ static int _ComboAudioInRecordCallback(int frame_index, void *priv)
         }
 #ifdef CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_KWS
         else {
-
             VspGetSRAMContext(ctx_index, &ctx_addr, &ctx_size);
 
             ctx_addr->mic_mask      = AudioInGetMicEnable();
@@ -540,12 +539,14 @@ defined(CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_WIFI)
     defined(CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_VAD)
         // Restart AudioIn
         AudioInDone();
+        VspSuspendVpa();
         _ComboInitAudioIn(1);
         wakeup_source |= WAKEUP_SOURCE_AVAD;
 #endif
         // Sleep MCU Here!
         printf(LOG_TAG"Sleep...");
         ClockSleep(wakeup_source);
+        VspResumeVpa();
         printf("Wake!\n");
     }
 #endif

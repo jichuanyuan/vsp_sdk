@@ -69,8 +69,7 @@ config BOARD_SUPPORT_STANDBY
 #-------------------------------------------------#
 # Support Vad Wakeup
 
-config BOARD_SUPPORT_VAD_WAKEUP
-    depends on VSP_HAS_STANDBY_MODE
+config BOARD_SUPPORT_ANALOG_VAD_WAKEUP
     default y
 
 #-------------------------------------------------#

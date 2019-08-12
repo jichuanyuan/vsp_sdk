@@ -18,6 +18,7 @@
 #include <driver/delay.h>
 #include <driver/misc.h>
 #include <driver/otp.h>
+#include <driver/irq.h>
 
 #include <vsp_param.h>
 #include <vsp_firmware.h>
@@ -205,7 +206,9 @@ int VspCleanupVpa(void)
     return result;
 }
 
-int VspHaltVpa(void)
+//=================================================================================================
+
+int VspSuspendVpa(void)
 {
     int result = 0;
 
@@ -217,8 +220,26 @@ int VspHaltVpa(void)
     DspPostVspMessage((unsigned int *)&message, message.header.size + 1);
     mdelay(100); // Need larger than context_length
 
+#ifdef CONFIG_VSP_VPA_NEED_SNPU
+    SnpuDone();
+#endif
+
     return result;
 }
+
+int VspResumeVpa(void)
+{
+    int result = 0;
+
+#ifdef CONFIG_VSP_VPA_NEED_SNPU
+    gx_disable_irq();
+    SnpuInit();
+    gx_enable_irq();
+#endif
+
+    return result;
+}
+
 
 //=================================================================================================
 static void _VspDumpFirmwareDspHeader(VSP_FIRMWARE_DSP_HEADER dsp_header)
@@ -253,7 +274,7 @@ int VspLoadVpaFromFlash(unsigned int offset, void *dma_buffer, unsigned int dma_
         return -1;
     }
 
-    if (DEV_TO_MCU(dsp_header.sram_base) < CONFIG_DSP_SRAM_BASE) {
+    if ((unsigned int)DEV_TO_MCU(dsp_header.sram_base) < CONFIG_DSP_SRAM_BASE) {
         printf("DSP SRAM section is in MCU region: %08X\n", DEV_TO_MCU(dsp_header.sram_base));
         return -1;
     }

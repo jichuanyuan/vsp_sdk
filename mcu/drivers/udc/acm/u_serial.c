@@ -15,6 +15,7 @@
 #include "../include/composite.h"
 #include <driver/delay.h>
 #include <driver/irq.h>
+#include <driver/usb_gadget.h>
 
 #include "u_serial.h"
 
@@ -115,7 +116,7 @@ struct gs_port gport;
 #define WRITE_BUF_SIZE       2048        /* TX only */
 #define READ_BUF_SIZE        2048        /* RX only */
 static unsigned char port_wr_buf[WRITE_BUF_SIZE];
-static unsigned char port_rd_buf[WRITE_BUF_SIZE];
+static unsigned char port_rd_buf[READ_BUF_SIZE];
 
 #define EP_MAX_PACKET_SIZE   512
 static unsigned char read_buf[EP_MAX_PACKET_SIZE];
@@ -1013,6 +1014,30 @@ void GsClose(void)
 #else
     return ;
 #endif
+}
+
+int GsInfo(GS_INFO *info)
+{
+    struct gs_port    *port = &gport;
+
+    if (!info)
+        return -1;
+
+    /*
+     * 不使用关闭中断的方式读取 buf 的长度信息，因为当前接口可能会被频繁调用，且如下的两个函数内部均使用了取余的函数，
+     * 可能会比较费时，会影响中断的处理。当前这种不关闭中断对 fifo 信息获取影响如下：
+     * 1. 对于发送，可能导致返回的可用空间比实际可用空间小，这个没问题
+     * 2. 对于接收，可能导致返回的可用数据比实际可用数据小，这个也没问题
+     */
+    info->write_fifo.total_len = port->port_write_buf.buf_size;
+    info->write_fifo.used_len  = gs_buf_data_avail(&port->port_write_buf);
+    info->write_fifo.free_len  = gs_buf_space_avail(&port->port_write_buf);
+
+    info->read_fifo.total_len = port->port_read_buf.buf_size;
+    info->read_fifo.used_len  = gs_buf_data_avail(&port->port_read_buf);
+    info->read_fifo.free_len  = gs_buf_space_avail(&port->port_read_buf);
+
+    return 0;
 }
 
 int GsWrite(const char *buf, int count)

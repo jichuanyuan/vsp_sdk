@@ -73,8 +73,7 @@ config BOARD_GX8008B_UAC_V1_SECOND_IMAGE_SIZE_KB
 #-------------------------------------------------#
 # Support Vad Wakeup
 
-config BOARD_SUPPORT_VAD_WAKEUP
-    depends on VSP_PLC_MODE_ENABLE_STANDBY
+config BOARD_SUPPORT_ANALOG_VAD_WAKEUP
     default y
 
 #-------------------------------------------------#

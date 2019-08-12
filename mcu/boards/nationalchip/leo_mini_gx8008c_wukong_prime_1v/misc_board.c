@@ -2,7 +2,7 @@
  * Copyright (C) 2001-2019 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
- * misc_board.c: Misc settings for for GX8008C_WUKONG_V1.0_20190522 board
+ * misc_board.c: Misc settings for for GX8008C_WUKONG_PRIME_V1.0_20190522 board
  *
  */
 

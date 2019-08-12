@@ -77,11 +77,22 @@ int HidClose(int handle);
 unsigned int HidWrite(int handle, const char *buffer, unsigned int count);
 
 // ------------------------------ gadget Serial --------------------------------------
+typedef struct {
+       unsigned int total_len;
+       unsigned int used_len;
+       unsigned int free_len;
+} GS_FIFO_INFO;
+
+typedef struct  {
+       GS_FIFO_INFO write_fifo;
+       GS_FIFO_INFO read_fifo;
+} GS_INFO;
 
 int  GsOpen(void);
 void GsClose(void);
 int  GsWrite(const char *buf, int count);
 int  GsRead(char *buf, int count);
+int  GsInfo(GS_INFO *info); // get read/write fifo info
 
 // ------------------------------ Mass Storage --------------------------------------
 

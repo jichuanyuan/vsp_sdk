@@ -21,6 +21,7 @@
 #include <driver/misc.h>
 #include <driver/uart.h>
 #include <driver/usb_gadget.h>
+#include <driver/uart_message.h>
 
 #include "vsp_mode.h"
 #include "vsp_buffer.h"
@@ -167,7 +168,6 @@ static void _TestMicFunction(void)
     int test_result = 1;
 
     VSP_FACTORY_MIC_PERFORMANCE mic_performance[CONFIG_MIC_ARRAY_MIC_NUM];
-
     while (k < FACTORY_TEST_MIC_PREFORMANCE_MAX_COUNT) {
         if (k < g_context_index) {
             for (; k < g_context_index; k++) {
@@ -206,7 +206,7 @@ static void _TestMicFunction(void)
         mdelay(VSP_FRAME_LENGTH);
     }
 
-    printf("Test_Result : %s\n", test_result ? "Pass" : "Failed");
+    printf("Mic Test Result : %s\n", test_result ? "Mic Pass" : "Mic Failed");
 
     g_context_index = 0;
 }
@@ -252,12 +252,42 @@ static void _TestSpeakerDone(void)
     printf (LOG_TAG"Test Speaker Done\n\n\n");
 }
 
+static void _TestUartInit(void)
+{
+    printf (LOG_TAG"Test Uart Init\n");
+    UartInit(UART_PORT0, 460800);
+}
+
+static void _TestUartFunction(void)
+{
+    int ret = 0;
+    int times = 2000;
+    int tmp_id = 0;
+    int tmp_state = 0;
+    UartSendCommand(UCI_NOTIFY_TX_MTC, UCA_TEST_DATA);
+    while (times--) {
+        ret = UartGetPacket();
+        tmp_id = UartGetCommandID();
+        tmp_state = UartGetCommandState();
+        if ((tmp_id == UCI_NOTIFY_RX_MTC_STATE) && (tmp_state == UCA_TEST_SUCCESS)) {
+            printf("Uart Test Result : Uart Pass\n");
+            return;
+        }
+    }
+    if (times <= 0) printf("Uart Test Result : Uart Failed\n");
+}
+
+static void _TestUartDone(void)
+{
+    printf(LOG_TAG"Test Uart Done\n\n\n");
+}
 //-------------------------------------------------------------------------------------------------
 
 static VSP_FACTORY_TEST_SUITE g_factory_test_suite[] = {
     {"Test Led",     '1', _TestLedInit,     _TestLedDone,     _TestLedFunction},
     {"Test Mic",     '2', _TestMicInit,     _TestMicDone,     _TestMicFunction},
     {"Test Speaker", '3', _TestSpeakerInit, _TestSpeakerDone, _TestSpeakerFunction},
+    {"Test Uart",    '4', _TestUartInit,    _TestUartDone,    _TestUartFunction},
 };
 
 static int _FactoryMenu(void)
@@ -295,7 +325,7 @@ static void _FactoryUartRecvCmd(void)
 {
     char c = 0;
 #ifdef CONFIG_MCU_ENABLE_UART_PRINTF
-    if (0 == UartTryGet(&c)) {
+    if (0 == UartTryRecvByte(UART_PORT0, &c)) {
         printf (LOG_TAG" Get Input: %c\n", c);
         _FactoryFunction(c);
     }

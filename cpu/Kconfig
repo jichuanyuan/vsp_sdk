@@ -1,11 +1,17 @@
 # Voice Signal Preprocess
-# Copyright (C) 2001-2018 NationalChip Co., Ltd
+# Copyright (C) 2001-2019 NationalChip Co., Ltd
+# ALL RIGHTS RESERVED!
 #
 # Kconfig: CPU Kconfig
 #
 #---------------------------------------------------------------------------------#
 
-menu "CPU settings"
+menuconfig CPU_ENABLE
+    bool "CPU settings"
+    depends on GX8010NRE
+    default y
+
+if CPU_ENABLE
 
 config CPU_ARCH
     string
@@ -77,4 +83,4 @@ config CPU_DRV_ENABLE_I2C_BRIDGE
     bool "Enable I2C Bridge"
     default n
 
-endmenu
+endif # CPU_ENABLE

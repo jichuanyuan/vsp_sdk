@@ -160,11 +160,11 @@ static int _CodecModeInit(VSP_MODE_TYPE prev_mode)
 
     VSP_CONTEXT_HEADER *ctx_header = VspGetSRAMContextHeader();
 #if defined CONFIG_VSP_CODEC_SOURCE_FROM_MIC0
-    buffer_config.buffer_addr = (const short *)ctx_header->mic_buffer;
-    buffer_config.buffer_size = ctx_header->mic_buffer_size / 1024 * 1024;
+    buffer_config.buffer_addr = (const short *) ctx_header->mic_buffer;
+    buffer_config.buffer_size = (ctx_header->mic_buffer_size + 1023) / 1024 * 1024;
 #elif defined CONFIG_VSP_CODEC_SOURCE_FROM_OUTPUT0
     buffer_config.buffer_addr = (const short *) ctx_header->ctx_buffer;
-    buffer_config.buffer_size = ctx_header->ctx_size * ctx_header->ctx_num / 1024 * 1024;
+    buffer_config.buffer_size = (ctx_header->ctx_size * ctx_header->ctx_num + 1023) / 1024 * 1024;
 #endif
 #define _BUFFER_CONFIG_ &buffer_config
 #else

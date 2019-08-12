@@ -19,7 +19,10 @@ choice
     prompt "Board version selects: "
 
     config BOARD_GX8009B_SSD_LP_1V_AMIC_4_BUTTON_4
-        bool "AMIC 4 Channels and 4 Buttons"
+        bool "AMIC 4 Channels and 4 Buttons V1.0"
+
+    config BOARD_GX8009B_SSD_LP_1V3_AMIC_4_BUTTON_4
+        bool "AMIC 4 Channels and 4 Buttons V1.3"
 endchoice
 
 #-------------------------------------------------#
@@ -69,8 +72,7 @@ config BOARD_SUPPORT_STANDBY
 #-------------------------------------------------#
 # Support Vad Wakeup
 
-config BOARD_SUPPORT_VAD_WAKEUP
-    depends on VSP_HAS_STANDBY_MODE
+config BOARD_SUPPORT_ANALOG_VAD_WAKEUP
     default y
 
 #-------------------------------------------------#

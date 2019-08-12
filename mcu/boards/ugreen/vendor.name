@@ -1,0 +1,4 @@
+#config BOARD_VENDOR_NATIONALCHIP
+#    bool "NationalChip"
+config BOARD_VENDOR_UGREEN
+    bool "UGreen"

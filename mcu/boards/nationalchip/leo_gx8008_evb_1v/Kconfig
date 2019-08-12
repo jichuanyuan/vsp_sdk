@@ -67,9 +67,10 @@ endchoice
 #-------------------------------------------------#
 # Support Vad Wakeup
 
-config BOARD_SUPPORT_VAD_WAKEUP
-    depends on VSP_PLC_MODE_ENABLE_STANDBY
+if BOARD_NRE_EVB_1V_AMIC_6_LED_12_BUTTON_4
+config BOARD_SUPPORT_ANALOG_VAD_WAKEUP
     default y
+endif
 
 #-------------------------------------------------#
 

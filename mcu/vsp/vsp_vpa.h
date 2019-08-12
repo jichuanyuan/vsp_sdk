@@ -15,10 +15,9 @@
 
 int VspInitializeVpa(VSP_CONTEXT_HEADER *ctx_header, DSP_VSP_CALLBACK callback, void *priv);
 int VspCleanupVpa(void);
-int VspHaltVpa(void);
+int VspSuspendVpa(void);
+int VspResumeVpa(void);
 
 int VspLoadVpaFromFlash(unsigned int offset, void *dma_buffer, unsigned int dma_size);
-int VspLoadVpaFromMemory(void);
-
 
 #endif /* __VSP_VPA_H__ */

@@ -209,13 +209,12 @@ static int _VspSendMcuRequest(VSP_CORE *vsp_core, VSP_MSG_CPU_MCU *request, VSP_
     for (i = 0; i <= request->header.size; i++)
         vsp_core->a7_ck_regs[i] = request_buffer[i];
 
-    // Setup the response buffer;
+    // Setup the response buffer, reinit the completion and trigger the MCU
     vsp_core->response = response;
-
-    // Invoke the interrupt to MCU;
+    init_completion(&vsp_core->request_completion);
     vsp_core->mcu_int_regs->a7_ck_int.bits.vsp_flag = 1;
 
-    init_completion(&vsp_core->request_completion);
+    // wait for the completion is invoked
     if (wait_for_completion_timeout(&vsp_core->request_completion, vsp_core->request_timeout)) {
         // We get response
         if (response->header.magic == request->header.magic)

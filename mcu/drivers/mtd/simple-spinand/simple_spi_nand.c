@@ -7,10 +7,12 @@
 #include <common.h>
 #include <driver/delay.h>
 #include <string.h>
+#include <errno.h>
+
 #include "driver/simple_spi_nand.h"
 #include "driver/simple_spi.h"
 #include "driver/flash.h"
-#include "errno-base.h"
+
 
 #define PAGES_PER_BLOCK            64
 // #define SPINAND_DBG

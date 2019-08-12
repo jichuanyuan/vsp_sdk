@@ -26,7 +26,7 @@ config VSP_VPA_FEATURES_DIM
     int
 
 # the SNPU buffer size in each Context
-config VPA_SNPU_BUFFER_SIZE
+config VSP_VPA_SNPU_BUFFER_SIZE
     int
 
 # the Extra buffer size in each Context

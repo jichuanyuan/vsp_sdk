@@ -1,6 +1,6 @@
 #
 # Voice Signal Preprocess
-# Copyright (C) 2001-2018 NationalChip Co., Ltd
+# Copyright (C) 2001-2019 NationalChip Co., Ltd
 # ALL RIGHTS RESERVED!
 #
 # Makefile: VSP Top Makefile
@@ -59,10 +59,11 @@ post_config:
 ###################################################################################
 .PHONY: clean distclean help export
 
-ifeq ($(findstring gx8008, $(CONFIG_BOARD_MODEL)), gx8008)
-build: .config prepare output/dsp.elf output/mcu.elf checkbin
-else
+ifeq ($(CONFIG_CPU_ENABLE), y)
 build: .config prepare output/dsp.elf output/mcu.elf output/vsp.ko checkbin
+clean: cleancpu
+else
+build: .config prepare output/dsp.elf output/mcu.elf checkbin
 endif
 
 .config:
@@ -87,10 +88,12 @@ checkbin:
 	@echo [======================== List Output =========================]
 	@-ls -l output/*
 
+cleancpu:
+	@-make -C cpu clean
+
 clean:
 	@-make -C dsp clean
 	@-make -C mcu clean
-	@-make -C cpu clean
 	@-make -C tools/imageinfo clean
 	@-make -C tools/ota clean
 	@-rm include/autoconf.h

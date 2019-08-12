@@ -40,7 +40,7 @@ static const PADMUX_PAD_CONFIG _pad_configs[] = {
 #ifdef CONFIG_BOARD_GX8010_NRE_SSD_3V0
     {14, 3},  // PCMOUTMCLK | DUARTTX   | SNUARTTX    | PD1PORT14
 #endif
-#ifdef CONFIG_BOARD_GX8010_NRE_SSD_3V1
+#if (defined CONFIG_BOARD_GX8010_NRE_SSD_3V1) || (defined CONFIG_BOARD_GX8010_NRE_SSD_3V2)
     {14, 0},  // PCMOUTMCLK | DUARTTX   | SNUARTTX    | PD1PORT14
 #endif
     {15, 0},  // PCMOUTDAT0 | SPDIF     | PD1PORT15
@@ -53,7 +53,7 @@ static const PADMUX_PAD_CONFIG _pad_configs[] = {
     {22, 2},  // DDBGTMS    | SNDBGTMS  | PD1PORT22
     {23, 2},  // DDBGTCK    | SNDBGTCK  | PD1PORT23
     {24, 2},  // DDBGTRST   | SNDBGTRST | PD1PORT24
-    {25, 2},  // DUARTTX    | SNUARTTX  | PD1PORT25
+    {25, 0},  // DUARTTX    | SNUARTTX  | PD1PORT25
     {26, 0},  // SDA0       | PD1PORT26
     {27, 0},  // SCL0       | PD1PORT27
     {28, 0},  // SDA1       | PD1PORT28

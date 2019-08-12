@@ -366,12 +366,14 @@ static void _StandbyModeTick(void)
     defined(CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_VAD)
         // Restart AudioIn
         AudioInDone();
+        VspSuspendVpa();
         _StandbyInitAudioIn();
         wakeup_source |= WAKEUP_SOURCE_AVAD;
 #endif
         // Sleep MCU Here!
         printf(LOG_TAG"Sleep...");
         ClockSleep(wakeup_source);
+        VspResumeVpa();
         printf("Wake!\n");
     }
     if (s_standby_state.cpu_state == VSP_STANDBY_CPU_STATE_SUSPENDED) {

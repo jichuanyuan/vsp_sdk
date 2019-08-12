@@ -31,7 +31,7 @@ typedef enum {
     UCI_NOTIFY_TX_OPUS_PCM_DATA,
     UCI_NOTIFY_TX_ORIGIN_PCM_DATA,
     UCI_NOTIFY_TX_PCM_DATA_END,
-    UCI_NOTIFY_TX_MTC_TEST_RESULT,
+    UCI_NOTIFY_TX_MTC,
 
     //command id rx
     UCI_NOTIFY_RX_CONNECT_STATE = 0,
@@ -55,6 +55,11 @@ typedef enum {
     //phone state
     UCA_PHONE_ANSWER = 0,
     UCA_PHONE_REJECT,
+
+    //MTC STATE
+    UCA_TEST_SUCCESS = 0,
+    UCA_TEST_FAIL,
+    UCA_TEST_DATA,
 } UART_COMMAND_ACTION;
 
 //=================================================================================================

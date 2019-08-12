@@ -350,11 +350,13 @@ static int _UacConnectNotifyCallback(unsigned int state)
     return 0;
 }
 
+#if (defined CONFIG_VSP_PLC_MODE_ENABLE_CAPTURE) || (defined CONFIG_VSP_PLC_MODE_ENABLE_SEND_HID)
 static const UAC2_DEVICE_DESCRIPTION _uac2_device_description = {
     .manufacturer_name = CONFIG_VSP_UAC_MANUFACTURER_NAME,
     .product_name = CONFIG_VSP_UAC_PRODUCT_NAME,
     .serial_number = CONFIG_VSP_UAC_SERIAL_NUMBER,
 };
+#endif
 
 static UAC2_CALLBACKS s_uac2_callback = {
     .error_callback = _UacErrorNotifyCallback,
@@ -457,6 +459,7 @@ static int _PlcWatchDogLevelCallback(int tmp, void *priv)
 
 //=================================================================================================
 
+#if (defined CONFIG_VSP_PLC_MODE_ENABLE_CAPTURE) || (defined CONFIG_VSP_PLC_MODE_ENABLE_SEND_HID)
 static int _UacInit(void)
 {
 #define UAC_CAPTURE_CHANNEL_NUM  CONFIG_VSP_OUT_NUM
@@ -491,6 +494,7 @@ static int _UacInit(void)
 
     return 0;
 }
+#endif
 
 //=================================================================================================
 
@@ -717,18 +721,19 @@ static void _PlcModeTick(void)
         UsbCompositeDone();
 #endif
         AudioInDone();
-        VspHaltVpa();
+        VspSuspendVpa();
         _StandbyInitAudioIn();
 
         wakeup_source |= WAKEUP_SOURCE_AVAD;
         // Sleep MCU Here!
         printf(LOG_TAG"Sleep...");
         ClockSleep(wakeup_source);
-        gx_disable_irq();
 #if (defined CONFIG_VSP_PLC_MODE_ENABLE_CAPTURE) || (defined CONFIG_VSP_PLC_MODE_ENABLE_SEND_HID)
+        gx_disable_irq();
         _UacInit();
-#endif
         gx_enable_irq();
+#endif
+        VspResumeVpa();
 #ifdef CONFIG_VSP_PLC_MODE_ENABLE_WATCHDOG
         WatchdogInit(CONFIG_VSP_PLC_WATCHDOG_RESET_TIMEOUT, CONFIG_VSP_PLC_WATCHDOG_LEVEL_TIMEOUT, _PlcWatchDogLevelCallback);
 #endif

@@ -2824,9 +2824,11 @@ static void evaudc_done(struct evausb_ep *ep, struct evausb_req *req, int status
 
     if (req->usb_req.status == -EINPROGRESS)
         req->usb_req.status = status;
-    else
-        status = req->usb_req.status;
+
     /*
+        else
+            status = req->usb_req.status;
+
        if (status && status != -ESHUTDOWN)
        DBG ("%s done %p, status %d req->usb_req.complete %p\n",
        ep->ep_usb.name, req, status,req->usb_req.complete);
@@ -2843,6 +2845,36 @@ static void evaudc_done(struct evausb_ep *ep, struct evausb_req *req, int status
 
     return ;
 }
+
+/*
+ * lightweight evaudc_done
+ */
+static void evaudc_done_lw(struct evausb_ep *ep, struct evausb_req *req, int status)
+{
+    if (req->usb_req.status == -EINPROGRESS)
+        req->usb_req.status = status;
+
+    /*
+        else
+            status = req->usb_req.status;
+
+       if (status && status != -ESHUTDOWN)
+       DBG ("%s done %p, status %d req->usb_req.complete %p\n",
+       ep->ep_usb.name, req, status,req->usb_req.complete);
+       */
+    /* unmap request if DMA is present*/
+    /*
+       if (udc->dma_enabled && ep->epnumber && req->usb_req.length)
+       usb_gadget_unmap_request(&udc->gadget, &req->usb_req,
+       ep->is_in);
+       */
+
+    if (req->usb_req.complete)
+        req->usb_req.complete(&ep->ep_usb, &req->usb_req);
+
+    return ;
+}
+
 
 /**
  * evaudc_read_fifo - Reads the data from the given endpoint buffer.
@@ -4476,6 +4508,7 @@ static void evaudc_nonctrl_ep_dma_handler(struct evausb_udc *udc, u8 epnum,bool 
     u32 is_short = 0;
     u32 dma_cur_sz;
     u32 act_len;
+    int stop = 0;
 
     if (is_in) {
         if (epnum == 1)
@@ -4545,20 +4578,26 @@ static void evaudc_nonctrl_ep_dma_handler(struct evausb_udc *udc, u8 epnum,bool 
         DBG("evaudc_nonctrl_ep_dma_handler :ep(%s) req->usb_req.actual(%x) req->usb_req.length(%x)\n",ep->name,req->usb_req.actual,req->usb_req.length);
 
         if (req->usb_req.actual == req->usb_req.length) {
-            if (udc->dma_enabled && req->usb_req.length)
-                evaudc_done(ep, req, 0);
+            if (udc->dma_enabled && req->usb_req.length) {
+                list_del_init(&req->queue);
+                stop = list_empty(&ep->queue); // if empty, stop write fifo
+                evaudc_done_lw(ep, req, 0);
+            }
         }
     }
     else
     {
         DBG("ep(%s) : req->usb_req(%p).actual(0x%x) length(0x%x) is_short %d\n", ep->name,&req->usb_req,req->usb_req.actual,req->usb_req.length,is_short);
         if (req->usb_req.actual == req->usb_req.length || is_short) {
-            if (udc->dma_enabled && req->usb_req.length)
-                evaudc_done(ep, req, 0);
+            if (udc->dma_enabled && req->usb_req.length) {
+                list_del_init(&req->queue);
+                stop = list_empty(&ep->queue); // if empty, stop read fifo
+                evaudc_done_lw(ep, req, 0);
+            }
         }
     }
 
-    if (list_empty(&ep->queue))
+    if (list_empty(&ep->queue) || stop)
         return;
 
     req = list_first_entry(&ep->queue, struct evausb_req, queue);

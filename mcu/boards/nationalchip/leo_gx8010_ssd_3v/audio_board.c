@@ -1,8 +1,8 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2019 NationalChip Co., Ltd
  * All Rights Reserved!
  *
- * audio_board.c: Audio Driver for GX8010_SSD_V3.0 board
+ * audio_board.c: Audio Driver for GX8010_SSD_V3.* board
  *
  *
  */

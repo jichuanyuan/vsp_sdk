@@ -26,6 +26,10 @@ config VSP_INIT_WORKMODE_FACTORY
 endchoice
 
 #--------------------------------------------#
+# workmodes for CPU
+if MCU_ENABLE_CPU
+
+comment "--- GX8010 ---"
 
 menuconfig VSP_HAS_BOOT_MODE
     bool "Has BOOT workmode"
@@ -159,6 +163,7 @@ config VSP_HAS_UPGRADE_MODE
     default n
     select MCU_UDC_ENABLE_NAKED
 
+endif # MCU_ENABLE_CPU
 #---------------------------------------------------------------------------------#
 
 comment "--- GX8008 ---"

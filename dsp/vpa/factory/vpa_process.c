@@ -106,8 +106,8 @@ static int _CalcAmplitudeAndFrequency(VSP_CONTEXT *context)
 }
 
 #ifdef CONFIG_VSP_VPA_FACTORY_ENABLE_CALC_SNR
-static float g_noise_mag[CONFIG_MIC_ARRAY_MIC_NUM][10];
-static float g_signal_mag[CONFIG_MIC_ARRAY_MIC_NUM][10];
+static float g_noise_mag[CONFIG_MIC_ARRAY_MIC_NUM][10] = {0.f,};
+static float g_signal_mag[CONFIG_MIC_ARRAY_MIC_NUM][10] = {0.f,};
 static int _CalcSnr(VSP_CONTEXT *context)
 {
     VSP_CONTEXT_HEADER *ctx_header  = context->ctx_header;
@@ -146,7 +146,8 @@ static int _CalcSnr(VSP_CONTEXT *context)
         }
         fft_realf_ie(fft_cpl_out, x, (complex_float *)&twd512, 1, fft_size);
 
-
+        float energy_max = 0;
+        int fre_max_index = 0;
         for(int i=0; i<fft_size/2+1; i++) {
             float real  = crealf(fft_cpl_out[i]);
             float image = cimagf(fft_cpl_out[i]);

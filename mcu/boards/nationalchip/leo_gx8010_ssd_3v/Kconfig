@@ -18,11 +18,13 @@ config SYS_CONFIG_NAME
 choice
     prompt "Board version selects: "
     config BOARD_GX8010_NRE_SSD_3V0
-    bool "V3.0"
+        bool "V3.0"
 
     config BOARD_GX8010_NRE_SSD_3V1
-    bool "V3.1"
+        bool "V3.1"
 
+    config BOARD_GX8010_NRE_SSD_3V2
+        bool "V3.2"
 endchoice
 #-------------------------------------------------#
 
@@ -70,8 +72,7 @@ config BOARD_CODEC_AD82584F
 #-------------------------------------------------#
 # Support Vad Wakeup
 
-config BOARD_SUPPORT_VAD_WAKEUP
-    depends on VSP_HAS_STANDBY_MODE
+config BOARD_SUPPORT_ANALOG_VAD_WAKEUP
     default y
 
 #-------------------------------------------------#

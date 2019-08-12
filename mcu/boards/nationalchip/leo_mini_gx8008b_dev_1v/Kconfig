@@ -59,10 +59,10 @@ config BOARD_HAS_PMU
 
 #-------------------------------------------------#
 # Support Vad Wakeup
-
-config BOARD_SUPPORT_VAD_WAKEUP
-    depends on VSP_PLC_MODE_ENABLE_STANDBY
+if BOARD_LEO_MINI_DEV_1V_AMIC_4
+config BOARD_SUPPORT_ANALOG_VAD_WAKEUP
     default y
+endif
 
 #-------------------------------------------------#
 
