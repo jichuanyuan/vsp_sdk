@@ -1,4 +1,0 @@
-config BOARD_GX8008_NRE_UGREEN_V2_0
-    bool "GX8008 UGreen Board V2.0"
-    depends on GX8010NRE && BOARD_VENDOR_UGREEN
-
