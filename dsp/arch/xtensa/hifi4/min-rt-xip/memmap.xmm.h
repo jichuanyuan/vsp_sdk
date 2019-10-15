@@ -60,7 +60,7 @@ CONFIG_DSP_XIP_BASE: sysram : xip : CONFIG_DSP_XIP_SIZE : executable, writable ;
 END xip
 
 BEGIN iram0
-0x900000: instRam : iram0 : 0x8000 : executable, writable ;
+0x900000: instRam : iram0 : 0x10000 : executable, writable ;
  iram0_0  : F : 0x900000 - 0x9002ff : .ResetVector.text;
  iram0_1  : C : 0x900300 - 0x9003ff : ;
  iram0_2  : F : 0x900400 - 0x900577 : .WindowVectors.text;
@@ -82,7 +82,7 @@ BEGIN iram0
  iram0_18 : F : 0x900740 - 0x900777 : .UserExceptionVector.text;
  iram0_19 : C : 0x900778 - 0x9007bf : .DoubleExceptionVector.literal;
  iram0_20 : F : 0x9007c0 - 0x9007ff : .DoubleExceptionVector.text;
- iram0_21 : C : 0x900800 - 0x907fff : .iram0.literal .iram0.text;
+ iram0_21 : C : 0x900800 - 0x90ffff : .iram0.literal .iram0.text;
 END iram0
 
 BEGIN dram0
