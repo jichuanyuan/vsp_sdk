@@ -41,7 +41,7 @@ config VSP_VPA_NEED_AUTHORIZE_KEY
 
 choice
     prompt "Voice Process Algorithm select: "
-    default VSP_VPA_EXAMPLE
+    default VSP_VPA_THIRD_PARTY
 
     source "dsp/vpa/*/vpa.name"
 
