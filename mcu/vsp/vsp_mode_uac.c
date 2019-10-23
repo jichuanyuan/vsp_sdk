@@ -36,10 +36,11 @@
 
 #include <vsp_firmware.h>
 
-#include "vsp_led_player.h"
+#include "common/vsp_led_player.h"
+#include "common/vsp_vpa.h"
+
 #include "vsp_mode.h"
 #include "vsp_buffer.h"
-#include "vsp_vpa.h"
 
 #define LOG_TAG "[UAC]"
 
@@ -447,8 +448,6 @@ static int _UacModeInit(VSP_MODE_TYPE prev_mode)
 {
     printf(LOG_TAG"Init UAC mode\n");
 
-    unsigned int playback_enable, capture_enable;
-
     unsigned int start = get_time_ms();
     memset(&s_uac_state, 0, sizeof(s_uac_state));
 
@@ -538,6 +537,10 @@ static int _UacModeInit(VSP_MODE_TYPE prev_mode)
     GsOpen();
 #endif
 
+#ifdef CONFIG_VSP_UAC_MODE_ENABLE_DOWNSTREAM_THROUGH_LS
+    UsbLSOpen();
+#endif
+
     mdelay(50); // wait LOAD_DSP to initialize
 #ifdef CONFIG_VSP_UAC_WORKS_ON_SRAM
     if (VspInitializeVpa(VspGetSRAMContextHeader(), _UacDspCallback, NULL)) {
@@ -574,16 +577,39 @@ static int _UacModeInit(VSP_MODE_TYPE prev_mode)
 
     s_uac_state.uac_state = 1;
 
-    playback_enable = capture_enable = 0;
+    uac_core_config_t config;
+
+    memset (&config, 0, sizeof(uac_core_config_t));
+    config.policy = UAC_CLOCK_SYNC_THROUGH_NONE;
+
 #ifdef CONFIG_VSP_UAC_MODE_ENABLE_PLAYBACK
-    playback_enable = 1;
+    config.policy = UAC_CLOCK_SYNC_THROUGH_PLAYBACK;
+
+    config.playback_enable      = 1;
+    config.aout_buff            = s_audio_out_buffer;
+    config.playback_sample_rate = uac2_to_ref_channel_config.sample_rate;
+    config.playback_channel_num = UAC_PLAYBACK_CHANNEL_NUM;
+    config.playback_bitwidth    = 16;
 #endif
+
 #ifdef CONFIG_VSP_UAC_MODE_ENABLE_CAPTURE
-    capture_enable  = 1;
+    if (config.policy == UAC_CLOCK_SYNC_THROUGH_NONE)
+        config.policy = UAC_CLOCK_SYNC_THROUGH_CAPTURE;
+
+    config.capture_enable      = 1;
+    config.capture_sample_rate = vsp_to_uac2_channel_config.sample_rate;
+    config.capture_channel_num = UAC_CAPTURE_CHANNEL_NUM;
+    config.capture_bitwidth    = 16;
 #endif
-    uac_core_init(s_audio_out_buffer,
-            playback_enable, uac2_to_ref_channel_config.sample_rate, UAC_PLAYBACK_CHANNEL_NUM, 16,
-            capture_enable,  vsp_to_uac2_channel_config.sample_rate, UAC_CAPTURE_CHANNEL_NUM,  16);
+
+#ifdef CONFIG_VSP_UAC_MODE_ENABLE_DOWNSTREAM_THROUGH_LS
+    if (config.policy == UAC_CLOCK_SYNC_THROUGH_NONE)
+        config.policy = UAC_CLOCK_SYNC_THROUGH_SOF;
+
+    config.aout_buff            = s_audio_out_buffer;
+#endif
+
+    uac_core_init(&config);
 
 #ifdef CONFIG_VSP_UAC_MODE_ENABLE_UPGRADE
     UsbslaveInit();

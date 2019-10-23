@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2019 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * vsp_buffer.h: VSP I/O Buffer and Context Management
@@ -12,6 +12,7 @@
 #include <autoconf.h>
 
 #include <vsp_context.h>
+#include <vsp_command.h>
 
 #include <driver/audio_mic.h>
 #include <driver/audio_ref.h>
@@ -159,5 +160,34 @@ void VspDumpContextHeader(VSP_CONTEXT_HEADER *context_header);
 #define VspDumpContext(c) while(0)
 #define VspDumpContextHeader(c) while(0)
 #endif
+
+//=================================================================================================
+
+typedef struct {
+    unsigned int cmd_num;
+    unsigned int cmd_size;
+    unsigned int cmd_data_size;
+} VSP_CMD_BUFFER_SPEC;
+
+typedef struct {
+    VSP_COMMAND command;
+#if CONFIG_VSP_COMMAND_DATA_SIZE
+    unsigned int  cmd_data[CONFIG_VSP_COMMAND_DATA_SIZE * 1024];
+#endif
+} __attribute__ ((aligned (8))) VSP_COMMAND_BUFFER;
+
+typedef struct {
+    VSP_COMMAND_BUFFER *cmd_buffer;
+    VSP_COMMAND_HEADER *cmd_header;
+    void               *cmd_data;
+    unsigned int        total_size;
+} VSP_CMD_BUFFER_CONFIG;
+
+const VSP_CMD_BUFFER_SPEC *VspGetDDRCmdBufferSpec(void);
+int VspSetDDRCmdBuffer(const VSP_CMD_BUFFER_CONFIG *config);
+int VspInitCmdDDRBuffer(void);
+int VspGetDDRCmd(unsigned int index, VSP_COMMAND **command, unsigned int *size);
+int VspGetDDRNextCmd(VSP_COMMAND **command, unsigned int *size);
+VSP_COMMAND_HEADER * VspGetDDRCommandHeader(void);
 
 #endif /* __VSP_BUFFER_H__ */

@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2019 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * vsp_mode_codec.c: VSP CODEC mode, as its name, the mode play an act as an Audio Codec Chip,
@@ -29,9 +29,10 @@
 
 #include <vsp_firmware.h>
 
+#include "common/vsp_plc_event.h"
+#include "common/vsp_vpa.h"
 #include "vsp_mode.h"
 #include "vsp_buffer.h"
-#include "vsp_vpa.h"
 
 #define LOG_TAG "[CODEC]"
 
@@ -96,6 +97,8 @@ static int _CodecDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
 
             if (context->kws){
                 s_codec_state.kws_value = context->kws;
+                PLC_EVENT plc_event = {.event_id = s_codec_state.kws_value};
+                VspTriggerPlcEvent(plc_event);
             }
 
 #ifdef CONFIG_VSP_CODEC_OUT_ROUTE_I2S
@@ -190,6 +193,7 @@ static int _CodecModeInit(VSP_MODE_TYPE prev_mode)
         return -1;
     }
 
+    VspInitializePlcEvent();
     printf(LOG_TAG"Init CODEC mode done with %d ms\n", get_time_ms() - start);
     return 0;
 }
@@ -204,21 +208,9 @@ static void _CodecModeDone(VSP_MODE_TYPE next_mode)
     printf(LOG_TAG"Exit CODEC_A mode\n");
 }
 
-static int _CodecEventResponse(unsigned char event_id)
-{
-    if (event_id == 0) return 0;
-
-#ifdef CONFIG_BOARD_HAS_UART_RESPONSE
-    BoardProcessUart(event_id);
-#endif
-
-    s_codec_state.kws_value = 0;
-    return 0;
-}
-
 static void _CodecModeTick(void)
 {
-    _CodecEventResponse(s_codec_state.kws_value);
+    VspPlcEventTick();
 }
 
 //-------------------------------------------------------------------------------------------------

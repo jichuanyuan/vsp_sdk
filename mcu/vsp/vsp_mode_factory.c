@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2019 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * vsp_mode_factory.c: VSP Factory mode
@@ -22,10 +22,13 @@
 #include <driver/uart.h>
 #include <driver/usb_gadget.h>
 #include <driver/uart_message.h>
+#include <driver/otp.h>
+#include <driver/oem.h>
+
+#include "common/vsp_vpa.h"
 
 #include "vsp_mode.h"
 #include "vsp_buffer.h"
-#include "vsp_vpa.h"
 #include "vsp_mode_factory_wav.h"
 
 #define MUSIC_BUFFER ((const short *)vsp_mode_factory_speaker_test_wav_buffer)
@@ -128,7 +131,7 @@ static int _TestMicDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
 {
     if (request->header.type == VMT_DM_PROCESS_DONE) {
         if (request->header.param == VSP_PROCESS_ACTIVE) {
-            VSP_CONTEXT *context = DEV_TO_MCU(request->process_done.context_addr);
+            //VSP_CONTEXT *context = DEV_TO_MCU(request->process_done.context_addr);
             //if (context->ctx_index % FACTORY_TEST_MIC_PREFORMANCE_MAX_COUNT == 0) g_context_index++;
             g_context_index++;
         }
@@ -166,6 +169,7 @@ static void _TestMicFunction(void)
     printf (LOG_TAG"Test Mic Function\n");
     int k = 1; // Need initialize 1
     int test_result = 1;
+    int fail_count = 0;
 
     VSP_FACTORY_MIC_PERFORMANCE mic_performance[CONFIG_MIC_ARRAY_MIC_NUM];
     while (k < FACTORY_TEST_MIC_PREFORMANCE_MAX_COUNT) {
@@ -197,13 +201,18 @@ static void _TestMicFunction(void)
                     }
                     else {
                         printf (LOG_TAG" Test Mic%d and Mic%d consistency -------------> Failed\n", i - 1, i);
-                        test_result = 0;
+                        fail_count++;
                     }
                 }
                 printf ("\n");
             }
         }
         mdelay(VSP_FRAME_LENGTH);
+    }
+
+    if(fail_count > 5)
+    {
+        test_result = 0;
     }
 
     printf("Mic Test Result : %s\n", test_result ? "Mic Pass" : "Mic Failed");
@@ -260,13 +269,12 @@ static void _TestUartInit(void)
 
 static void _TestUartFunction(void)
 {
-    int ret = 0;
     int times = 2000;
     int tmp_id = 0;
     int tmp_state = 0;
     UartSendCommand(UCI_NOTIFY_TX_MTC, UCA_TEST_DATA);
     while (times--) {
-        ret = UartGetPacket();
+        UartGetPacket();
         tmp_id = UartGetCommandID();
         tmp_state = UartGetCommandState();
         if ((tmp_id == UCI_NOTIFY_RX_MTC_STATE) && (tmp_state == UCA_TEST_SUCCESS)) {
@@ -281,6 +289,114 @@ static void _TestUartDone(void)
 {
     printf(LOG_TAG"Test Uart Done\n\n\n");
 }
+
+static void _TestSnInit(void)
+{
+    OtpInit(OTP_MODE_READONLY);
+}
+
+static void _TestSnDone(void)
+{
+    printf(LOG_TAG"Test Sn Done\n\n\n");
+}
+
+static void _TestSnFunction(void)
+{
+    unsigned long long public_id = 0;
+    OtpGetPublicID(&public_id);
+    printf("PUBLIC ID: %016llx\n", public_id);
+}
+
+static void _TestOTPInit(void)
+{
+    OtpInit(OTP_MODE_READONLY);
+}
+
+static void _TestOTPDone(void)
+{
+    unsigned int lock = 0;
+    OtpGetLock(&lock);
+    printf("OTP Test Result : %s\n", lock ? "OTP Pass" : "OTP Failed");
+}
+
+static void _TestOTPFunction(void)
+{
+    printf(LOG_TAG"Test OTP Done\n\n\n");
+}
+
+static void _TestFinishInit(void)
+{
+}
+
+static void _TestFinishDone(void)
+{
+}
+
+static void _TestFinishFunction(void)
+{
+    printf("Finish Test Result : Finish Pass\n");
+}
+
+static void _ReadOemInit(void) {}
+
+static void _ReadOemDone(void) {}
+
+static void _ReadOemFunction(void)
+{
+    OEM_INFO oem_info;
+
+    OemRead(&oem_info);
+
+    printf("ROEM");
+    UartSendBuffer(UART_PORT0, (unsigned char *)(&oem_info), sizeof(OEM_INFO));
+    printf("RMEO");
+}
+
+static void _WriteOemInit(void) {}
+
+static void _WriteOemDone(void) {}
+
+static void _WriteOemFunction(void)
+{
+    OEM_INFO oem_info;
+
+    printf("WOEM");
+    UartRecvBuffer(UART_PORT0, (unsigned char *)(&oem_info), sizeof(OEM_INFO));
+    printf("WMEO");
+
+    OemWrite(&oem_info);
+}
+
+static void _ReadUserInit(void) {}
+
+static void _ReadUserDone(void) {}
+
+static void _ReadUserFunction(void)
+{
+    USER_DATA user_data;
+
+    UserDataRead(&user_data);
+
+    printf("RUSER");
+    UartSendBuffer(UART_PORT0, (unsigned char *)(&user_data), sizeof(USER_DATA));
+    printf("RRESU");
+}
+
+static void _WriteUserInit(void) {}
+
+static void _WriteUserDone(void) {}
+
+static void _WriteUserFunction(void)
+{
+    USER_DATA user_data;
+
+    printf("WUSER");
+    UartRecvBuffer(UART_PORT0, (unsigned char *)(&user_data), sizeof(USER_DATA));
+    printf("WRESU");
+
+    UserDataWrite(&user_data);
+}
+
 //-------------------------------------------------------------------------------------------------
 
 static VSP_FACTORY_TEST_SUITE g_factory_test_suite[] = {
@@ -288,6 +404,15 @@ static VSP_FACTORY_TEST_SUITE g_factory_test_suite[] = {
     {"Test Mic",     '2', _TestMicInit,     _TestMicDone,     _TestMicFunction},
     {"Test Speaker", '3', _TestSpeakerInit, _TestSpeakerDone, _TestSpeakerFunction},
     {"Test Uart",    '4', _TestUartInit,    _TestUartDone,    _TestUartFunction},
+    {"Test SN",      '5', _TestSnInit,      _TestSnDone,      _TestSnFunction},
+    {"Test OTP",     '6', _TestOTPInit,     _TestOTPDone,     _TestOTPFunction},
+    {"Test Finish",  '7', _TestFinishInit,  _TestFinishDone,  _TestFinishFunction},
+
+
+    {"Cmd Read OEM",    'a', _ReadOemInit,   _ReadOemDone,   _ReadOemFunction},
+    {"Cmd Write OEM",   'b', _WriteOemInit,  _WriteOemDone,  _WriteOemFunction},
+    {"Cmd Read User",   'c', _ReadUserInit,  _ReadUserDone,  _ReadUserFunction},
+    {"Cmd Write User",  'd', _WriteUserInit, _WriteUserDone, _WriteUserFunction},
 };
 
 static int _FactoryMenu(void)
@@ -325,7 +450,7 @@ static void _FactoryUartRecvCmd(void)
 {
     char c = 0;
 #ifdef CONFIG_MCU_ENABLE_UART_PRINTF
-    if (0 == UartTryRecvByte(UART_PORT0, &c)) {
+    if (0 == UartTryRecvByte(UART_PORT0, (unsigned char *)(&c))) {
         printf (LOG_TAG" Get Input: %c\n", c);
         _FactoryFunction(c);
     }

@@ -12,18 +12,19 @@
 
 #include <base/base_reg.h>
 #include <base/base_mcu.h>
+#include <vsp/vsp_attr.h>
 
 #include <base_addr.h>
 #include <mcu_regs.h>
 
 static const unsigned int s_try_times = 40000; // 0.04Mcycles == 100 us
 
-void McuSetVspCallback(MCU_VSP_CALLBACK callback)
+IRAM0_TEXT_ATTR void McuSetVspCallback(MCU_VSP_CALLBACK callback)
 {
     _xtos_set_interrupt_handler(VSP_FLAG_IRQ_NUM, callback);
 }
 
-void McuEnableVspCallback(int enable)
+IRAM0_TEXT_ATTR void McuEnableVspCallback(int enable)
 {
     if (enable) {
         // Register the task message interrupt handler and enable the interrupt
@@ -33,30 +34,30 @@ void McuEnableVspCallback(int enable)
     }
 }
 
-int McuPostVspMessage(const unsigned *buffer, const unsigned int size)
+IRAM0_TEXT_ATTR int McuPostVspMessage(const unsigned *buffer, const unsigned int size)
 {
     McuWaitMessageDone(s_try_times);
-    
+
     // Copy data into register
     for (int i = 0; i < size; i++)
         DspWriteReg(REG_DSP_REG0 + i * 4, buffer[i]);
-    
+
     // urgly design
     DSP_MCU_INT dsp_mcu_enable;
     dsp_mcu_enable.value = DspReadReg(REG_DSP_MCU_ENABLE);
     dsp_mcu_enable.vsp_flag = 1;
     DspWriteReg(REG_DSP_MCU_ENABLE, dsp_mcu_enable.value);
-    
+
     // Invoke the interrupt to MCU
     DSP_MCU_INT dsp_mcu_reason;
     dsp_mcu_reason.value = DspReadReg(REG_DSP_MCU_REASON);
     dsp_mcu_reason.vsp_flag = 1;
     DspWriteReg(REG_DSP_MCU_REASON, dsp_mcu_reason.value);
-    
+
     return 0;
 }
 
-int McuWaitMessageDone(unsigned int try_times)
+IRAM0_TEXT_ATTR int McuWaitMessageDone(unsigned int try_times)
 {
     // Check last interrupt is clear
     unsigned int begin = xthal_get_ccount();

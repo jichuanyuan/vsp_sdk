@@ -14,8 +14,9 @@
 
 #include <base/base_mcu.h>
 #include <base/base_snpu.h>
+#include <vsp/vsp_attr.h>
 
-int SnpuRunTask(SNPU_TASK *task, void *private_data)
+IRAM0_TEXT_ATTR int SnpuRunTask(SNPU_TASK *task, void *private_data)
 {
     VSP_MSG_DSP_MCU request;
     request.header.type = VMT_DM_RUN_SNPU_TASK;

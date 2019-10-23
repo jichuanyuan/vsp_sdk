@@ -11,17 +11,11 @@
 #include <errno.h>
 #include <misc_regs.h>
 
-#include <driver/audio_out.h>
-#include <driver/audio_mic.h>
-#include <driver/audio_ref.h>
-
 #include <driver/misc.h>
 #include <driver/padmux.h>
 #include <driver/led_aw9523b.h>
-#include <driver/irr.h>
 #include <driver/gpio.h>
 
-#include <driver/uart_message.h>
 
 #define BT_CODE_ADDR_START 0x200000
 #define BT_FLASH_LEN 253
@@ -87,28 +81,14 @@ void BoardResume(void)
 
 //=================================================================================================
 // LED
-/*
-static struct {
-    LED_COLOR     led_color[CONFIG_BOARD_LED_NUM];
-    LED_LIGHT     led_light[CONFIG_BOARD_LED_NUM];
-    unsigned char phy_index[CONFIG_BOARD_LED_NUM];
-} s_led_info;
-*/
-//-------------------------------------------------------------------------------------------------
 
 int LedInit(void)
 {
-    LedAW9523BInit();
     return 0;
 }
 
 int LedSetPixel(unsigned int index, LED_PIXEL pixel)
 {
-    LED_COLOR rgb;
-    rgb.r = pixel.bits.r;
-    rgb.g = pixel.bits.g;
-    rgb.b = pixel.bits.b;
-    LedAW9523BSetColor(index, rgb);
     return 0;
 }
 
@@ -120,189 +100,5 @@ int LedFlush()
 int LedDone(void)
 {
     return 0;
-}
-
-
-#define DSP_PROCESS_DONE_EVENT_ID     (98)  // Used to notify board to send wav to bluetooth
-
-//=================================================================================================
-static int s_connect_state = -1;                  //0: bluetooth connect;1: bt connected，ble unconnected;2:ble connected，bt unconnected; 3:bt,ble connected;
-static int s_wav_stream_state = 0;                //0:stop wav stream; 1:start pcm wav stream;2:start opus wav stream;
-static int s_music_state = -1;                    //0: pause; 1: play
-static int s_led_state = -1;                      //led state, default;
-static int s_mtc_flag = 0;                        //MTC;
-//=================================================================================================
-
-static char _UartGetState(void)
-{
-    switch (UartGetCommandID()) {
-        case UCI_NOTIFY_RX_CONNECT_STATE:
-        {
-            s_connect_state = UartGetCommandState();
-            break;
-        }
-        case UCI_NOTIFY_RX_WAV_STREAM_STATE:
-        {
-            s_wav_stream_state = UartGetCommandState();
-            break;
-        }
-        case UCI_NOTIFY_RX_MUSIC_STATE:
-        {
-            s_music_state = UartGetCommandState();
-            break;
-        }
-        case UCI_NOTIFY_RX_LED_STATE:
-        {
-           s_led_state = UartGetCommandState();
-            break;
-        }
-        case UCI_NOTIFY_RX_MTC_STATE:
-        {
-            s_mtc_flag = UartGetCommandState();
-            break;
-        }
-        default:
-            break;
-    }
-
-    return 0;
-}
-
-int BoardProcessUartSendWav(char *wav_addr, unsigned int wav_length)
-{
-    return UartSendWav(wav_addr, wav_length);
-}
-
-
-int BoardProcessUartSendWavEnd(void)
-{
-    return UartSendWavEnd();
-}
-
-int BoardProcessUartSendOpusData(char *data_addr, unsigned int data_length)
-{
-    return UartSendCompressedAudio(data_addr, data_length);
-}
-//=================================================================================================
-// Board Event Process
-int BoardProcessInit(void)
-{
-    return 0;
-}
-
-int BoardProcessLed(unsigned char event_id)
-{
-    return 0;
-}
-
-int BoardProcessUart(unsigned char event_id) {
-    static unsigned int send_wav_flag = 0;
-    static unsigned int index = 0;
-    switch(event_id) {
-        case 105:
-            UartSendCommand(UCI_NOTIFY_TX_MUSIC_STATE, UCA_VOLUME_UP);
-            break;
-        case 106:
-            UartSendCommand(UCI_NOTIFY_TX_MUSIC_STATE, UCA_VOLUME_DOWN);
-            break;
-        case 103:
-            UartSendCommand(UCI_NOTIFY_TX_MUSIC_STATE, UCA_MUSIC_PAUSE);
-            break;
-        case 104:
-            UartSendCommand(UCI_NOTIFY_TX_MUSIC_STATE, UCA_MUSIC_PLAY);
-            break;
-        case 113:
-            UartSendCommand(UCI_NOTIFY_TX_MUSIC_STATE, UCA_MUSIC_NEXT);
-            break;
-        case 112:
-            UartSendCommand(UCI_NOTIFY_TX_MUSIC_STATE, UCA_MUSIC_PREV);
-            break;
-        case 114:
-            UartSendCommand(UCI_NOTIFY_TX_CALLING_STATE, UCA_PHONE_ANSWER);
-            break;
-        case 115:
-            UartSendCommand(UCI_NOTIFY_TX_CALLING_STATE, UCA_PHONE_REJECT);
-            break;
-        case 101:
-        case 100:
-            UartSendCommand(UCI_NOTIFY_TX_WAKEUP_STATE, UCA_WAKE_UP);
-            //s_wav_stream_state = 1;
-            index = 0;
-        case DSP_PROCESS_DONE_EVENT_ID: // event : DSP callback
-            {
-                if (s_wav_stream_state == 1) {
-                    send_wav_flag = 1;
-                    return UPR_SEND_WAV;
-                } else if (s_wav_stream_state == 2) {
-                    send_wav_flag = 1;
-                    return UPR_SEND_OPUS_DATA;
-                } else if (send_wav_flag) {
-                    send_wav_flag = 0;
-                    return UPR_SEND_WAV_END;
-                }
-                break;
-            }
-        default:
-            break;
-    }
-
-    return 0;
-}
-
-int BoardProcessIrr(unsigned char event_id)
-{
-    if (event_id) {
-        switch(event_id) {
-            case 100:
-                IrrSendCode(0x12, 0x34); //wake up
-                break;
-            case 106:
-                IrrSendCode(0x12, 0x35); //volume up
-                break;
-            case 107:
-                IrrSendCode(0x12, 0x36); //volume down
-                break;
-            case 110:
-                IrrSendCode(0x12, 0x37); //pause
-                break;
-            case 111:
-                IrrSendCode(0x12, 0x38); //play
-                break;
-            case 112:
-                IrrSendCode(0x12, 0x39); //prev
-                break;
-            case 113:
-                IrrSendCode(0x12, 0x3A); //next
-                break;
-            case 114:
-                IrrSendCode(0x12, 0x3B); //answer the phone
-                break;
-            case 115:
-                IrrSendCode(0x12, 0x3C); //ring off
-                break;
-            default:
-                break;
-        }
-    }
-
-    return 0;
-}
-
-//=================================================================================================
-int BoardProcessTick(void)
-{
-
-    if (UartGetPacket() == 0) {
-        _UartGetState();
-    }
-
-    return 0;
-}
-
-//=================================================================================================
-int BoardGetTalkingStatus(void)
-{
-    if (1 == s_wav_stream_state) return 1;
-    else return 0;
 }
 

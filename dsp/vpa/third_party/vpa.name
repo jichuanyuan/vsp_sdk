@@ -1,0 +1,2 @@
+config VSP_VPA_THIRD_PARTY
+    bool "Third party"

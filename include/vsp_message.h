@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2019 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * vsp_message.h: Message Definition
@@ -11,7 +11,7 @@
 #define __VSP_MESSAGE_H__
 
 // Note: If you modify the message type or message structure between mcu and cpu, you must update this version.
-#define VSP_MESSAGE_VERSION_BTW_MCU_CPU 0x20180903
+#define VSP_MESSAGE_VERSION_BTW_MCU_CPU 0x20190819
 
 // Note: If you modify the message type or message structure between mcu and dsp, you must update this version.
 // 2019035: VSP_PROCESS_TYPE add VSP_PROCESS_TALKING
@@ -49,6 +49,7 @@ typedef enum {
     VMT_MC_SET_WAKEUP_MASK_DONE,
     VMT_MC_EXIT_VSP_DONE,
     VMT_MC_ENTER_UPGRADE_DONE,
+    VMT_MC_SEND_COMMAND,
 
     //--------------------------------------------------------------------------
 
@@ -105,6 +106,7 @@ typedef enum {
 typedef enum {
     VSP_BUFFER_VSP,                 // VSP Buffer
     VSP_BUFFER_LED,                 // LED Buffer
+    VSP_BUFFER_CMD,                 // LED Buffer
 } VSP_BUFFER_TYPE;
 
 typedef enum {
@@ -157,6 +159,7 @@ typedef struct {                    // 7 x 32bits
     void *ctx_header;
     void *log_buffer;
     void *tmp_buffer;
+    void *cmd_buffer;
     unsigned int total_size;
 } VMB_CM_SET_BUFFER_VSP;
 
@@ -164,6 +167,12 @@ typedef struct {                    // 2 x 32bits
     void *queue_buffer;
     void *frame_buffer;
 } VMB_CM_SET_BUFFER_LED;
+
+typedef struct {                    // 3 x 32bits
+    void *cmd_buffer;
+    void *cmd_header;
+    unsigned int total_size;
+} VMB_CM_SET_BUFFER_CMD;
 
 // VMT_CM_SWITCH_MODE has no body
 
@@ -199,6 +208,7 @@ typedef struct {                    // 8 x 32bits (FULL)
         VMB_CM_LOAD_DSP load_dsp;
         VMB_CM_SET_BUFFER_VSP set_buffer_vsp;
         VMB_CM_SET_BUFFER_LED set_buffer_led;
+        VMB_CM_SET_BUFFER_CMD set_buffer_cmd;
         VMB_CM_PROCESS process;
         VMB_CM_SET_PARAM set_param;
         VMB_CM_FEED_DATA feed_data;
@@ -221,7 +231,8 @@ typedef struct {                    // 7 x 32bits
     unsigned frame_num:10;              // 0 - 1023 units       (enough)
 
     unsigned sample_rate:16;            // 8000, 16000, 48000 Hz
-    unsigned :16;                       // 8000, 16000, 48000 Hz
+    unsigned led_number:8;              // 0 - 255 LEDs
+    unsigned led_queue_length:8;        // 0 - 255 Frames
 
     unsigned context_size:20;           // 0 - 1048575 bytes    (enough)
     unsigned context_num:12;            // 0 - 4095 contexts    (enough)
@@ -233,9 +244,10 @@ typedef struct {                    // 7 x 32bits
     unsigned log_buffer_size:16;        // bytes
     unsigned tmp_buffer_size:16;        // temparory buffer size in KBytes;
 
-    unsigned led_number:8;              // 0 - 255 LEDs
-    unsigned led_queue_length:8;        // 0 - 255 Frames
-    unsigned :16;
+    unsigned cmd_num:4;                 // 0 - 16 command queue length
+    unsigned cmd_size:16;               // 0 - 1048575 bytes
+    unsigned cmd_data_size:4;           // cmd data size in 4KBytes;
+    unsigned :8;
 
 } VMB_MC_MCU_INFO;
 
@@ -271,6 +283,12 @@ typedef struct {
 
 // VMT_MC_SET_WAKEUP_MASK_DONE has no body
 
+// VMT_MC_SEND_COMMAND
+typedef struct {
+    void        *command_addr;
+    unsigned int command_size;
+} VMB_MC_SEND_COMMAND;
+
 typedef struct {                    // 8 x 32bits
     VSP_MSG_HEADER header;
     union {
@@ -279,6 +297,7 @@ typedef struct {                    // 8 x 32bits
         VMB_MC_LOG log;
         VMB_MC_GET_BATTERY_INFO_DONE get_battery_info_done;
         VMB_MC_SET_PARAM_DONE set_param_done;
+        VMB_MC_SEND_COMMAND send_command;
     };
 } VSP_MSG_MCU_CPU;
 

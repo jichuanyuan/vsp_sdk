@@ -14,6 +14,7 @@
 #include <driver/misc.h>
 #include <driver/padmux.h>
 #include <driver/gpio.h>
+#include <driver/uart.h>
 
 //=================================================================================================
 // GPIO For LED
@@ -61,6 +62,9 @@ void BoardInit(void)
     }
 
     PadMuxDumpRegs();
+
+    // Init Uart0 for serial protocol interaction
+    UartInit(UART_PORT0, 460800);
 }
 
 void BoardDone(void)

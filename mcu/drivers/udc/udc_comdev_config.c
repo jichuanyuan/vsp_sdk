@@ -22,6 +22,7 @@
 #include "include/u_uac2.h"
 #include "include/naked.h"
 #include <driver/udc.h>
+#include "include/usbls.h"
 
 #define UDC_TAG "[UDC] "
 #define ERR(fmt, ...) printf (UDC_TAG "ERR : " fmt, ##__VA_ARGS__)
@@ -106,6 +107,14 @@ static int comdev_do_config(struct usb_configuration *c)
     }
 #endif
 
+#ifdef CONFIG_MCU_UDC_ENABLE_LS
+    status = UsbLSDoConfig(c);
+    if (status < 0) {
+        ERR ("%s, priv msg config failed\n", __func__);
+        return status;
+    }
+#endif
+
     return status;
 }
 
@@ -171,6 +180,14 @@ int udc_comdev_bind(struct usb_composite_dev *cdev)
     }
 #endif
 
+#ifdef CONFIG_MCU_UDC_ENABLE_LS
+    status = UsbLSBind(cdev);
+    if (status < 0) {
+        ERR ("%s, naked bind failed\n", __func__);
+        goto usbls_fail;
+    }
+#endif
+
     status = usb_add_config(cdev, &comdev_main_config, comdev_do_config);
     if (status < 0)
         goto fail;
@@ -178,6 +195,11 @@ int udc_comdev_bind(struct usb_composite_dev *cdev)
     return 0;
 
 fail:
+
+#ifdef CONFIG_MCU_UDC_ENABLE_LS
+    UsbLSUnbind(cdev);
+usbls_fail:
+#endif
 
 #ifdef CONFIG_MCU_UDC_ENABLE_NAKED
     NakedUnbind(cdev);
@@ -223,6 +245,9 @@ int udc_comdev_unbind(struct usb_composite_dev *cdev)
 #endif
 #ifdef CONFIG_MCU_UDC_ENABLE_NAKED
     NakedUnbind(cdev);
+#endif
+#ifdef CONFIG_MCU_UDC_ENABLE_LS
+    UsbLSUnbind(cdev);
 #endif
 
     return 0;
@@ -317,6 +342,14 @@ int UsbCompositeInit(const UAC2_CHANNEL_CONFIG *audio_in_config,
     }
 #endif
 
+#ifdef CONFIG_MCU_UDC_ENABLE_LS
+    ret = UsbLSInit();
+    if (ret < 0) {
+        ERR ("%s, usbls init failed\n", __func__);
+        goto  usbls_fail;
+    }
+#endif
+
     ret = udc_comdev_init();
     if (ret < 0) {
         ERR ("%s, udc comdev init failed\n", __func__);
@@ -326,6 +359,11 @@ int UsbCompositeInit(const UAC2_CHANNEL_CONFIG *audio_in_config,
     return 0;
 
 init_fail:
+
+#ifdef CONFIG_MCU_UDC_ENABLE_LS
+    UsbLSDone();
+usbls_fail:
+#endif
 
 #ifdef CONFIG_MCU_UDC_ENABLE_NAKED
     NakedDone();
@@ -384,6 +422,10 @@ int UsbCompositeDone(void)
 
 #ifdef CONFIG_MCU_UDC_ENABLED
     UdcDone();
+#endif
+
+#ifdef CONFIG_MCU_UDC_ENABLE_LS
+    UsbLSDone();
 #endif
 
     return 0;

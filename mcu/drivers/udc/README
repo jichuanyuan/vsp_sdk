@@ -1,0 +1,8 @@
+各个目录功能简介：
+
+	acm   : 属于 USB Communication Device Class - Abstract Control Model，简单理解为串口中的一种，在 Linux 下会产生设备节点 /dev/ttyACMX，可以通过 minicom 等串口工具打开
+	hid   : human interface device, 键盘
+	ls    : like serial, 类似串口，当前用来做下行音频 ref 的通道
+	ms    : mass storage，U 盘
+	naked : 用于升级和无协议的 usb 数据交互
+	uac2  : usb audio class 2.0, usb 声卡

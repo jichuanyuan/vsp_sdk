@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2019 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * vsp_mode_test.c: VSP TEST mode
@@ -16,9 +16,10 @@
 #include <driver/dsp.h>
 #include <driver/delay.h>
 
+#include "common/vsp_vpa.h"
+
 #include "vsp_mode.h"
 #include "vsp_buffer.h"
-#include "vsp_vpa.h"
 
 #define LOG_TAG "[TEST]"
 
@@ -101,7 +102,7 @@ static int _TestModeInit(VSP_MODE_TYPE prev_mode)
         printf(LOG_TAG"Failed to initialize Buffer!\n");
         return -1;
     }
-    
+
     if (VspInitializeVpa(VspGetDDRContextHeader(), _TestDspCallback, NULL)) {
         printf(LOG_TAG"Failed to initialize VPA!\n");
         return -1;

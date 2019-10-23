@@ -95,7 +95,7 @@ char UartGetPacket(void)
 char UartSendCommand(UART_COMMAND_ID cmd, UART_COMMAND_ACTION data)
 {
     UART_COMMAND_PACKET_TX tx_buff = {
-        .magic_number    = {0x01, 0x00, 0xfc},
+        .magic_number    = {0x42, 0x75, 0x78},
         .total_length    = 0x08,
         .ocf            = 0xff,
         .ogf            = 0x08,
@@ -114,7 +114,7 @@ char UartSendCommand(UART_COMMAND_ID cmd, UART_COMMAND_ACTION data)
 char UartSendWavEnd(void)
 {
     UART_COMMAND_PACKET_TX tx_buff = {
-        .magic_number    = {0x01, 0x00, 0xfc},
+        .magic_number    = {0x42, 0x75, 0x78},
         .total_length    = 0x07,
         .ocf            = 0xff,
         .ogf            = 0x08,
@@ -133,7 +133,7 @@ char UartSendWavEnd(void)
 char UartSendWav(char *outbuff, unsigned int outbuff_length)
 {
     UART_COMMAND_PACKET_TX tx_buff = {
-        .magic_number    = {0x01, 0x00, 0xfc},
+        .magic_number    = {0x42, 0x75, 0x78},
         .total_length    = 0xff,
         .ocf            = 0xff,
         .ogf            = 0xff,
@@ -162,7 +162,7 @@ int UartGetCommandState(void)
 char UartSendCompressedAudio(char *outbuff, char length)
 {
     UART_COMMAND_PACKET_TX tx_buff = {
-        .magic_number    = {0x01, 0x00, 0xfc},
+        .magic_number    = {0x42, 0x75, 0x78},
         .total_length    = 0x00,
         .ocf             = 0xff,
         .ogf             = 0x08,

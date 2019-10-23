@@ -52,16 +52,5 @@ typedef enum {
 } UART_PROCESS_RESULT;
 
 //=================================================================================================
-// Board Event Process
-int BoardProcessLed(unsigned char event_id);
-int BoardProcessUart(unsigned char event_id);
-int BoardProcessIrr(unsigned char event_id);
-int BoardProcessGetHostEventId(void);
-int BoardProcessInit(void);
-int BoardProcessTick(void);
-int BoardProcessUartSendWav(char *wav_addr, unsigned int wav_length);
-int BoardProcessUartSendOpusData(char *data_addr, unsigned int data_length);
-int BoardProcessUartSendWavEnd(void);
-int BoardGetTalkingStatus(void);
 
 #endif // __MISC_H__

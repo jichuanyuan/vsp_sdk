@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2019 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * vsp_mode_boot.c: VSP boot mode
@@ -19,8 +19,9 @@
 #include <driver/pmu.h>
 #include <driver/clock.h>
 
+#include "common/vsp_led_player.h"
+
 #include "vsp_mode.h"
-#include "vsp_led_player.h"
 #include "vsp_mode_boot_led.h"
 
 #ifdef CONFIG_VSP_BOOT_LOAD_BOOT_MUSIC_FROM_SRAM

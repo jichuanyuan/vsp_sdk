@@ -1,0 +1,48 @@
+
+#---------------------------------------------------------------------------------#
+
+if BOARD_GX8008C_CARKIT_1V
+
+config BOARD_MODEL
+    default "leo_mini_gx8008c_carkit_1v"
+
+config BOARD_VENDOR
+    default "nationalchip"
+
+config SYS_CONFIG_NAME
+    default "leo_mini_gx8008c_carkit_1v"
+
+#-------------------------------------------------#
+# Board Version
+
+choice
+    prompt "Board version selects: "
+
+    config BOARD_GX8008C_CARKIT_1V0
+        bool "V1.0"
+
+endchoice
+
+#-------------------------------------------------#
+# MIC Number Setting
+
+config BOARD_MIC_NUM
+    default 2
+
+#-------------------------------------------------#
+# LED Number Setting
+
+config BOARD_LED_NUM
+    default 0
+
+#-------------------------------------------------#
+# Support Vad Wakeup
+
+config BOARD_SUPPORT_ANALOG_VAD_WAKEUP
+    default y
+
+#-------------------------------------------------#
+
+endif
+
+#---------------------------------------------------------------------------------#

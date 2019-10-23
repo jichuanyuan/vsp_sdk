@@ -30,6 +30,7 @@ typedef enum {
     LED_LIGHT_1 = 0x04,
     LED_LIGHT_2 = 0x02,
     LED_LIGHT_3 = 0x00,
+    LED_LIGHT_4 = 0x12,
 } LED_LIGHT;
 
 #endif /* __LED_H__ */

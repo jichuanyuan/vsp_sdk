@@ -404,7 +404,7 @@ struct dw_i2c_dev {
 
 static struct dw_i2c_dev g_gx_i2c_device[MAX_I2C_DEVICES] = {{0}};
 struct dw_i2c_dev *g_i2c_list = NULL;
-#define I2C_WAIT_TIMES  2000
+#define I2C_WAIT_TIMES  200000
 
 static u32 dw_readl(struct dw_i2c_dev *dev, int offset)
 {

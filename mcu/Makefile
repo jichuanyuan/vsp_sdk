@@ -131,7 +131,11 @@ all_deps        = $(subst .o,.d,$(all_objs))
 
 all: build
 
-build: prepare lib/libsnpu.a lib/libotp.a lib/libuac.a output/libmcu.a output/mcu.elf output/mcu.info.txt output/mcu.dump.txt
+build: prepare lib/libotp.a lib/libuac.a output/libmcu.a output/mcu.elf output/mcu.info.txt output/mcu.dump.txt
+
+ifneq ($(CONFIG_GX8008B), y)
+build: lib/libsnpu.a
+endif
 
 ifneq ($(CONFIG_MCU_ENABLE_JTAG_DEBUG), y)
 build: output/mcu.bin
@@ -166,7 +170,11 @@ output/libmcu.a: $(lib_objs)
 	@echo [$(AR) archiving $@]
 	@$(AR) $(ARFLAGS) $@ $^
 
-output/mcu.elf : output/mcu.ld $(all_objs) lib/libsnpu.a lib/libotp.a lib/libuac.a
+ifeq ($(CONFIG_GX8008B), y)
+output/mcu.elf: output/mcu.ld $(all_objs) lib/libotp.a lib/libuac.a
+else
+output/mcu.elf: output/mcu.ld $(all_objs) lib/libotp.a lib/libuac.a lib/libsnpu.a
+endif
 	@echo [$(LD) linking $@]
 	@$(LD) -o $@ -T $^ $(LDFLAGS)
 	@size $@

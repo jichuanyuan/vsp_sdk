@@ -21,7 +21,7 @@
 
 #include "vsp_buffer.h"
 
-#include "vsp_led_player.h"
+#include "common/vsp_led_player.h"
 
 #define LOG_TAG "[IDLE]"
 
@@ -39,7 +39,7 @@ static int _IdleModeDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
         message.header.magic = request->header.magic;
         message.header.param = request->header.param;
         CpuPostVspMessage(&message.header.value, message.header.size + 1);
-    }   
+    }
     return 0;
 }
 
@@ -112,7 +112,7 @@ static int _IdleModeProcSetVspBuffer(volatile VSP_MSG_CPU_MCU *request)
     buffer_config.ctx_header = request->set_buffer_vsp.ctx_header;
     buffer_config.tmp_buffer = request->set_buffer_vsp.tmp_buffer;
     buffer_config.total_size = request->set_buffer_vsp.total_size;
-    
+
     printf(LOG_TAG"Set VSP DDR Buffer as: \n");
     printf(LOG_TAG"MIC Buffer: 0x%08X\n", (unsigned int)buffer_config.mic_buffer);
     printf(LOG_TAG"REF Buffer: 0x%08X\n", (unsigned int)buffer_config.ref_buffer);
@@ -142,33 +142,63 @@ static int _IdleModeProcSetLedBuffer(volatile VSP_MSG_CPU_MCU *request)
     printf(LOG_TAG"Set LED DDR Buffer as: \n");
     printf(LOG_TAG"LED Queue:  0x%08X\n", (unsigned int)request->set_buffer_led.queue_buffer);
     printf(LOG_TAG"LED Frame:  0x%08X\n", (unsigned int)request->set_buffer_led.frame_buffer);
-    
+
     if (VspLedSetCpuQueue(DEV_TO_MCU(request->set_buffer_led.queue_buffer),
                           DEV_TO_MCU(request->set_buffer_led.frame_buffer))) {
         printf(LOG_TAG"LED Queue is not accepted!\n");
         return -1;
     }
-    
     VSP_MSG_MCU_CPU response;
     response.header.type = VMT_MC_SET_BUFFER_DONE;
     response.header.size = 0;
     response.header.magic = request->header.magic;
     response.header.param = request->header.param;
-    
+
     CpuPostVspMessage((const unsigned int *)&response, response.header.size + 1);
-    
+
     return 0;
 }
+
+static int _IdleModeProcSetCmdBuffer(volatile VSP_MSG_CPU_MCU *request)
+{
+    printf(LOG_TAG"Set CMD DDR Buffer as: \n");
+    printf(LOG_TAG"CMD Queue :  0x%08X\n", (unsigned int)request->set_buffer_cmd.cmd_buffer);
+    printf(LOG_TAG"CMD Header:  0x%08X\n", (unsigned int)request->set_buffer_cmd.cmd_header);
+
+    VSP_CMD_BUFFER_CONFIG config;
+    config.cmd_buffer = request->set_buffer_cmd.cmd_buffer;
+    config.cmd_header = request->set_buffer_cmd.cmd_header;
+    config.total_size = request->set_buffer_cmd.total_size;
+
+    if (VspSetDDRCmdBuffer(&config)) {
+        printf(LOG_TAG"CMD DDR Buffer is not accepted!\n");
+        return -1;
+    }
+
+    VSP_MSG_MCU_CPU response;
+    response.header.type = VMT_MC_SET_BUFFER_DONE;
+    response.header.size = 0;
+    response.header.magic = request->header.magic;
+    response.header.param = request->header.param;
+
+    CpuPostVspMessage((const unsigned int *)&response, response.header.size + 1);
+
+    return 0;
+}
+
 
 static int _IdleModeProcSetBuffer(volatile VSP_MSG_CPU_MCU *request)
 {
     switch (request->header.param) {
         case VSP_BUFFER_VSP:
             return _IdleModeProcSetVspBuffer(request);
-        
+
         case VSP_BUFFER_LED:
             return _IdleModeProcSetLedBuffer(request);
-            
+
+        case VSP_BUFFER_CMD:
+            return _IdleModeProcSetCmdBuffer(request);
+
         default:
             return -1;
     }
@@ -222,9 +252,9 @@ static int _IdleModeInit(VSP_MODE_TYPE prev_mode)
 {
     printf(LOG_TAG"Init IDLE mode\n");
     DspSetVspCallback(_IdleModeDspCallback, NULL);
-    
+
     VspLedPlay(&s_idle_led_task);
-    
+
     return 0;
 }
 

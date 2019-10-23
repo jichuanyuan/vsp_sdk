@@ -1,0 +1,17 @@
+#
+# Voice Signal Preprocess
+# Copyright (C) 2001-2019 NationalChip Co., Ltd
+# ALL RIGHTS RESERVED!
+#
+# Makefile: source list of VSP Common
+#
+#=================================================================================#
+
+common_objs  = vsp/common/vsp_vpa.o
+common_objs += vsp/common/vsp_queue.o
+common_objs += vsp/common/vsp_plc_event.o
+common_objs += vsp/common/vsp_led_player.o
+
+ifeq ($(CONFIG_VSP_VOICE_PLAYER_ENABLE), y)
+common_objs += vsp/common/vsp_voice_player.o
+endif

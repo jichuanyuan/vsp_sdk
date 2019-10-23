@@ -17,7 +17,8 @@
  */
 #define CONFIG_BOARD_PATH           boards/nationalchip/leo_gx8009_talkingbot_1v
 
-#define CONFIG_DW_UART_CLK          27000000
+#define CONFIG_DW_UART0_CLK          27000000
+#define CONFIG_DW_UART1_CLK          27000000
 #define CONFIG_SPL_DESIGNWARE_UART_CLKDIV 15  /* (CONFIG_DW_UART_CLK + (8 * baudrate)) / (16 * baudrate) */
 #define CONFIG_SERIAL_PORT          0
 #define CONFIG_SERIAL_BAUD_RATE     115200

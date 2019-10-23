@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2019 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * vsp_mode.h: vsp mode
@@ -10,8 +10,6 @@
 #define __VSP_MODE_H__
 
 #include <vsp_message.h>
-
-#include "vsp_queue.h"
 
 typedef int  (*VSP_MODE_INIT)(VSP_MODE_TYPE prev_mode);
 typedef void (*VSP_MODE_DONE)(VSP_MODE_TYPE next_mode);

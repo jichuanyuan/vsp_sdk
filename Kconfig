@@ -1,5 +1,5 @@
 # Voice Signal Preprocess
-# Copyright (C) 2001-2018 NationalChip Co., Ltd
+# Copyright (C) 2001-2019 NationalChip Co., Ltd
 # ALL RIGHTS RESERVED!
 #
 # Kconfig: Top Level Kconfig
@@ -17,7 +17,7 @@ choice
         bool "Leo Family [GX8008|GX8010]"
 
     config GX8008B
-        bool "Leo Mini Family [GX8008B]"
+        bool "Leo Mini Family [GX8008B|GX8008C]"
 
 endchoice
 
@@ -34,68 +34,6 @@ source "cpu/Kconfig"
 #---------------------------------------------------------------------------------#
 # VSP related settings
 comment ""
-
-#---------------------------------------------------------------------------------#
-
-menu "VSP Device settings"
-
-if BOARD_LED_NUM != 0
-
-config VSP_LED_RING_PLAYER_ENABLE
-    bool "Enable LED Ring Player"
-    default y
-
-    if VSP_LED_RING_PLAYER_ENABLE
-
-    config VSP_LED_NUM
-        int "Led Number"
-        range 1 BOARD_LED_NUM
-        default BOARD_LED_NUM
-        help
-          The actual used LED number
-
-    config VSP_LED_QUEUE_LENGTH
-        int "Led Queue Length"
-        range 3 255
-        default 10
-        help
-          The LED queue length.
-
-    config VSP_LED_REFRESH_FREQUENCE
-        int "Led Refresh Frequence"
-        range 0 255
-        default 60
-        help
-          The LED refresh frequence.
-
-    endif # VSP_LED_RING_PLAYER_ENABLE
-
-endif # BOARD_LED_NUM != 0
-
-config VSP_I2C_BRIDGE_ENABLE
-    bool "Enable I2C Bridge"
-    depends on CPU_ENABLE
-    default n
-
-config VSP_UART_MESSAGE_ENABLE
-    bool "Enable Uart communication protocol"
-    depends on BOARD_HAS_UART_RESPONSE
-    default y
-
-if VSP_UART_MESSAGE_ENABLE
-
-choice
-    prompt "Uart communication protocol version selects:"
-    default VSP_UART_MESSAGE_ENABLE_V1_0
-
-    config VSP_UART_MESSAGE_ENABLE_V1_0
-        bool "V1.0"
-
-endchoice
-
-endif # ENABLE UART COMMUNICATION PROTOCOL
-
-endmenu # "VSP Device settings"
 
 #---------------------------------------------------------------------------------#
 
@@ -175,6 +113,28 @@ config VSP_CONTEXT_GAP
     default 5
 
 #--------------------------------------------#
+
+comment ""
+comment "Command Queue settings (The command is sent from mcu to cpu):"
+
+config VSP_COMMAND_NUMBER
+    int "Command Number"
+    range 0 16
+    default 0
+
+config VSP_COMMAND_GAP
+    int "Command Gap"
+    range 0 VSP_COMMAND_NUMBER
+    default 0
+
+config VSP_COMMAND_DATA_SIZE
+    int "Command Data Buffer size (in unit of 4K Bytes)"
+    range 0 15
+    default 0
+    help
+      The value is in unit of 4K Bytes, so for 32KBytes, set 8.
+
+#--------------------------------------------#
 comment ""
 comment "DDR Buffer settings:"
 
@@ -251,8 +211,4 @@ source "mcu/vsp/Kconfig"
 comment ""
 source "dsp/vpa/Kconfig"
 
-#---------------------------------------------------------------------------------#
-# USB endpoint number judgment
-if MCU_UDC_ENABLE_UAC2 && MCU_UDC_ENABLE_HID && MCU_UDC_ENABLE_GS
-    comment "[ERROR]More than the number of USB endpoints available"
-endif
+

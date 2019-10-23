@@ -11,8 +11,9 @@
 #include <xtensa/tie/xt_ioports.h>
 
 #include <base/base_mcu.h>
+#include <vsp/vsp_attr.h>
 
-void DspWriteReg(unsigned int addr, unsigned int data)
+IRAM0_TEXT_ATTR void DspWriteReg(unsigned int addr, unsigned int data)
 {
     McuEnableVspCallback(0);
     WUR_EXPSTATE(addr);
@@ -21,7 +22,7 @@ void DspWriteReg(unsigned int addr, unsigned int data)
     McuEnableVspCallback(1);
 }
 
-unsigned int DspReadReg(unsigned int addr)
+IRAM0_TEXT_ATTR unsigned int DspReadReg(unsigned int addr)
 {
     unsigned int result;
     McuEnableVspCallback(0);

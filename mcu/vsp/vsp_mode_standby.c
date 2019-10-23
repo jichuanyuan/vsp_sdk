@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2019 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * vsp_mode_bypass.c: VSP STANDBY mode
@@ -25,8 +25,10 @@
 
 #include "vsp_mode.h"
 #include "vsp_buffer.h"
-#include "vsp_vpa.h"
-#include "vsp_led_player.h"
+
+#include "common/vsp_vpa.h"
+#include "common/vsp_led_player.h"
+
 #include "vsp_mode_standby_led.h"
 
 #define LOG_TAG "[STANDBY]"

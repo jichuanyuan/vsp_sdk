@@ -33,7 +33,7 @@ config BOARD_MIC_NUM
 # LED Number Setting
 
 config BOARD_LED_NUM
-    default 3
+    default 0
 #-------------------------------------------------#
 # Has PMU
 
@@ -50,30 +50,6 @@ config BOARD_HAS_MUTE_BTN
 # Has IRR Response
 
 config BOARD_HAS_IRR_RESPONSE
-    default y
-
-#-------------------------------------------------#
-# Has Uart Response
-
-config BOARD_HAS_UART_RESPONSE
-    default y
-
-#-------------------------------------------------#
-# Has Uart Response
-
-config BOARD_SUPPORT_UART_SEND_WAV
-    default y
-
-#-------------------------------------------------#
-# Support Talking Mode
-
-config BOARD_SUPPORT_TALKING_MODE
-    default y
-
-#-------------------------------------------------#
-# Has Led Response
-
-config BOARD_HAS_LED_RESPONSE
     default y
 
 #-------------------------------------------------#

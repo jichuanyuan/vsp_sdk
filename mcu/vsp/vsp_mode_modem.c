@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2019 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * vsp_mode_modem.c: VSP MODEM mode
@@ -18,9 +18,10 @@
 #include <driver/dsp.h>
 #include <driver/led.h>
 
+#include "common/vsp_vpa.h"
+
 #include "vsp_mode.h"
 #include "vsp_buffer.h"
-#include "vsp_vpa.h"
 
 #define LOG_TAG "[MODEM]"
 

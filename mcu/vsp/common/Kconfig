@@ -1,0 +1,123 @@
+# Voice Signal Preprocess
+# Copyright (C) 2001-2019 NationalChip Co., Ltd
+# ALL RIGHTS RESERVED!
+#
+# Kconfig: VSP Common Kconfig
+#
+#---------------------------------------------------------------------------------#
+
+menu "VSP Basic Functions settings"
+
+    if BOARD_LED_NUM != 0
+
+        menuconfig VSP_LED_RING_PLAYER_ENABLE
+            bool "Enable LED Ring Player"
+            default n
+
+        if VSP_LED_RING_PLAYER_ENABLE
+
+            config VSP_LED_NUM
+                int "Led Number"
+                range 1 BOARD_LED_NUM
+                default BOARD_LED_NUM
+                help
+                  The actual used LED number
+
+            config VSP_LED_QUEUE_LENGTH
+                int "Led Queue Length"
+                range 3 255
+                default 10
+                help
+                  The LED queue length.
+
+            config VSP_LED_REFRESH_FREQUENCE
+                int "Led Refresh Frequence"
+                range 0 255
+                default 60
+                help
+                  The LED refresh frequence.
+        endif # VSP_LED_RING_PLAYER_ENABLE
+    endif # BOARD_LED_NUM != 0
+
+    menuconfig VSP_I2C_BRIDGE_ENABLE
+        bool "Enable I2C Bridge"
+        depends on CPU_ENABLE
+        default n
+
+    menuconfig VSP_UART_MESSAGE_ENABLE
+        bool "Enable Uart Communication Protocol"
+        default n
+
+    if VSP_UART_MESSAGE_ENABLE
+
+        choice
+            prompt "Uart Communication Crotocol Version selects:"
+            default VSP_UART_MESSAGE_ENABLE_V1_0
+
+            config VSP_UART_MESSAGE_ENABLE_V1_0
+                bool "V1.0"
+
+            config VSP_UART_MESSAGE_ENABLE_V2_0
+                bool "V2.0"
+        endchoice
+    endif # VSP_UART_MESSAGE_ENABLE
+
+    menuconfig VSP_VOICE_PLAYER_ENABLE
+        bool "Enable Voice Player"
+        default n
+
+    if VSP_VOICE_PLAYER_ENABLE
+
+        choice
+            prompt "Voice Player Type:"
+            default VSP_VOICE_PLAYER_ENABLE_WAV
+
+            config VSP_ENABLE_WAV_VOICE_PLAYER
+                bool "WAV"
+
+            config VSP_ENABLE_MP3_VOICE_PLAYER
+                bool "MP3"
+        endchoice
+
+        if VSP_ENABLE_WAV_VOICE_PLAYER
+
+            choice
+                prompt "Wav Sample Rate Settings"
+                default VSP_PLC_WAV_PLAYER_SAMPLE_RATE_16K
+
+                config VSP_PLC_WAV_PLAYER_SAMPLE_RATE_16K
+                    bool "16KHz"
+
+                config VSP_PLC_WAV_PLAYER_SAMPLE_RATE_8K
+                    bool "8KHz"
+            endchoice
+
+        config VSP_VOICE_PLAYER_WAV_FRAME_SIZE
+            int "Each frame size(Byte) for audio out, multiple of 1024! Generally do not have to modify it!"
+            default 1024
+        endif
+    endif
+
+    menu "Vsp Plc Settings"
+
+        menuconfig VSP_PLC_VOICE_PROCESS_ENABLE
+            bool "Enable plc default voice function"
+            default y
+            depends on VSP_VOICE_PLAYER_ENABLE
+
+        if VSP_PLC_VOICE_PROCESS_ENABLE
+            config VSP_PLC_VOICE_PLAYER_LOAD_EVENT_CONFIG_FROM
+                hex "Event config Firmware Position on Flash"
+                default 0x300000
+
+            config VSP_PLC_VOICE_PLAYER_EVENT_CONFIG_NUM
+                int "Event config num: It's always equal to number of items in resource/json/plc_json, Need be carefull to edit!"
+                default 20
+
+            config VSP_PLC_VOICE_PLAYER_EVENT_CONFIG_ITEM_SIZE
+                int
+                default 12
+        endif
+    endmenu # "Vsp Plc Settings"
+endmenu # "VSP Basic Functions settings"
+

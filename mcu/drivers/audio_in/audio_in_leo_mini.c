@@ -551,16 +551,9 @@ int AudioInSetMicGain(unsigned char mic_gain)
                 adc_on |= 1 << i;
         }
 
-        if (mic_gain == 0)
-        {
-            s_audio_in_state.mic_chopper_state = 0;
-            s_audio_in_state.mic_chopper_clock = 0;
-
-            _AudioInUpdateADC();
-
-            ain_regs->source_ctrl.bits.magnif_sel = audio_in_gain;
-
-            return 0;
+        if (mic_gain == 0) {
+            mic_gain = 2;
+            s_audio_in_state.mic_gain = mic_gain;
         }
 
         unsigned int channel_boost_gain = 0;
@@ -773,16 +766,9 @@ int AudioInSetRefGain(unsigned char ref_gain)
         if (echo_channel_1_sel < 0x8)
             adc_on |= 1 << echo_channel_1_sel;
 
-        if (ref_gain == 0)
-        {
-            s_audio_in_state.ref_chopper_state = 0;
-            s_audio_in_state.ref_chopper_clock = 0;
-
-            _AudioInUpdateADC();
-
-            ain_regs->echo_source_ctrl.bits.echo_magnif_sel = audio_in_gain;
-
-            return 0;
+        if (ref_gain == 0) {
+            ref_gain = 2;
+            s_audio_in_state.ref_gain = ref_gain;
         }
 
         unsigned int channel_boost_gain = 0;

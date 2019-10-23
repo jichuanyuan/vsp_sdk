@@ -7,6 +7,7 @@
  */
 
 #include <autoconf.h>
+#include <string.h>
 
 #include <xtensa/xtruntime.h>
 #include <xtensa/config/core.h>
@@ -243,6 +244,10 @@ static int _VspProcess(VSP_PROCESS_TYPE type, VSP_CONTEXT *context, unsigned int
 
 int main(int argc, char **argv)
 {
+    // Clear BSS Section
+    extern int _bss_start , _bss_end;
+    memset(&_bss_start, 0, (unsigned int)&_bss_end - (unsigned int)&_bss_start);
+
     DspLogInit();
 
 #ifdef CONFIG_DSP_ENABLE_EXCEPTION_HANDLER
@@ -254,13 +259,6 @@ int main(int argc, char **argv)
     _VspInstallExceptionHandler();
 #endif
 
-    printf("Voice Signal Preprocess\n");
-    printf("Copyright (C) 2001-2018 NationalChip Co., Ltd\n");
-    printf("ALL RIGHTS RESERVED!\n");
-    printf("Hello DSP! [Mcu<->Dsp MsgVer: %0X]\n", VSP_MESSAGE_VERSION_BTW_MCU_DSP);
-    printf("DSP Version [%s]\n", DSP_VERSION);
-    printf("Build Time  [%s]\n", BUILD_TIME);
-
     // Initialize the task queue
     VspQueueInit(&s_task_queue, s_task_queue_buffer, TASK_QUEUE_BUFFER_SIZE);
 
@@ -268,18 +266,25 @@ int main(int argc, char **argv)
     McuSetVspCallback(_VspMcuMessageHandler);
     McuEnableVspCallback(1);
 
+    printf("Voice Signal Preprocess\n");
+    printf("Copyright (C) 2001-2018 NationalChip Co., Ltd\n");
+    printf("ALL RIGHTS RESERVED!\n");
+    printf("Hello DSP! [Mcu<->Dsp MsgVer: %0X]\n", VSP_MESSAGE_VERSION_BTW_MCU_DSP);
+    printf("DSP Version [%s]\n", DSP_VERSION);
+    printf("Build Time  [%s]\n", BUILD_TIME);
+
 #ifdef CONFIG_DSP_PRINT_PUBLIC_ID
     printf("PUBLIC ID: %08X %08X\n", OtpGetValue(OTP_PUBLIC_ID_HIGH), OtpGetValue(OTP_PUBLIC_ID_LOW));
 #endif
 #ifdef CONFIG_DSP_PRINT_DSP_KEY
     printf("DSP KEY:   %08X %08X\n", OtpGetValue(OTP_DSP_KEY_HIGH), OtpGetValue(OTP_DSP_KEY_LOW));
 #endif
-    
+
     // Get the task and execute it
     while(1) {
         VSP_MSG_MCU_DSP request;
         VSP_MSG_DSP_MCU response;
-        
+
         if (VspQueueGet(&s_task_queue, &request.header.value)) {
 #ifdef CONFIG_DSP_ENABLE_EXCEPTION_HANDLER
             int exception = setjmp(s_jump_env);

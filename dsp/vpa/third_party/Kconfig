@@ -1,0 +1,19 @@
+if VSP_VPA_THIRD_PARTY
+
+menu "Third Pary settings"
+
+    config VPA_SNPU_BUFFER_SIZE
+    	int "Snpu Buffer Size"
+        default 8892
+    config VSP_VPA_FEATURES_DIM
+    	int "Feature Dim"
+    	default 41
+
+    config VSP_VPA_EXT_BUFFER_SIZE
+        int "Extra Buffer Size (KBytes)"
+        default 1
+        range 1 8
+
+endmenu
+
+endif

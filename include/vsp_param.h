@@ -16,11 +16,26 @@ typedef enum {
     VSP_PARAM_TYPE_MIC_ARRAY,
     VSP_PARAM_TYPE_AEC,
     VSP_PARAM_TYPE_OTP_KEY,
+    VSP_PARAM_TYPE_OLAB,
 } VSP_PARAM_TYPE;
 
 typedef struct {
-    // TODO: Put your KWS parameters here
-    // ...
+    char kws_words[40];          // Key words
+    char labels[14];             // The label of key words
+    char syllable_blank_flag[14];//
+    int  label_length;           // The length of key label
+    char threshold[8];           // The threshold of kws
+    int  kws_value;              // The event id for mcu
+    int  major;                  // 1 -->> Major Kws, 0 -->> Shor instruction
+} VSP_KWS_SOURCE;
+
+typedef struct {
+    VSP_KWS_SOURCE *kws_source;
+    unsigned int    count;
+} VSP_PARAM_OLAB;
+
+typedef struct {
+    unsigned int kws_value;
 } VSP_PARAM_KWS;
 
 typedef struct {
@@ -46,6 +61,7 @@ typedef struct {
         VSP_PARAM_MIC_ARRAY mic_array;
         VSP_PARAM_AEC       aec;
         VSP_PARAM_OTP_KEY   key;
+        VSP_PARAM_OLAB      olab;
     } param;
 } VSP_PARAM;
 

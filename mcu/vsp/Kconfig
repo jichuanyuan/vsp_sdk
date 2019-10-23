@@ -1,3 +1,11 @@
+# Voice Signal Preprocess
+# Copyright (C) 2001-2019 NationalChip Co., Ltd
+# ALL RIGHTS RESERVED!
+#
+# Kconfig: VSP Kconfig
+#
+#---------------------------------------------------------------------------------#
+
 menu "VSP Workmode settings"
 
 choice
@@ -136,6 +144,11 @@ if VSP_HAS_COMBO_MODE
         range 1 VSP_CONTEXT_GAP
         default 2
 
+    config VSP_COMBO_MODE_ENABLE_PLC
+        bool "Enable plc function ,this must with PLC MODE enable"
+        select VSP_HAS_PLC_MODE
+        default n
+
 endif
 
 #--------------------------------------------#
@@ -232,6 +245,16 @@ if VSP_HAS_UAC_MODE
             config VSP_UAC_MODE_CAPTURE_SAMPLE_RATE_96K
                 bool "96KHz"
         endchoice
+    endif
+
+    # hide
+    if !VSP_UAC_MODE_ENABLE_PLAYBACK && !VSP_UAC_MODE_ENABLE_CAPTURE
+        config VSP_UAC_MODE_ENABLE_DOWNSTREAM_THROUGH_LS
+            bool
+            select MCU_UDC_ENABLE_CLOCK_SYNC_BY_SOF
+            select MCU_UDC_ENABLE_LS
+            select MCU_UDC_ENABLE_LS_SEND_DATA_TO_UAC_CORE
+            default n
     endif
 
     choice
@@ -360,21 +383,21 @@ if VSP_HAS_PLC_MODE
         default n
         select MCU_UDC_ENABLE_HID
 
-     config VSP_PLC_MODE_ENABLE_WATCHDOG
-        bool "Enable WatchDog"
-        default n
+    config VSP_PLC_MODE_ENABLE_WATCHDOG
+       bool "Enable WatchDog"
+       default n
 
-     config VSP_PLC_WATCHDOG_RESET_TIMEOUT
-        int "Watchdog Reset Timeout, Range 1 to 65535 (in unit of ms)"
-        depends on VSP_PLC_MODE_ENABLE_WATCHDOG
-        range 1 65535
-        default 10000
+    config VSP_PLC_WATCHDOG_RESET_TIMEOUT
+       int "Watchdog Reset Timeout, Range 1 to 65535 (in unit of ms)"
+       depends on VSP_PLC_MODE_ENABLE_WATCHDOG
+       range 1 65535
+       default 10000
 
-     config VSP_PLC_WATCHDOG_LEVEL_TIMEOUT
-        int "Watchdog Level Timeout, Should be less than reset timeout (in unit of ms)"
-        depends on VSP_PLC_MODE_ENABLE_WATCHDOG
-        range 0 VSP_PLC_WATCHDOG_RESET_TIMEOUT
-        default 5000
+    config VSP_PLC_WATCHDOG_LEVEL_TIMEOUT
+       int "Watchdog Level Timeout, Should be less than reset timeout (in unit of ms)"
+       depends on VSP_PLC_MODE_ENABLE_WATCHDOG
+       range 0 VSP_PLC_WATCHDOG_RESET_TIMEOUT
+       default 5000
 
     config VSP_PLC_MODE_ENABLE_STANDBY
         bool "Enable Standby"
@@ -393,14 +416,14 @@ if VSP_HAS_PLC_MODE
         prompt "PLC Mode works on:"
         default VSP_PLC_WORKS_ON_SRAM
 
-    config VSP_PLC_WORKS_ON_SRAM
-        bool "SRAM"
-        select VSP_BUFFER_HAS_SRAM_MIC
-        select VSP_BUFFER_HAS_SRAM_REF
-        select VSP_BUFFER_HAS_SRAM_CTX
+        config VSP_PLC_WORKS_ON_SRAM
+            bool "SRAM"
+            select VSP_BUFFER_HAS_SRAM_MIC
+            select VSP_BUFFER_HAS_SRAM_REF
+            select VSP_BUFFER_HAS_SRAM_CTX
 
-    config VSP_PLC_WORKS_ON_DDR
-        bool "DDR (without Linux, static buffer)"
+        config VSP_PLC_WORKS_ON_DDR
+            bool "DDR (without Linux, static buffer)"
 
     endchoice
 
@@ -411,17 +434,15 @@ if VSP_HAS_PLC_MODE
         help
           Static DDR Start Address used by PLC
 
-
     choice
-
-    prompt "ESR [Embedded speech recognition] Settings:"
+        prompt "ESR [Embedded speech recognition] Settings:"
         default VSP_PLC_ESR_WAKEUP_AS_KWS
 
-    config VSP_PLC_ESR_WAKEUP_AFTER_KWS
-        bool "ESR wakeup after keyword spotting"
+        config VSP_PLC_ESR_WAKEUP_AFTER_KWS
+            bool "ESR wakeup after keyword spotting"
 
-    config VSP_PLC_ESR_WAKEUP_AS_KWS
-        bool "ESR wakeup as keyword spotting"
+        config VSP_PLC_ESR_WAKEUP_AS_KWS
+            bool "ESR wakeup as keyword spotting"
 
     endchoice
 
@@ -442,105 +463,9 @@ if VSP_HAS_PLC_MODE
         hex "DSP Firmware Position on Flash"
         default 0x100000
 
-    config VSP_PLC_MODE_ENABLE_LED_RESPONSE
-        bool "Enable Led Response"
-        default y
-        depends on BOARD_HAS_LED_RESPONSE
-
-    config VSP_PLC_MODE_ENABLE_IRR_RESPONSE
-        bool "Enable IRR Response"
-        default y
-        depends on BOARD_HAS_IRR_RESPONSE
-
     config VSP_PLC_MODE_ENABLE_TALKING_MODE
         bool "Enable Talking Mode"
         default y
-        depends on BOARD_SUPPORT_TALKING_MODE
-
-    config VSP_PLC_MODE_ENABLE_UART_RESPONSE
-        bool "Enable Uart Response"
-        default y
-        depends on BOARD_HAS_UART_RESPONSE
-
-    config VSP_PLC_MODE_ENABLE_UART_SEND_OUTPUT_DATA
-        bool "Enable Uart Send Output Data"
-        default y
-        depends on BOARD_SUPPORT_UART_SEND_WAV
-
-    if VSP_PLC_MODE_ENABLE_UART_SEND_OUTPUT_DATA
-
-        choice
-            prompt "Send Data Channel Selection:"
-            default VSP_PLC_MODE_UART_SEND_OUTPUT_CHANNLE_DATA
-
-            config VSP_PLC_MODE_UART_SEND_OUTPUT_CHANNLE_DATA
-                bool "OUTPUT_0"
-
-            config VSP_PLC_MODE_UART_SEND_MIC_CHANNLE_DATA
-                bool "MIC_0"
-        endchoice
-
-    endif
-
-    config VSP_PLC_MODE_ENABLE_VOICE_BROADCAST
-        bool "Enable Voice Broadcast"
-        default y
-
-    if VSP_PLC_MODE_ENABLE_VOICE_BROADCAST
-
-        choice
-            prompt "Voice Broadcast Type:"
-            default VSP_PLC_MODE_ENABLE_VOICE_BROADCAST_WAV
-
-            config VSP_PLC_MODE_ENABLE_WAV_VOICE_BROADCAST
-                bool "WAV"
-
-            config VSP_PLC_MODE_ENABLE_MP3_VOICE_BROADCAST
-                bool "MP3"
-        endchoice
-
-    endif
-
-    if VSP_PLC_MODE_ENABLE_WAV_VOICE_BROADCAST
-
-        choice
-            prompt "Wav Sample Rate Settings"
-            default VSP_PLC_WAV_BROADCAST_SAMPLE_RATE_16K
-
-            config VSP_PLC_WAV_BROADCAST_SAMPLE_RATE_16K
-                bool "16KHz"
-
-            config VSP_PLC_WAV_BROADCAST_SAMPLE_RATE_8K
-                bool "8KHz"
-        endchoice
-
-    endif
-
-    config VSP_PLC_MODE_ENABLE_VOICE_BROADCAST_FROM_HOST
-        bool "Enable Voice Broadcast From Host(Uart Cmd)"
-        select VSP_PLC_MODE_ENABLE_VOICE_BROADCAST
-        default y
-        depends on BOARD_HAS_VOICE_BROADCAST_FROM_HOST
-
-    config VSP_PLC_LOAD_EVENT_CONFIG_FROM
-        hex "Event config Firmware Position on Flash"
-        depends on VSP_PLC_MODE_ENABLE_VOICE_BROADCAST
-        default 0x300000
-
-    config VSP_PLC_EVENT_CONFIG_NUM
-        int "Event config num: It's always equal to number of items in resource/json/plc_json, Need be carefull to edit!"
-        depends on VSP_PLC_MODE_ENABLE_VOICE_BROADCAST
-        default 20
-
-    config VSP_PLC_EVENT_CONFIG_ITEM_SIZE
-        int
-        depends on VSP_PLC_MODE_ENABLE_VOICE_BROADCAST
-        default 12
-
-    config VSP_PLC_WAV_FRAME_SIZE
-        int "Each frame size(Byte) for audio out, multiple of 1024! Generally do not have to modify it!"
-        depends on VSP_PLC_MODE_ENABLE_VOICE_BROADCAST
-        default 1024
 
     config VSP_PLC_CONTEXT_OFFSET_BETWEEN_MIC_AND_REF
         int "Context Offset between MIC and REF"
@@ -621,3 +546,9 @@ endif
 #--------------------------------------------#
 
 endmenu # "VSP workmode settings"
+
+comment ""
+
+source "mcu/vsp/common/Kconfig"
+source "mcu/vsp/hook/Kconfig"
+

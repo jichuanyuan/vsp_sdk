@@ -89,6 +89,12 @@ config BOARD_SUPPORT_ANALOG_VAD_WAKEUP
     default y
 
 #-------------------------------------------------#
+config TOTAL_IMAGE_SIZE
+    hex "Total Image Size(Bytes)"
+    default 0x200000
+    help
+      Total image includes mcu dsp and image info
+
 
 endif
 

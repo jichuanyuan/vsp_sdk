@@ -60,10 +60,10 @@ post_config:
 .PHONY: clean distclean help export
 
 ifeq ($(CONFIG_CPU_ENABLE), y)
-build: .config prepare output/dsp.elf output/mcu.elf output/vsp.ko checkbin
+build: .config prepare output/dsp.elf output/mcu.elf output/vsp.ko bin checkbin
 clean: cleancpu
 else
-build: .config prepare output/dsp.elf output/mcu.elf checkbin
+build: .config prepare output/dsp.elf output/mcu.elf bin checkbin
 endif
 
 .config:

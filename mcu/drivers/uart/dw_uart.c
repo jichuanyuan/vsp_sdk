@@ -25,7 +25,7 @@ static DW_UART uart_config[UART_PORT_MAX] = {
     {
         .port = UART_PORT0,
         .regs = (void *)UART_PORT0_BASE,
-        .pclk = CONFIG_DW_UART_CLK,
+        .pclk = CONFIG_DW_UART0_CLK,
         .baudrate = CONFIG_SERIAL_BAUD_RATE,
         .data_bits = 8,
         .stop_bits = 1,
@@ -35,7 +35,7 @@ static DW_UART uart_config[UART_PORT_MAX] = {
     }, {
         .port = UART_PORT1,
         .regs = (void *)UART_PORT1_BASE,
-        .pclk = CONFIG_DW_UART_CLK,
+        .pclk = CONFIG_DW_UART1_CLK,
         .baudrate = CONFIG_SERIAL_BAUD_RATE,
         .data_bits = 8,
         .stop_bits = 1,

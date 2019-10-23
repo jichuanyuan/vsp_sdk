@@ -150,6 +150,11 @@ int UsbslaveRead (void *buff, unsigned int len);
 int UsbslaveWrite(void *buff, unsigned int len);
 int UsbslaveReadNoblock(void *buff, unsigned int len);
 
+// ------------------------------ usb like serial --------------------------------------
+
+int  UsbLSOpen(void);
+void UsbLSClose(void);
+
 //=================================================================================================
 
 #endif  // __UDC_UAC2_H__

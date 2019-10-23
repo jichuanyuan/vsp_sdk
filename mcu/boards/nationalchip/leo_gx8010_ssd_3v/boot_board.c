@@ -98,7 +98,7 @@ static struct pll_dto {
     {1, 0x07FFFFFF, 1      },  // MCU           150 MHz
 //  {2, 0x02E147AE, 1 <<  1},  // APB2_0      53.99 MHz
     {3, 0x0170A3D7, 1 <<  2},  // APB2_UART   26.99 MHz
-    {4, 0x0CCCCCCC, 1 <<  3},  // SNPU        23.99 MHz
+    {4, 0x08888889, 1 <<  3},  // SNPU          160 MHz
 #if defined(CONFIG_DSP_FREQUENCE_400M)
     {5, 0x15555555, 1 << 16},  // DSP           400 MHz
 #else
@@ -107,7 +107,7 @@ static struct pll_dto {
     {6, 0x07FFFFFF, 1 <<  5},  // Secure     149.99 MHz
     {7, 0x00A7C5AC, 1 <<  9},  // Audio SRL  12.288 MHz
     {8, 0x014F8B59, 1 <<  8},  // Audio IN   24.576 MHz
-    {9, 0x10000000, 1 << 10},  // SRAM          300 MHz
+    {9, 0x0AAAAAAB, 1 << 10},  // SRAM          200 MHz
 };
 
 void gx_setup_pll_full_controller(void)

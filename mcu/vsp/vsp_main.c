@@ -135,6 +135,10 @@ static void _VspProcessHelloRequest(volatile VSP_MSG_CPU_MCU *request)
 #endif
         response.mcu_info.tmp_buffer_size = CONFIG_VSP_DDR_TEMP_BUFFER_SIZE;
 
+        const VSP_CMD_BUFFER_SPEC *ddr_cmd_buffer_spec = VspGetDDRCmdBufferSpec();
+        response.mcu_info.cmd_num = ddr_cmd_buffer_spec->cmd_num;
+        response.mcu_info.cmd_size = ddr_cmd_buffer_spec->cmd_size;
+        response.mcu_info.cmd_data_size = CONFIG_VSP_COMMAND_DATA_SIZE;
     }
 
     CpuPostVspMessage((const unsigned int *)&response, response.header.size + 1);

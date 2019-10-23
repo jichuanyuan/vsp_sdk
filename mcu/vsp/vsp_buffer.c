@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2019 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED
  *
  * vsp_buffer.c: VSP buffer
@@ -10,6 +10,8 @@
 
 #include <stdio.h>
 #include <base_addr.h>
+
+#include <vsp_command.h>
 
 #include "vsp_buffer.h"
 
@@ -501,6 +503,11 @@ unsigned int VspGetDDRBufferLength(void)
 // Initialize the buffer info
 int VspInitComboBuffer(void)
 {
+    if (VspInitCmdDDRBuffer()) {
+        printf(LOG_TAG"Failed to initialize Cmd Buffer!\n");
+        return -1;
+    }
+
     if (VspInitDDRBuffer() || VspInitSRAMBuffer())
         return -1;
 
@@ -587,3 +594,110 @@ void VspDumpContextHeader(VSP_CONTEXT_HEADER *context_header)
 }
 
 #endif
+
+//=================================================================================================
+
+static const VSP_CMD_BUFFER_SPEC cmd_buffer_spec = {
+    .cmd_num        = CONFIG_VSP_COMMAND_NUMBER,
+    .cmd_size       = sizeof(VSP_COMMAND_BUFFER),
+    .cmd_data_size  = CONFIG_VSP_COMMAND_DATA_SIZE * 4 * 1024
+};
+
+const VSP_CMD_BUFFER_SPEC *VspGetDDRCmdBufferSpec(void)
+{
+    return &cmd_buffer_spec;
+}
+
+#if CONFIG_VSP_COMMAND_NUMBER
+
+static VSP_CMD_BUFFER_CONFIG s_ddr_cmd_buffer_info = {0};
+static int g_command_index = -1;
+
+int VspSetDDRCmdBuffer(const VSP_CMD_BUFFER_CONFIG *config)
+{
+    unsigned int total_size = cmd_buffer_spec.cmd_size * cmd_buffer_spec.cmd_num + sizeof(VSP_COMMAND_HEADER);
+
+    if (total_size != config->total_size) {
+        printf(LOG_TAG"CMD Buffer size doesn't match! We need %d, but %d provided! \n", total_size, config->total_size);
+        return -1;
+    }
+
+    s_ddr_cmd_buffer_info.cmd_buffer = DEV_TO_MCU(config->cmd_buffer);
+    s_ddr_cmd_buffer_info.cmd_header = DEV_TO_MCU(config->cmd_header);
+    s_ddr_cmd_buffer_info.total_size = config->total_size;
+
+    return 0;
+}
+
+int VspInitCmdDDRBuffer(void)
+{
+    VSP_COMMAND_HEADER *cmd_header = s_ddr_cmd_buffer_info.cmd_header;
+    if (!cmd_header) {
+        printf("Cmd DDR Buffer is not initialized!\n");
+        return -1;
+    }
+
+    cmd_header->version = VSP_COMMAND_VERSION;
+    cmd_header->cmd_buffer = s_ddr_cmd_buffer_info.cmd_buffer;
+    cmd_header->cmd_num = CONFIG_VSP_COMMAND_NUMBER;
+
+    g_command_index = 0;
+    return 0;
+}
+
+int VspGetDDRCmd(unsigned int index, VSP_COMMAND **command, unsigned int *size)
+{
+    if(g_command_index == -1) return -1;
+
+    VSP_COMMAND_BUFFER *command_buffer = &s_ddr_cmd_buffer_info.cmd_buffer[index % cmd_buffer_spec.cmd_num];
+
+    command_buffer->command.cmd_header = MCU_TO_DEV(s_ddr_cmd_buffer_info.cmd_header);
+#if CONFIG_VSP_COMMAND_DATA_SIZE
+    command_buffer->command.cmd_data   = MCU_TO_DEV(command_buffer->cmd_data);
+#else
+    command_buffer->command.cmd_data   = NULL;
+#endif
+    *command = &command_buffer->command;
+    *size = sizeof(VSP_COMMAND_BUFFER);
+
+    return 0;
+}
+
+int VspGetDDRNextCmd(VSP_COMMAND **command, unsigned int *size)
+{
+    if(g_command_index == -1) return -1;
+
+    VSP_COMMAND_BUFFER *command_buffer  = (VSP_COMMAND_BUFFER *)((char *)s_ddr_cmd_buffer_info.cmd_buffer + ((g_command_index % cmd_buffer_spec.cmd_num) * sizeof(VSP_COMMAND)));
+
+    command_buffer->command.cmd_header = MCU_TO_DEV(s_ddr_cmd_buffer_info.cmd_header);
+    command_buffer->command.cmd_index  = g_command_index;
+#if CONFIG_VSP_COMMAND_DATA_SIZE
+    command_buffer->command.cmd_data   = MCU_TO_DEV(command_buffer->cmd_data);
+#else
+    command_buffer->command.cmd_data   = NULL;
+#endif
+
+    *command = &command_buffer->command;
+    *size = sizeof(VSP_COMMAND_BUFFER);
+
+    g_command_index++;
+    return 0;
+}
+
+VSP_COMMAND_HEADER * VspGetDDRCommandHeader(void)
+{
+    return s_ddr_cmd_buffer_info.cmd_header;
+}
+
+//=================================================================================================
+
+#else
+
+int VspSetDDRCmdBuffer(const VSP_CMD_BUFFER_CONFIG *config){return 0;}
+int VspInitCmdDDRBuffer(void){return 0;}
+int VspGetDDRCmd(unsigned int index, VSP_COMMAND **command, unsigned int *size){return -1;}
+int VspGetDDRNextCmd(VSP_COMMAND **command, unsigned int *size){return -1;}
+VSP_COMMAND_HEADER * VspGetDDRCommandHeader(void){return NULL;}
+
+#endif
+

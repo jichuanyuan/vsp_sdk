@@ -31,11 +31,12 @@
 
 #include <vsp_firmware.h>
 
-#include "vsp_led_player.h"
 #include "vsp_mode.h"
 #include "vsp_buffer.h"
-#include "vsp_vpa.h"
-#include "vsp_plc_event.h"
+
+#include "common/vsp_led_player.h"
+#include "common/vsp_vpa.h"
+#include "common/vsp_plc_event.h"
 
 #define LOG_TAG "[PLC]"
 
@@ -231,9 +232,12 @@ static int _PlcDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
         if (request->header.param == VSP_PROCESS_ACTIVE || request->header.param == VSP_PROCESS_TALKING) {
             VSP_CONTEXT *context = DEV_TO_MCU(request->process_done.context_addr);
             short *out_buffer = DEV_TO_MCU(context->out_buffer);
-#ifdef CONFIG_VSP_PLC_MODE_ENABLE_UART_SEND_OUTPUT_DATA
-            VspTriggerPlcEvent(DSP_PROCESS_DONE_EVENT_ID); // Notify to send wav to bluetooth
-#endif
+
+            PLC_EVENT plc_event;
+            plc_event.event_id = DSP_PROCESS_DONE_EVENT_ID;
+            plc_event.ctx_index = context->ctx_index;
+            VspTriggerPlcEvent(plc_event); // Notify to send wav to bluetooth
+
 #ifdef CONFIG_VSP_PLC_WORKS_ON_SRAM
             AudioBuffProduce(s_uac_state.audio_in_handle, out_buffer, VspGetSRAMMicBufferLength());
 #else   // DDR + Linux
@@ -322,7 +326,8 @@ static int _PlcDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
                     s_uac_state.kws_value = context->kws;
                     s_uac_state.kws_enable = 10; // Control led blink duration of 10 * 30ms
 
-                    VspTriggerPlcEvent(s_uac_state.kws_value);
+                    PLC_EVENT plc_event = {.event_id = s_uac_state.kws_value};
+                    VspTriggerPlcEvent(plc_event);
                 }
             }
 #else
@@ -330,7 +335,8 @@ static int _PlcDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
                 s_uac_state.kws_value = context->kws;
                 s_uac_state.kws_enable = 10; // Control led blink duration of 10 * 30ms
 
-                VspTriggerPlcEvent(s_uac_state.kws_value);
+                PLC_EVENT plc_event = {.event_id = s_uac_state.kws_value};
+                VspTriggerPlcEvent(plc_event);
             }
 #endif
         }
@@ -350,13 +356,11 @@ static int _UacConnectNotifyCallback(unsigned int state)
     return 0;
 }
 
-#if (defined CONFIG_VSP_PLC_MODE_ENABLE_CAPTURE) || (defined CONFIG_VSP_PLC_MODE_ENABLE_SEND_HID)
 static const UAC2_DEVICE_DESCRIPTION _uac2_device_description = {
     .manufacturer_name = CONFIG_VSP_UAC_MANUFACTURER_NAME,
     .product_name = CONFIG_VSP_UAC_PRODUCT_NAME,
     .serial_number = CONFIG_VSP_UAC_SERIAL_NUMBER,
 };
-#endif
 
 static UAC2_CALLBACKS s_uac2_callback = {
     .error_callback = _UacErrorNotifyCallback,
@@ -390,7 +394,10 @@ static int _PlcAudioInRecordCallback(int frame_index, void *priv)
         VSP_MSG_MCU_DSP message;
         message.header.type = VMT_MD_PROCESS;
 #ifdef CONFIG_VSP_PLC_MODE_ENABLE_TALKING_MODE
-        if (BoardGetTalkingStatus()) {
+        PLC_STATUS_RESULT plc_status;
+        memset(&plc_status, 0, sizeof(PLC_STATUS_RESULT));
+        VspGetPlcStatus(PGS_TALKING, &plc_status);
+        if (plc_status.talking.value) {
             message.header.param = VSP_PROCESS_TALKING;
         } else {
             message.header.param = VSP_PROCESS_ACTIVE;
@@ -459,9 +466,9 @@ static int _PlcWatchDogLevelCallback(int tmp, void *priv)
 
 //=================================================================================================
 
-#if (defined CONFIG_VSP_PLC_MODE_ENABLE_CAPTURE) || (defined CONFIG_VSP_PLC_MODE_ENABLE_SEND_HID)
 static int _UacInit(void)
 {
+#ifdef CONFIG_VSP_PLC_MODE_ENABLE_CAPTURE
 #define UAC_CAPTURE_CHANNEL_NUM  CONFIG_VSP_OUT_NUM
 #define UAC_PLAYBACK_CHANNEL_NUM 2
 
@@ -476,6 +483,9 @@ static int _UacInit(void)
     UsbCompositeInit(&vsp_to_uac2_channel_config, &uac2_to_ref_channel_config,
             &_uac2_device_description, &s_uac2_callback,
             NULL);
+#else
+    UsbCompositeInit(NULL, NULL, &_uac2_device_description, NULL, NULL);
+#endif
 
 #ifdef CONFIG_VSP_PLC_MODE_ENABLE_SEND_HID
     // Start HID
@@ -483,18 +493,20 @@ static int _UacInit(void)
 #endif
 
 #ifdef CONFIG_VSP_PLC_MODE_ENABLE_CAPTURE
-    unsigned int capture_enable = 1;
-#else
-    unsigned int capture_enable = 0;
-#endif
+    uac_core_config_t config;
 
-    uac_core_init(s_audio_out_buffer,
-            0,              uac2_to_ref_channel_config.sample_rate, UAC_PLAYBACK_CHANNEL_NUM, 16,
-            capture_enable, vsp_to_uac2_channel_config.sample_rate, UAC_CAPTURE_CHANNEL_NUM,  16);
+    config.policy = UAC_CLOCK_SYNC_THROUGH_CAPTURE;
+
+    config.capture_enable      = 1;
+    config.capture_sample_rate = vsp_to_uac2_channel_config.sample_rate;
+    config.capture_channel_num = UAC_CAPTURE_CHANNEL_NUM;
+    config.capture_bitwidth    = 16;
+
+    uac_core_init(&config);
+#endif
 
     return 0;
 }
-#endif
 
 //=================================================================================================
 
@@ -576,9 +588,7 @@ static int _PlcModeInit(VSP_MODE_TYPE prev_mode)
     s_uac2_callback.ain_buff_handle = s_uac_state.audio_in_handle;
 
     // Start UAC
-#if (defined CONFIG_VSP_PLC_MODE_ENABLE_CAPTURE) || (defined CONFIG_VSP_PLC_MODE_ENABLE_SEND_HID)
     _UacInit();
-#endif
 
     mdelay(50); // wait LOAD_DSP to initialize
 #ifdef CONFIG_VSP_PLC_WORKS_ON_SRAM
@@ -606,8 +616,8 @@ static int _PlcModeInit(VSP_MODE_TYPE prev_mode)
         printf(LOG_TAG"Failed to initialize the Audio In Device!\n");
         return -1;
     }
-    printf ("Mic Gain is %d dB\n", AudioInGetMicGain());
-    printf ("Ref Gain is %d dB\n", AudioInGetRefGain());
+    printf (LOG_TAG"Mic Gain is %d dB\n", AudioInGetMicGain());
+    printf (LOG_TAG"Ref Gain is %d dB\n", AudioInGetRefGain());
 
     s_uac_state.uac_state = 1;
 
@@ -631,9 +641,7 @@ static void _PlcModeDone(VSP_MODE_TYPE next_mode)
     HidClose(s_uac_state.hid_handle);
 #endif
 
-#if (defined CONFIG_VSP_PLC_MODE_ENABLE_CAPTURE) || (defined CONFIG_VSP_PLC_MODE_ENABLE_SEND_HID)
     UsbCompositeDone();
-#endif
 
     AudioInDone();
 
@@ -704,7 +712,8 @@ static void _PlcModeTick(void)
         s_esr_state.process_flag       = 0;
         s_esr_state.process_count_down = 0;
 
-        VspTriggerPlcEvent(ESR_GOODBYE_EVENT_ID);
+        PLC_EVENT plc_event = {.event_id = ESR_GOODBYE_EVENT_ID};
+        VspTriggerPlcEvent(plc_event);
     }
 #endif
 #ifdef CONFIG_VSP_PLC_MODE_ENABLE_STANDBY
@@ -717,9 +726,7 @@ static void _PlcModeTick(void)
 #ifdef CONFIG_VSP_PLC_MODE_ENABLE_SEND_HID
         HidClose(s_uac_state.hid_handle);
 #endif
-#if (defined CONFIG_VSP_PLC_MODE_ENABLE_CAPTURE) || (defined CONFIG_VSP_PLC_MODE_ENABLE_SEND_HID)
         UsbCompositeDone();
-#endif
         AudioInDone();
         VspSuspendVpa();
         _StandbyInitAudioIn();
@@ -728,11 +735,11 @@ static void _PlcModeTick(void)
         // Sleep MCU Here!
         printf(LOG_TAG"Sleep...");
         ClockSleep(wakeup_source);
-#if (defined CONFIG_VSP_PLC_MODE_ENABLE_CAPTURE) || (defined CONFIG_VSP_PLC_MODE_ENABLE_SEND_HID)
+
         gx_disable_irq();
         _UacInit();
         gx_enable_irq();
-#endif
+
         VspResumeVpa();
 #ifdef CONFIG_VSP_PLC_MODE_ENABLE_WATCHDOG
         WatchdogInit(CONFIG_VSP_PLC_WATCHDOG_RESET_TIMEOUT, CONFIG_VSP_PLC_WATCHDOG_LEVEL_TIMEOUT, _PlcWatchDogLevelCallback);
@@ -753,7 +760,9 @@ static void _PlcModeTick(void)
         s_uac_state.led_state = 0;
     }
 
+#ifdef CONFIG_VSP_PLC_MODE_ENABLE_CAPTURE
     uac_core_task();
+#endif
 }
 
 //=================================================================================================

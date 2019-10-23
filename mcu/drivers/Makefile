@@ -56,12 +56,16 @@ dev_objs += drivers/led/led_is31fl3236a.o
 dev_objs += drivers/led/led_sn3193.o
 dev_objs += drivers/led/led_sgm31324.o
 dev_objs += drivers/led/led_aw9523b.o
+dev_objs += drivers/led/led_is31fl3208a.o
 
 # Misc
 dev_objs += drivers/misc/drv_misc.o
 
 # OTP
 -include drivers/otp/Makefile
+
+# OEM
+dev_objs += drivers/oem/oem.o
 
 # PADMUX
 ifeq ($(CONFIG_GX8008B), y)
@@ -88,14 +92,14 @@ ifeq ($(CONFIG_GX8010NRE), y)
 endif
 
 # SPI Flash
-dev_objs += drivers/mtd/flash.o
-dev_objs += drivers/mtd/spi_flash.o
+dev_objs += drivers/flash/flash.o
+dev_objs += drivers/flash/spi_flash.o
 ifeq ($(CONFIG_GX8008B), y)
-    dev_objs += drivers/mtd/simple-spinor/flash_spi.o
+    dev_objs += drivers/flash/spinor/flash_spi.o
 else
-    dev_objs += drivers/mtd/simple_spi.o
-    dev_objs += drivers/mtd/simple-spinor/simple_spi_nor.o
-    dev_objs += drivers/mtd/simple-spinand/simple_spi_nand.o
+    dev_objs += drivers/spi/dw_spi.o
+    dev_objs += drivers/flash/spinor/spi_nor.o
+    dev_objs += drivers/flash/spinand/spi_nand.o
 endif
 
 # TPM
@@ -121,6 +125,8 @@ dev_objs += drivers/udc/acm/f_acm.o
 dev_objs += drivers/udc/ms/ms_gx.o
 dev_objs += drivers/udc/naked/pseudo_msg.o
 dev_objs += drivers/udc/naked/crc32.o
+
+dev_objs += drivers/udc/ls/ls.o
 
 dev_objs += drivers/udc/udc_comdev_config.o
 

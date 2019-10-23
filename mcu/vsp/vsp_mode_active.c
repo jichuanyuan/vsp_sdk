@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2019 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * vsp_mode_active.c: VSP ACTIVE mode
@@ -19,10 +19,11 @@
 #include <driver/dsp.h>
 #include <driver/delay.h>
 
-#include "vsp_led_player.h"
 #include "vsp_mode.h"
 #include "vsp_buffer.h"
-#include "vsp_vpa.h"
+
+#include "common/vsp_vpa.h"
+#include "common/vsp_led_player.h"
 
 #define LOG_TAG "[ACTIVE]"
 
@@ -143,6 +144,11 @@ static int _ActiveModeInit(VSP_MODE_TYPE prev_mode)
         return -1;
     }
 
+    if (VspInitCmdDDRBuffer()) {
+        printf(LOG_TAG"Failed to initialize Cmd Buffer!\n");
+        return -1;
+    }
+
     if (VspInitializeVpa(VspGetDDRContextHeader(), _ActiveDspCallback, NULL)) {
         printf(LOG_TAG"Failed to initialize VPA!\n");
         return -1;
@@ -180,6 +186,7 @@ static void _ActiveModeDone(VSP_MODE_TYPE next_mode)
             context_addr->ctx_header = NULL;
         }
     }
+
     printf(LOG_TAG"Exit ACTIVE mode\n");
 }
 

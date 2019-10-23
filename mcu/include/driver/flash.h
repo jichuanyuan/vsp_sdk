@@ -10,6 +10,7 @@
 #define __FLASH_H__
 
 #include "autoconf.h"
+#include <driver/spi_device.h>
 /* 3 types of flash */
 enum {
 	NO_FLASH = 0,
@@ -34,7 +35,7 @@ enum spi_flash_info {
  * flash ops function
  */
 struct flash_dev {
-	struct flash_dev*  (*init) (int sample, int cs, int speed, int mode);
+	struct flash_dev*  (*init) (struct spi_device *spi_device);
 	int  (*readdata)(unsigned int addr, unsigned char *data, unsigned int len);
 	int  (*chiperase) (void);
 	int  (*erasedata)(unsigned int addr, unsigned int len);

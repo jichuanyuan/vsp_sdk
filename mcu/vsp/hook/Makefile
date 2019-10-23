@@ -1,0 +1,23 @@
+#
+# Voice Signal Preprocess
+# Copyright (C) 2001-2019 NationalChip Co., Ltd
+# ALL RIGHTS RESERVED!
+#
+# Makefile: source list of VSP hook
+#
+#=================================================================================#
+
+ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_NULL), y)
+hook_objs = vsp/hook/vsp_hook_null.o
+endif
+
+ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_BLUETOOTH_V1_0), y)
+hook_objs = vsp/hook/vsp_hook_bluetooth_v1_0.o
+endif
+
+ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_SIMULATOR_V1_0), y)
+hook_objs = vsp/hook/vsp_hook_simulator_v1_0.o
+endif
+
+-include vsp/hook/*/Makefile
+

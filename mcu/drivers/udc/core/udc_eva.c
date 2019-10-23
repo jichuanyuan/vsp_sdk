@@ -4612,6 +4612,39 @@ static void evaudc_nonctrl_ep_dma_handler(struct evausb_udc *udc, u8 epnum,bool 
     return;
 }
 
+//#define ENABLE_CLOCK_SYNC_BY_SOF_DEBUG
+
+// will be used in uac core
+unsigned long long sof_times,     sof_times_1ms;
+unsigned long long prev_sof_time, prev_sof_time_1ms;
+
+#ifdef CONFIG_MCU_UDC_ENABLE_CLOCK_SYNC_BY_SOF
+#define SOF_INTERVAL_US 125
+#define TRIGGER_GATE (125 * 3 / 2)
+static int cal_lost_sof_num(unsigned long long time)
+{
+    int lost_num = 0;
+
+    while (1) {
+        if (time < TRIGGER_GATE)
+            break;
+
+        time -= SOF_INTERVAL_US;
+        lost_num++;
+    }
+
+    return lost_num;
+}
+
+#define MAX_TOLERABLE_TIME_DIFF 50
+
+// for debug
+#ifdef ENABLE_CLOCK_SYNC_BY_SOF_DEBUG
+unsigned int sof_lost_happened, sof_diff_times;
+unsigned long long sof_diff_time;
+#endif
+#endif
+
 /**
  * evaudc_irq - The main interrupt handler.
  * @irq: The interrupt number.
@@ -4734,6 +4767,33 @@ int evaudc_irq(int irq, void *_udc)
         //clear the interrupt
         udc->write_fn(udc->addr,PING_USB_IRQ_REG_ADDR,EVAUSB_STATUS_SOFIEIRQ_MASK);
 
+#ifdef CONFIG_MCU_UDC_ENABLE_CLOCK_SYNC_BY_SOF
+        /* add clock synchronization strategy */
+        unsigned long long diff_time  = get_time_us() - prev_sof_time;
+        int diff_times = 0;
+
+        prev_sof_time = get_time_us();
+
+        if (diff_time > (2 * SOF_INTERVAL_US - MAX_TOLERABLE_TIME_DIFF)) {
+            diff_times = cal_lost_sof_num(diff_time);
+#ifdef ENABLE_CLOCK_SYNC_BY_SOF_DEBUG
+            sof_lost_happened = 1;
+            sof_diff_time     = diff_time;
+            sof_diff_times    = diff_times;
+#endif
+        }
+
+        do {
+            // only check frame 0 every 8 frames
+            if (!(sof_times & 0x7)) {
+                prev_sof_time_1ms = get_time_us();
+                sof_times_1ms++;
+            }
+            sof_times++;
+        } while (diff_times--);
+#endif /* #ifdef CONFIG_MCU_UDC_ENABLE_CLOCK_SYNC_BY_SOF */
+
+        /* handle iso transfer */
         if (g_ep1in) {
             eva_ep = to_evausb_ep(g_ep1in);
             if (eva_ep->is_in && eva_ep->is_iso) {

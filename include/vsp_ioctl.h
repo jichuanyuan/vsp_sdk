@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2019 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * vsp_ioctl.h: VSP I/O Control command between user space application and device driver
@@ -13,7 +13,7 @@
 #define VSP_IRQ_NAME        "vsp"
 #define VSP_CLASS_NAME      "gxvsp"
 
-#define VSP_IOC_VERSION     0x20180511
+#define VSP_IOC_VERSION     0x20190819
 
 //=================================================================================================
 // For VSP_IOC_SWITCH_MODE
@@ -59,6 +59,10 @@ typedef struct {
     unsigned int    ext_buffer_size;
     /* Led related */
     unsigned int    led_num;
+    /* Commannd related */
+    unsigned int    cmd_num;
+    unsigned int    cmd_size;
+    unsigned int    cmd_data_size;
 } VSP_IOC_INFO;
 
 //-------------------------------------------------------------------------------------------------
@@ -106,6 +110,14 @@ typedef struct {
 } VSP_IOC_LED_FRAME;
 
 //-------------------------------------------------------------------------------------------------
+// For VSP_IOC_GET_MCU_COMMAND
+typedef struct {
+    unsigned int    cmd_id;
+    unsigned int    cmd_index;
+    VSP_IOC_BUFFER  cmd_data;
+} VSP_IOC_COMMAND;
+
+//-------------------------------------------------------------------------------------------------
 // For VSP_IOC_GET_WAKEUP_REASON
 // The Enum is clone of VSP_CPU_WAKE_UP_REASON
 
@@ -140,6 +152,7 @@ typedef struct {
 #define VSP_IOC_SET_PARAM           (0x010A)    /* VSP_IOC_PARAM */
 #define VSP_IOC_EXIT_VSP            (0x010B)    /* VSP_IOC_EXIT_VSP */
 #define VSP_IOC_ENTER_UPGRADE       (0x010C)    /* VSP_IOC_ENTER_UPGRADE */
+#define VSP_IOC_GET_MCU_COMMAND     (0x010D)    /* VSP_IOC_GET_MCU_COMMAND */
 
 // For LED
 #define VSP_IOC_PUT_LED_FRAME       (0x0201)    /* VSP_IOC_LED_FRAME */

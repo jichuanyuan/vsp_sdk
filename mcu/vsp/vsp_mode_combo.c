@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2019 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * vsp_mode_combo.c: VSP COMBO mode
@@ -23,11 +23,19 @@
 #include <driver/clock.h>
 #include <driver/rtc.h>
 
-#include "vsp_led_player.h"
+#include "common/vsp_led_player.h"
+#include "common/vsp_vpa.h"
+
 #include "vsp_mode.h"
 #include "vsp_buffer.h"
-#include "vsp_vpa.h"
+
 #include "vsp_mode_standby_led.h"
+
+#ifdef CONFIG_VSP_COMBO_MODE_ENABLE_PLC
+#include "vsp_plc_event.h"
+#endif
+
+#include <vsp_param.h>
 
 #define LOG_TAG "[COMBO]"
 
@@ -85,6 +93,13 @@ static int _ComboDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
     if (s_combo_state.state == VSP_COMBO_STATE_ACTIVE) {
         if (request->header.type == VMT_DM_PROCESS_DONE) {
             if (request->header.param == VSP_PROCESS_ACTIVE) {
+#ifdef CONFIG_VSP_COMBO_MODE_ENABLE_PLC
+                VSP_CONTEXT *context = (VSP_CONTEXT *)DEV_TO_MCU(request->process_done.context_addr);
+                if (context->kws) {
+                    PLC_EVENT plc_event = {.event_id = context->kws};
+                    VspTriggerPlcEvent(plc_event);
+                }
+#endif
                 // Post the context to CPU.
                 VSP_MSG_MCU_CPU message;
                 message.header.type = VMT_MC_PROCESS_DONE;
@@ -261,16 +276,33 @@ static const VSP_LED_TASK s_active_led_task = {
 
 static int _ActiveModeProcSetParam(volatile VSP_MSG_CPU_MCU *request)
 {
-    // Send a opt to DSP
-    VSP_MSG_MCU_DSP message;
-    message.header.type  = VMT_MD_SET_PARAM;
-    message.header.param = request->header.param;
-    message.header.magic = request->header.magic;
-    message.header.size  = sizeof(VMB_CM_SET_PARAM) / sizeof(unsigned int);
-    message.set_param.param_addr = request->set_param.param_addr;
-    message.set_param.param_size = request->set_param.param_size;
 
-    DspPostVspMessage((unsigned int *)&message, message.header.size + 1);
+    VSP_PARAM *vsp_param = (VSP_PARAM *)DEV_TO_MCU(request->set_param.param_addr);
+    if (vsp_param->type == VSP_PARAM_TYPE_KWS) {
+#ifdef CONFIG_VSP_COMBO_MODE_ENABLE_PLC
+        PLC_EVENT plc_event = {.event_id = (unsigned char)vsp_param->param.kws.kws_value};
+        VspTriggerPlcEvent(plc_event);
+#endif
+        VSP_MSG_MCU_CPU message;
+        message.header.type = VMT_MC_SET_PARAM_DONE;
+        message.header.size = sizeof(VMB_MC_SET_PARAM_DONE) / sizeof(unsigned int);
+        message.header.magic = request->header.magic;
+        message.header.param = request->header.param;
+        message.set_param_done.param_addr = request->set_param.param_addr;
+        message.set_param_done.param_size = request->set_param.param_size;
+        CpuPostVspMessage(&message.header.value, message.header.size + 1);
+    } else {
+        // Send a opt to DSP
+        VSP_MSG_MCU_DSP message;
+        message.header.type  = VMT_MD_SET_PARAM;
+        message.header.param = request->header.param;
+        message.header.magic = request->header.magic;
+        message.header.size  = sizeof(VMB_CM_SET_PARAM) / sizeof(unsigned int);
+        message.set_param.param_addr = request->set_param.param_addr;
+        message.set_param.param_size = request->set_param.param_size;
+
+        DspPostVspMessage((unsigned int *)&message, message.header.size + 1);
+    }
 
     return 0;
 }
@@ -346,6 +378,18 @@ static int _ActiveModeInit(VSP_MODE_TYPE prev_mode)
 #endif
         printf(LOG_TAG"Wakeup from COMBO[STANDBY] in %llu us.\n", get_time_us() - s_combo_state.timestamp);
     }
+
+#ifdef CONFIG_VSP_COMBO_MODE_ENABLE_PLC
+    static int first = 1;
+    if (first) {
+        VspInitializePlcEvent();
+        first = 0;
+    }
+
+    PLC_EVENT plc_event = {.event_id = VSP_WAKE_UP_EVENT_ID};
+    VspTriggerPlcEvent(plc_event);
+#endif
+
     s_combo_state.state = VSP_COMBO_STATE_ACTIVE;
     return 0;
 }
@@ -379,6 +423,9 @@ static int _ActiveModeProc(volatile VSP_MSG_CPU_MCU *request)
 
 static void _ActiveModeTick(void)
 {
+#ifdef CONFIG_VSP_COMBO_MODE_ENABLE_PLC
+    VspPlcEventTick();
+#endif
     VspLedFlush();
 }
 
@@ -524,6 +571,9 @@ static int _StandbyModeProc(volatile VSP_MSG_CPU_MCU *request)
 
 static void _StandbyModeTick(void)
 {
+#ifdef CONFIG_VSP_COMBO_MODE_ENABLE_PLC
+    VspPlcEventTick();
+#endif
     // Currently we can't turn off MCU clock while we need data before VAD.
 #ifndef CONFIG_VSP_COMBO_MODE_KEEP_DATA_BEFORE_VAD
     if (s_combo_state.state == VSP_COMBO_STATE_WAIT && s_combo_state.cpu_state == VSP_COMBO_CPU_STATE_STOPPED) {

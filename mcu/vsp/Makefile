@@ -7,18 +7,20 @@
 #
 #=================================================================================#
 
+-include vsp/common/Makefile
+-include vsp/hook/Makefile
+
+vsp_objs += ${common_objs}
+vsp_objs += ${hook_objs}
+
 ifeq ($(CONFIG_MCU_ENABLE_CPU), y)
 vsp_objs += vsp/vsp_main.o
 else
 vsp_objs += vsp/vsp_main_standalone.o
 endif
 
-vsp_objs += vsp/vsp_queue.o
 
 vsp_objs += vsp/vsp_buffer.o
-vsp_objs += vsp/vsp_led_player.o
-vsp_objs += vsp/vsp_vpa.o
-
 vsp_objs += vsp/vsp_mode.o
 vsp_objs += vsp/vsp_mode_idle.o
 
@@ -41,7 +43,6 @@ vsp_mode_$(CONFIG_VSP_HAS_CODEC_MODE)   += vsp/vsp_mode_codec.o
 
 vsp_mode_$(CONFIG_VSP_HAS_PLC_MODE)     += vsp/vsp_mode_plc.o
 vsp_mode_$(CONFIG_VSP_HAS_PLC_MODE)     += vsp/vsp_uac_fifo_manager.o
-vsp_mode_$(CONFIG_VSP_HAS_PLC_MODE)     += vsp/vsp_plc_event.o
 
 vsp_mode_$(CONFIG_VSP_HAS_UAC_MODE)     += vsp/vsp_mode_uac.o
 vsp_mode_$(CONFIG_VSP_HAS_UAC_MODE)     += vsp/vsp_uac_fifo_manager.o

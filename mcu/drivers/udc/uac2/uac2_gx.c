@@ -1153,12 +1153,11 @@ static int afunc_bind(struct usb_configuration *cfg, struct usb_function *fn)
 #if defined (CONFIG_MCU_UDC_UAC2_ENABLE_PLAYBACK) || defined (CONFIG_MCU_UDC_UAC2_ENABLE_CAPTURE)
     struct usb_gadget *gadget = cdev->gadget;
     struct uac2_rtd_params *prm;
+    struct f_uac2_opts *uac2_opts = container_of(fn->fi, struct f_uac2_opts, func_inst);
 #endif
-    struct f_uac2_opts *uac2_opts;
+
     struct usb_string *us;
     int ret;
-
-    uac2_opts = container_of(fn->fi, struct f_uac2_opts, func_inst);
 
     us = usb_gstrings_attach(cdev, fn_strings, ARRAY_SIZE(strings_fn));
     if (!us)
@@ -2074,6 +2073,12 @@ int Uac2Init(const UAC2_CHANNEL_CONFIG *audio_in_config,
         void *private_data)
 {
     int ret;
+
+    if (!audio_in_config || !audio_out_config) {
+        printf ("%s, invalid uac config\n", __func__);
+        return -1;
+    }
+
     ret = uac2_mod_init();
     if (ret < 0)
         return ret;
