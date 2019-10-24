@@ -2,9 +2,14 @@ if VSP_VPA_THIRD_PARTY
 
 menu "Third Pary settings"
 
+    config VSP_VPA_NEED_SNPU
+        default y
+        depends on GX8010NRE
+
     config VPA_SNPU_BUFFER_SIZE
     	int "Snpu Buffer Size"
         default 8892
+
     config VSP_VPA_FEATURES_DIM
     	int "Feature Dim"
     	default 41
