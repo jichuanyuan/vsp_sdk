@@ -25,6 +25,12 @@ menu "VSP Customize Functions Settings"
             help
                 "Detail:"
 
+        config VSP_CUSTOMIZE_FUNCTION_COMPATIBLE_V1_0
+            bool "V1.0 for compatible to old version"
+            help
+                "Detail: Support old version for some vendors."
+
+
         source "mcu/vsp/hook/*/hook.name"
 
     endchoice
@@ -48,6 +54,108 @@ menu "VSP Customize Functions Settings"
                         bool "MIC_0"
                 endchoice
             endif
+        endif
+
+        if VSP_CUSTOMIZE_FUNCTION_COMPATIBLE_V1_0
+
+
+            config COMPATIBLE_VSP_PLC_MODE_ENABLE_LED_RESPONSE
+                bool "Enable Led Response"
+                default y
+                depends on BOARD_HAS_LED_RESPONSE
+
+            config COMPATIBLE_VSP_PLC_MODE_ENABLE_IRR_RESPONSE
+                bool "Enable IRR Response"
+                default y
+                depends on BOARD_HAS_IRR_RESPONSE
+
+            config COMPATIBLE_VSP_PLC_MODE_ENABLE_TALKING_MODE
+                bool "Enable Talking Mode"
+                default y
+                depends on BOARD_SUPPORT_TALKING_MODE
+
+            config COMPATIBLE_VSP_PLC_MODE_ENABLE_UART_RESPONSE
+                bool "Enable Uart Response"
+                default y
+                depends on BOARD_HAS_UART_RESPONSE
+
+            config COMPATIBLE_VSP_PLC_MODE_ENABLE_SEND_VAD
+                bool "Enable Uart Send VAD"
+                default y
+
+            config COMPATIBLE_VSP_PLC_MODE_ENABLE_UART_SEND_OUTPUT_DATA
+                bool "Enable Uart Send Output Data"
+                default n
+
+            if COMPATIBLE_VSP_PLC_MODE_ENABLE_UART_SEND_OUTPUT_DATA
+
+                choice
+                prompt "Send Data Channel Selection:"
+                default COMPATIBLE_VSP_PLC_MODE_UART_SEND_OUTPUT_CHANNLE_DATA
+
+                    config COMPATIBLE_VSP_PLC_MODE_UART_SEND_OUTPUT_CHANNLE_DATA
+                        bool "OUTPUT_0"
+
+                    config COMPATIBLE_VSP_PLC_MODE_UART_SEND_MIC_CHANNLE_DATA
+                        bool "MIC_0"
+                endchoice
+
+            endif
+
+            config COMPATIBLE_VSP_PLC_MODE_ENABLE_VOICE_BROADCAST
+                bool "Enable Voice Broadcast"
+                default y
+
+            if COMPATIBLE_VSP_PLC_MODE_ENABLE_VOICE_BROADCAST
+
+                choice
+                prompt "Voice Broadcast Type:"
+                default COMPATIBLE_VSP_PLC_MODE_ENABLE_VOICE_BROADCAST_WAV
+
+                    config COMPATIBLE_VSP_PLC_MODE_ENABLE_WAV_VOICE_BROADCAST
+                        bool "WAV"
+
+                    config COMPATIBLE_VSP_PLC_MODE_ENABLE_MP3_VOICE_BROADCAST
+                        bool "MP3"
+                endchoice
+
+            endif
+
+            if COMPATIBLE_VSP_PLC_MODE_ENABLE_WAV_VOICE_BROADCAST
+
+                choice
+                prompt "Wav Sample Rate Settings"
+                default COMPATIBLE_VSP_PLC_WAV_BROADCAST_SAMPLE_RATE_16K
+
+                    config COMPATIBLE_VSP_PLC_WAV_BROADCAST_SAMPLE_RATE_16K
+                        bool "16KHz"
+
+                    config COMPATIBLE_VSP_PLC_WAV_BROADCAST_SAMPLE_RATE_8K
+                        bool "8KHz"
+                endchoice
+
+            endif
+
+            config COMPATIBLE_VSP_PLC_MODE_ENABLE_VOICE_BROADCAST_FROM_HOST
+                bool "Enable Voice Broadcast From Host(Uart Cmd)"
+                select COMPATIBLE_VSP_PLC_MODE_ENABLE_VOICE_BROADCAST
+                default n
+
+            config COMPATIBLE_VSP_PLC_LOAD_EVENT_CONFIG_FROM
+                hex "Event config Firmware Position on Flash"
+                depends on COMPATIBLE_VSP_PLC_MODE_ENABLE_VOICE_BROADCAST
+                default 0x300000
+
+            config COMPATIBLE_VSP_PLC_EVENT_CONFIG_NUM
+                int "Event config num: It's always equal to number of items in resource/json/plc_json, Need be carefull to edit!"
+                depends on COMPATIBLE_VSP_PLC_MODE_ENABLE_VOICE_BROADCAST
+                default 20
+
+            config COMPATIBLE_VSP_PLC_WAV_FRAME_SIZE
+                int "Each frame size(Byte) for audio out, multiple of 1024! Generally do not have to modify it!"
+                depends on COMPATIBLE_VSP_PLC_MODE_ENABLE_VOICE_BROADCAST
+                default 1024
+
         endif
 
         source "mcu/vsp/hook/*/Kconfig"
