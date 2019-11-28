@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2019 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * vsp_core.c: VSP Core Implement
@@ -10,6 +10,7 @@
 
 #include <mcu_regs.h>
 #include <vsp_message.h>
+#include <vsp_command.h>
 #include <base_addr.h>
 #include <vsp_firmware.h>
 
@@ -114,6 +115,12 @@ struct VspCore {
     VSP_LED_QUEUE          *led_queue;
     gx_mutex_t              led_queue_mutex;
     wait_queue_head_t       led_queue_wait_queue;
+
+    /* CMD related */
+    int                     command_index;
+    VSP_CORE_BUFFER         cmd_buffer;
+    VSP_CORE_BUFFER         cmd_header;
+    wait_queue_head_t       cmd_wait_queue;
 };
 
 struct VspHandle {
@@ -121,6 +128,8 @@ struct VspHandle {
     struct mutex            mutex;
     int                     context_read_index;
     int                     context_write_index;
+    int                     command_read_index;
+    int                     command_write_index;
     unsigned long           timeout;
 };
 
@@ -311,6 +320,7 @@ static int _VspCoreSwitchMode(VSP_CORE *vsp_core, VSP_MODE_TYPE type)
 
     // Reset some staff
     vsp_core->context_index = -1;
+    vsp_core->command_index = -1;
 
     return 0;
 }
@@ -352,6 +362,10 @@ static int _VspCoreInitilizeBuffer(VSP_CORE *vsp_core)
     LogFormat(INFO, "----------------------------------------------------------\n");
     LogFormat(INFO, "LED Number:            %d\n", response.mcu_info.led_number);
     LogFormat(INFO, "LED Queue Length:      %d\n", response.mcu_info.led_queue_length);
+    LogFormat(INFO, "----------------------------------------------------------\n");
+    LogFormat(INFO, "CMD Number:            %d\n", response.mcu_info.cmd_num);
+    LogFormat(INFO, "CMD Size:              %d (Bytes)\n", response.mcu_info.cmd_size);
+    LogFormat(INFO, "CMD Data size:         %d (4KBytes)\n", response.mcu_info.cmd_data_size);
     LogFormat(INFO, "==========================================================\n");
 
     // Alloc continues pages
@@ -370,10 +384,14 @@ static int _VspCoreInitilizeBuffer(VSP_CORE *vsp_core)
     vsp_core->led_queue_buffer.size = sizeof(VSP_LED_QUEUE);
     vsp_core->led_frame_buffer.size = (vsp_core->mcu_info.led_number * sizeof(VSP_LED_PIXEL) + sizeof(VSP_LED_FRAME_HEADER)) * vsp_core->mcu_info.led_queue_length;
 
+    vsp_core->cmd_buffer.size = vsp_core->mcu_info.cmd_num * vsp_core->mcu_info.cmd_size;
+    vsp_core->cmd_header.size = sizeof(VSP_COMMAND_HEADER);
+
     vsp_core->all_buffer.size  = vsp_core->mic_buffer.size + vsp_core->ref_buffer.size;
     vsp_core->all_buffer.size += vsp_core->ctx_buffer.size + vsp_core->log_buffer.size + vsp_core->ctx_header.size;
     vsp_core->all_buffer.size += vsp_core->tmp_buffer.size;
     vsp_core->all_buffer.size += vsp_core->led_queue_buffer.size + vsp_core->led_frame_buffer.size;
+    vsp_core->all_buffer.size += vsp_core->cmd_buffer.size + vsp_core->cmd_header.size;
 
     if (vsp_core->all_buffer.size < 4096)
         vsp_core->all_buffer.size = 4096;
@@ -406,9 +424,9 @@ static int _VspCoreInitilizeBuffer(VSP_CORE *vsp_core)
     vsp_core->tmp_buffer.phys_addr = vsp_core->ctx_header.phys_addr + vsp_core->ctx_header.size;    // end is tmp_buffer
 
     // Send SET_BUFFER to MCU
-    request.header.type = VMT_CM_SET_BUFFER;
-    request.header.param = VSP_BUFFER_VSP;
-    request.header.size = sizeof(VMB_CM_SET_BUFFER_VSP) / sizeof(unsigned int);
+    request.header.type     = VMT_CM_SET_BUFFER;
+    request.header.param    = VSP_BUFFER_VSP;
+    request.header.size     = sizeof(VMB_CM_SET_BUFFER_VSP) / sizeof(unsigned int);
     request.set_buffer_vsp.mic_buffer = (void *)vsp_core->mic_buffer.phys_addr;
     request.set_buffer_vsp.ref_buffer = (void *)vsp_core->ref_buffer.phys_addr;
     request.set_buffer_vsp.ctx_buffer = (void *)vsp_core->ctx_buffer.phys_addr;
@@ -447,6 +465,24 @@ static int _VspCoreInitilizeBuffer(VSP_CORE *vsp_core)
     request.set_buffer_led.frame_buffer = (void *)vsp_core->led_frame_buffer.phys_addr;
     if (_VspSendMcuRequest(vsp_core, &request, &response)) {
         LogFormat(ERROR, "Request SET_LED_QUEUE Failed! \n");
+        return -1;
+    }
+
+    // CMD Buffers
+    vsp_core->cmd_buffer.virt_addr = vsp_core->led_queue_buffer.virt_addr + vsp_core->led_queue_buffer.size;
+    vsp_core->cmd_header.virt_addr = vsp_core->cmd_buffer.virt_addr + vsp_core->cmd_buffer.size;
+
+    vsp_core->cmd_buffer.phys_addr = vsp_core->led_queue_buffer.phys_addr + vsp_core->led_queue_buffer.size;
+    vsp_core->cmd_header.phys_addr = vsp_core->cmd_buffer.phys_addr + vsp_core->cmd_buffer.size;
+
+    request.header.type = VMT_CM_SET_BUFFER;
+    request.header.param = VSP_BUFFER_CMD;
+    request.header.size = sizeof(VMB_CM_SET_BUFFER_CMD) / sizeof(unsigned int);
+    request.set_buffer_cmd.cmd_buffer = (void *)vsp_core->cmd_buffer.phys_addr;
+    request.set_buffer_cmd.cmd_header = (void *)vsp_core->cmd_header.phys_addr;
+    request.set_buffer_cmd.total_size = vsp_core->cmd_buffer.size + vsp_core->cmd_header.size;
+    if (_VspSendMcuRequest(vsp_core, &request, &response)) {
+        LogFormat(ERROR, "Request SET_CMD_BUFFER Failed! \n");
         return -1;
     }
 
@@ -677,6 +713,14 @@ static irqreturn_t _VspCoreISR(int irq, void *dev_t, struct pt_regs *regs)
                     printk("SBD: %s", response->log.log_buffer);
                 break;
             }
+            case VMT_MC_SEND_COMMAND:
+            {
+                VSP_COMMAND *command = (VSP_COMMAND *)gx_phys_to_virt((unsigned long)response->send_command.command_addr);
+                gx_dcache_inv_range((unsigned int)command, response->send_command.command_size);
+                s_vsp_core.command_index = command->cmd_index;
+                wake_up_interruptible_all(&s_vsp_core.cmd_wait_queue);
+                break;
+            }
             default:
             {   // For Message Request
                 if (s_vsp_core.response) {
@@ -796,6 +840,9 @@ int VspCoreInit(struct platform_device *pdev)
     // Initialize the LED staff
     init_waitqueue_head(&s_vsp_core.led_queue_wait_queue);
     mutex_init(&s_vsp_core.led_queue_mutex);
+
+    // Initialize the CMD staff
+    init_waitqueue_head(&s_vsp_core.cmd_wait_queue);
 
     // Install IRQ
     s_vsp_core.irq = platform_get_irq(pdev, 0);
@@ -929,6 +976,8 @@ VSP_HANDLE *VspCoreOpenHandle(void)
     handle->vsp_core            = &s_vsp_core;
     handle->context_read_index  = handle->vsp_core->context_index < 0 ? 0 : handle->vsp_core->context_index;
     handle->context_write_index = 0;
+    handle->command_read_index  = handle->vsp_core->command_index < 0 ? 0 : handle->vsp_core->command_index;
+    handle->command_write_index = 0;
     handle->timeout             = msecs_to_jiffies(1000);
     s_vsp_core.open_count++;
     return handle;
@@ -976,7 +1025,8 @@ int VspCoreGetContext(VSP_HANDLE *handle, unsigned long arg)
         }
     }
     // Check whether the user missed data
-    context_tail_index = handle->vsp_core->context_index > (handle->vsp_core->mcu_info.context_num - CONFIG_VSP_CONTEXT_GAP) ? (handle->vsp_core->context_index - (handle->vsp_core->mcu_info.context_num - CONFIG_VSP_CONTEXT_GAP)) : 0;
+    context_tail_index = handle->vsp_core->context_index > (handle->vsp_core->mcu_info.context_num - CONFIG_VSP_CONTEXT_GAP)
+        ? (handle->vsp_core->context_index - (handle->vsp_core->mcu_info.context_num - CONFIG_VSP_CONTEXT_GAP)) : 0;
     if (handle->context_read_index < context_tail_index) {
         LogFormat(ERROR, "You have missed %d contexts of data!\n", context_tail_index - handle->context_read_index);
         handle->context_read_index = context_tail_index;
@@ -1324,17 +1374,21 @@ int VspCoreGetInfo(VSP_HANDLE *handle, unsigned long info_arg)
     info.msg_version = vsp_core->mcu_info.message_version;
     info.ioc_version = VSP_IOC_VERSION;
     /* Audio related */
-    info.sample_rate = vsp_core->mcu_info.sample_rate;
-    info.mic_num = vsp_core->mcu_info.mic_num;
-    info.ref_num = vsp_core->mcu_info.ref_num;
-    info.out_num = vsp_core->mcu_info.out_num;
+    info.sample_rate    = vsp_core->mcu_info.sample_rate;
+    info.mic_num        = vsp_core->mcu_info.mic_num;
+    info.ref_num        = vsp_core->mcu_info.ref_num;
+    info.out_num        = vsp_core->mcu_info.out_num;
     info.out_interlaced = vsp_core->mcu_info.out_interlaced;
-    info.frame_length = vsp_core->mcu_info.frame_length;
-    info.frame_num = vsp_core->mcu_info.frame_num_per_context;
+    info.frame_length   = vsp_core->mcu_info.frame_length;
+    info.frame_num      = vsp_core->mcu_info.frame_num_per_context;
     /* Result related */
-    info.features_dim = vsp_core->mcu_info.features_dim;
-    info.ext_buffer_size = vsp_core->mcu_info.ext_buffer_size * 1024;
-    info.led_num = vsp_core->mcu_info.led_number;
+    info.features_dim       = vsp_core->mcu_info.features_dim;
+    info.ext_buffer_size    = vsp_core->mcu_info.ext_buffer_size * 1024;
+    info.led_num            = vsp_core->mcu_info.led_number;
+    /* Command related */
+    info.cmd_num            = vsp_core->mcu_info.cmd_num;
+    info.cmd_size           = vsp_core->mcu_info.cmd_size;
+    info.cmd_data_size      = vsp_core->mcu_info.cmd_data_size;
 
     gx_copy_to_user((void *)info_arg, &info, sizeof(info));
     return 0;
@@ -1362,6 +1416,79 @@ int VspCoreGetBatteryVoltage(VSP_HANDLE *handle, unsigned long info_arg)
     gx_copy_to_user((void *)info_arg, &response.get_battery_info_done.voltage, sizeof(unsigned int));
 
     return 0;
+}
+
+int VspCoreGetMcuCommand(VSP_HANDLE *handle, unsigned long arg)
+{
+    VSP_IOC_COMMAND command;
+    int command_tail_index;
+    int result = -1;
+
+    if (_VspCoreCheckHandle(handle))
+        return -1;
+
+    gx_copy_from_user(&command, (void *)arg, sizeof(VSP_IOC_COMMAND));
+
+    mutex_lock(&handle->mutex);
+
+    // Check whether the device is reset
+    if (handle->command_read_index > (handle->vsp_core->command_index + 1)) {
+        LogFormat(INFO, "Command has been reset!\n");
+
+        if (handle->vsp_core->command_index > (handle->vsp_core->mcu_info.cmd_num - CONFIG_VSP_COMMAND_GAP)) {
+            handle->command_read_index = (handle->vsp_core->command_index - (handle->vsp_core->mcu_info.cmd_num - CONFIG_VSP_COMMAND_GAP));
+        }
+        else {
+            handle->command_read_index = 0;
+        }
+    }
+
+    // Check whether the user missed data
+    command_tail_index = (handle->vsp_core->command_index > (handle->vsp_core->mcu_info.cmd_num - CONFIG_VSP_COMMAND_GAP))
+        ? (handle->vsp_core->command_index - (handle->vsp_core->mcu_info.cmd_num - CONFIG_VSP_COMMAND_GAP)) : 0;
+    if (handle->command_read_index < command_tail_index) {
+        LogFormat(ERROR, "You have missed %d commands of data!\n", command_tail_index - handle->command_read_index);
+        handle->command_read_index = command_tail_index;
+    }
+
+    // Read command data
+    wait_event_interruptible_timeout(handle->vsp_core->cmd_wait_queue,
+                                     (handle->command_read_index <= handle->vsp_core->command_index),
+                                     handle->timeout);
+
+    if (handle->command_read_index <= handle->vsp_core->command_index) {
+
+        unsigned int buffer_size = 0;
+        unsigned int command_index = handle->command_read_index % handle->vsp_core->mcu_info.cmd_num;
+        VSP_COMMAND *current_command = (VSP_COMMAND *)(handle->vsp_core->cmd_buffer.virt_addr + command_index * sizeof(VSP_COMMAND));
+//        VSP_COMMAND_HEADER *cmd_header = (VSP_COMMAND_HEADER *)handle->vsp_core->cmd_header.virt_addr;
+
+        if ((unsigned int)current_command->cmd_header == handle->vsp_core->cmd_header.phys_addr &&
+            handle->command_read_index == current_command->cmd_index) {
+
+            command.cmd_index = current_command->cmd_index;
+            command.cmd_id = current_command->cmd_id;
+
+            // command data
+            buffer_size = handle->vsp_core->mcu_info.cmd_data_size * 4 * 1024;
+            if (command.cmd_data.addr && command.cmd_data.size >= buffer_size) {
+                gx_copy_to_user(command.cmd_data.addr, gx_phys_to_virt((unsigned long)current_command->cmd_data), buffer_size);
+                command.cmd_data.size = buffer_size;
+            }
+
+            gx_copy_to_user((void *)arg, &command, sizeof(command));
+
+            handle->command_read_index ++;
+            result = 0;
+        } else {
+            result = -2;
+        }
+    } else {
+        result = -1;
+    }
+
+    mutex_unlock(&handle->mutex);
+    return result;
 }
 
 int VspCorePutLedFrame(VSP_HANDLE *handle, unsigned long info_arg)

@@ -35,50 +35,90 @@
 //=================================================================================================
 
 #define VSP_PLC_MISC_QUEUE_LEN 8
-unsigned char s_plc_misc_event_queue_buffer[VSP_PLC_MISC_QUEUE_LEN * sizeof(PLC_EVENT)] = {0};
+static unsigned char s_plc_misc_event_queue_buffer[VSP_PLC_MISC_QUEUE_LEN * sizeof(PLC_EVENT)] = {0};
 VSP_QUEUE s_plc_misc_event_queue;
 
 #ifdef CONFIG_VSP_PLC_VOICE_PROCESS_ENABLE
 #define VSP_PLC_VOICE_PLAYER_QUEUE_LEN 8
-unsigned char s_plc_voice_player_event_queue_buffer[VSP_PLC_VOICE_PLAYER_QUEUE_LEN * sizeof(PLC_EVENT)] = {0};
+static unsigned char s_plc_voice_player_event_queue_buffer[VSP_PLC_VOICE_PLAYER_QUEUE_LEN * sizeof(PLC_EVENT)] = {0};
 VSP_QUEUE s_plc_voice_player_event_queue;
+#endif
+
+#ifdef CONFIG_VSP_PLC_LOAD_EVENT_BEHAVIOR_CONFIG_ENABLE
+typedef enum {
+    PBT_UNDEFINE        = 0x0,
+    PBT_OTHER           = 0x1,
+    PBT_VOICE_PLAY      = 0x2,
+    PBT_UART_ASYNC_SEND = 0x4,
+    PBT_LED_CONTRL      = 0x8,
+    PBT_ENABLE_UART_SEND_WAV = 0xa,
+} PLC_BEHAVIOR_TYPE;
+
+typedef enum {
+    PRT_UNDEFINE,
+    PRT_WAV,
+    PRT_MP3,
+    PRT_BIN,
+} PLC_RESURCE_TYPE;
 
 typedef struct {
-    unsigned char  event_id;    // Defined in plc_json
-    unsigned       reserved:24; // Reserver for future
-    unsigned int   wav_offset;  // The wav offset address in flash, the base address is CONFIG_VSP_PLC_VOICE_PLAYER_LOAD_EVENT_CONFIG_FROM
-    unsigned int   wav_size;
-} PLC_VOICE_PLAYER_EVENT_INFO;
+    PLC_RESURCE_TYPE    resource_tpye;
+    unsigned int        resource_size;
+    unsigned int        resource_offset;
+} PLC_RESURCE_INFO;
 
-PLC_VOICE_PLAYER_EVENT_INFO s_plc_voice_player_event_info[CONFIG_VSP_PLC_VOICE_PLAYER_EVENT_CONFIG_NUM];
-#endif
+typedef struct {
+    unsigned int        event_id;
+    unsigned int        behavior_type;
+    PLC_RESURCE_INFO    resource[10];
+    unsigned int        start_event_id;
+    unsigned int        end_event_id;
+} PLC_EVENT_BEHAVIOR;
+
+PLC_EVENT_BEHAVIOR s_plc_event_behavior[CONFIG_VSP_PLC_EVENT_REGIST_NUM];
 
 //=================================================================================================
 //VoicePlayer
-#ifdef CONFIG_VSP_PLC_VOICE_PROCESS_ENABLE
-static int _PlcVoicePlayerLoadConfig(void)
+static int _PlcLoadConfig(void)
 {
-    printf("_PlcVoicePlayerLoadConfig\n");
     int result = -1;
-    ssize_t offset = CONFIG_VSP_PLC_VOICE_PLAYER_LOAD_EVENT_CONFIG_FROM;
+    ssize_t offset = CONFIG_VSP_PLC_LOAD_EVENT_BEHAVIOR_CONFIG_FROM;
     if (SpiFlashInit(NULL, 0) != 0) {
         printf(LOG_TAG"Flash init error!\n");
         return -1;
     }
 
-    result = SpiFlashRead(offset, (unsigned char *)(s_plc_voice_player_event_info), CONFIG_VSP_PLC_VOICE_PLAYER_EVENT_CONFIG_NUM * sizeof(PLC_VOICE_PLAYER_EVENT_INFO));
+    result = SpiFlashRead(offset, (unsigned char *)(s_plc_event_behavior), sizeof(s_plc_event_behavior));
 
     return result;
 }
+#endif
 
+#ifdef CONFIG_VSP_PLC_VOICE_PROCESS_ENABLE
 int _PlcEventProcVoicePlayer(unsigned int event_id)
 {
-    for (int i = 0; i < CONFIG_VSP_PLC_VOICE_PLAYER_EVENT_CONFIG_NUM; i++) {
-        if (s_plc_voice_player_event_info[i].event_id == event_id) {
-            VspVoicePlayerPlay(s_plc_voice_player_event_info[i].wav_offset, s_plc_voice_player_event_info[i].wav_size);
+    for (int i = 0; i < CONFIG_VSP_PLC_EVENT_REGIST_NUM; i++) {
+        if (s_plc_event_behavior[i].event_id == event_id) {
+            if (s_plc_event_behavior[i].start_event_id != 0) {
+                PLC_EVENT event = {.event_id = s_plc_event_behavior[i].start_event_id};
+                VspTriggerPlcEvent(event);
+            }
+
+            int resource_count = 0;
+            for (;resource_count < 10; resource_count++) {
+                if (s_plc_event_behavior[i].resource[resource_count].resource_tpye == PRT_UNDEFINE) break;
+            }
+
+            if (resource_count == 0) break;
+
+            unsigned int random = get_time_us() % resource_count;
+            VspVoicePlayerPlay(CONFIG_VSP_PLC_RESOURCE_OFFSET_BASE + s_plc_event_behavior[i].resource[random].resource_offset, \
+                               s_plc_event_behavior[i].resource[random].resource_size);
+
             break;
         }
     }
+
     return 0;
 }
 #endif
@@ -103,20 +143,38 @@ int VspTriggerPlcEvent(PLC_EVENT plc_event)
 {
     if (plc_event.event_id > 99)
         printf(LOG_TAG"event_id = %d\n", plc_event.event_id);
-//    if (is voice event)
+
+#ifdef CONFIG_VSP_PLC_LOAD_EVENT_BEHAVIOR_CONFIG_ENABLE
+    for (int i = 0; i < CONFIG_VSP_PLC_EVENT_REGIST_NUM; i++) {
+        if (s_plc_event_behavior[i].event_id == plc_event.event_id) {
 #ifdef CONFIG_VSP_PLC_VOICE_PROCESS_ENABLE
-    VspQueuePut(&s_plc_voice_player_event_queue, (const unsigned char *)&plc_event);
-    return 0;
+            if (s_plc_event_behavior[i].behavior_type & PBT_VOICE_PLAY)
+                VspQueuePut(&s_plc_voice_player_event_queue, (const unsigned char *)&plc_event);
 #endif
 
+            if (s_plc_event_behavior[i].behavior_type & PBT_OTHER)
+                VspQueuePut(&s_plc_misc_event_queue, (const unsigned char *)&plc_event);
+
+            break;
+        }
+
+        if (i == CONFIG_VSP_PLC_EVENT_REGIST_NUM - 1)
+            VspQueuePut(&s_plc_misc_event_queue, (const unsigned char *)&plc_event);
+    }
+#else
     VspQueuePut(&s_plc_misc_event_queue, (const unsigned char *)&plc_event);
+#endif
+
     return 0;
 }
 
 int VspInitializePlcEvent(void)
 {
+#ifdef CONFIG_VSP_PLC_LOAD_EVENT_BEHAVIOR_CONFIG_ENABLE
+    _PlcLoadConfig();
+#endif
+
 #ifdef CONFIG_VSP_PLC_VOICE_PROCESS_ENABLE
-    _PlcVoicePlayerLoadConfig();
     VspQueueInit(&s_plc_voice_player_event_queue, s_plc_voice_player_event_queue_buffer, VSP_PLC_VOICE_PLAYER_QUEUE_LEN * sizeof(PLC_EVENT), sizeof(PLC_EVENT));
     VspVoicePlayerInit(NULL);
 #endif
@@ -138,15 +196,11 @@ void VspPlcEventTick(void)
 
     PLC_EVENT plc_event = {.event_id = 0};
 #ifdef CONFIG_VSP_PLC_VOICE_PROCESS_ENABLE
-    if (!VspQueueIsEmpty(&s_plc_voice_player_event_queue)) {
-        VspQueueGet(&s_plc_voice_player_event_queue, (unsigned char *)&plc_event);
+    if (VspQueueGet(&s_plc_voice_player_event_queue, (unsigned char *)&plc_event))
         _PlcEventProcVoicePlayer(plc_event.event_id);
-    }
 #endif
 
-    if (!VspQueueIsEmpty(&s_plc_misc_event_queue)) {
-        VspQueueGet(&s_plc_misc_event_queue, (unsigned char *)&plc_event);
+    if (VspQueueGet(&s_plc_misc_event_queue, (unsigned char *)&plc_event))
         HookEventResponse(plc_event);
-    }
 }
 

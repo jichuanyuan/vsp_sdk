@@ -17,7 +17,15 @@
 #include <driver/spi_flash.h>
 #include <driver/misc.h>
 
+#include "uart_message_v2.h"
+#include "vsp_voice_player.h"
+
 #define LOG_TAG "[VSP_VOICE_PLAYER]"
+
+#ifdef CONFIG_VSP_ENABLE_UART_WAV_PLAYER
+static unsigned int s_uart_data_ready = 0;
+static unsigned int s_uart_playing = 0;
+#endif
 
 #if defined CONFIG_VSP_ENABLE_WAV_VOICE_PLAYER
 //=================================================================================================
@@ -56,19 +64,21 @@ static MP3_INFO g_mp3_info;
 
 static int _VspVoicePlayerLoadVoiceData(unsigned int voice_data_offset, void* voice_data_addr, unsigned int voice_data_len)
 {
-    ssize_t offset = CONFIG_VSP_PLC_VOICE_PLAYER_LOAD_EVENT_CONFIG_FROM;
     if (SpiFlashInit(NULL, 0) != 0) {
         printf(LOG_TAG"Flash init error!\n");
         return -1;
     }
 
-    int ret = SpiFlashRead(offset + voice_data_offset, (unsigned char *)voice_data_addr, voice_data_len);
+    int ret = SpiFlashRead(voice_data_offset, (unsigned char *)voice_data_addr, voice_data_len);
 
     return ret;
 }
 
 static int _VspVoicePlayerAudioOutCallback(unsigned int sdc_addr, void *priv)
 {
+#ifdef CONFIG_VSP_ENABLE_UART_WAV_PLAYER
+    s_uart_data_ready = 0;
+#endif
 #if defined CONFIG_VSP_ENABLE_WAV_VOICE_PLAYER
     if (s_vsp_event_play_wav.play_frame_index < s_vsp_event_play_wav.total_frames) {
         s_vsp_event_play_wav.refresh_flag = 1;
@@ -313,8 +323,122 @@ int _VspVoicePlayerProcMp3(int mp3_offset, unsigned int mp3_size)
 
 #endif
 
-int VspVoicePlayerInit(void *priv)
+#ifdef CONFIG_VSP_ENABLE_UART_WAV_PLAYER
+static UART_PLAYER_FLOW_CONTOL _FlowControl = NULL;
+static void *s_flow_control_priv = NULL;
+static int s_flow_control_ready = 0;
+static int _MsgPackCallback_UartPlayPcm(MSG_PACK * pack, void *priv)
 {
+    if (pack->msg_header.cmd == MSG_NTF_PCM_DATA \
+        && (pack->len % 8) == 0 && *((unsigned int *)pack->body_addr) % 8 == 0 \
+        && s_uart_playing == 1 && s_flow_control_ready == 1 && s_uart_data_ready == 0) {
+
+        s_uart_data_ready = 1;
+        s_flow_control_ready = 0;
+        AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, (short *)(pack->body_addr - s_wav_buff), pack->len);
+    }
+
+    if (pack->msg_header.cmd == MSG_NTF_PCM_START && pack->len == sizeof(UART_VOICE_PLAY_CONFIG)) {
+            UART_VOICE_PLAY_CONFIG *config = (UART_VOICE_PLAY_CONFIG *)pack->body_addr;
+
+            AUDIO_OUT_BUFFER_CONFIG buffer_config = {
+                .sample_rate = config->sample_rate,
+                .channel_type = AUDIO_OUT_CHANNEL_MONO,
+                .buffer_addr = (const short *)MCU_TO_DEV(s_vsp_event_play_wav.play_wav_addr),
+                .buffer_size = CONFIG_VSP_VOICE_PLAYER_WAV_FRAME_SIZE * 2 / 1024 * 1024,
+                .play_callback = _VspVoicePlayerAudioOutCallback
+            };
+            AudioOutInit(NULL, &buffer_config);
+            AudioOutSetVolume(AUDIO_OUT_ROUTE_BUFFER, config->volume);
+
+            s_uart_data_ready = 0;
+            s_flow_control_ready = 0;
+            s_uart_playing = 1;
+            return 0;
+    }
+
+    if (pack->msg_header.cmd == MSG_NTF_PCM_DONE) {
+        s_uart_playing = 0;
+    }
+
+    return 0;
+}
+#endif
+
+int VspVoicePlayerInit(VSP_VOICE_PLAYER_INIT_CONFIG *config)
+{
+#ifdef CONFIG_VSP_ENABLE_UART_WAV_PLAYER
+    if (config != NULL) {
+        _FlowControl = config->Uart_Player_Flow_Control;
+        s_flow_control_priv = config->priv;
+    }
+
+    UART_MSG_INIT_CONFIG uart_msg_init_config = {
+        .port = CONFIG_VSP_VOICE_PLAYER_UART_PORT,
+        .baudrate = CONFIG_VSP_VOICE_PLAYER_UART_BAUDRATE,
+        .magic = CONFIG_VSP_VOICE_PLAYER_UART_MAGIC
+    };
+
+    UartMessageAsyncInit(&uart_msg_init_config);
+
+    UART_MSG_REGIST msg_regist_1, msg_regist_2, msg_regist_3;
+    msg_regist_1.msg_id             = MSG_NTF_PCM_DATA;
+    msg_regist_1.msg_buffer         = s_wav_buff;
+    msg_regist_1.msg_buffer_length  = sizeof(s_wav_buff);
+    msg_regist_1.msg_buffer_offset  = 0;
+    msg_regist_1.msg_pack_callback  = _MsgPackCallback_UartPlayPcm;
+    msg_regist_1.priv               = "MSG_NTF_PCM_DATA";
+    UartMessageAsyncRegist(&msg_regist_1);
+    msg_regist_2.msg_id             = MSG_NTF_PCM_START;
+    msg_regist_2.msg_buffer         = s_wav_buff;
+    msg_regist_2.msg_buffer_length  = sizeof(s_wav_buff);
+    msg_regist_2.msg_buffer_offset  = 0;
+    msg_regist_2.msg_pack_callback  = _MsgPackCallback_UartPlayPcm;
+    msg_regist_2.priv               = "MSG_NTF_PCM_START";
+    UartMessageAsyncRegist(&msg_regist_2);
+    msg_regist_3.msg_id             = MSG_NTF_PCM_DONE;
+    msg_regist_3.msg_buffer         = s_wav_buff;
+    msg_regist_3.msg_buffer_length  = sizeof(s_wav_buff);
+    msg_regist_3.msg_buffer_offset  = 0;
+    msg_regist_3.msg_pack_callback  = _MsgPackCallback_UartPlayPcm;
+    msg_regist_3.priv               = "MSG_NTF_PCM_DONE";
+    UartMessageAsyncRegist(&msg_regist_3);
+#endif
+
+    return 0;
+}
+
+int VspVoicePlayerDone(VSP_VOICE_PLAYER_INIT_CONFIG *config)
+{
+#ifdef CONFIG_VSP_ENABLE_UART_WAV_PLAYER
+    _FlowControl = NULL;
+    s_flow_control_priv = NULL;
+
+
+    UART_MSG_REGIST msg_regist_1, msg_regist_2, msg_regist_3;
+    msg_regist_1.msg_id             = MSG_NTF_PCM_DATA;
+    msg_regist_1.msg_buffer         = s_wav_buff;
+    msg_regist_1.msg_buffer_length  = sizeof(s_wav_buff);
+    msg_regist_1.msg_buffer_offset  = 0;
+    msg_regist_1.msg_pack_callback  = _MsgPackCallback_UartPlayPcm;
+    msg_regist_1.priv               = "MSG_NTF_PCM_DATA";
+    UartMessageAsyncLogout(&msg_regist_1);
+    msg_regist_2.msg_id             = MSG_NTF_PCM_START;
+    msg_regist_2.msg_buffer         = s_wav_buff;
+    msg_regist_2.msg_buffer_length  = sizeof(s_wav_buff);
+    msg_regist_2.msg_buffer_offset  = 0;
+    msg_regist_2.msg_pack_callback  = _MsgPackCallback_UartPlayPcm;
+    msg_regist_2.priv               = "MSG_NTF_PCM_START";
+    UartMessageAsyncLogout(&msg_regist_2);
+    msg_regist_3.msg_id             = MSG_NTF_PCM_DONE;
+    msg_regist_3.msg_buffer         = s_wav_buff;
+    msg_regist_3.msg_buffer_length  = sizeof(s_wav_buff);
+    msg_regist_3.msg_buffer_offset  = 0;
+    msg_regist_3.msg_pack_callback  = _MsgPackCallback_UartPlayPcm;
+    msg_regist_3.priv               = "MSG_NTF_PCM_DONE";
+    UartMessageAsyncLogout(&msg_regist_3);
+#endif
+
     return 0;
 }
 
@@ -336,12 +460,27 @@ int VspVoicePlayerTick(void *priv)
     _VspVoicePlayerPlayWavByFrame();
 #endif
 
+#ifdef CONFIG_VSP_ENABLE_UART_WAV_PLAYER
+    UartMessageAsyncTick();
+
+    if (s_uart_playing == 1 && s_uart_data_ready == 0 && s_flow_control_ready == 0) {
+        if (_FlowControl != NULL) {
+            s_flow_control_ready = _FlowControl(s_flow_control_priv);
+        } else {
+            MSG_PACK msg_pack;
+            msg_pack.msg_header.magic     = CONFIG_VSP_VOICE_PLAYER_UART_MAGIC;
+            msg_pack.msg_header.cmd       = MSG_NTF_PCM_READY;
+            msg_pack.msg_header.flags     = 0;
+            msg_pack.msg_header.length    = 0;
+            msg_pack.body_addr            = NULL;
+            msg_pack.len                  = 0;
+            UartMessageAsyncSend(&msg_pack);
+            s_flow_control_ready = 1;
+        }
+    }
+#endif
     return 0;
 }
-
-
-
-
 
 
 

@@ -196,7 +196,13 @@ config MCU_UDC_ENABLE_MS_RD_ONLY
     bool
     default n
 
-config MCU_UDC_ENABLE_NAKED
+# Usb has two configurations to use this, we need to distinguish which configuration is in use
+config MCU_UDC_ENABLE_NAKED_IN_CONFIG1
+    select MCU_UDC_ENABLED
+    bool
+    default n
+
+config MCU_UDC_ENABLE_NAKED_IN_CONFIG2
     select MCU_UDC_ENABLED
     bool
     default n

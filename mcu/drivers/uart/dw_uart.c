@@ -447,6 +447,13 @@ void UartSendByte(int port, unsigned char byte)
     DwUartPutChar(&uart_config[port], byte);
 }
 
+void UartSyncSendBuffer(int port, unsigned char *buffer, unsigned int length)
+{
+    for (int i = 0; i< length; i++) {
+        DwUartPutChar(&uart_config[port], buffer[i]);
+    }
+}
+
 int UartTrySendByte(int port, unsigned char byte)
 {
     DW_UART *dev = &uart_config[port];
@@ -462,6 +469,15 @@ int UartTrySendByte(int port, unsigned char byte)
 unsigned char UartRecvByte(int port)
 {
     return DwUartGetChar(&uart_config[port]);
+}
+
+unsigned int UartSyncRecvBuffer(int port, unsigned char *buffer, unsigned int length)
+{
+    for (int i = 0; i< length; i++) {
+        buffer[i] = DwUartGetChar(&uart_config[port]);
+    }
+
+    return length;
 }
 
 int UartTryRecvByte(int port, unsigned char *byte)

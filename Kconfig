@@ -36,7 +36,6 @@ source "cpu/Kconfig"
 comment ""
 
 #---------------------------------------------------------------------------------#
-
 menu "VSP I/O Buffer settings"
 
 comment "Channel settings:"

@@ -527,8 +527,10 @@ static char clksrc_in[8];
 static char clksrc_out[8];
 #endif
 
+#define DEFALUT_ASSOC_STR "Source/Sink"
+
 static struct usb_string strings_fn[] = {
-    [STR_ASSOC].s        =  "Source/Sink",
+    [STR_ASSOC].s        =  NULL,
     [STR_IF_CTRL].s      =  "Topology Control",
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_CAPTURE
     [STR_CLKSRC_IN].s    =  clksrc_in,
@@ -2079,6 +2081,11 @@ int Uac2Init(const UAC2_CHANNEL_CONFIG *audio_in_config,
         return -1;
     }
 
+    if (!device_description) {
+        printf ("%s, invalid uac device description\n", __func__);
+        return -1;
+    }
+
     ret = uac2_mod_init();
     if (ret < 0)
         return ret;
@@ -2091,6 +2098,12 @@ int Uac2Init(const UAC2_CHANNEL_CONFIG *audio_in_config,
 
     our_callback_ops.callback_ops = *callbacks;
     our_callback_ops.private_data = private_data;
+
+    // modify strings_fn
+    if (device_description->sound_card_name_in_windows)
+        strings_fn[STR_ASSOC].s = device_description->sound_card_name_in_windows;
+    else
+        strings_fn[STR_ASSOC].s = DEFALUT_ASSOC_STR;
 
     return 0;
 }

@@ -99,7 +99,7 @@ static int comdev_do_config(struct usb_configuration *c)
     }
 #endif
 
-#ifdef CONFIG_MCU_UDC_ENABLE_NAKED
+#ifdef CONFIG_MCU_UDC_ENABLE_NAKED_IN_CONFIG1
     status = NakedDoConfig(c);
     if (status < 0) {
         ERR ("%s, priv msg config failed\n", __func__);
@@ -172,7 +172,7 @@ int udc_comdev_bind(struct usb_composite_dev *cdev)
     }
 #endif
 
-#ifdef CONFIG_MCU_UDC_ENABLE_NAKED
+#ifdef CONFIG_MCU_UDC_ENABLE_NAKED_IN_CONFIG1
     status = NakedBind(cdev);
     if (status < 0) {
         ERR ("%s, naked bind failed\n", __func__);
@@ -201,7 +201,7 @@ fail:
 usbls_fail:
 #endif
 
-#ifdef CONFIG_MCU_UDC_ENABLE_NAKED
+#ifdef CONFIG_MCU_UDC_ENABLE_NAKED_IN_CONFIG1
     NakedUnbind(cdev);
 naked_fail:
 #endif
@@ -243,7 +243,7 @@ int udc_comdev_unbind(struct usb_composite_dev *cdev)
 #if defined(CONFIG_MCU_UDC_ENABLE_MS)
     MsgUnbind(cdev);
 #endif
-#ifdef CONFIG_MCU_UDC_ENABLE_NAKED
+#ifdef CONFIG_MCU_UDC_ENABLE_NAKED_IN_CONFIG1
     NakedUnbind(cdev);
 #endif
 #ifdef CONFIG_MCU_UDC_ENABLE_LS
@@ -273,7 +273,7 @@ void udc_comdev_cleanup(void)
     return ;
 }
 
-// uac ----------------------------------------------------------------------------------
+// First configuration : uac ----------------------------------------------------------------------------------
 
 int UsbCompositeInit(const UAC2_CHANNEL_CONFIG *audio_in_config,
         const UAC2_CHANNEL_CONFIG *audio_out_config,
@@ -334,7 +334,7 @@ int UsbCompositeInit(const UAC2_CHANNEL_CONFIG *audio_in_config,
     }
 #endif
 
-#ifdef CONFIG_MCU_UDC_ENABLE_NAKED
+#ifdef CONFIG_MCU_UDC_ENABLE_NAKED_IN_CONFIG1
     ret = NakedInit();
     if (ret < 0) {
         ERR ("%s, Private ms init failed\n", __func__);
@@ -365,7 +365,7 @@ init_fail:
 usbls_fail:
 #endif
 
-#ifdef CONFIG_MCU_UDC_ENABLE_NAKED
+#ifdef CONFIG_MCU_UDC_ENABLE_NAKED_IN_CONFIG1
     NakedDone();
 naked_fail:
 #endif
@@ -416,7 +416,7 @@ int UsbCompositeDone(void)
 #if defined(CONFIG_MCU_UDC_ENABLE_MS)
     MsDone();
 #endif
-#ifdef CONFIG_MCU_UDC_ENABLE_NAKED
+#ifdef CONFIG_MCU_UDC_ENABLE_NAKED_IN_CONFIG1
     NakedDone();
 #endif
 
@@ -431,7 +431,7 @@ int UsbCompositeDone(void)
     return 0;
 }
 
-// download -----------------------------------------------------------------------
+// Second configuration : download -----------------------------------------------------------------------
 
 #define DOWNLOADER_DRIVER_DESC         "NationalChip Upgrade Dedicated"
 #define DOWNLOADER_DRIVER_VERSION      "AUG 28, 2017"
@@ -471,7 +471,7 @@ static struct usb_gadget_strings *downloader_comdev_strings[] = {
 
 static int comdev_do_downloader_config(struct usb_configuration *c)
 {
-#ifdef CONFIG_MCU_UDC_ENABLE_NAKED
+#ifdef CONFIG_MCU_UDC_ENABLE_NAKED_IN_CONFIG2
     int status = 0;
 
     status = NakedDoConfig(c);
@@ -507,7 +507,7 @@ static int downloader_udc_comdev_bind(struct usb_composite_dev *cdev)
 
     DBG("%s, version: %s\n", DOWNLOADER_DRIVER_DESC, DOWNLOADER_DRIVER_VERSION);
 
-#ifdef CONFIG_MCU_UDC_ENABLE_NAKED
+#ifdef CONFIG_MCU_UDC_ENABLE_NAKED_IN_CONFIG2
     status = NakedBind(cdev);
     if (status < 0) {
         ERR ("%s, naked bind failed\n", __func__);
@@ -522,7 +522,7 @@ static int downloader_udc_comdev_bind(struct usb_composite_dev *cdev)
     return 0;
 
 fail:
-#ifdef CONFIG_MCU_UDC_ENABLE_NAKED
+#ifdef CONFIG_MCU_UDC_ENABLE_NAKED_IN_CONFIG2
     NakedUnbind(cdev);
 naked_fail:
 #endif
@@ -532,7 +532,7 @@ naked_fail:
 
 static int downloader_udc_comdev_unbind(struct usb_composite_dev *cdev)
 {
-#ifdef CONFIG_MCU_UDC_ENABLE_NAKED
+#ifdef CONFIG_MCU_UDC_ENABLE_NAKED_IN_CONFIG2
     NakedUnbind(cdev);
 #endif
 
@@ -581,7 +581,7 @@ int UsbslaveDownloaderInit(void)
     }
 #endif
 
-#ifdef CONFIG_MCU_UDC_ENABLE_NAKED
+#ifdef CONFIG_MCU_UDC_ENABLE_NAKED_IN_CONFIG2
     ret = NakedInit();
     if (ret < 0) {
         ERR ("%s, Private ms init failed\n", __func__);
@@ -598,7 +598,7 @@ int UsbslaveDownloaderInit(void)
     return 0;
 
 init_fail:
-#ifdef CONFIG_MCU_UDC_ENABLE_NAKED
+#ifdef CONFIG_MCU_UDC_ENABLE_NAKED_IN_CONFIG2
     NakedDone();
 naked_fail:
 #endif
@@ -617,7 +617,7 @@ int UsbslaveDownloaderDone(void)
 #endif
 
     downloader_udc_comdev_cleanup();
-#ifdef CONFIG_MCU_UDC_ENABLE_NAKED
+#ifdef CONFIG_MCU_UDC_ENABLE_NAKED_IN_CONFIG2
     NakedDone();
 #endif
 

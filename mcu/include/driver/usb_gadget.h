@@ -33,6 +33,7 @@ typedef struct {
 } UAC2_CHANNEL_CONFIG;
 
 typedef struct  {
+    const char *sound_card_name_in_windows;  //
     const char *manufacturer_name;  //
     const char *product_name;       //
     const char *serial_number;      //

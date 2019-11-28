@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 1991-2017 NationalChip Co., Ltd
+ * Copyright (C) 1991-2019 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * vsp_core.h: VSP Core
@@ -51,6 +51,7 @@ int VspCorePutLedFrame(VSP_HANDLE *handle, unsigned long info_arg);
 int VspCoreFlushLedQueue(VSP_HANDLE *handle);
 int VspCoreGetWakeupReason(VSP_HANDLE *handle, unsigned long info_arg);
 int VspCoreGetBatteryVoltage(VSP_HANDLE *handle, unsigned long info_arg);
+int VspCoreGetMcuCommand(VSP_HANDLE *handle, unsigned long info_arg);
 int VspCoreSetParam(VSP_HANDLE *handle, unsigned long info_arg);
 int VspCoreEnterUpgrade(VSP_HANDLE *handle, unsigned long info_arg);
 

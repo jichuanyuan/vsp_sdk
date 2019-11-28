@@ -308,9 +308,10 @@ static unsigned int _UacGetSdcAddrCallback(void)
 
 
 static const UAC2_DEVICE_DESCRIPTION _uac2_device_description = {
-    .manufacturer_name = CONFIG_VSP_UAC_MANUFACTURER_NAME,
-    .product_name = CONFIG_VSP_UAC_PRODUCT_NAME,
-    .serial_number = CONFIG_VSP_UAC_SERIAL_NUMBER,
+    .sound_card_name_in_windows = CONFIG_VSP_UAC_NAME_IN_WINDOWS,
+    .manufacturer_name          = CONFIG_VSP_UAC_MANUFACTURER_NAME,
+    .product_name               = CONFIG_VSP_UAC_PRODUCT_NAME,
+    .serial_number              = CONFIG_VSP_UAC_SERIAL_NUMBER,
 };
 
 static UAC2_CALLBACKS s_uac2_callback = {

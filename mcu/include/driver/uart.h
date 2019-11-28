@@ -50,11 +50,13 @@ void UartFlushRecvFIFO(int port);
 void UartSendByte(int port, unsigned char byte);
 int UartTrySendByte(int port, unsigned char byte);
 int UartCanSendByte(int port);
+void UartSyncSendBuffer(int port, unsigned char *buffer, unsigned int length);
 
 // Recv
 unsigned char UartRecvByte(int port);
 int UartTryRecvByte(int port, unsigned char *byte);
 int UartCanRecvByte(int port);
+unsigned int UartSyncRecvBuffer(int port, unsigned char *buffer, unsigned int length);
 
 //-------------------------------------------------------------------------------------------------
 // Async API Mode 1 (Interrupt Mode)

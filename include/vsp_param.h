@@ -17,6 +17,8 @@ typedef enum {
     VSP_PARAM_TYPE_AEC,
     VSP_PARAM_TYPE_OTP_KEY,
     VSP_PARAM_TYPE_OLAB,
+    VSP_PARAM_TYPE_KWS_CONFIG,
+    VSP_PARAM_TYPE_VMA_CONFIG,
 } VSP_PARAM_TYPE;
 
 typedef struct {
@@ -54,14 +56,26 @@ typedef struct {
 } VSP_PARAM_OTP_KEY;
 
 typedef struct {
+    unsigned int buff_addr;
+    unsigned int buff_size;
+} VSP_PARAM_KWS_CONFIG;
+
+typedef struct {
+    unsigned int buff_addr;
+    unsigned int buff_size;
+} VSP_PARAM_VMA_CONFIG;
+
+typedef struct {
     unsigned int    version;
     VSP_PARAM_TYPE  type;
     union {
-        VSP_PARAM_KWS       kws;
-        VSP_PARAM_MIC_ARRAY mic_array;
-        VSP_PARAM_AEC       aec;
-        VSP_PARAM_OTP_KEY   key;
-        VSP_PARAM_OLAB      olab;
+        VSP_PARAM_KWS           kws;
+        VSP_PARAM_MIC_ARRAY     mic_array;
+        VSP_PARAM_AEC           aec;
+        VSP_PARAM_OTP_KEY       key;
+        VSP_PARAM_OLAB          olab;
+        VSP_PARAM_KWS_CONFIG    kws_config;
+        VSP_PARAM_VMA_CONFIG    vma_config;
     } param;
 } VSP_PARAM;
 
@@ -76,5 +90,14 @@ typedef struct {
     unsigned int   count;
     VSP_KWS_LABEL *kws_label;
 } VSP_KWS_LIST;
+
+typedef struct {
+    unsigned char kws_number;
+    unsigned :24;
+    unsigned int kws_list_offset;
+    unsigned int vma_config_length;
+    unsigned int vma_config_offset;
+    unsigned int reserved[12];
+} VSP_VPA_CONFIG_HEADER;
 
 #endif /* __VSP_PARAM_H__ */

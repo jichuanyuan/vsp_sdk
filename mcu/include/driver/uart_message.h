@@ -47,8 +47,8 @@ typedef enum {
     //music state
     UCA_MUSIC_PLAY = 0,
     UCA_MUSIC_PAUSE,
-    UCA_MUSIC_NEXT,
     UCA_MUSIC_PREV,
+    UCA_MUSIC_NEXT,
     UCA_VOLUME_UP,
     UCA_VOLUME_DOWN,
 
@@ -78,4 +78,3 @@ int UartGetCommandState(void);
 char UartSendCompressedAudio(char *outbuff, char length);
 
 #endif
-

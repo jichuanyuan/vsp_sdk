@@ -30,6 +30,7 @@
 #include <driver/watchdog.h>
 
 #include <vsp_firmware.h>
+#include <vsp_param.h>
 
 #include "vsp_mode.h"
 #include "vsp_buffer.h"
@@ -357,9 +358,10 @@ static int _UacConnectNotifyCallback(unsigned int state)
 }
 
 static const UAC2_DEVICE_DESCRIPTION _uac2_device_description = {
-    .manufacturer_name = CONFIG_VSP_UAC_MANUFACTURER_NAME,
-    .product_name = CONFIG_VSP_UAC_PRODUCT_NAME,
-    .serial_number = CONFIG_VSP_UAC_SERIAL_NUMBER,
+    .sound_card_name_in_windows = CONFIG_VSP_UAC_NAME_IN_WINDOWS,
+    .manufacturer_name          = CONFIG_VSP_UAC_MANUFACTURER_NAME,
+    .product_name               = CONFIG_VSP_UAC_PRODUCT_NAME,
+    .serial_number              = CONFIG_VSP_UAC_SERIAL_NUMBER,
 };
 
 static UAC2_CALLBACKS s_uac2_callback = {
@@ -495,6 +497,7 @@ static int _UacInit(void)
 #ifdef CONFIG_VSP_PLC_MODE_ENABLE_CAPTURE
     uac_core_config_t config;
 
+    memset(&config, 0, sizeof(uac_core_config_t));
     config.policy = UAC_CLOCK_SYNC_THROUGH_CAPTURE;
 
     config.capture_enable      = 1;
@@ -625,6 +628,53 @@ static int _PlcModeInit(VSP_MODE_TYPE prev_mode)
 #ifdef CONFIG_VSP_PLC_MODE_ENABLE_STANDBY
     s_standby_state.state = VSP_STANDBY_STATE_WAIT;
 #endif
+
+#ifdef CONFIG_VSP_PLC_ENABLE_LOAD_VPA_CONFIG_FROM_FLASH
+    if (SpiFlashInit(NULL, 0) != 0) {
+        printf(LOG_TAG"Flash init error!\n");
+        return -1;
+    }
+
+    VSP_VPA_CONFIG_HEADER vpa_config_header;
+    SpiFlashRead(CONFIG_VSP_PLC_LOAD_VPA_CONFIG_FROM, (unsigned char *)(&vpa_config_header), sizeof(VSP_VPA_CONFIG_HEADER));
+
+    unsigned int kws_list_size = vpa_config_header.kws_number * sizeof(VSP_KWS_SOURCE);
+    SpiFlashRead(CONFIG_VSP_PLC_LOAD_VPA_CONFIG_FROM + sizeof(VSP_VPA_CONFIG_HEADER), (unsigned char *)(s_audio_out_buffer), kws_list_size);
+
+    VSP_PARAM vsp_param;
+    vsp_param.type = VSP_PARAM_TYPE_KWS_CONFIG;
+    vsp_param.param.kws_config.buff_addr = (unsigned int)MCU_TO_DEV(s_audio_out_buffer);
+    vsp_param.param.kws_config.buff_size = kws_list_size;
+
+    VSP_MSG_MCU_DSP message;
+    message.header.type  = VMT_MD_SET_PARAM;
+    message.header.param = 0;
+    message.header.magic = 0;
+    message.header.size  = sizeof(VMB_CM_SET_PARAM) / sizeof(unsigned int);
+    message.set_param.param_addr = (void *)MCU_TO_DEV(&vsp_param);
+    message.set_param.param_size = sizeof(vsp_param);
+
+    DspPostVspMessage((unsigned int *)&message, message.header.size + 1);
+
+
+    unsigned int vma_config_size = vpa_config_header.vma_config_length;
+    SpiFlashRead(CONFIG_VSP_PLC_LOAD_VPA_CONFIG_FROM + vpa_config_header.vma_config_offset, (unsigned char *)(s_audio_out_buffer), vma_config_size);
+
+    memset((void *)&vsp_param, 0, sizeof(vsp_param));
+    vsp_param.type = VSP_PARAM_TYPE_VMA_CONFIG;
+    vsp_param.param.vma_config.buff_addr = (unsigned int)MCU_TO_DEV(s_audio_out_buffer);
+    vsp_param.param.vma_config.buff_size = vma_config_size;
+
+    message.header.type  = VMT_MD_SET_PARAM;
+    message.header.param = 0;
+    message.header.magic = 0;
+    message.header.size  = sizeof(VMB_CM_SET_PARAM) / sizeof(unsigned int);
+    message.set_param.param_addr = (void *)MCU_TO_DEV(&vsp_param);
+    message.set_param.param_size = sizeof(vsp_param);
+
+    DspPostVspMessage((unsigned int *)&message, message.header.size + 1);
+#endif
+
     printf(LOG_TAG"Init PLC mode done with %d ms\n", get_time_ms() - start);
     return 0;
 }
