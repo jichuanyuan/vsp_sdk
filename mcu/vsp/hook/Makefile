@@ -19,6 +19,10 @@ ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_SIMULATOR_V1_0), y)
 hook_objs = vsp/hook/vsp_hook_simulator_v1_0.o
 endif
 
+ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_SIMULATOR_V2_0), y)
+hook_objs = vsp/hook/vsp_hook_simulator_v2_0.o
+endif
+
 ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_COMPATIBLE_V1_0), y)
 hook_objs = vsp/hook/vsp_hook_compatible.o
 endif

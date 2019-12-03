@@ -25,6 +25,11 @@ menu "VSP Customize Functions Settings"
             help
                 "Detail:"
 
+        config VSP_CUSTOMIZE_FUNCTION_SIMULATOR_V2_0
+            bool "V2.0 for simulator program"
+            help
+                "Detail:"
+
         config VSP_CUSTOMIZE_FUNCTION_COMPATIBLE_V1_0
             bool "V1.0 for compatible to old version"
             help
@@ -37,7 +42,7 @@ menu "VSP Customize Functions Settings"
 
     menu "Customize Functions Setting"
 
-        if VSP_CUSTOMIZE_FUNCTION_BLUETOOTH_V1_0
+        if VSP_CUSTOMIZE_FUNCTION_BLUETOOTH_V1_0 || VSP_CUSTOMIZE_FUNCTION_SIMULATOR_V2_0
             config VSP_CF_BT_V1_0_ENABLE_UART_SEND_OUTPUT_DATA
                 bool "Enable Uart Send Output Data"
                 default y
