@@ -75,6 +75,11 @@
 #define VSP_UAC_MODE_CAPTURE_SAMPLE_RATE 16000
 #endif
 
+#ifdef CONFIG_MCU_ENABLE_CPU
+#define VPA_FLASH_OFFSET CONFIG_VSP_UAC_LOAD_DSP_FROM
+#else
+#define VPA_FLASH_OFFSET DSP_FW_OFFSET
+#endif
 //=================================================================================================
 
 typedef struct {
@@ -464,8 +469,8 @@ static int _UacModeInit(VSP_MODE_TYPE prev_mode)
 #endif
 
 #if defined(CONFIG_VSP_UAC_WORKS_ON_SRAM) || defined(CONFIG_VSP_UAC_WORKS_ON_DDR)
-    // Load VPA from Flash
-    if (VspLoadVpaFromFlash(CONFIG_VSP_UAC_LOAD_DSP_FROM, s_audio_out_buffer, AUDIO_OUT_BUFFER_SIZE)) {
+    // Load VPA
+    if (VspLoadVpa(VPA_FLASH_OFFSET, s_audio_out_buffer, AUDIO_OUT_BUFFER_SIZE)) {
         printf(LOG_TAG"LoadDSP Failed !\n");
         return -1;
     }

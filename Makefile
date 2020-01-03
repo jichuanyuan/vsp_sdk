@@ -60,7 +60,7 @@ post_config:
 .PHONY: clean distclean help export
 
 ifeq ($(CONFIG_CPU_ENABLE), y)
-build: .config prepare output/dsp.elf output/mcu.elf output/vsp.ko bin checkbin
+build: .config prepare output/dsp.elf output/mcu.elf output/vsp.ko checkbin
 clean: cleancpu
 else
 build: .config prepare output/dsp.elf output/mcu.elf bin checkbin
@@ -94,6 +94,7 @@ cleancpu:
 clean:
 	@-make -C dsp clean
 	@-make -C mcu clean
+	@-make -C bin clean
 	@-make -C tools/imageinfo clean
 	@-make -C tools/ota clean
 	@-rm include/autoconf.h
@@ -143,6 +144,18 @@ cpu: prepare
 bin:
 	$(Q)make -C bin
 
+factory: mcu dsp bin
+	$(Q)echo " ________________________________________________________Warning_____________________________________________________________ "
+	$(Q)echo "|The vsp.bin just made was made with factory firmware, its let factory firmware in ota.bin, and factory space was unreliable.|"
+	$(Q)echo "|Maybe you next step need to prepare working mcu and dsp, then make bin again                                                |"
+	$(Q)echo " ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ "
+	$(Q)cp output/mcu_main.bin output/mcu_main_factory.bin
+	$(Q)cp output/dsp.fw output/dsp_factory.fw
+	$(Q)echo "---------------------------------------------------"
+	$(Q)ls -l output/mcu_main_factory.bin output/dsp.fw output/dsp_factory.fw
+	$(Q)echo "---------------------------------------------------Done"
+	$(Q)echo
+
 mkimageinfo:
 	$(Q)make -C tools/imageinfo mkimageinfo
 
@@ -155,10 +168,3 @@ mkota:
 unpackota:
 	$(Q)make -C tools/ota unpackota
 
-IMAGE_VERSION=$(shell cat mcu/boards/$(CONFIG_BOARD_VENDOR)/$(CONFIG_BOARD_MODEL)/image_version | \
-			  awk -F . '{printf (lshift($$1, 16) + lshift($$2, 8) + $$3)}')
-
-vsp.bin: mkimageinfo mcu dsp bin
-	$(Q)./scripts/mkimage.sh $$(($(CONFIG_TOTAL_IMAGE_SIZE))) output/mcu_nor.bin 0 output/dsp.fw 131072 output/$@
-	$(Q)./tools/imageinfo/mkimageinfo -S $(IMAGE_VERSION) -f output/$@ -o output/imageinfo.bin
-	$(Q)cat output/imageinfo.bin >> output/$@

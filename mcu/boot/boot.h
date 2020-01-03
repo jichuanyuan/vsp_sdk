@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2019 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED
  *
  * boot.h: Definition of boot function
@@ -48,6 +48,10 @@ int BootBoardGetImageInfo(unsigned int *image_addr, unsigned int *image_size);
 void BootUartInit(void);
 void BootUartPut(int ch);
 void BootUartPutString(const char *string);
+
+/* Boot Delay */
+void BootDelayInit(void);
+void boot_mdelay(unsigned int msec);
 
 /* Load Images */
 int BootLoadUartImage(void);

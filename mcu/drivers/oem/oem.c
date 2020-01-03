@@ -14,9 +14,7 @@
 #include <driver/spi_flash.h>
 #include <driver/delay.h>
 
-#ifdef CONFIG_TOTAL_IMAGE_SIZE
-#define FLASH_TOTAL_SIZE CONFIG_TOTAL_IMAGE_SIZE
-#else
+#ifndef FLASH_TOTAL_SIZE
 #define FLASH_TOTAL_SIZE 0x200000
 #endif
 

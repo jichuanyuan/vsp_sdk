@@ -28,11 +28,13 @@
 
 #include <vsp_context.h>
 
+#include "vsp_uart_proxy.h"
 #include "../hook/vsp_hook.h"
 
 #define LOG_TAG "[PLC_EVENT]"
 
 //=================================================================================================
+
 
 #define VSP_PLC_MISC_QUEUE_LEN 8
 static unsigned char s_plc_misc_event_queue_buffer[VSP_PLC_MISC_QUEUE_LEN * sizeof(PLC_EVENT)] = {0};
@@ -45,6 +47,9 @@ VSP_QUEUE s_plc_voice_player_event_queue;
 #endif
 
 #ifdef CONFIG_VSP_PLC_LOAD_EVENT_BEHAVIOR_CONFIG_ENABLE
+#define VSP_PLC_LOAD_EVENT_BEHAVIOR_CONFIG_FROM VPB_PART_3
+#define VSP_PLC_RESOURCE_OFFSET_BASE VPB_PART_4
+
 typedef enum {
     PBT_UNDEFINE        = 0x0,
     PBT_OTHER           = 0x1,
@@ -81,15 +86,12 @@ PLC_EVENT_BEHAVIOR s_plc_event_behavior[CONFIG_VSP_PLC_EVENT_REGIST_NUM];
 //VoicePlayer
 static int _PlcLoadConfig(void)
 {
-    int result = -1;
-    ssize_t offset = CONFIG_VSP_PLC_LOAD_EVENT_BEHAVIOR_CONFIG_FROM;
+    unsigned int offset = VSP_PLC_LOAD_EVENT_BEHAVIOR_CONFIG_FROM;
     if (SpiFlashInit(NULL, 0) != 0) {
         printf(LOG_TAG"Flash init error!\n");
         return -1;
     }
-
-    result = SpiFlashRead(offset, (unsigned char *)(s_plc_event_behavior), sizeof(s_plc_event_behavior));
-
+    int result = SpiFlashRead(offset, (unsigned char *)(s_plc_event_behavior), sizeof(s_plc_event_behavior));
     return result;
 }
 #endif
@@ -112,7 +114,7 @@ int _PlcEventProcVoicePlayer(unsigned int event_id)
             if (resource_count == 0) break;
 
             unsigned int random = get_time_us() % resource_count;
-            VspVoicePlayerPlay(CONFIG_VSP_PLC_RESOURCE_OFFSET_BASE + s_plc_event_behavior[i].resource[random].resource_offset, \
+            VspVoicePlayerPlay(VSP_PLC_RESOURCE_OFFSET_BASE + s_plc_event_behavior[i].resource[random].resource_offset, \
                                s_plc_event_behavior[i].resource[random].resource_size);
 
             break;

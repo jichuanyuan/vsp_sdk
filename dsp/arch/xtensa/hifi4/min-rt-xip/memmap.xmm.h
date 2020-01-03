@@ -51,12 +51,12 @@
 //
 BEGIN sram
 CONFIG_DSP_SRAM_BASE: sysram : sram : CONFIG_DSP_SRAM_SIZE : executable, writable ;
- sram0 : C : CONFIG_DSP_SRAM_BASE - CONFIG_DSP_SRAM_END :  STACK :  HEAP : .sram.rodata .rodata .sram.literal .sram.text .sram.data .data .sram.bss .bss;
+ sram0 : C : CONFIG_DSP_SRAM_BASE - CONFIG_DSP_SRAM_END :  STACK :  HEAP : .sram.rodata .rodata .sram.literal .literal .sram.text .text .sram.data .data .sram.bss .bss;
 END sram
 
 BEGIN xip
 CONFIG_DSP_XIP_BASE: sysram : xip : CONFIG_DSP_XIP_SIZE : executable, writable ;
- xip0 : C : CONFIG_DSP_XIP_BASE - CONFIG_DSP_XIP_END : .xip.rodata .xip.literal .literal .xip.text .text;
+ xip0 : C : CONFIG_DSP_XIP_BASE - CONFIG_DSP_XIP_END : .xip.rodata .xip.literal .xip.text;
 END xip
 
 BEGIN iram0

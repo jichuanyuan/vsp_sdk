@@ -68,6 +68,20 @@ MCU_VERSION    := "$(shell git describe --dirty --always --tags)"
 CCFLAGS        += -DMCU_VERSION=\"$(MCU_VERSION)\"
 ASFLAGS        += -DMCU_VERSION=\"$(MCU_VERSION)\"
 
+# Get flash map for gx8008/gx8008b/gx8008c
+ifneq ($(CONFIG_MCU_ENABLE_CPU), y)
+FLASH_MAP       := "./boards/$(CONFIG_BOARD_VENDOR)/$(CONFIG_BOARD_MODEL)/flash_map.json"
+FLAH_TOTAL_SIZE := $(shell ../scripts/decode_json.sh $(FLASH_MAP) "flash_total_size")
+FLAH_BLOCK_SIZE := $(shell ../scripts/decode_json.sh $(FLASH_MAP) "flash_block_size")
+PROXY_OFFSET    := $(shell ../scripts/decode_json.sh $(FLASH_MAP) "proxy")
+DSP_FW_OFFSET   := $(shell ../scripts/decode_json.sh $(FLASH_MAP) "dsp.fw")
+
+CCFLAGS += -DFLASH_TOTAL_SIZE=$(FLAH_TOTAL_SIZE)
+CCFLAGS += -DFLASH_BLOCK_SIZE=$(FLAH_BLOCK_SIZE)
+CCFLAGS += -DPROXY_OFFSET=$(PROXY_OFFSET)
+CCFLAGS += -DDSP_FW_OFFSET=$(DSP_FW_OFFSET)
+endif
+
 # The build time of mcu
 BUILD_TIME      = $(shell date +"%Y-%m-%d,\ %H:%M:%S")
 CCFLAGS        += -DBUILD_TIME=\"$(BUILD_TIME)\"

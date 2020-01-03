@@ -54,3 +54,8 @@ uac_serial_led: 在UAC模式里，主机通过串口控制LED环的程序
     # python2.7 uac_serial_led.py -c /dev/ttyUSB1
     # 颜色的显示顺序是：红、绿、蓝、彩色和关闭。颜色切换间隔时间2s
 
+factory: 8008 pc 厂测工具
+    编译方法和使用方法： 参考里面的文档说明
+
+pc_simulator_demo: pc模拟wifi soc 和 8008 一起工作，实现语音交互，离线控制等的demo
+

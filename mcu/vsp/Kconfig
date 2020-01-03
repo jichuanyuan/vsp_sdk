@@ -281,7 +281,7 @@ if VSP_HAS_UAC_MODE
 
     config VSP_UAC_LOAD_DSP_FROM
         hex "DSP Firmware Position on Flash"
-        depends on VSP_UAC_WORKS_ON_SRAM || VSP_UAC_WORKS_ON_DDR
+        depends on MCU_ENABLE_CPU && VSP_UAC_WORKS_ON_SRAM || VSP_UAC_WORKS_ON_DDR
         default 0x100000
 
     config VSP_UAC_DDR_START_ADDR
@@ -468,16 +468,17 @@ if VSP_HAS_PLC_MODE
 
     config VSP_PLC_LOAD_DSP_FROM
         hex "DSP Firmware Position on Flash"
-        default 0x100000
+        depends on MCU_ENABLE_CPU
+        default 0x20000
 
+    if !VSP_UART_PROXY_ENABLE
+        comment "/Hidden option/ Enable Load Vpa Config From Flash"
+        comment "\\-------------\\ depends on VSP_UART_PROXY_ENABLE"
+    endif
     config VSP_PLC_ENABLE_LOAD_VPA_CONFIG_FROM_FLASH
         bool "Enable Load Vpa Config From Flash"
         default n
-
-    config VSP_PLC_LOAD_VPA_CONFIG_FROM
-        hex "DSP VPA Config Position on Flash"
-        default 0x190000
-        depends on VSP_PLC_ENABLE_LOAD_VPA_CONFIG_FROM_FLASH
+        depends on VSP_UART_PROXY_ENABLE
 
     config VSP_PLC_MODE_ENABLE_TALKING_MODE
         bool "Enable Talking Mode"
@@ -537,6 +538,7 @@ if VSP_HAS_CODEC_MODE
     config VSP_CODEC_LOAD_DSP_FROM
         hex "DSP Firmware Position on Flash"
         default 0x100000
+        depends on MCU_ENABLE_CPU
 
 endif
 
@@ -556,6 +558,7 @@ if VSP_HAS_FACTORY_MODE
     config VSP_FACTORY_LOAD_DSP_FROM
         hex "DSP Firmware Position on Flash"
         default 0x230000
+        depends on MCU_ENABLE_CPU
 
 endif
 

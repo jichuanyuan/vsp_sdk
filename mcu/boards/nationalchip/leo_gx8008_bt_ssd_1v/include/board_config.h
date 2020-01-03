@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2019 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * board_config.h: Board configuration for GX8008_BT_SSD_V1.0 board
@@ -17,9 +17,9 @@
  */
 #define CONFIG_BOARD_PATH           boards/nationalchip/leo_gx8008_bt_ssd_1v
 
-#define CONFIG_DW_UART0_CLK          29491200
-#define CONFIG_DW_UART1_CLK          29491200
-#define CONFIG_SPL_DESIGNWARE_UART_CLKDIV 15  /* (CONFIG_DW_UART_CLK + (8 * baudrate)) / (16 * baudrate) */
+#define CONFIG_DW_UART0_CLK          192000000
+#define CONFIG_DW_UART1_CLK          192000000
+#define CONFIG_SPL_DESIGNWARE_UART_CLKDIV 4  /* (CONFIG_DW_UART_CLK + (8 * baudrate)) / (16 * baudrate) */
 #define CONFIG_SERIAL_PORT          0
 #define CONFIG_SERIAL_BAUD_RATE     460800
 
@@ -33,4 +33,6 @@
 #define CONFIG_SF_DEFAULT_MODE      0
 
 #define CONFIG_BOARD_GPIO_IRR       31
+#define CONFIG_BOARD_GPIO_RESET_BT  28
+#define CONFIG_BOARD_GPIO_LED01     5
 #endif  /* __BOARD_CONFIG_H__ */

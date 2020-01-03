@@ -15,8 +15,7 @@
 #include "driver/flash.h"
 
 static struct flash_dev *fdev = NULL;
-
-int SpiFlashInit(void *dma_buffer, int dma_bufsize)
+int SpiFlashInitPure(void *dma_buffer, int dma_bufsize)
 {
     fdev = spi_flash_probe(CONFIG_SF_SAMPLE_DELAY, 0, CONFIG_SF_DEFAULT_SPEED, 0x800);
 
@@ -26,9 +25,33 @@ int SpiFlashInit(void *dma_buffer, int dma_bufsize)
         return 0;
 }
 
-int SpiFlashRead(unsigned int addr, unsigned char *data, unsigned int len)
+int SpiFlashReadPure(unsigned int addr, unsigned char *data, unsigned int len)
 {
     return spi_flash_readdata(fdev, addr, data, len);
+}
+
+int SpiFlashInit(void *dma_buffer, int dma_bufsize)
+{
+#ifdef CONFIG_MCU_ENABLE_XIP
+    return 0;
+#else
+    fdev = spi_flash_probe(CONFIG_SF_SAMPLE_DELAY, 0, CONFIG_SF_DEFAULT_SPEED, 0x800);
+
+    if (fdev == NULL)
+        return -1;
+    else
+        return 0;
+#endif
+}
+
+int SpiFlashRead(unsigned int addr, unsigned char *data, unsigned int len)
+{
+#ifdef CONFIG_MCU_ENABLE_XIP
+    memcpy(data, (const void *)(MCU_FLASH_XIP_BASE + addr), len);
+    return 0;
+#else
+    return spi_flash_readdata(fdev, addr, data, len);
+#endif
 }
 
 int SpiFlashWrite(unsigned int addr, unsigned char *data, unsigned int len)

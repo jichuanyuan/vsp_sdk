@@ -70,7 +70,7 @@ drv_deps        = $(addprefix driver/,$(drv_c))
 
 all: clean build
 
-build: prepare $(dump_bin) output/dsp.fw output/mcu.fw export
+build: prepare $(dump_bin) output/dsp.fw output/mcu.fw vsp.bin export
 
 prepare:
 	@echo [Preparing vsp/bin ...]
@@ -84,13 +84,83 @@ output/mcu.fw: output/dump_mcu
 	@echo [Dump MCU $@]
 	@$^ -o $@
 
+
+IMAGE_VERSION               := $(shell cat ../mcu/boards/$(CONFIG_BOARD_VENDOR)/$(CONFIG_BOARD_MODEL)/image_version | \
+                               awk -F . '{printf (lshift($$1, 16) + lshift($$2, 8) + $$3)}')
+
+FLASH_MAP                   := "../mcu/boards/$(CONFIG_BOARD_VENDOR)/$(CONFIG_BOARD_MODEL)/flash_map.json"
+FLAH_TOTAL_SIZE             := $(shell ../scripts/decode_json.sh $(FLASH_MAP) "flash_total_size")
+FLAH_BLOCK_SIZE             := $(shell ../scripts/decode_json.sh $(FLASH_MAP) "flash_block_size")
+MCU_NOR_BIN_OFFSET          := $(shell ../scripts/decode_json.sh $(FLASH_MAP) "mcu_nor.bin")
+DSP_FW_OFFSET               := $(shell ../scripts/decode_json.sh $(FLASH_MAP) "dsp.fw")
+IMAGE_INFO_OFFSET           := $(shell ../scripts/decode_json.sh $(FLASH_MAP) "imageinfo.bin")
+MCU_MAIN_FACTORY_BIN_OFFSET := $(shell ../scripts/decode_json.sh $(FLASH_MAP) "mcu_main_factory.bin")
+DSP_FACTORY_FW_OFFSET       := $(shell ../scripts/decode_json.sh $(FLASH_MAP) "dsp_factory.fw")
+PROXY_OFFSET                := $(shell ../scripts/decode_json.sh $(FLASH_MAP) "proxy")
+OEM_OFFSET                  := $(shell ../scripts/decode_json.sh $(FLASH_MAP) "oem")
+# Get offset from flash_map.json, this file is necessary for vsp.bin
+
+
+ttt:=../output/dsp.fw
+
+
+
+vsp.bin: output/dsp.fw
+	@make -C ../tools/imageinfo mkimageinfo
+	@rm -f output/ota.bin output/$@
+	@echo "Start merge firmware to ota.bin and vsp.bin..."
+	@echo
+	@echo "---------------------------------------------------"
+	@echo "| flash_total_size     " $(FLAH_TOTAL_SIZE)
+	@echo "| flash_block_size     " $(FLAH_BLOCK_SIZE)
+	@echo "| mcu_nor.bin          " $(MCU_NOR_BIN_OFFSET)
+	@echo "| dsp.fw               " $(DSP_FW_OFFSET)
+	@echo "| imageinfo.bin        " $(IMAGE_INFO_OFFSET)
+	@echo "| mcu_main_factory.bin " $(MCU_MAIN_FACTORY_BIN_OFFSET)
+	@echo "| dsp_factory.fw       " $(DSP_FACTORY_FW_OFFSET)
+	@echo "| proxy                " $(PROXY_OFFSET)
+	@echo "| oem                  " $(OEM_OFFSET)
+	@echo "---------------------------------------------------"
+	@echo
+	@cp ../output/mcu_nor.bin ./output
+	@../scripts/mkimage.sh $$(($(IMAGE_INFO_OFFSET))) output/mcu_nor.bin $$(($(MCU_NOR_BIN_OFFSET))) output/ota.bin
+	@../scripts/mkimage.sh $$(($(IMAGE_INFO_OFFSET))) output/dsp.fw $$(($(DSP_FW_OFFSET))) output/ota.bin
+	@../tools/imageinfo/mkimageinfo -S $$(($(IMAGE_VERSION))) -f output/ota.bin -o output/imageinfo.bin
+	@cat output/imageinfo.bin >> output/ota.bin
+	@../scripts/mkimage.sh $$(($(FLAH_TOTAL_SIZE))) output/ota.bin 0 output/$@
+    ifeq (../output/mcu_main_factory.bin,$(wildcard ../output/mcu_main_factory.bin))
+    ifeq (../output/dsp_factory.fw,$(wildcard ../output/dsp_factory.fw))
+	@../scripts/mkimage.sh $$(($(FLAH_TOTAL_SIZE))) ../output/mcu_main_factory.bin $$(($(MCU_MAIN_FACTORY_BIN_OFFSET))) output/$@
+	@../scripts/mkimage.sh $$(($(FLAH_TOTAL_SIZE))) ../output/dsp_factory.fw $$(($(DSP_FACTORY_FW_OFFSET))) output/$@
+    else
+	@echo " _____________________________Warning__________________________________ "
+	@echo "|Can not find dsp_factory.fw, vsp.bin is without factory firmware.     |"
+	@echo " ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ "
+    endif
+    else
+	@echo " _____________________________Warning__________________________________ "
+	@echo "|Can not find mcu_main_factory.bin, vsp.bin is without factory Firmware|"
+	@echo " ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ "
+    endif
+	@rm -f ./output/vsp.zip
+	@zip -q -j ./output/vsp.zip ../output/vsp.bin ../mcu/boards/$(CONFIG_BOARD_VENDOR)/$(CONFIG_BOARD_MODEL)/flash_map.json ../.config
+	@echo "---------------------------------------------------"
+	@ls -l output/ota.bin
+	@ls -l output/$@
+	@ls -l output/vsp.zip
+	@echo "---------------------------------------------------Done"
+	@echo
+
 checkbin:
 	@echo
 	@-ls -l output
 
-export: output/dsp.fw output/mcu.fw
+export: output/dsp.fw output/mcu.fw output/vsp.bin output/ota.bin output/vsp.zip
 	@echo "[Exporting $^]"
 	@cp -f $^ ../output
+
+clean:
+	@rm output -rf
 
 #---------------------------------------------------------------------------------#
 # Include dependance

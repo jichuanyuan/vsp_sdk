@@ -11,12 +11,9 @@
 #include <string.h>
 
 #include <driver/spi_flash.h>
+#include <driver/imageinfo.h>
 
 #define LOG_TAG "[IMAGEINFO]"
-
-#define IMAGEINFO_MAGIC       0x494D4948 // "IMIH"
-#define IMAGEINFO_CRC32_LEN   4
-#define IMAGEINFO_SN_LEN      8
 
 typedef struct {
     unsigned int   magic:32;
@@ -42,7 +39,10 @@ int ImageInfoGetImageCRC32(unsigned int *crc32)
 
 int ImageInfoInit(unsigned int offset)
 {
+    unsigned int imageinfo_crc32 = 0;
     unsigned int image_crc32 = 0;
+    unsigned char buf[256] = {0};
+    unsigned int index = 0;
 
     if (SpiFlashInit(NULL, 0) != 0) {
         printf(LOG_TAG"Failed to initialize SPI Flash Driver!\n");
@@ -55,15 +55,29 @@ int ImageInfoInit(unsigned int offset)
                 IMAGEINFO_MAGIC, imageinfo.magic);
         return -1;
     }
-    image_crc32 = crc32(0, (unsigned char *)&imageinfo, sizeof(imageinfo)-IMAGEINFO_CRC32_LEN);
+
+    image_crc32 = 0;
+    // Firmware locate before imageinfo
+    for (index = 0; index < offset; index += sizeof(buf)) {
+        SpiFlashRead(index, buf, sizeof(buf));
+        image_crc32 = crc32(image_crc32, (const unsigned char *)buf, sizeof(buf));
+    }
     if (image_crc32 != imageinfo.image_crc32) {
-        printf(LOG_TAG"image info partition damaged! read crc 0x%x, calc crc 0x%x\n",
+        printf(LOG_TAG"image partition damaged! read crc 0x%x, calc crc 0x%x\n",
                 imageinfo.image_crc32, image_crc32);
         return -1;
     }
 
-    printf(LOG_TAG"image version 0x%x\n", imageinfo.image_version);
-    printf(LOG_TAG"image crc32   0x%x\n", imageinfo.image_crc32);
+    imageinfo_crc32 = crc32(0, (unsigned char *)&imageinfo, sizeof(imageinfo)-IMAGEINFO_CRC32_LEN);
+    if (imageinfo_crc32 != imageinfo.imageinfo_crc32) {
+        printf(LOG_TAG"image info partition damaged! read crc 0x%x, calc crc 0x%x\n",
+                imageinfo.imageinfo_crc32, imageinfo_crc32);
+        return -1;
+    }
+
+    printf(LOG_TAG"image version    0x%x\n", imageinfo.image_version);
+    printf(LOG_TAG"image crc32      0x%x\n", imageinfo.image_crc32);
+    printf(LOG_TAG"imageinfo crc32  0x%x\n", imageinfo.imageinfo_crc32);
 
     return 0;
 }

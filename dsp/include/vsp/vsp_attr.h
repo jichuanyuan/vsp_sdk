@@ -24,4 +24,9 @@
 #define XIP_TEXT_ATTR      __attribute__((section(".xip.text")))
 #define XIP_RODATA_ATTR    __attribute__((section(".xip.rodata")))
 
+#define DDR_TEXT_ATTR      __attribute__((section(".ddr.text")))
+#define DDR_BSS_ATTR       __attribute__((section(".ddr.bss")))
+#define DDR_DATA_ATTR      __attribute__((section(".ddr.data")))
+#define DDR_RODATA_ATTR    __attribute__((section(".ddr.rodata")))
+
 #endif  /* __VSP_ATTR_H__ */

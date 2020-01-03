@@ -20,17 +20,17 @@ typedef struct {
     // 1 Byte
     unsigned int vbr       : 1; // 0: Constant Bit Rate; 1: Variable Bit Rate
     unsigned int frame_size: 5; // The unit is ms, default is set 20 ms
-    unsigned int frame_num : 2; // 1~4
+    unsigned int frame_num : 3; // 1~6
     // 1 Byte
     unsigned int quality   : 4; // 0~10
     unsigned int complexity: 4; // 0~10
     // 2 Byte
-    unsigned int bitrate   :16; // Bit Rate
+    unsigned int bitrate   :15; // Bit Rate
 } VSP_CODEC_DATA_HEADER;
 
 typedef struct {
     VSP_CODEC_DATA_HEADER  codec_header;    //  4 Bytes
-    unsigned int           codec_size[4];   // 16 Bytes
+    unsigned int           codec_size[6];   // 24 Bytes
     void                  *data;            //
 } VSP_CODEC_DATA;
 

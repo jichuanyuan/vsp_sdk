@@ -104,7 +104,7 @@ int AudioInBoardInit()
     AudioInSetMicDcEnable(AUDIO_IN_MIC_PRE_DC_FILTER_ENABLE | AUDIO_IN_MIC_POST_DC_FILTER_DISABLE);
     AudioInSetRefDcEnable(AUDIO_IN_REF_PRE_DC_FILTER_ENABLE | AUDIO_IN_REF_POST_DC_FILTER_DISABLE);
     AudioInSetMicEnable(0xff);
-    AudioInSetMicGain(30);
+    AudioInSetMicGain(26);
 
     //  Set Audio REF (Internal Loop)
     AudioInSetRefSource(AUDIO_IN_REF_SOURCE_INTERNAL_LOOP, 0, 1);

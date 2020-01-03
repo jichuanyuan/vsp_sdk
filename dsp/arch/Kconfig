@@ -23,6 +23,10 @@ config DSP_LSP_XIP
     string
     default "min-rt-xip"
 
+config DSP_LSP_DDR
+    string
+    default "min-rt-ddr"
+
 config DSP_PTCM_BASE
     hex
     default 0x00900000

@@ -9,7 +9,7 @@
 
 #include <stdint.h>
 
-#define IMAGEINFO_SIZE       (64*1024)
+#define IMAGEINFO_SIZE       (1*1024)
 #define IMAGEINFO_MAGIC      0x494D4948 // "IMIH"
 #define IMAGEINFO_VERSION    0x00000001
 #define IMAGEINFO_CRC32_LEN  4

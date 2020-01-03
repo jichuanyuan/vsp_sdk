@@ -11,6 +11,8 @@
 #include <errno.h>
 #include <misc_regs.h>
 
+#include <board_config.h>
+
 #include <driver/misc.h>
 #include <driver/padmux.h>
 #include <driver/led_aw9523b.h>
@@ -28,7 +30,7 @@ static const PADMUX_PAD_CONFIG _pad_configs[] = {
     { 2, 0},  //*UART0RX    | PD1PORT02 |
     { 3, 0},  //*UART0TX    | PD1PORT03 |
     //{ 4, 1},  //*OTPAVDDEN  | PD1PORT04 |
-    //{ 5, 3},  // SDBGTDI    | DDBGTDI   | SNDBGTDI    |*PD1PORT05
+    { 5, 3},  // SDBGTDI    | DDBGTDI   | SNDBGTDI    |*PD1PORT05
     //{ 6, 3},  // SDBGTDO    | DDBGTDO   | SNDBGTDO    |*PD1PORT06
     //{ 7, 4},  // SDBGTMS    | DDBGTMS   | SNDBGTMS    |*PCM1INBCLK | PD1PORT07
     //{ 8, 4},  // SDBGTCK    | DDBGTCK   | SNDBGTCK    |*PCM1INLRCK | PD1PORT08
@@ -37,7 +39,7 @@ static const PADMUX_PAD_CONFIG _pad_configs[] = {
     {15, 0},  //*PCMOUTDAT0 | SPDIF     | PD1PORT15
     {16, 0},  //*PCMOUTLRCK | PD1PORT16
     {17, 0},  //*PCMOUTBCLK | PD1PORT17
-    {28, 0},  //*SDA1       | PD1PORT28
+    {28, 1},  //*SDA1       | PD1PORT28
     {29, 0},  //*SCL1       | PD1PORT29
     {31, 2},  // PCM0INDAT0 | *PDMDAT2   |*PD1PORT31
     {32, 2},  // PCM0INMCLK | *PDMDAT1   |*PD1PORT32
@@ -60,6 +62,11 @@ void BoardInit(void)
     }
 
     PadMuxDumpRegs();
+
+    GpioSetDirection(CONFIG_BOARD_GPIO_RESET_BT, GPIO_DIRECTION_OUTPUT);
+    GpioSetDirection(CONFIG_BOARD_GPIO_LED01, GPIO_DIRECTION_OUTPUT);
+    GpioSetLevel(CONFIG_BOARD_GPIO_RESET_BT, GPIO_LEVEL_HIGH);
+    GpioSetLevel(CONFIG_BOARD_GPIO_LED01, GPIO_LEVEL_HIGH);
 }
 
 void BoardDone(void)

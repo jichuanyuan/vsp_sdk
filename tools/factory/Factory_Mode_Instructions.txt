@@ -1,0 +1,105 @@
+/* Voice Signal Preprocess
+ * Copyright (C) 2001-2019 NationalChip Co., Ltd
+ * ALL RIGHTS RESERVED!
+ *
+ * Factory_Mode_Instructions.txt: Factory Mode Instructions
+ *
+ */
+
+1、factory模式的主要工作是检测硬件功能，先支持检测led、mic和speaker。
+
+2、factory模式的主要原理是在MCU的stage1中增加一段代码检测测试按键(GPIO电平)，从而选择性加载stage2
+
+3、使用方法：
+
+3.1、使用factory模式需要保证板级代码的KConfig中有这么一段代码，以使能Multi Boot功能
+
+        /////////////
+        config BOARD_SUPPORT_MULTIBOOT
+            bool "Enable Multi-Boot"
+            default n
+
+        config BOARD_GX8008_UAC_V1_SECOND_IMAGE_ADDR
+            hex "Second Image Address"
+            default 0x200000
+            depends on BOARD_SUPPORT_MULTIBOOT
+
+        config BOARD_GX8008_UAC_V1_SECOND_IMAGE_SIZE_KB
+            int "Second Image Size(KB)"
+            default 512
+            depends on BOARD_SUPPORT_MULTIBOOT
+
+        endif
+        ////////////
+
+        可参考：mcu/boards/nationalchip/leo_gx8008_uac_1v/Kconfig
+
+     需在板级代码的boot_board.c中的BootBoardGetImageInfo接口中确认测试按键对应的GPIO
+        可参考：mcu/boards/nationalchip/leo_gx8008_uac_1v/boot_board.c
+
+3.2、使用factory模式需要分别编译并同时烧录两套固件，
+
+        第一套是支持Multi Boot的正常工作固件，
+        包括mcu_nor.bin和dsp.fw，默认分别烧录到flash的0和0x100000地址;
+
+        另一套是需要重新配置编译选项，重新编译生成的factory模式固件，
+        包括mcu_main.bin和dsp.fw，默认分别烧录到flash的0x200000和0x230000地址，
+        其中mcu_main.bin不包含stage1，由上述的mcu_nor.bin中的stage1根据GPIO电平选择性加载。
+
+3.3、编译配置说明
+
+        make menuconfig 进入配置界面
+
+        第一套固件的编译配置只需在正常的配置基础上使能这一选项：Enable Multi-Boot
+        该项即来自上文要求添加的代码，随后的 Second Image Address 和 Second Image Size两
+        项分别为mcu固件(mcu_main.bin)第二次加载时的flash地址和size，可自定义。
+
+        配置完使用命令 make clean;make;make bin 编译，在output中生成上述固件。
+
+        第二套固件的编译配置需在第一套配置的基础上在　Voice Process Algorithm select 中单选 Factory 算法
+        在 VSP Workmode settings 中单选 Has FACTORY Workmode 以使能factory工作模式，
+        在 Has FACTORY Workmode 中 DSP Firmware Position on Flash 项表示factory模式的DSP固件在flash中的烧录地址，可自定义。
+
+        配置完使用命令 make clean;make;make bin 编译，在output中生成上述固件。
+
+3.4、使用
+
+        烧录完成后按住测试按键，重启板子即可进入factory模式，串口会出现如下打印
+
+        ��昀Voice Signal Preprocess
+        Copyright (C) 2001-2018 NationalChip Co., Ltd
+        ALL RIGHTS RESERVED!
+        Hello MCU! [Mcu<->Cpu MsgVer: 20180903]
+                   [Mcu<->Dsp MsgVer: 20180517]
+        Board Model [leo_gx8008_uac_1v]
+        CHIP NAME: 8008-NNNCA
+        PUBLIC ID: 8cc1c4d296433b2d
+        [Factory]Init Factory mode
+        SPI NOR: gd25q64 size 8M, id = 0xc84017, addr_width = 3.
+        [VPA] dsp_header.magic = 50534456
+        [VPA] dsp_header.message_version = 20180517
+        [VPA] dsp_header.ptcm_size = 65536
+        [VPA] dsp_header.dtcm_size = 65536
+        [VPA] dsp_header.sram_size = 20776
+        [VPA] dsp_header.sram_base = 40000
+        [Factory]------- Factory Menu Start -------
+        [Factory] Have 3 Test Items
+        [Factory] 1 Test Led
+        [Factory] 2 Test Mic
+        [Factory] 3 Test Speaker
+        [Factory]------- Factory Menu End -------
+
+        在串口敲击相应按键按键即可完成测试([1]、[2]、[3])
+
+        [1]、led测试，led会闪烁数种颜色
+
+        [2]、mic测试，串口会输出各mic输入的振幅、能量和能量最高的频率
+
+        [3]、扬声器测试，播放测试音频
+
+
+
+
+
+
+

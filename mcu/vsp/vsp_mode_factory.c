@@ -12,6 +12,8 @@
 #include <string.h>
 #include <base_addr.h>
 
+#include <vsp_param.h>
+
 #include <driver/audio_mic.h>
 #include <driver/audio_ref.h>
 #include <driver/audio_out.h>
@@ -21,10 +23,15 @@
 #include <driver/misc.h>
 #include <driver/uart.h>
 #include <driver/usb_gadget.h>
-#include <driver/uart_message.h>
 #include <driver/otp.h>
 #include <driver/oem.h>
+#include <driver/timer.h>
 
+#ifdef CONFIG_VSP_UART_MESSAGE_ENABLE_V1_0
+#include <driver/uart_message.h>
+#else
+#include <driver/message.h>
+#endif
 #include "common/vsp_vpa.h"
 
 #include "vsp_mode.h"
@@ -36,6 +43,12 @@
 
 #define FACTORY_TEST_MIC_PREFORMANCE_MAX_COUNT  (CONFIG_VSP_VPA_FACTORY_SIGNAL_SHIFT_TIME + 10)
 #define FACTORY_TEST_MIC_CONSISTENCY_THRESHOLD  6
+
+#ifdef CONFIG_MCU_ENABLE_CPU
+#define VPA_FLASH_OFFSET CONFIG_VSP_FACTORY_LOAD_DSP_FROM
+#else
+#define VPA_FLASH_OFFSET DSP_FW_OFFSET
+#endif
 
 #define LOG_TAG "[Factory]"
 
@@ -99,7 +112,11 @@ static int _TestMicAudioInRecordCallback(int frame_index, void *priv)
         VSP_CONTEXT *ctx_addr;
         unsigned int ctx_size;
         unsigned context_index = frame_index - 1; // prev_context
+#ifndef CONFIG_MCU_ENABLE_CPU
         VspGetSRAMContext(context_index, &ctx_addr, &ctx_size);
+#else
+        VspGetDDRContext(context_index, &ctx_addr, &ctx_size);
+#endif
 
         ctx_addr->mic_mask      = AudioInGetMicEnable();
         ctx_addr->ref_mask      = 0xFFFF;
@@ -143,15 +160,22 @@ static int _TestMicDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
 static void _TestMicInit(void)
 {
     printf (LOG_TAG"Test Mic Init\n");
-
+#ifndef CONFIG_MCU_ENABLE_CPU
     if (VspInitializeVpa(VspGetSRAMContextHeader(), _TestMicDspCallback, NULL)) {
+#else
+    if (VspInitializeVpa(VspGetDDRContextHeader(), _TestMicDspCallback, NULL)) {
+#endif
         printf(LOG_TAG"Failed to initialize VPA!\n");
         return;
     }
 
     AUDIO_IN_CONFIG audio_in_config;
     AUDIO_REF_CONFIG audio_ref_config;
+#ifndef CONFIG_MCU_ENABLE_CPU
     if (VspGetSRAMAudioInConfig(&audio_in_config) || VspGetSRAMAudioRefConfig(&audio_ref_config)) {
+#else
+    if (VspGetDDRAudioInConfig(&audio_in_config) || VspGetDDRAudioRefConfig(&audio_ref_config)) {
+#endif
         printf(LOG_TAG"Can't get Audio Configuration!\n");
         return;
     }
@@ -177,7 +201,11 @@ static void _TestMicFunction(void)
             for (; k < g_context_index; k++) {
                 VSP_CONTEXT *ctx_addr = NULL;
                 unsigned int ctx_size = 0;
+#ifndef CONFIG_MCU_ENABLE_CPU
                 VspGetSRAMContext(k, &ctx_addr, &ctx_size);
+#else
+                VspGetDDRContext(k, &ctx_addr, &ctx_size);
+#endif
                 float *features = DEV_TO_MCU(ctx_addr->features);
                 for (int i = 0; i < CONFIG_MIC_ARRAY_MIC_NUM; i++) {
                     int level     = features[i * 4 + 0];
@@ -216,6 +244,29 @@ static void _TestMicFunction(void)
     }
 
     printf("Mic Test Result : %s\n", test_result ? "Mic Pass" : "Mic Failed");
+
+
+#ifdef CONFIG_MCU_ENABLE_CPU
+    VSP_COMMAND    *command_addr;
+    unsigned int    command_size;
+    if(VspGetDDRNextCmd(&command_addr, &command_size))
+        return;
+
+    command_addr->cmd_id = 233;
+    command_size = sizeof("Mic Test Result : Mic Failed") + 1;
+    memcpy((void *)DEV_TO_MCU(command_addr->cmd_data), (test_result ? "Mic Test Result : Mic Pass  " : "Mic Test Result : Mic Failed"), 1 + sizeof("Mic Test Result : Mic Failed"));
+    VSP_MSG_MCU_CPU response;
+
+    response.header.type = VMT_MC_SEND_COMMAND;
+    response.header.size = sizeof(VMB_MC_SEND_COMMAND) / sizeof(unsigned int);
+    response.header.magic = 0;
+    response.header.param = 0;
+
+    response.send_command.command_addr = (void *)MCU_TO_DEV(command_addr);
+    response.send_command.command_size = command_size;
+
+    CpuPostVspMessage((const unsigned int *)&response, response.header.size + 1);
+#endif
 
     g_context_index = 0;
 }
@@ -269,6 +320,7 @@ static void _TestUartInit(void)
 
 static void _TestUartFunction(void)
 {
+#ifdef CONFIG_VSP_UART_MESSAGE_ENABLE_V1_0
     int times = 2000;
     int tmp_id = 0;
     int tmp_state = 0;
@@ -283,6 +335,9 @@ static void _TestUartFunction(void)
         }
     }
     if (times <= 0) printf("Uart Test Result : Uart Failed\n");
+    return;
+#endif
+    printf("Uart Test Result : Uart Failed\n");
 }
 
 static void _TestUartDone(void)
@@ -397,6 +452,97 @@ static void _WriteUserFunction(void)
     UserDataWrite(&user_data);
 }
 
+static void _TestHostInit(void) {}
+
+static void _TestHostDone(void) {}
+
+#ifndef CONFIG_VSP_UART_MESSAGE_ENABLE_V1_0
+static int StreamIsEmpty(void)
+{
+    return !UartCanRecvByte(UART_PORT0);
+}
+
+static int StreamRead(unsigned char *buf, int len)
+{
+    for (int i = 0; i < len; i++)
+        buf[i] = UartRecvByte(UART_PORT0);
+    return len;
+}
+
+static int StreamWrite(const unsigned char *buf, int len)
+{
+    for (int i = 0; i < len ; i++)
+        UartSendByte(UART_PORT0, buf[i]);
+    return len;
+}
+
+typedef enum {
+    MSG_NTF_UART_GET_HOST_CONDITION = NEW_MSG(MSG_TYPE_NTF, 0x0E),
+    MSG_NTF_UART_HOST_CONDITION     = NEW_MSG(MSG_TYPE_NTF, 0x0F),
+} UART_MSG_ID;
+
+static int _HostTestTimerCallback(void *private_data)
+{
+    *(int*)(private_data) += 1;
+    if (*(int*)(private_data) == 3) {
+        printf("Host Test Result : Host Failed\n");
+        return 0;
+    }
+    return 0;
+}
+#endif
+
+static void _TestHostFunction(void) {
+#ifdef CONFIG_VSP_UART_MESSAGE_ENABLE_V1_0
+    int times = 2000;
+    int tmp_id = 0;
+    int tmp_state = 0;
+    UartSendCommand(UCI_NOTIFY_TX_MTC, UCA_TEST_DATA);
+    while (times--) {
+        UartGetPacket();
+        tmp_id = UartGetCommandID();
+        tmp_state = UartGetCommandState();
+        if ((tmp_id == UCI_NOTIFY_RX_MTC_STATE) && (tmp_state == UCA_TEST_SUCCESS)) {
+            printf("Host Test Result : Host Pass\n");
+            return;
+        }
+    }
+    if (times <= 0) printf("Host Test Result : Host Failed\n");
+    return;
+#else
+
+    MessageInit((STREAM_READ)StreamRead, (STREAM_WRITE)StreamWrite, (STREAM_EMPTY)StreamIsEmpty);
+
+    MESSAGE notify_recv;
+    int host_condition = 0;
+    notify_recv.body = (unsigned char *)&host_condition;
+    notify_recv.bodylen = 4;
+    MESSAGE notify_send;
+    notify_send.cmd = MSG_NTF_UART_GET_HOST_CONDITION;
+    notify_send.seq = 0;
+    notify_send.flags = 0;
+    notify_send.body = NULL;
+    notify_send.bodylen = 0;
+    MessageSend(&notify_send);
+
+    int timer_flag = 0;
+    TimerInit(1000);
+    TimerRegisterCallback(_HostTestTimerCallback, (void*)(&timer_flag), 5000);
+
+    while (MessageReceive(&notify_recv) < 0);
+    TimerDone();
+
+    if (timer_flag > 2) return;
+
+    if (notify_recv.cmd == MSG_NTF_UART_HOST_CONDITION && *((int*)(notify_recv.body)) == 1) {
+        printf("Host Test Result : Host Pass\n");
+        return;
+    }
+    MessageDone();
+    printf("Host Test Result : Host Failed\n");
+#endif
+}
+
 //-------------------------------------------------------------------------------------------------
 
 static VSP_FACTORY_TEST_SUITE g_factory_test_suite[] = {
@@ -407,6 +553,7 @@ static VSP_FACTORY_TEST_SUITE g_factory_test_suite[] = {
     {"Test SN",      '5', _TestSnInit,      _TestSnDone,      _TestSnFunction},
     {"Test OTP",     '6', _TestOTPInit,     _TestOTPDone,     _TestOTPFunction},
     {"Test Finish",  '7', _TestFinishInit,  _TestFinishDone,  _TestFinishFunction},
+    {"Test Host",    '8', _TestHostInit,    _TestHostDone,    _TestHostFunction},
 
 
     {"Cmd Read OEM",    'a', _ReadOemInit,   _ReadOemDone,   _ReadOemFunction},
@@ -445,7 +592,9 @@ static int _FactoryFunction(unsigned char c)
 }
 
 //=================================================================================================
-
+#ifdef CONFIG_MCU_ENABLE_CPU
+static char s_cmd = 0;
+#endif
 static void _FactoryUartRecvCmd(void)
 {
     char c = 0;
@@ -458,6 +607,14 @@ static void _FactoryUartRecvCmd(void)
     if (0 != GsRead(&c,1)) {
         printf (LOG_TAG" Get Input: %c\n", c);
         _FactoryFunction(c);
+    }
+#endif
+
+#ifdef CONFIG_MCU_ENABLE_CPU
+    if (s_cmd != 0) {
+        printf (LOG_TAG" Get Input: %c\n", s_cmd);
+        _FactoryFunction(s_cmd);
+        s_cmd = 0;
     }
 #endif
 
@@ -479,16 +636,21 @@ static int _FactoryModeInit(VSP_MODE_TYPE prev_mode)
 
     UsbCompositeInit(NULL, NULL, &udc_desc, NULL, NULL);
 
-    // Load VPA from Flash
-    if (VspLoadVpaFromFlash(CONFIG_VSP_FACTORY_LOAD_DSP_FROM, s_audio_out_buffer, AUDIO_OUT_BUFFER_SIZE)) {
+#ifndef CONFIG_MCU_ENABLE_CPU
+    // Load VPA
+    if (VspLoadVpa(VPA_FLASH_OFFSET, s_audio_out_buffer, AUDIO_OUT_BUFFER_SIZE)) {
         printf(LOG_TAG"LoadDSP Failed !\n");
         return -1;
     }
-
     if (VspInitSRAMBuffer()) {
+#else
+    if (VspInitDDRBuffer()) {
+#endif
         printf(LOG_TAG"Failed to initialize Buffer!\n");
         return -1;
     }
+
+    VspInitCmdDDRBuffer();
 
     mdelay(50);
     _FactoryMenu();
@@ -508,12 +670,48 @@ static void _FactoryModeTick(void)
     _FactoryUartRecvCmd();
 }
 
+static int _FactoryModeProcSetParam(volatile VSP_MSG_CPU_MCU *request)
+{
+    VSP_PARAM *vsp_param = (VSP_PARAM *)DEV_TO_MCU(request->set_param.param_addr);
+    unsigned int vsp_param_size = request->set_param.param_size;
+    switch (vsp_param->type) {
+        case VSP_PARAM_TYPE_CMD:
+#ifdef CONFIG_MCU_ENABLE_CPU
+            s_cmd = (char)(vsp_param->param.cmd.buff_addr);
+
+            VSP_MSG_MCU_CPU message;
+            message.header.type = VMT_MC_SET_PARAM_DONE;
+            message.header.size = sizeof(VMB_MC_SET_PARAM_DONE) / sizeof(unsigned int);
+            message.header.magic = request->header.magic;
+            message.header.param = request->header.param;
+            message.set_param_done.param_addr = NULL;
+            message.set_param_done.param_size = 0;
+            CpuPostVspMessage(&message.header.value, message.header.size + 1);
+#endif
+            break;
+        default:
+            break;
+    }
+
+    return 0;
+}
+
+static int _FactoryModeProc(volatile VSP_MSG_CPU_MCU *request)
+{
+    switch (request->header.type) {
+        case VMT_CM_SET_PARAM:
+            return _FactoryModeProcSetParam(request);
+        default:
+            return -1;
+    }
+}
+
 //-------------------------------------------------------------------------------------------------
 
 const VSP_MODE_INFO vsp_factory_mode_info = {
     .type = VSP_MODE_FACTORY,
     .init = _FactoryModeInit,
     .done = _FactoryModeDone,
-    .proc = NULL,
+    .proc = _FactoryModeProc,
     .tick = _FactoryModeTick,
 };

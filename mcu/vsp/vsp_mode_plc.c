@@ -38,6 +38,7 @@
 #include "common/vsp_led_player.h"
 #include "common/vsp_vpa.h"
 #include "common/vsp_plc_event.h"
+#include "common/vsp_uart_proxy.h"
 
 #define LOG_TAG "[PLC]"
 
@@ -56,6 +57,11 @@
 
 #endif
 
+#ifdef CONFIG_MCU_ENABLE_CPU
+#define VPA_FLASH_OFFSET CONFIG_VSP_PLC_LOAD_DSP_FROM
+#else
+#define VPA_FLASH_OFFSET DSP_FW_OFFSET
+#endif
 //=================================================================================================
 
 #ifdef CONFIG_VSP_PLC_MODE_ENABLE_STANDBY
@@ -427,12 +433,12 @@ static int _PlcWatchDogLevelCallback(int tmp, void *priv)
     while(1) {
 #if defined(CONFIG_VSP_PLC_WORKS_ON_SRAM) || defined(CONFIG_VSP_PLC_WORKS_ON_DDR)
         // Load VPA from Flash
-        if (VspLoadVpaFromFlash(CONFIG_VSP_PLC_LOAD_DSP_FROM, s_audio_out_buffer, AUDIO_OUT_BUFFER_SIZE)) {
+        if (VspLoadVpaFromFlash(VPA_FLASH_OFFSET, s_audio_out_buffer, AUDIO_OUT_BUFFER_SIZE)) {
             printf(LOG_TAG"LoadDSP Failed !\n");
             continue;
         }
 #endif
-        mdelay(50); // wait LOAD_DSP to initialize
+        mdelay(200); // wait LOAD_DSP to initialize
 #ifdef CONFIG_VSP_PLC_WORKS_ON_SRAM
         if (VspInitializeVpa(VspGetSRAMContextHeader(), _PlcDspCallback, NULL)) {
             printf(LOG_TAG"Failed to initialize VPA for SRAM!\n");
@@ -544,7 +550,6 @@ static int _StandbyInitAudioIn(void)
 #endif
 
 //=================================================================================================
-
 static int _PlcModeInit(VSP_MODE_TYPE prev_mode)
 {
     printf(LOG_TAG"Init PLC mode\n");
@@ -558,8 +563,8 @@ static int _PlcModeInit(VSP_MODE_TYPE prev_mode)
 
 
 #if defined(CONFIG_VSP_PLC_WORKS_ON_SRAM) || defined(CONFIG_VSP_PLC_WORKS_ON_DDR)
-    // Load VPA from Flash
-    if (VspLoadVpaFromFlash(CONFIG_VSP_PLC_LOAD_DSP_FROM, s_audio_out_buffer, AUDIO_OUT_BUFFER_SIZE)) {
+    // Load VPA
+    if (VspLoadVpa(VPA_FLASH_OFFSET, s_audio_out_buffer, AUDIO_OUT_BUFFER_SIZE)) {
         printf(LOG_TAG"LoadDSP Failed !\n");
         return -1;
     }
@@ -630,49 +635,7 @@ static int _PlcModeInit(VSP_MODE_TYPE prev_mode)
 #endif
 
 #ifdef CONFIG_VSP_PLC_ENABLE_LOAD_VPA_CONFIG_FROM_FLASH
-    if (SpiFlashInit(NULL, 0) != 0) {
-        printf(LOG_TAG"Flash init error!\n");
-        return -1;
-    }
-
-    VSP_VPA_CONFIG_HEADER vpa_config_header;
-    SpiFlashRead(CONFIG_VSP_PLC_LOAD_VPA_CONFIG_FROM, (unsigned char *)(&vpa_config_header), sizeof(VSP_VPA_CONFIG_HEADER));
-
-    unsigned int kws_list_size = vpa_config_header.kws_number * sizeof(VSP_KWS_SOURCE);
-    SpiFlashRead(CONFIG_VSP_PLC_LOAD_VPA_CONFIG_FROM + sizeof(VSP_VPA_CONFIG_HEADER), (unsigned char *)(s_audio_out_buffer), kws_list_size);
-
-    VSP_PARAM vsp_param;
-    vsp_param.type = VSP_PARAM_TYPE_KWS_CONFIG;
-    vsp_param.param.kws_config.buff_addr = (unsigned int)MCU_TO_DEV(s_audio_out_buffer);
-    vsp_param.param.kws_config.buff_size = kws_list_size;
-
-    VSP_MSG_MCU_DSP message;
-    message.header.type  = VMT_MD_SET_PARAM;
-    message.header.param = 0;
-    message.header.magic = 0;
-    message.header.size  = sizeof(VMB_CM_SET_PARAM) / sizeof(unsigned int);
-    message.set_param.param_addr = (void *)MCU_TO_DEV(&vsp_param);
-    message.set_param.param_size = sizeof(vsp_param);
-
-    DspPostVspMessage((unsigned int *)&message, message.header.size + 1);
-
-
-    unsigned int vma_config_size = vpa_config_header.vma_config_length;
-    SpiFlashRead(CONFIG_VSP_PLC_LOAD_VPA_CONFIG_FROM + vpa_config_header.vma_config_offset, (unsigned char *)(s_audio_out_buffer), vma_config_size);
-
-    memset((void *)&vsp_param, 0, sizeof(vsp_param));
-    vsp_param.type = VSP_PARAM_TYPE_VMA_CONFIG;
-    vsp_param.param.vma_config.buff_addr = (unsigned int)MCU_TO_DEV(s_audio_out_buffer);
-    vsp_param.param.vma_config.buff_size = vma_config_size;
-
-    message.header.type  = VMT_MD_SET_PARAM;
-    message.header.param = 0;
-    message.header.magic = 0;
-    message.header.size  = sizeof(VMB_CM_SET_PARAM) / sizeof(unsigned int);
-    message.set_param.param_addr = (void *)MCU_TO_DEV(&vsp_param);
-    message.set_param.param_size = sizeof(vsp_param);
-
-    DspPostVspMessage((unsigned int *)&message, message.header.size + 1);
+    VspLoadVpaConfigFromFlash(VPB_PART_2, (unsigned char *)s_audio_out_buffer);
 #endif
 
     printf(LOG_TAG"Init PLC mode done with %d ms\n", get_time_ms() - start);

@@ -33,6 +33,9 @@
 #include "vsp_buffer.h"
 #include "vsp_upgrade.h"
 
+#include "common/vsp_uart_proxy.h"
+#include "common/uart_message_v2.h"
+
 #define LOG_TAG "[MAIN]"
 
 //=================================================================================================
@@ -44,7 +47,7 @@ static void _SystemInit(void)
     ConsoleInit();
 
     DelayInit();
-    
+
     GsOpen();
 
     // Print out system information
@@ -72,10 +75,15 @@ static void _SystemInit(void)
     dw_dmac_init();
 #endif
     TimerInit(10);
-    
+
 #ifndef CONFIG_MCU_UDC_ENABLED
     UdcDisable();
 #endif
+
+#ifdef CONFIG_VSP_UART_PROXY_ENABLE
+    VspUartProxy();
+#endif
+
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -117,6 +125,9 @@ int main(int argc, char **argv)
 #endif
 
     while(VspModeTick()) {
+#ifdef CONFIG_VSP_UART_PROXY_ENABLE
+        UartMessageAsyncTick();
+#endif
     }
     _SystemDone();
 

@@ -32,8 +32,6 @@
 typedef enum {
     MSG_NTF_VAD_START     = NEW_MSG(MSG_TYPE_NTF, 0x85),
     MSG_NTF_VAD_END         = NEW_MSG(MSG_TYPE_NTF, 0x86),
-    //MSG_NTF_OPUS         = NEW_MSG(MSG_TYPE_NTF, 0x87),
-    //MSG_NTF_PCM         = NEW_MSG(MSG_TYPE_NTF, 0x88),
     MSG_NTF_USR_CMD         = NEW_MSG(MSG_TYPE_NTF, 0xa0),
 } SIMULATOR_UART_MSG_ID;
 
@@ -64,6 +62,7 @@ static void _Cmd_Send(unsigned int cmd_id)
     msg_pack.msg_header.flags     = 0;
     msg_pack.msg_header.length    = 0;
     msg_pack.body_addr            = NULL;
+    msg_pack.port                 = UART_PORT0;
     msg_pack.len                  = 0;
     UartMessageAsyncSend(&msg_pack);
     //UartMessageSend(&msg_pack);
@@ -84,6 +83,7 @@ static void _Vad_Send(unsigned int start)
     msg_pack.msg_header.flags     = 0;
     msg_pack.msg_header.length    = 0;
     msg_pack.body_addr            = NULL;
+    msg_pack.port                 = UART_PORT0;
     msg_pack.len                  = 0;
     UartMessageAsyncSend(&msg_pack);
     //UartMessageSend(&msg_pack);
@@ -108,12 +108,6 @@ static int _UartAudioFmtChange(MSG_PACK * pack, void *priv)
     
     return 0;
 }
-/*
-static int _UartChangeToPcm(MSG_PACK * pack, void *priv)
-{
-    g_audio_sent_fmt = UPR_SEND_WAV;
-    return 0;
-}*/
 
 static int _HookProcessUartSendWav(char *wav_addr, unsigned int wav_length)
 {
@@ -123,6 +117,7 @@ static int _HookProcessUartSendWav(char *wav_addr, unsigned int wav_length)
     msg_pack.msg_header.flags     = 0;
     msg_pack.msg_header.length    = wav_length;
     msg_pack.body_addr            = (unsigned char*)wav_addr;
+    msg_pack.port                 = UART_PORT0;
     msg_pack.len                  = wav_length;
     UartMessageAsyncSend(&msg_pack);
     //UartMessageSend(&msg_pack);
@@ -137,6 +132,7 @@ static int _HookProcessUartSendWavEnd(void)
     msg_pack.msg_header.flags     = 0;
     msg_pack.msg_header.length    = 0;
     msg_pack.body_addr            = NULL;
+    msg_pack.port                 = UART_PORT0;
     msg_pack.len                  = 0;
     UartMessageAsyncSend(&msg_pack);
     //UartMessageSend(&msg_pack);
@@ -151,6 +147,7 @@ static int _HookProcessUartSendOpusData(char *data_addr, unsigned int data_lengt
     msg_pack.msg_header.flags     = 0;
     msg_pack.msg_header.length    = data_length;
     msg_pack.body_addr            = (unsigned char*)data_addr;
+    msg_pack.port                 = UART_PORT0;
     msg_pack.len                  = data_length;
     UartMessageAsyncSend(&msg_pack);
     //UartMessageSend(&msg_pack);
@@ -361,23 +358,16 @@ static int _UartProcessInit(void)
     UART_MSG_REGIST registe;
     
     registe.msg_id = MSG_NTF_AUDIO_CODE_FORMAT;
+    msg_regist_1.port = config.port;
     registe.msg_pack_callback = (MSG_PACK_CALLBACK) _UartAudioFmtChange;
     registe.msg_buffer = g_fmt_buffer;
     registe.msg_buffer_length = sizeof(g_fmt_buffer);
     registe.msg_buffer_offset = 0;
     registe.priv = NULL;
     UartMessageAsyncRegist(&registe);
-/*
-    registe.msg_id = MSG_NTF_PCM;
-    registe.msg_pack_callback = (MSG_PACK_CALLBACK) _UartChangeToPcm;
-    registe.msg_buffer = NULL;
-    registe.priv = NULL;
-    UartMessageAsyncRegist(&registe);*/
 
     return 0;
 }
-
-
 
 
 ////////////////////////////////////////////////////////////////////////////////////

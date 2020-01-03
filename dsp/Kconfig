@@ -146,6 +146,25 @@ config DSP_LOAD_FROM
 
 endif
 
+comment ""
+
+config DSP_ENABLE_DDR
+    bool "Enable DDR"
+    depends on GX8010NRE
+    default n
+    help
+      DSP Run in DDR (Need to modify linux dts and uboot to allocate memory holes).
+
+if DSP_ENABLE_DDR
+    config DSP_LOAD_FRAM_DDR
+        hex "The Start Address Loaded From DDR"
+        default 0x17e00000
+
+    config DSP_DDR_SIZE_KB
+        int "DDR Size Kept For DSP(KB)"
+        default 2048
+endif
+
 #config DSP_ENABLE_DDR_SEGMENT
 #    bool "Enable run DSP in DDR"
 #    default n

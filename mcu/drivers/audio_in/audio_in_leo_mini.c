@@ -66,7 +66,6 @@ int _AudioInSetRefClock(void)
 
 static void _AudioInReset(void) {
     volatile AUDIO_IN_REGS *regs     = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
-    volatile RESET_REGS    *rst_regs = (volatile RESET_REGS*)(MCU_REG_BASE_CONFIG+0x10);
 
     regs->int_en.bits.avad_done_int = 0;
     regs->int_en.bits.pcm_done_int = 0;
@@ -91,9 +90,6 @@ static void _AudioInReset(void) {
     regs->int_state.value = (1 << 9); //cpu request ain to stop
     while(!regs->int_state.bits.axi_idle_int)
         udelay(1);
-
-    rst_regs->mepg_hot_rst_1set.bits.audio_in_hot_rst_n = 1;
-    rst_regs->mepg_hot_rst_1clr.bits.audio_in_hot_rst_n = 1;
 
     // Reset AGC
     regs->agc_ctrl.bits.agc_sys_gate_rst_auto = 0;
@@ -312,7 +308,7 @@ int AudioInInit(const AUDIO_IN_CONFIG *config, int enable_avad)
     regs->avad_ctrl.bits.avad_bypass = (!enable_avad) ? 1 : 0;
 
     if (enable_avad) {
-        AudioInSetMicEnable(regs->avad_ctrl.bits.ch_avad_en);
+        AudioInSetMicEnable(regs->avad_ctrl.bits.ch_avad_en << (8-CONFIG_MIC_ARRAY_MIC_NUM));
         AudioInSetRefEnable(0);
 
 #ifdef CONFIG_BOARD_ANALOG_VAD

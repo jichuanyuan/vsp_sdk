@@ -26,8 +26,8 @@
 static const PADMUX_PAD_CONFIG _pad_configs[] = {
 /*   id| func // function0   | function1   | function2   | function3  | function4 */
     { 1, 0},  // UART1RX     | PD1PORT01
-//  { 2, 0},  // UART0RX     | PD1PORT02
-//  { 3, 0},  // UART0TX     | PD1PORT03
+    { 2, 0},  // UART0RX     | PD1PORT02
+    { 3, 0},  // UART0TX     | PD1PORT03
     { 4, 0},  // UART1TX     | OTP_AVDD_EN | PD1PORT04
 //  { 5, 0},  // SDBGTDI     | DDBGTDI     | UART0_RTS   | SDA0       | PD1PORT05
 //  { 6, 0},  // SDBGTDO     | DDBGTDO     | UART0_CTS   | SCL0       | PD1PORT06

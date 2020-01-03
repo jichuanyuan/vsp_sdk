@@ -10,6 +10,7 @@
 # Workmode test
 test_bin += bypass_test
 test_bin += active_test
+test_bin += factory_test
 test_bin += standby_test
 test_bin += modem_test
 test_bin += uac_test
@@ -21,6 +22,8 @@ test_bin += pmu_test
 test_bin += opt_test
 test_bin += i2c_test
 test_bin += rtc_test
+test_bin += doa_test
+test_bin += command_test
 
 # Utilities
 test_bin += vspdump

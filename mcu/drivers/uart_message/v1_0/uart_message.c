@@ -17,6 +17,7 @@
 #include <driver/gpio.h>
 #include <driver/delay.h>
 #include <driver/sw_fifo.h>
+#include <driver/imageinfo.h>
 
 #include <driver/uart_message.h>
 
@@ -29,7 +30,7 @@ typedef struct {
     unsigned char payload_length;
     unsigned char type_id;
     unsigned char command_id;
-    unsigned char command_data[5];
+    unsigned char command_data[32];
 } UART_COMMAND_PACKET_RX;
 
 typedef struct {
@@ -41,7 +42,7 @@ typedef struct {
     unsigned char payload_length;
     unsigned char type_id;
     unsigned char command_id;
-    unsigned char command_data[5];
+    unsigned char command_data[32];
 } UART_COMMAND_PACKET_TX;
 
 
@@ -77,13 +78,13 @@ char UartGetPacket(void)
             if (ch == 0xff) {
                 buff[1] = ch;
                 buff[2] = UartRecvByte(UART_PORT0);
-                if (buff[2] < 12)
+                if (buff[2] <= (sizeof(s_command_packet.command_data)+6))
                     for (int i = 0; i < buff[2]; i++) buff[i + 3] = UartRecvByte(UART_PORT0);
                 else
                     return -1;
-
+                
                 UART_COMMAND_PACKET_RX *pCommandPacket = (UART_COMMAND_PACKET_RX *)buff;
-                if (_UartCalcCheckSum(&(pCommandPacket->payload_length), pCommandPacket->payload_length + 1) == pCommandPacket->command_data[1])
+                if (_UartCalcCheckSum(&(pCommandPacket->payload_length), pCommandPacket->payload_length + 1) == pCommandPacket->command_data[pCommandPacket->payload_length-2])
                     return 0;
             }
         }
@@ -129,6 +130,81 @@ char UartSendWavEnd(void)
     return 0;
 }
 
+static void _GetImageinfoVersion(unsigned char *ver, unsigned char len)
+{
+    uint32_t image_version;
+    if (len < 3) return;
+
+    ImageInfoGetImageVersion(&image_version);
+    if (image_version != 0xFFFFFFFF)
+    {
+        ver[0] = (image_version>>16) & 0xFF;
+        ver[1] = (image_version>>8) & 0xFF;
+        ver[2] = (image_version) & 0xFF;
+    }
+    else
+    {
+        // Default version 1.0.0
+        ver[0] = 1;
+        ver[1] = 0;
+        ver[2] = 0;
+    }
+}
+
+char UartSendImageinfo(void)
+{
+    UART_COMMAND_PACKET_TX tx_buff = {
+        .magic_number    = {0x42, 0x75, 0x78},
+        .total_length    = 0x00,
+        .ocf             = 0xff,
+        .ogf             = 0x08,
+        .start_byte      = 0x55,
+        .payload_length  = 0x00,
+        .type_id         = 0x02,
+        .command_id      = UCI_NOTIFY_TX_IMAGEINFO
+    };
+    unsigned char version[3] = {0};
+    unsigned char temp_checksum = 0;
+
+    _GetImageinfoVersion(version, sizeof(version));
+    tx_buff.total_length = sizeof(version) + 6;
+    tx_buff.payload_length = sizeof(version) + 2;
+    temp_checksum = _UartCalcCheckSum(&tx_buff.payload_length, 3);
+    temp_checksum += _UartCalcCheckSum(version, sizeof(version));
+
+    _UartSendMessage(&tx_buff, 10);
+    for (int i = 0; i < sizeof(version); i++)
+        UartSendByte(UART_PORT0, (int)version[i]);
+    UartSendByte(UART_PORT0, (int) temp_checksum);
+
+    return 0;
+}
+
+char UartSendPrepareBurnBtResult(unsigned char res)
+{
+    UART_COMMAND_PACKET_TX tx_buff = {
+        .magic_number    = {0x42, 0x75, 0x78},
+        .total_length    = 0x00,
+        .ocf             = 0xff,
+        .ogf             = 0x08,
+        .start_byte      = 0x55,
+        .payload_length  = 0x00,
+        .type_id         = 0x02,
+        .command_id      = UCI_NOTIFY_TX_PREPARE_BURN_BT
+    };
+    unsigned char temp_checksum = 0;
+
+    tx_buff.total_length = sizeof(res) + 6;
+    tx_buff.payload_length = sizeof(res) + 2;
+    temp_checksum = _UartCalcCheckSum(&tx_buff.payload_length, 3);
+    temp_checksum += _UartCalcCheckSum(&res, sizeof(res));
+
+    _UartSendMessage(&tx_buff, 10);
+    UartSendByte(UART_PORT0, (int)res);
+    UartSendByte(UART_PORT0, (int) temp_checksum);
+
+    return 0;
+}
 
 char UartSendWav(char *outbuff, unsigned int outbuff_length)
 {
@@ -157,6 +233,11 @@ int UartGetCommandID(void)
 int UartGetCommandState(void)
 {
     return (int)s_command_packet.command_data[0];
+}
+
+unsigned char *UartGetCommandData(void)
+{
+    return s_command_packet.command_data;
 }
 
 char UartSendCompressedAudio(char *outbuff, char length)

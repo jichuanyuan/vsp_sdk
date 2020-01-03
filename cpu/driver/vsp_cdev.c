@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 1991-2017 NationalChip Co., Ltd
+ * Copyright (C) 1991-2019 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * vsp_cdev.c: VSP Character Device
@@ -102,6 +102,8 @@ static int  _VspCdevIoctl(struct inode *inode, struct file *filp, unsigned int c
             return VspCoreSetParam(filp->private_data, arg);
         case VSP_IOC_ENTER_UPGRADE:
             return VspCoreEnterUpgrade(filp->private_data, arg);
+        case VSP_IOC_GET_MCU_COMMAND:
+            return VspCoreGetMcuCommand(filp->private_data, arg);
         default:
             break;
     }

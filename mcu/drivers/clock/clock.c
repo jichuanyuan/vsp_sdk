@@ -38,20 +38,28 @@ void ClockInit(void)
     ClockDisable(CLOCK_MODULES);
 }
 
-void ClockEnable(CLOCK_TYPE clock_type)
+void ClockEnable(uint64_t clock_type)
 {
-    *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_GATE_1) &= ~clock_type;
+    uint32_t gate1 = clock_type & 0xFFFFFFFF;
+    uint32_t gate2 = (clock_type >> 32) & 0xFFFFFFFF;
+
+    *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_GATE_1) &= ~gate1;
+    *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_GATE_2) &= ~gate2;
 }
 
-void ClockDisable(CLOCK_TYPE clock_type)
+void ClockDisable(uint64_t clock_type)
 {
+    uint32_t gate1 = clock_type & 0xFFFFFFFF;
+    uint32_t gate2 = (clock_type >> 32) & 0xFFFFFFFF;
+
     if (CLOCK_AUDIO_IN == clock_type) {
         if (0 == MultiCoreTryLock(MULTICORE_LOCK_OTP)) {
-            *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_GATE_1) |= clock_type;
+            *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_GATE_1) |= gate1;
             MultiCoreUnlock(MULTICORE_LOCK_OTP);
         }
     } else {
-        *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_GATE_1) |= clock_type;
+        *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_GATE_1) |= gate1;
+        *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_GATE_2) |= gate2;
     }
 }
 

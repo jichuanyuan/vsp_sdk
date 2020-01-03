@@ -15,6 +15,7 @@
 #include <driver/cpu.h>
 #include <driver/dsp.h>
 #include <driver/delay.h>
+#include <vsp_param.h>
 
 #include "common/vsp_vpa.h"
 
@@ -50,6 +51,8 @@ static int _TestDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
         message.header.param = request->header.param;
         message.set_param_done.param_addr = request->set_param_done.param_addr;
         message.set_param_done.param_size = request->set_param_done.param_size;
+        VSP_PARAM *vsp_param = (VSP_PARAM *)DEV_TO_MCU(request->set_param_done.param_addr);
+        if (VSP_PARAM_TYPE_OTP_KEY == vsp_param->type) return 0;
         CpuPostVspMessage(&message.header.value, message.header.size + 1);
     }
 

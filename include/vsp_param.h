@@ -19,6 +19,7 @@ typedef enum {
     VSP_PARAM_TYPE_OLAB,
     VSP_PARAM_TYPE_KWS_CONFIG,
     VSP_PARAM_TYPE_VMA_CONFIG,
+    VSP_PARAM_TYPE_CMD,
 } VSP_PARAM_TYPE;
 
 typedef struct {
@@ -66,6 +67,11 @@ typedef struct {
 } VSP_PARAM_VMA_CONFIG;
 
 typedef struct {
+    unsigned int buff_addr;
+    unsigned int buff_size;
+} VSP_PARAM_CMD;
+
+typedef struct {
     unsigned int    version;
     VSP_PARAM_TYPE  type;
     union {
@@ -76,6 +82,7 @@ typedef struct {
         VSP_PARAM_OLAB          olab;
         VSP_PARAM_KWS_CONFIG    kws_config;
         VSP_PARAM_VMA_CONFIG    vma_config;
+        VSP_PARAM_CMD           cmd;
     } param;
 } VSP_PARAM;
 
@@ -93,7 +100,8 @@ typedef struct {
 
 typedef struct {
     unsigned char kws_number;
-    unsigned :24;
+    unsigned :8;
+    unsigned short magic;   // Default: 0x1234
     unsigned int kws_list_offset;
     unsigned int vma_config_length;
     unsigned int vma_config_offset;

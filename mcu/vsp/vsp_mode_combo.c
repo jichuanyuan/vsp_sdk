@@ -22,6 +22,7 @@
 #include <driver/snpu.h>
 #include <driver/clock.h>
 #include <driver/rtc.h>
+#include <vsp_param.h>
 
 #include "common/vsp_led_player.h"
 #include "common/vsp_vpa.h"
@@ -34,8 +35,6 @@
 #ifdef CONFIG_VSP_COMBO_MODE_ENABLE_PLC
 #include "vsp_plc_event.h"
 #endif
-
-#include <vsp_param.h>
 
 #define LOG_TAG "[COMBO]"
 
@@ -119,6 +118,8 @@ static int _ComboDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
             message.header.param = request->header.param;
             message.set_param_done.param_addr = request->set_param_done.param_addr;
             message.set_param_done.param_size = request->set_param_done.param_size;
+            VSP_PARAM *vsp_param = (VSP_PARAM *)DEV_TO_MCU(request->set_param_done.param_addr);
+            if (VSP_PARAM_TYPE_OTP_KEY == vsp_param->type) return 0;
             CpuPostVspMessage(&message.header.value, message.header.size + 1);
         }
     }

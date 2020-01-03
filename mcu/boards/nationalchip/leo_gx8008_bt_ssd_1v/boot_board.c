@@ -97,8 +97,8 @@ static struct pll_dto {
 } dto_table[] = {
     {1, 0x07FFFFFF, 1      },  // MCU           150 MHz
 //  {2, 0x02E147AE, 1 <<  1},  // APB2_0      53.99 MHz
-//  {3, 0x0170A3D7, 1 <<  2},  // APB2_UART   26.99 MHz
-    {3, 0x0192A737, 1 <<  2},  //APB2_UART    29491200Hz
+//  {3, 0x0192A737, 1 <<  2},  //APB2_UART    29491200Hz
+    {3, 0x0A3D70A4, 1 <<  2},  //APB2_UART      192 MHz
     {4, 0x08888889, 1 <<  3},  // SNPU          160 MHz
 #if defined(CONFIG_DSP_FREQUENCE_400M)
     {5, 0x15555555, 1 << 16},  // DSP           400 MHz

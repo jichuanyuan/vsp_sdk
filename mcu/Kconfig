@@ -28,10 +28,10 @@ config MCU_ENABLE_DEBUG
     depends on MCU_ENABLE_PRINTF
     bool "Enable Debug Output"
     default n
-
 endif # MCU_ENABLE_PRINTF
 
 comment ""
+
 
 choice
     prompt "Build Schema"

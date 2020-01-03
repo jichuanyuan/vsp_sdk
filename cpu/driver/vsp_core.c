@@ -32,6 +32,9 @@
 #include <dsp_ptcm.h>
 #include <dsp_dtcm.h>
 #include <dsp_sram.h>
+#ifdef CONFIG_DSP_ENABLE_DDR
+#include <dsp_ddr.h>
+#endif
 
 static const VMB_CM_LOAD_DSP s_dsp_firmware = {
     .ptcm_addr = (void *)dsp_ptcm,
@@ -40,7 +43,16 @@ static const VMB_CM_LOAD_DSP s_dsp_firmware = {
     .dtcm_size = sizeof(dsp_dtcm),
     .sram_addr = (void *)dsp_sram,
     .sram_size = sizeof(dsp_sram),
-    .sram_base = (void *)((CONFIG_SOC_SRAM_SIZE_KB - CONFIG_DSP_SRAM_SIZE_KB) * 1024)
+    .sram_base = (void *)((CONFIG_SOC_SRAM_SIZE_KB - CONFIG_DSP_SRAM_SIZE_KB) * 1024),
+#ifdef CONFIG_DSP_ENABLE_DDR
+    .ddr_addr  = (void *)dsp_ddr,
+    .ddr_size  = sizeof(dsp_ddr),
+    .ddr_base  = (void *)(CONFIG_DSP_LOAD_FRAM_DDR)
+#else
+    .ddr_addr  = (void *)0,
+    .ddr_size  = 0,
+    .ddr_base  = (void *)0
+#endif
 };
 
 #endif
@@ -496,7 +508,7 @@ static int _VspCoreLoadDsp(VSP_CORE *vsp_core, const VMB_CM_LOAD_DSP *dsp_firmwa
     int             result = 0;
 
     // allocate a continues buffer for MCU to load DSP firmware
-    dsp_buffer.size = dsp_firmware->ptcm_size + dsp_firmware->dtcm_size + dsp_firmware->sram_size;
+    dsp_buffer.size = dsp_firmware->ptcm_size + dsp_firmware->dtcm_size + dsp_firmware->sram_size + dsp_firmware->ddr_size;
     if (dsp_buffer.size < 4096)
         dsp_buffer.size = 4096;
 
@@ -517,9 +529,13 @@ static int _VspCoreLoadDsp(VSP_CORE *vsp_core, const VMB_CM_LOAD_DSP *dsp_firmwa
         void *dsp_ptcm_buffer = dsp_buffer.virt_addr;
         void *dsp_dtcm_buffer = dsp_ptcm_buffer + dsp_firmware->ptcm_size;
         void *dsp_sram_buffer = dsp_dtcm_buffer + dsp_firmware->dtcm_size;
+        void *dsp_ddr_buffer  = dsp_sram_buffer + dsp_firmware->sram_size;
         memcpy(dsp_ptcm_buffer, dsp_firmware->ptcm_addr, dsp_firmware->ptcm_size);
         memcpy(dsp_dtcm_buffer, dsp_firmware->dtcm_addr, dsp_firmware->dtcm_size);
         memcpy(dsp_sram_buffer, dsp_firmware->sram_addr, dsp_firmware->sram_size);
+#ifdef CONFIG_DSP_ENABLE_DDR
+        memcpy(dsp_ddr_buffer,  dsp_firmware->ddr_addr,  dsp_firmware->ddr_size);
+#endif
         gx_dcache_clean_range((unsigned int)dsp_buffer.virt_addr, dsp_buffer.size);
     }
 
@@ -534,10 +550,13 @@ static int _VspCoreLoadDsp(VSP_CORE *vsp_core, const VMB_CM_LOAD_DSP *dsp_firmwa
         request.load_dsp.ptcm_addr = (void *)dsp_buffer.phys_addr;
         request.load_dsp.dtcm_addr = request.load_dsp.ptcm_addr + dsp_firmware->ptcm_size;
         request.load_dsp.sram_addr = request.load_dsp.dtcm_addr + dsp_firmware->dtcm_size;
+        request.load_dsp.ddr_addr  = request.load_dsp.sram_addr + dsp_firmware->sram_size;
         request.load_dsp.ptcm_size = dsp_firmware->ptcm_size;
         request.load_dsp.dtcm_size = dsp_firmware->dtcm_size;
         request.load_dsp.sram_size = dsp_firmware->sram_size;
         request.load_dsp.sram_base = dsp_firmware->sram_base;
+        request.load_dsp.ddr_size  = dsp_firmware->ddr_size;
+        request.load_dsp.ddr_base  = dsp_firmware->ddr_base;
 
         if (_VspSendMcuRequest(vsp_core, &request, &response)) {
             LogFormat(ERROR, "Request LOAD_DSP Failed! \n");
@@ -1356,6 +1375,8 @@ int VspCoreSwitchMode(VSP_HANDLE *handle, VSP_IOC_MODE_TYPE type)
             return _VspCoreSwitchMode(handle->vsp_core, VSP_MODE_TEST);
         case VSP_IOC_MODE_UAC:
             return _VspCoreSwitchMode(handle->vsp_core, VSP_MODE_UAC);
+        case VSP_IOC_MODE_FACTORY:
+            return _VspCoreSwitchMode(handle->vsp_core, VSP_MODE_FACTORY);
         default:
             LogFormat(ERROR, "Unsupport Work Mode!\n");
             return -1;

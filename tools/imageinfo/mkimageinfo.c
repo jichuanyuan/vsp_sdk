@@ -83,13 +83,13 @@ int main(int argc, char *argv[])
     char tmp[TMP_LEN];
     int optarg_len;
     char *imageinfo_path = "imageinfo.bin";
-    int imageinfo_version = 0;
+    int image_version_flag = 0;
     int image_crc32_flag = 0;
 
     for (i = 0; i < IMAGEINFO_SIZE; i++)
         imageinfo_buf[i] = IMAGEINFO_PAD;
 
-    image_info = (IMAGE_INFO *)&imageinfo_buf;
+    image_info = (IMAGE_INFO *)imageinfo_buf;
 
     image_info->magic = IMAGEINFO_MAGIC;
     image_info->imageinfo_version = IMAGEINFO_VERSION;
@@ -99,7 +99,7 @@ int main(int argc, char *argv[])
         switch (c) {
         case 'S':
             image_info->image_version = strtoul(optarg, NULL, 0);
-            imageinfo_version = 1;
+            image_version_flag = 1;
             break;
         case 'f':
             mkimageinfo_get_image_crc32(optarg, &image_info->image_crc32);
@@ -120,24 +120,24 @@ int main(int argc, char *argv[])
         }
     }
 
-    if (imageinfo_version != 1) {
+    if (image_version_flag != 1) {
         printf("Please specify software version by -S\n");
         usage(stderr);
         return -1;
     }
 
-    if (imageinfo_version != 1) {
+    if (image_crc32_flag != 1) {
         printf("Please specify software path by -f\n");
         usage(stderr);
         return -1;
     }
 
     if ((fp = fopen(imageinfo_path, "w")) == NULL) {
-        printf("open faile!\n");
+        printf("open failed!\n");
         return -1;
     }
 
-    image_info->image_crc32 = crc32(0, (unsigned char *)image_info, sizeof(image_info)-IMAGEINFO_CRC32_LEN);
+    image_info->imageinfo_crc32 = crc32(0, (unsigned char *)image_info, sizeof(IMAGE_INFO)-sizeof(image_info->imageinfo_crc32));
 
     if (fwrite(imageinfo_buf, IMAGEINFO_SIZE, 1, fp) != 1) {
         printf("write error!\n");
@@ -148,6 +148,7 @@ int main(int argc, char *argv[])
     printf("image info:\n");
     printf("  image version: 0x%x\n", image_info->image_version);
     printf("  image crc32  : 0x%x\n", image_info->image_crc32);
+    printf("  imageinfo crc32  : 0x%x\n", image_info->imageinfo_crc32);
 
     fclose(fp);
 

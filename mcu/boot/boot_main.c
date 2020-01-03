@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2019 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED
  *
  * boot.c: VSP Boot Main Function
@@ -47,6 +47,7 @@ void BootMain(void)
 #endif
     // Load Main Image
 #ifndef CONFIG_MCU_ENABLE_JTAG_DEBUG
+
     boot_info.boot_device = _BootDevice();
     switch (boot_info.boot_device) {
         case BOOT_DEVICE_SPINAND:
@@ -59,10 +60,12 @@ void BootMain(void)
         case BOOT_DEVICE_SPINOR:
             BootLoadSpiNorImage();
             break;
+        case BOOT_DEVICE_UART:
+            BootLoadUartImage();
+            break;
         default:
             break;
     }
 #endif
-    // BootUartInit();
     // BootUartPutString(LOG_TAG"Boot MAIN...!\n");
 }

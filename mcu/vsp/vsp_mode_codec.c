@@ -34,6 +34,12 @@
 #include "vsp_mode.h"
 #include "vsp_buffer.h"
 
+#ifdef CONFIG_MCU_ENABLE_CPU
+#define VPA_FLASH_OFFSET CONFIG_VSP_CODEC_LOAD_DSP_FROM
+#else
+#define VPA_FLASH_OFFSET DSP_FW_OFFSET
+#endif
+
 #define LOG_TAG "[CODEC]"
 
 static struct {
@@ -134,8 +140,8 @@ static int _CodecModeInit(VSP_MODE_TYPE prev_mode)
     AUDIO_IN_CONFIG audio_in_config;
     VspGetSRAMAudioInConfig(&audio_in_config);
 
-    // Load VPA from Flash
-    if (VspLoadVpaFromFlash(CONFIG_VSP_CODEC_LOAD_DSP_FROM, DEV_TO_MCU(audio_in_config.buffer_addr), audio_in_config.buffer_size)) {
+    // Load VPA
+    if (VspLoadVpa(VPA_FLASH_OFFSET, DEV_TO_MCU(audio_in_config.buffer_addr), audio_in_config.buffer_size)) {
         printf(LOG_TAG"LoadDSP Failed !\n");
         return -1;
     }

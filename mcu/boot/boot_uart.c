@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2019 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * boot_uart.c: UART Driver in BOOT
@@ -35,18 +35,22 @@
     state = readl(((base) + (offset)));\
 } while( ((state) & (1 << (bit))) )
 
-#if CONFIG_SERIAL_PORT == 0
 static unsigned int dw_serialbase = MCU_REG_BASE_UART0;
-#elif CONFIG_SERIAL_PORT == 1
-static unsigned int dw_serialbase = MCU_REG_BASE_UART1;
-#else
-static unsigned int dw_serialbase = MCU_REG_BASE_UART0;
-#endif
 
 static void _UartInit(int baudrate)
 {
     int clkdiv = 0;
     unsigned int _usr = 0;
+
+#ifdef CONFIG_GX8008B
+    unsigned int dw_uart_port = boot_info.info.uart.uart_boot_port;
+
+    if(0 == dw_uart_port) {
+        dw_serialbase = MCU_REG_BASE_UART0;
+    } else if(1 == dw_uart_port) {
+        dw_serialbase = MCU_REG_BASE_UART1;
+    }
+#endif
 
     clkdiv = CONFIG_SPL_DESIGNWARE_UART_CLKDIV;
 
@@ -94,3 +98,64 @@ void BootUartInit(void)
 {
     _UartInit(CONFIG_SERIAL_BAUD_RATE);
 }
+
+int _UartGet(void)
+{
+    unsigned int state;
+    unsigned int ch;
+
+    do {
+        state = readl(dw_serialbase + DSW_LSR);
+    } while (!(state & (1 << DSW_LSR_DR)));
+
+    ch = readl(dw_serialbase + DSW_RBR);
+
+    return (ch & 0xff);
+}
+
+int BootLoadUartImage(void)
+{
+    int i;
+    unsigned char *p;
+    unsigned int image_size, size, check_sum, new_check_sum;
+    char *stage2_base = (char *)CONFIG_STAGE2_DRAM_BASE;
+
+    BootUartInit();
+    BootDelayInit();
+
+    boot_mdelay(300);
+
+    BootUartPut('G');
+    BootUartPut('E');
+    BootUartPut('T');
+
+    p = (unsigned char *)&check_sum;
+    for(i = 0; i < sizeof(check_sum); i++){
+        *p++ = _UartGet();
+    }
+
+    p = (unsigned char *)&image_size;
+    for(i = 0; i < sizeof(image_size); i++){
+        *p++ = _UartGet();
+    }
+
+    while (1) {
+        new_check_sum = 0;
+        size = image_size;
+
+        for(i = 0; i < size; i++) {
+            stage2_base[i] = _UartGet();
+            new_check_sum += stage2_base[i];
+        }
+
+        if (new_check_sum != check_sum) {
+            BootUartPut('E');
+        } else {
+            BootUartPut('O');
+            break;
+        }
+    }
+
+    return 0;
+}
+

@@ -1,6 +1,6 @@
 #
 # Voice Signal Preprocess
-# Copyright (C) 2001-2018 NationalChip Co., Ltd
+# Copyright (C) 2001-2019 NationalChip Co., Ltd
 #
 # Makefile: boot/ source list
 #
@@ -12,6 +12,7 @@ boot_objs += boot/boot_uart.o
 boot_objs += boot/boot_padmux.o
 boot_objs += boot/boot_gpio.o
 boot_objs += boot/boot_spi_nor.o
+boot_objs += boot/boot_delay.o
 
 ifeq ($(CONFIG_GX8008B), y)
     boot_objs += boot/boot_flash_spi.o

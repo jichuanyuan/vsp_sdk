@@ -45,10 +45,8 @@ static struct param{
     unsigned char  clkn;
     unsigned char  clkm;
 } param_table[] = {
-    { 432000000, 0, 2, 0, 71 }, // 432MHz   DDR
-    { 600000000, 0, 1, 0, 49 }, // 600MHz   ARM
-    { 516000000, 0, 1, 0, 42 }, // 516MHz   AUDIO
-    {1200000000, 0, 0, 0, 49 }, // 1.2GHz   DTO
+    {1200000000, 0, 0, 0, 49 }, // 1.2GHz     DTO
+    { 761856000, 0, 1, 0, 30 }, // 761.856MHz AUDIO PLL
 };
 
 // fvco = freq_xtal * clkm / clkn,其中freq_xtal是晶振频率12000000
@@ -82,8 +80,8 @@ void gx_setup_pll_mini_controller(void)
     *(volatile unsigned int*)(CONFIG_BASE + CONFIG_SOURCE_SEL) = 0;
     //PLL DTO
     PLL_Config(CONFIG_BASE + PLL_DTO_CONFIG_BASE,   1200000000);// DTO:     1200M
-    // PLL config
-    PLL_Config(CONFIG_BASE + PLL_AUDIO_CONFIG_BASE, 516000000); // AUDIO:    516M
+    // PLL Audio
+    PLL_Config(CONFIG_BASE + PLL_AUDIO_CONFIG_BASE, 761856000); // AUDIO:   761.856M
 }
 
 static struct pll_dto {
@@ -126,19 +124,15 @@ void gx_setup_pll_full_controller(void)
         *(volatile unsigned int*)(CONFIG_BASE + CONFIG_SOURCE_SEL) |= dto_table[i].value;
     }
 
-    // 由arm配置pll_arm 和 pll_ddr
-    *(volatile unsigned int*)(CONFIG_BASE+CONFIG_SOURCE_SEL) |= (1<<31);
-
-    //clock audio PLL in select MUX
-    *(volatile unsigned int*)(CONFIG_BASE+CONFIG_SOURCE_SEL) &= ~(1<<31);  // 选择时钟来说晶振
     //clock audio in select MUX
-    *(volatile unsigned int*)(CONFIG_BASE+CONFIG_SOURCE_SEL) |= (1<<26);  //选择时钟来自audio PLL
+    *(volatile unsigned int*)(CONFIG_BASE+CONFIG_SOURCE_SEL) |=  (1<<31);
+    *(volatile unsigned int*)(CONFIG_BASE+CONFIG_SOURCE_SEL) |=  (1<<26);  //选择时钟来自audio PLL
 
     //clock audio In DIV
     *(volatile unsigned int*)(CONFIG_BASE+CONFIG_CLOCK_DIV_CONFIG) &= ~(1<<23);
     *(volatile unsigned int*)(CONFIG_BASE+CONFIG_CLOCK_DIV_CONFIG) |=  (1<<23); //rst
     *(volatile unsigned int*)(CONFIG_BASE+CONFIG_CLOCK_DIV_CONFIG) &= ~(0x3f<<16);
-    *(volatile unsigned int*)(CONFIG_BASE+CONFIG_CLOCK_DIV_CONFIG) |= (20<<16); //516MHz / 21 分频 = 24.5714MHz
+    *(volatile unsigned int*)(CONFIG_BASE+CONFIG_CLOCK_DIV_CONFIG) |= (30<<16); //761.856MHz / 31 分频 = 24.5714MHz
     *(volatile unsigned int*)(CONFIG_BASE+CONFIG_CLOCK_DIV_CONFIG) &= ~(1<<22);
     *(volatile unsigned int*)(CONFIG_BASE+CONFIG_CLOCK_DIV_CONFIG) |= (1<<22); //load end
 

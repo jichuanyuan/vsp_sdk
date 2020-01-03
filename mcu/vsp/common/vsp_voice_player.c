@@ -40,6 +40,60 @@ static struct {
     unsigned int   wav_offset; // The wav offset address in flash, the base address is CONFIG_VSP_PLC_VOICE_PLAYER_LOAD_EVENT_CONFIG_FROM
 } s_vsp_event_play_wav = {.play_wav_addr = (unsigned int)s_wav_buff};
 
+
+typedef struct
+{
+    unsigned int riff_id;
+    unsigned int riff_size;
+    unsigned int riff_format;
+} RIFF_HEADER;
+
+typedef struct
+{
+    unsigned int    format_id;
+    unsigned int    format_size;
+    unsigned short  format_tag;
+    unsigned short  channels;
+    unsigned int    sample_rate;
+    unsigned int    bytes_rate;
+    unsigned short  block_align;
+    unsigned short  bits;
+} WAVE_FORMAT;
+
+typedef struct
+{
+    unsigned int    fact_id;
+    unsigned int    fact_size;
+    unsigned int    fact_data;
+} WAVE_FACT;
+
+typedef struct
+{
+    unsigned char  sub_list_id[4];
+    unsigned char  sub_list_size[4];
+    unsigned char  sub_list_Data[14];
+} WAV_SUB_LIST;
+
+typedef struct
+{
+    unsigned char    list_id[4];
+    unsigned char    list_size[4];
+    unsigned char    list_typ[4];
+    WAV_SUB_LIST     sub_list;
+} WAVE_LIST;
+
+typedef struct
+{
+    unsigned int data_tag;
+    unsigned int data_size;
+} WAVE_DATA_INFO;
+
+typedef struct
+{
+    RIFF_HEADER riff_header;
+    WAVE_FORMAT wave_format;
+} WAVE_BASE_HEADER;
+
 #elif defined CONFIG_VSP_ENABLE_MP3_VOICE_PLAYER
 //=================================================================================================
 // Decode MP3
@@ -68,9 +122,7 @@ static int _VspVoicePlayerLoadVoiceData(unsigned int voice_data_offset, void* vo
         printf(LOG_TAG"Flash init error!\n");
         return -1;
     }
-
     int ret = SpiFlashRead(voice_data_offset, (unsigned char *)voice_data_addr, voice_data_len);
-
     return ret;
 }
 
@@ -95,6 +147,84 @@ static int _VspVoicePlayerAudioOutCallback(unsigned int sdc_addr, void *priv)
 //-------------------------------------------------------------------------------------------------
 
 #if defined CONFIG_VSP_ENABLE_WAV_VOICE_PLAYER
+static int _VspVoicePlayerGetWavInfo(const unsigned char *wav_addr, unsigned int *wav_header_len, unsigned int *sample_rate, unsigned short *channel_type)
+{
+    WAVE_BASE_HEADER wave_base_header;
+
+    if (NULL == wav_addr) return -1;
+    memcpy((void *)&wave_base_header, (void *)wav_addr, sizeof(WAVE_BASE_HEADER));
+    wav_addr += sizeof(WAVE_BASE_HEADER);
+
+#ifdef CONFIG_MCU_ENABLE_DEBUG
+    printf ("riff_id    :0x%x\n", wave_base_header.riff_header.riff_id);
+    printf ("riff_size  :%d\n",   wave_base_header.riff_header.riff_size);
+    printf ("format_id  :0x%x\n", wave_base_header.wave_format.format_id);
+    printf ("format_size:0x%x\n", wave_base_header.wave_format.format_size);
+    printf ("format_tag :0x%x\n", wave_base_header.wave_format.format_tag);
+    printf ("channels   :0x%x\n", wave_base_header.wave_format.channels);
+    printf ("sample_rate:%d\n",   wave_base_header.wave_format.sample_rate);
+    printf ("bytes_rate :0x%x\n", wave_base_header.wave_format.bytes_rate);
+    printf ("block_align:0x%x\n", wave_base_header.wave_format.block_align);
+    printf ("bits       :0x%x\n", wave_base_header.wave_format.bits);
+#endif
+
+    unsigned int wav_sample_rate = wave_base_header.wave_format.sample_rate;
+    if (8000 == wav_sample_rate)       *sample_rate = AUDIO_OUT_SAMPLE_RATE_8000;
+    else if (11025 == wav_sample_rate) *sample_rate = AUDIO_OUT_SAMPLE_RATE_11025;
+    else if (16000 == wav_sample_rate) *sample_rate = AUDIO_OUT_SAMPLE_RATE_16000;
+    else if (22050 == wav_sample_rate) *sample_rate = AUDIO_OUT_SAMPLE_RATE_22050;
+    else if (24000 == wav_sample_rate) *sample_rate = AUDIO_OUT_SAMPLE_RATE_24000;
+    else if (32000 == wav_sample_rate) *sample_rate = AUDIO_OUT_SAMPLE_RATE_32000;
+    else if (44100 == wav_sample_rate) *sample_rate = AUDIO_OUT_SAMPLE_RATE_44100;
+    else if (48000 == wav_sample_rate) *sample_rate = AUDIO_OUT_SAMPLE_RATE_48000;
+    else {
+        printf (LOG_TAG"Don't support this sample_rate:%d\n", wav_sample_rate);
+        return -1;
+    }
+    *channel_type   = wave_base_header.wave_format.channels <= 1 ? AUDIO_OUT_CHANNEL_MONO : AUDIO_OUT_CHANNEL_STEREO;
+    *wav_header_len = sizeof(WAVE_BASE_HEADER);
+
+    unsigned int chunk_id = 0;
+    memcpy(&chunk_id, wav_addr, sizeof(int));
+    if(chunk_id == 0x61746164) {
+        *wav_header_len += sizeof(WAVE_DATA_INFO);
+        return 0;
+    }
+    else if(chunk_id == 0x5453494c) {
+        wav_addr += sizeof(WAVE_LIST);
+        *wav_header_len += sizeof(WAVE_LIST);
+        unsigned int tmp_chunk_id = 0;
+        memcpy(&tmp_chunk_id, wav_addr, sizeof(int));
+        if(tmp_chunk_id == 0x61746164) {
+            *wav_header_len += sizeof(WAVE_DATA_INFO);
+            return 0;
+        }
+        else if(tmp_chunk_id == 0x74636166) {
+            *wav_header_len += (sizeof(WAVE_FACT) + sizeof(WAVE_DATA_INFO));
+            return 0;
+        }
+    }
+    else if(chunk_id == 0x74636166) {
+        wav_addr += sizeof(WAVE_FACT);
+        *wav_header_len += sizeof(WAVE_FACT);
+        unsigned int tmp_chunk_id = 0;
+        memcpy(&tmp_chunk_id, wav_addr, sizeof(int));
+        if(tmp_chunk_id == 0x61746164) {
+            *wav_header_len += sizeof(WAVE_DATA_INFO);
+            return 0;
+        }
+        else if(tmp_chunk_id == 0x5453494c) {
+            *wav_header_len += (sizeof(WAVE_LIST) + sizeof(WAVE_DATA_INFO));
+            return 0;
+        }
+    }
+    else {
+        printf("Unparseable wav file header information!\n");
+        return -1;
+    }
+    return 0;
+}
+
 static int _VspVoicePlayerPlayWavByFrameInit(int wav_offset, unsigned  int wav_size)
 {
     s_vsp_event_play_wav.total_frames     = wav_size / CONFIG_VSP_VOICE_PLAYER_WAV_FRAME_SIZE;
@@ -126,29 +256,41 @@ static int _VspVoicePlayerPlayWavByFrame(void)
     return 0;
 }
 
+#define MAX_WAV_HEADER_SIZE 90
 int _VspVoicePlayerProcWav(int wav_offset, unsigned int wav_size)
 {
     if (!wav_size) return 0;
+    unsigned int sample_rate      = 0;
+    unsigned short channel_type   = 0;
+    unsigned int wav_header_len   = 0;
+    unsigned char wav_header_buffer[MAX_WAV_HEADER_SIZE] = {0};
 
-    AUDIO_OUT_BUFFER_CONFIG buffer_config = {
-#ifdef CONFIG_VSP_PLC_WAV_PLAYER_SAMPLE_RATE_16K
-        .sample_rate = AUDIO_OUT_SAMPLE_RATE_16000,
-#elif defined CONFIG_VSP_PLC_WAV_PLAYER_SAMPLE_RATE_8K
-        .sample_rate = AUDIO_OUT_SAMPLE_RATE_8000,
-#endif
-        .channel_type = AUDIO_OUT_CHANNEL_MONO,
-        .buffer_addr = (const short *)MCU_TO_DEV(s_vsp_event_play_wav.play_wav_addr),
-        .buffer_size = CONFIG_VSP_VOICE_PLAYER_WAV_FRAME_SIZE * 2 / 1024 * 1024,
-        .play_callback = _VspVoicePlayerAudioOutCallback
-    };
-    AudioOutInit(NULL, &buffer_config);
-    AudioOutSetVolume(AUDIO_OUT_ROUTE_BUFFER, 128);
+    if (SpiFlashInit(NULL, 0) != 0) {
+        printf(LOG_TAG"Flash init error!\n");
+        return -1;
+    }
+    SpiFlashRead(wav_offset, (unsigned char *)wav_header_buffer, MAX_WAV_HEADER_SIZE);
 
-    printf (LOG_TAG"[wav] sample_rate:[%d], channels:%d\n", buffer_config.sample_rate, buffer_config.channel_type);
-    _VspVoicePlayerPlayWavByFrameInit(wav_offset, wav_size);
-    _VspVoicePlayerPlayWavByFrame();
+    if(0 == _VspVoicePlayerGetWavInfo(wav_header_buffer, &wav_header_len, &sample_rate, &channel_type)) {
+        AUDIO_OUT_BUFFER_CONFIG buffer_config = {
+            .sample_rate  = sample_rate,
+            .channel_type = channel_type,
+            .buffer_addr  = (const short *)MCU_TO_DEV(s_vsp_event_play_wav.play_wav_addr),
+            .buffer_size  = CONFIG_VSP_VOICE_PLAYER_WAV_FRAME_SIZE * 2 / 1024 * 1024,
+            .play_callback = _VspVoicePlayerAudioOutCallback
+        };
+        AudioOutInit(NULL, &buffer_config);
+        AudioOutSetVolume(AUDIO_OUT_ROUTE_BUFFER, 128);
 
-    return 0;
+        printf (LOG_TAG"[wav] sample_rate:[%d], channels:%d\n", buffer_config.sample_rate, buffer_config.channel_type);
+        _VspVoicePlayerPlayWavByFrameInit(wav_offset + wav_header_len, wav_size - wav_header_len);
+        _VspVoicePlayerPlayWavByFrame();
+        return 0;
+    } else {
+        printf (LOG_TAG"[error]Parse wav header failed!\n");
+        return -1;
+    }
+
 }
 
 #elif defined CONFIG_VSP_ENABLE_MP3_VOICE_PLAYER
@@ -330,7 +472,7 @@ static int s_flow_control_ready = 0;
 static int _MsgPackCallback_UartPlayPcm(MSG_PACK * pack, void *priv)
 {
     if (pack->msg_header.cmd == MSG_NTF_PCM_DATA \
-        && (pack->len % 8) == 0 && *((unsigned int *)pack->body_addr) % 8 == 0 \
+        && (pack->len % 8) == 0 && ((unsigned int)pack->body_addr) % 8 == 0 \
         && s_uart_playing == 1 && s_flow_control_ready == 1 && s_uart_data_ready == 0) {
 
         s_uart_data_ready = 1;
@@ -383,6 +525,7 @@ int VspVoicePlayerInit(VSP_VOICE_PLAYER_INIT_CONFIG *config)
 
     UART_MSG_REGIST msg_regist_1, msg_regist_2, msg_regist_3;
     msg_regist_1.msg_id             = MSG_NTF_PCM_DATA;
+    msg_regist_1.port               = uart_msg_init_config.port;
     msg_regist_1.msg_buffer         = s_wav_buff;
     msg_regist_1.msg_buffer_length  = sizeof(s_wav_buff);
     msg_regist_1.msg_buffer_offset  = 0;
@@ -390,6 +533,7 @@ int VspVoicePlayerInit(VSP_VOICE_PLAYER_INIT_CONFIG *config)
     msg_regist_1.priv               = "MSG_NTF_PCM_DATA";
     UartMessageAsyncRegist(&msg_regist_1);
     msg_regist_2.msg_id             = MSG_NTF_PCM_START;
+    msg_regist_2.port               = uart_msg_init_config.port;
     msg_regist_2.msg_buffer         = s_wav_buff;
     msg_regist_2.msg_buffer_length  = sizeof(s_wav_buff);
     msg_regist_2.msg_buffer_offset  = 0;
@@ -397,6 +541,7 @@ int VspVoicePlayerInit(VSP_VOICE_PLAYER_INIT_CONFIG *config)
     msg_regist_2.priv               = "MSG_NTF_PCM_START";
     UartMessageAsyncRegist(&msg_regist_2);
     msg_regist_3.msg_id             = MSG_NTF_PCM_DONE;
+    msg_regist_3.port               = uart_msg_init_config.port;
     msg_regist_3.msg_buffer         = s_wav_buff;
     msg_regist_3.msg_buffer_length  = sizeof(s_wav_buff);
     msg_regist_3.msg_buffer_offset  = 0;
@@ -417,6 +562,7 @@ int VspVoicePlayerDone(VSP_VOICE_PLAYER_INIT_CONFIG *config)
 
     UART_MSG_REGIST msg_regist_1, msg_regist_2, msg_regist_3;
     msg_regist_1.msg_id             = MSG_NTF_PCM_DATA;
+    msg_regist_1.port               = CONFIG_VSP_VOICE_PLAYER_UART_PORT;
     msg_regist_1.msg_buffer         = s_wav_buff;
     msg_regist_1.msg_buffer_length  = sizeof(s_wav_buff);
     msg_regist_1.msg_buffer_offset  = 0;
@@ -424,6 +570,7 @@ int VspVoicePlayerDone(VSP_VOICE_PLAYER_INIT_CONFIG *config)
     msg_regist_1.priv               = "MSG_NTF_PCM_DATA";
     UartMessageAsyncLogout(&msg_regist_1);
     msg_regist_2.msg_id             = MSG_NTF_PCM_START;
+    msg_regist_2.port               = CONFIG_VSP_VOICE_PLAYER_UART_PORT;
     msg_regist_2.msg_buffer         = s_wav_buff;
     msg_regist_2.msg_buffer_length  = sizeof(s_wav_buff);
     msg_regist_2.msg_buffer_offset  = 0;
@@ -431,6 +578,7 @@ int VspVoicePlayerDone(VSP_VOICE_PLAYER_INIT_CONFIG *config)
     msg_regist_2.priv               = "MSG_NTF_PCM_START";
     UartMessageAsyncLogout(&msg_regist_2);
     msg_regist_3.msg_id             = MSG_NTF_PCM_DONE;
+    msg_regist_3.port               = CONFIG_VSP_VOICE_PLAYER_UART_PORT;
     msg_regist_3.msg_buffer         = s_wav_buff;
     msg_regist_3.msg_buffer_length  = sizeof(s_wav_buff);
     msg_regist_3.msg_buffer_offset  = 0;
@@ -473,6 +621,7 @@ int VspVoicePlayerTick(void *priv)
             msg_pack.msg_header.flags     = 0;
             msg_pack.msg_header.length    = 0;
             msg_pack.body_addr            = NULL;
+            msg_pack.port                 = CONFIG_VSP_VOICE_PLAYER_UART_PORT;
             msg_pack.len                  = 0;
             UartMessageAsyncSend(&msg_pack);
             s_flow_control_ready = 1;

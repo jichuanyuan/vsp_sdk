@@ -1,0 +1,12 @@
+{
+    "flash_total_size":2097152,
+    "flash_block_size":65536,
+    "mcu_nor.bin":0,
+    "dsp.fw":131072,
+    "imageinfo.bin":1047552,
+    "mcu_main_factory.bin":1048576,
+    "dsp_factory.fw":1179648,
+    "proxy":1572864,
+    "oem":2031616
+}
+

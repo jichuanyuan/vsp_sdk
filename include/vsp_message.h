@@ -11,7 +11,8 @@
 #define __VSP_MESSAGE_H__
 
 // Note: If you modify the message type or message structure between mcu and cpu, you must update this version.
-#define VSP_MESSAGE_VERSION_BTW_MCU_CPU 0x20190819
+// 20191205: VMB_CM_LOAD_DSP add ddr parmeter
+#define VSP_MESSAGE_VERSION_BTW_MCU_CPU 0x20191205
 
 // Note: If you modify the message type or message structure between mcu and dsp, you must update this version.
 // 2019035: VSP_PROCESS_TYPE add VSP_PROCESS_TALKING
@@ -149,6 +150,9 @@ typedef struct {                    // 7 x 32bits
     void        *sram_addr;
     unsigned int sram_size;
     void        *sram_base;
+    void        *ddr_addr;
+    unsigned int ddr_size;
+    void        *ddr_base;
 } VMB_CM_LOAD_DSP;
 
 // VMT_CM_SET_BUFFER

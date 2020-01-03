@@ -20,3 +20,8 @@ ifeq ($(CONFIG_VSP_UART_MESSAGE_ENABLE_V2_0), y)
 common_objs += vsp/common/uart_message_v2.o
 endif
 
+ifeq ($(CONFIG_VSP_UART_PROXY_ENABLE), y)
+common_objs += vsp/common/vsp_uart_proxy.o
+endif
+
+

@@ -172,9 +172,11 @@ static int _PlcUartSendOutputData(int value)
                 }
 
                 VSP_EXT_BUFFER *ext_buffer = DEV_TO_MCU((ctx_buffer->ext_buffer));
+                VSP_CODEC_DATA_HEADER *codec_header = &(ext_buffer->buffer.codec_data.codec_header);
                 unsigned int output_addr = (unsigned int) DEV_TO_MCU((ext_buffer->buffer.codec_data.data));
+                unsigned int frame_num = codec_header->frame_num;
                 unsigned int output_length = 0;
-                for (int i = 0; i < 3; i++) {
+                for (int i = 0; i < frame_num; i++) {
                     output_length += ext_buffer->buffer.codec_data.codec_size[i];
                 }
                 if (output_length)

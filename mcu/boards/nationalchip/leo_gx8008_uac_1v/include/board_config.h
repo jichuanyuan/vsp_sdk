@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2019 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * board_config.h: Board configuration for GX8008_QFN88_NRE_UAC_V1.1_20180108 board
@@ -17,11 +17,12 @@
  */
 #define CONFIG_BOARD_PATH           boards/nationalchip/leo_gx8008_uac_1v
 
-#define CONFIG_DW_UART0_CLK          27000000
-#define CONFIG_DW_UART1_CLK          27000000
-#define CONFIG_SPL_DESIGNWARE_UART_CLKDIV 15  /* (CONFIG_DW_UART_CLK + (8 * baudrate)) / (16 * baudrate) */
+#define CONFIG_DW_UART0_CLK          192000000
+#define CONFIG_DW_UART1_CLK          192000000
+#define CONFIG_SPL_DESIGNWARE_UART_CLKDIV 4  /* (CONFIG_DW_UART_CLK + (8 * baudrate)) / (16 * baudrate) */
 #define CONFIG_SERIAL_PORT          0
 #define CONFIG_SERIAL_BAUD_RATE     115200
+#define CONFIG_PROXY_SERIAL_BAUD_RATE 614400
 
 /* SPI FLASH */
 #define CONFIG_DESIGNWARE_SPI_CLK   150000000

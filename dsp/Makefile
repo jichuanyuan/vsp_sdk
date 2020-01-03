@@ -31,13 +31,17 @@ XTENSA_CORE     = $(CONFIG_DSP_CORE_CONFIG)
 XTENSA_SYSTEM   = $(XTENSA)/XtDevTools/install/builds/RG-2017.8-linux/$(XTENSA_CORE)/config
 
 ifeq ($(CONFIG_DSP_ENABLE_XIP), y)
-ifndef CONFIG_DSP_LOAD_FROM
-$(error "DSP run xip need define CONFIG_DSP_LOAD_FROM")
-endif
+FLASH_MAP       := "./../mcu/boards/$(CONFIG_BOARD_VENDOR)/$(CONFIG_BOARD_MODEL)/flash_map.json"
+DSP_FW_OFFSET   := $(shell ../scripts/decode_json.sh $(FLASH_MAP) "dsp.fw")
 LSP_PATH        = arch/$(CONFIG_DSP_ARCH)/$(CONFIG_DSP_TYPE)/$(CONFIG_DSP_LSP_XIP)
 else
 LSP_PATH        = arch/$(CONFIG_DSP_ARCH)/$(CONFIG_DSP_TYPE)/$(CONFIG_DSP_LSP)
 endif
+
+ifeq ($(CONFIG_DSP_ENABLE_DDR), y)
+LSP_PATH        = arch/$(CONFIG_DSP_ARCH)/$(CONFIG_DSP_TYPE)/$(CONFIG_DSP_LSP_DDR)
+endif
+
 LSP_FLAGS       = -mlsp=./output/lsp
 
 CORE_FLAGS      = --xtensa-system=$(XTENSA_SYSTEM) --xtensa-core=$(XTENSA_CORE)
@@ -124,7 +128,7 @@ ifeq ($(CONFIG_DSP_ENABLE_XIP), y)
 #DSP_HEAD_SIZE is VSP_FIRMWARE_DSP_HEADER struct size.DSP_XIP_BASE must 64 align
 DSP_HEADER_SIZE = 0x40
 DSP_XIP_OFFSET  = 0x10000000
-DSP_XIP_BASE    = $$(( $(CONFIG_DSP_LOAD_FROM) + $(DSP_HEADER_SIZE) + $(DSP_XIP_OFFSET) ))
+DSP_XIP_BASE    = $$(( $(DSP_FW_OFFSET) + $(DSP_HEADER_SIZE) + $(DSP_XIP_OFFSET) ))
 DSP_XIP_SIZE    = $$(( $(CONFIG_DSP_XIP_SIZE_KB) * 1024 ))
 DSP_XIP_END     = $$(( $(DSP_XIP_BASE) + $(DSP_XIP_SIZE) - 1 ))
 
@@ -133,6 +137,15 @@ LSP_CPP_FLAGS  += -DCONFIG_DSP_XIP_SIZE=$(shell printf "0x%x" $(DSP_XIP_SIZE))
 LSP_CPP_FLAGS  += -DCONFIG_DSP_XIP_END=$(shell printf "0x%x" $(DSP_XIP_END))
 endif
 
+ifeq ($(CONFIG_DSP_ENABLE_DDR), y)
+DSP_DDR_BASE    = $$(( $(CONFIG_DSP_LOAD_FRAM_DDR) ))
+DSP_DDR_SIZE    = $$(( $(CONFIG_DSP_DDR_SIZE_KB) * 1024 ))
+DSP_DDR_END     = $$(( $(DSP_DDR_BASE) + $(DSP_DDR_SIZE) - 1 ))
+
+LSP_CPP_FLAGS  += -DCONFIG_DSP_DDR_BASE=$(shell printf "0x%x" $(DSP_DDR_BASE))
+LSP_CPP_FLAGS  += -DCONFIG_DSP_DDR_SIZE=$(shell printf "0x%x" $(DSP_DDR_SIZE))
+LSP_CPP_FLAGS  += -DCONFIG_DSP_DDR_END=$(shell printf "0x%x" $(DSP_DDR_END))
+endif
 #=================================================================================#
 
 #lib_objs        = $(base_objs)
@@ -161,7 +174,7 @@ prepare:
 
 output/dsp.elf: $(all_objs) output/lsp/memmap.xmm
 	@echo "[$(CC) Linking $@]"
-	@$(CC) -o $@ $(all_objs) $(LDFLAGS) -Wl,-Map -Wl,$@.map
+	@$(CPP) -o $@ $(all_objs) $(LDFLAGS) -Wl,-Map -Wl,$@.map
 	@size $@
 
 output/dsp.dump.txt: output/dsp.elf
@@ -192,8 +205,18 @@ output/dsp_xip.h: output/dsp.elf
 	@sed -e '1ilong long dsp_xip[] = {' -e 's/^/0x/' -e 's/$$/,/' -e '$$a};' -e '/@/d' $@.txt > $@
 endif
 
+ifeq ($(CONFIG_DSP_ENABLE_DDR), y)
+output/dsp_ddr.h: output/dsp.elf
+	@echo "[$(DUMPELF) Dumping $@]"
+	@$(DUMPELF) --base=$(DSP_DDR_BASE) --size=$(DSP_DDR_SIZE) $(DUMPELF_FLAGS) --sparse  $^ > $@.txt
+	@sed -e '1ilong long dsp_ddr[] = {' -e 's/^/0x/' -e 's/$$/,/' -e '$$a};' -e '/@/d' $@.txt > $@
+endif
+
 ifeq ($(CONFIG_DSP_ENABLE_XIP), y)
 export: output/dsp_xip.h
+endif
+ifeq ($(CONFIG_DSP_ENABLE_DDR), y)
+export: output/dsp_ddr.h
 endif
 export: output/dsp_ptcm.h output/dsp_dtcm.h output/dsp_sram.h output/dsp.elf
 	@echo "[Exporting $^]"

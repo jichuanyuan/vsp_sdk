@@ -1,0 +1,13 @@
+当前目录下为BLE编码解析工具的相关文件:
+ble_decode.c：工具 .c 源码文件
+encode_txt:示例BLE编码数据文本文件
+lib：opus库文件
+
+可直接执行 make 命令 生成可执行文件 ble_decode_tool
+使用方法： ./ble_decode_tool <BLE编码数据文本文件路径>
+
+生成文件：
+cache.txt:从BLE编码数据文本文件中提取的纯编码数据文件
+output.wav:解码cache.txt文件得到的音频原始数据
+
+注：打开output.wav 需要用音频处理软件(如：audacity) 导入原始数据的形式打开

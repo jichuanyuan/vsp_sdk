@@ -9,6 +9,17 @@
 #ifndef __OEM_H__
 #define __OEM_H__
 
+#ifndef FLASH_TOTAL_SIZE
+#define FLASH_TOTAL_SIZE 0x200000
+#endif
+
+#ifndef FLASH_BLOCK_SIZE
+#define FLASH_BLOCK_SIZE (64 * 1024)
+#endif
+
+#define OEM_OFFSET (FLASH_TOTAL_SIZE - FLASH_BLOCK_SIZE)
+#define USER_DATA_OFFSET (OEM_OFFSET + sizeof(OEM_INFO))
+
 #define OEM_SIZE        (sizeof(OEM_INFO))
 #define OEM_CRC32_LEN   4
 #define OEM_SN_LEN      24

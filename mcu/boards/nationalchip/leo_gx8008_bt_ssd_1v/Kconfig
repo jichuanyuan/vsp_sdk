@@ -73,12 +73,6 @@ config BOARD_GX8008_BT_SSD_V1_SECOND_IMAGE_SIZE_KB
     default 512
     depends on BOARD_SUPPORT_MULTIBOOT
 
-config TOTAL_IMAGE_SIZE
-    hex "Total Image Size(Bytes)"
-    default 0x200000
-    help
-      Total image includes mcu dsp and image info
-
 endif
 
 #---------------------------------------------------------------------------------#

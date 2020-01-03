@@ -67,10 +67,12 @@ static int _IdleModeProcLoadDSPFirmware(volatile VSP_MSG_CPU_MCU *request)
     unsigned int ptcm_addr = (unsigned int)request->load_dsp.ptcm_addr + CONFIG_STAGE1_DRAM_BASE;
     unsigned int dtcm_addr = (unsigned int)request->load_dsp.dtcm_addr + CONFIG_STAGE1_DRAM_BASE;
     unsigned int sram_addr = (unsigned int)request->load_dsp.sram_addr + CONFIG_STAGE1_DRAM_BASE;
+    unsigned int ddr_addr  = (unsigned int)DEV_TO_MCU(request->load_dsp.ddr_addr);
 
     unsigned int ptcm_size = request->load_dsp.ptcm_size;
     unsigned int dtcm_size = request->load_dsp.dtcm_size;
     unsigned int sram_size = request->load_dsp.sram_size;
+    unsigned int ddr_size  = request->load_dsp.ddr_size;
 
     unsigned int sram_base = (unsigned int)DEV_TO_MCU(request->load_dsp.sram_base);
 
@@ -79,6 +81,7 @@ static int _IdleModeProcLoadDSPFirmware(volatile VSP_MSG_CPU_MCU *request)
     printf(LOG_TAG"DSP PTCM addr|size: 0x%08x|%d\n", ptcm_addr, ptcm_size);
     printf(LOG_TAG"DSP DTCM addr|size: 0x%08x|%d\n", dtcm_addr, dtcm_size);
     printf(LOG_TAG"DSP SRAM addr|size: 0x%08x|%d\n", sram_addr, sram_size);
+    printf(LOG_TAG"DSP DDR  addr|size: 0x%08x|%d\n", ddr_addr , ddr_size);
 
     if (sram_base < CONFIG_DSP_SRAM_BASE) {
         printf("DSP SRAM section is in MCU region: %08X\n", sram_base);
@@ -89,6 +92,10 @@ static int _IdleModeProcLoadDSPFirmware(volatile VSP_MSG_CPU_MCU *request)
     DspLoadPTCMSection((unsigned char *)ptcm_addr, ptcm_size);
     DspLoadDTCMSection((unsigned char *)dtcm_addr, dtcm_size);
     DspLoadSRAMSection((unsigned char *)sram_base, (unsigned char *)sram_addr, sram_size);
+#ifdef CONFIG_DSP_ENABLE_DDR
+    unsigned int ddr_base  = (unsigned int)DEV_TO_MCU(request->load_dsp.ddr_base);
+    DspLoadSRAMSection((unsigned char *)ddr_base , (unsigned char *)ddr_addr , ddr_size);
+#endif
     DspRun();
 
     VSP_MSG_MCU_CPU response;

@@ -9,8 +9,10 @@
 #include <autoconf.h>
 
 #include <stdio.h>
+#include <string.h>
 #include <base_addr.h>
 #include <soc_config.h>
+#include <misc_regs.h>
 
 #include <driver/snpu.h>
 #include <driver/dsp.h>
@@ -19,6 +21,7 @@
 #include <driver/misc.h>
 #include <driver/otp.h>
 #include <driver/irq.h>
+#include <driver/uart.h>
 
 #include <vsp_param.h>
 #include <vsp_firmware.h>
@@ -28,7 +31,7 @@
 
 #define LOG_TAG "[VPA]"
 
-#define DSP_CALLBACK_TIMEOUT (500)
+#define DSP_CALLBACK_TIMEOUT (1000)
 
 static DSP_VSP_CALLBACK s_dsp_callback = NULL;
 
@@ -253,19 +256,103 @@ static void _VspDumpFirmwareDspHeader(VSP_FIRMWARE_DSP_HEADER dsp_header)
     printf(LOG_TAG" dsp_header.sram_base = %x\n", dsp_header.sram_base);
 }
 
-int VspLoadVpaFromFlash(unsigned int offset, void *dma_buffer, unsigned int dma_size)
+//=================================================================================================
+static int serial_port = UART_PORT0;
+static int _VspUartRecvImage(unsigned char *buf, unsigned int len)
+{
+    unsigned char *p = NULL;
+    int i = 0;
+    int size = 0;
+    unsigned int check_sum = 0, new_check_sum = 0;
+
+    p = (unsigned char *)&check_sum;
+    for(i = 0; i < sizeof(check_sum); i++){
+        *p++ = UartRecvByte(serial_port);
+    }
+    UartSyncRecvBuffer(serial_port, buf, len);
+    size = len;
+    p = buf;
+    for(i = 0; i < size; i++) {
+        new_check_sum += p[i];
+    }
+    if (new_check_sum == check_sum) {
+        return 0;
+    } else {
+        return -1;
+    }
+}
+
+static int _VspLoadVpaFromUart(void)
 {
     VSP_FIRMWARE_DSP_HEADER dsp_header;
 
-#ifdef CONFIG_MCU_ENABLE_XIP
-    memcpy((unsigned char *)&dsp_header, MCU_FLASH_XIP_BASE+offset, sizeof(VSP_FIRMWARE_DSP_HEADER));
-#else
+    // Init serial port for vpa loading
+    UartInit(serial_port, 3000000);
+
+    // Init dsp
+    DspInit();
+
+    UartSyncSendBuffer(serial_port, (unsigned char *)"DSP", 3);
+
+    if(!_VspUartRecvImage((unsigned char *)&dsp_header, sizeof(VSP_FIRMWARE_DSP_HEADER))) {
+        UartSyncSendBuffer(serial_port, (unsigned char *)"H", 1);
+    } else {
+        return -1;
+    }
+
+    if (dsp_header.message_version != VSP_MESSAGE_VERSION_BTW_MCU_DSP)
+    {
+        printf(LOG_TAG"The VPA is not compatiale with us!\n");
+        return -1;
+    }
+    if ((unsigned int)DEV_TO_MCU(dsp_header.sram_base) < CONFIG_DSP_SRAM_BASE) {
+        printf("DSP SRAM section is in MCU region: %08X\n", DEV_TO_MCU(dsp_header.sram_base));
+        return -1;
+    }
+
+    // Load ptcm from uart
+    void *ptcm_buffer = DEV_TO_MCU(dsp_header.sram_base);
+    if (!_VspUartRecvImage((unsigned char *)ptcm_buffer, dsp_header.ptcm_size)) {
+        UartSyncSendBuffer(serial_port, (unsigned char *)"PTCM", 4);
+    } else {
+        return -1;
+    }
+    DspLoadPTCMSection(ptcm_buffer, dsp_header.ptcm_size);
+
+    // Load dtcm from uart
+    void *dtcm_buffer = DEV_TO_MCU(dsp_header.sram_base);
+    if (!_VspUartRecvImage((unsigned char *)dtcm_buffer, dsp_header.dtcm_size)) {
+        UartSyncSendBuffer(serial_port, (unsigned char *)"DTCM", 4);
+    } else {
+        return -1;
+    }
+    DspLoadDTCMSection(dtcm_buffer, dsp_header.dtcm_size);
+
+    // Load sram from uart
+    void *sram_buffer = DEV_TO_MCU(dsp_header.sram_base);
+    if (!_VspUartRecvImage((unsigned char *)sram_buffer, dsp_header.sram_size)) {
+        UartSyncSendBuffer(serial_port, (unsigned char *)"SRAM", 4);
+    } else {
+        return -1;
+    }
+
+    // Run dsp
+    DspRun();
+
+    _VspDumpFirmwareDspHeader(dsp_header);
+
+    return 0;
+}
+
+static int _VspLoadVpaFromFlash(unsigned int offset, void *dma_buffer, unsigned int dma_size)
+{
+    VSP_FIRMWARE_DSP_HEADER dsp_header;
+
     if (SpiFlashInit(dma_buffer, dma_size) != 0) {
         printf(LOG_TAG"Failed to initialize SPI Flash Driver!\n");
         return -1;
     }
     SpiFlashRead(offset, (unsigned char *)&dsp_header, sizeof(VSP_FIRMWARE_DSP_HEADER));
-#endif
 
     _VspDumpFirmwareDspHeader(dsp_header);
 
@@ -297,7 +384,7 @@ int VspLoadVpaFromFlash(unsigned int offset, void *dma_buffer, unsigned int dma_
 
     // Load sram from flash
     void *sram_buffer = DEV_TO_MCU(dsp_header.sram_base);
-    DspLoadSRAMSection((unsigned char *)sram_buffer, MCU_FLASH_XIP_BASE + sram_offset, dsp_header.sram_size);
+    DspLoadSRAMSection((unsigned char *)sram_buffer, (const unsigned char *)(MCU_FLASH_XIP_BASE + sram_offset), dsp_header.sram_size);
 #else
     // Load ptcm from flash
     void *ptcm_buffer = DEV_TO_MCU(dsp_header.sram_base);
@@ -321,3 +408,70 @@ int VspLoadVpaFromFlash(unsigned int offset, void *dma_buffer, unsigned int dma_
 
     return 0;
 }
+
+int VspLoadVpa(unsigned int offset, void *dma_buffer, unsigned int dma_size)
+{
+    volatile BOOT_MODE *mode = (volatile BOOT_MODE *)MISC_REG_BOOT_MODE;
+
+    if(mode->uart_boot == BOOT_MODE_UART) {
+#ifdef CONFIG_GX8008B
+        serial_port = mode->uart_boot_port;
+#endif
+        return _VspLoadVpaFromUart(); // Load VPA from Uart
+    } else {
+        return _VspLoadVpaFromFlash(offset, dma_buffer, dma_size); // Load VPA from Flash
+    }
+}
+
+int VspLoadVpaConfigFromFlash(unsigned int config_offset, unsigned char *tmp_buffer)
+{
+    if (SpiFlashInit(NULL, 0) != 0) {
+        printf(LOG_TAG"Flash init error!\n");
+        return -1;
+    }
+
+    VSP_VPA_CONFIG_HEADER vpa_config_header;
+    SpiFlashRead(config_offset, (unsigned char *)(&vpa_config_header), sizeof(VSP_VPA_CONFIG_HEADER));
+
+    if (vpa_config_header.magic == 0x1234 && vpa_config_header.kws_number != 0 && vpa_config_header.kws_number != 0xff) {
+
+        unsigned int kws_list_size = vpa_config_header.kws_number * sizeof(VSP_KWS_SOURCE);
+        SpiFlashRead(config_offset + sizeof(VSP_VPA_CONFIG_HEADER), (unsigned char *)(tmp_buffer), kws_list_size);
+
+        VSP_PARAM vsp_param;
+        vsp_param.type = VSP_PARAM_TYPE_KWS_CONFIG;
+        vsp_param.param.kws_config.buff_addr = (unsigned int)MCU_TO_DEV(tmp_buffer);
+        vsp_param.param.kws_config.buff_size = kws_list_size;
+
+        VSP_MSG_MCU_DSP message;
+        message.header.type  = VMT_MD_SET_PARAM;
+        message.header.param = 0;
+        message.header.magic = 0;
+        message.header.size  = sizeof(VMB_CM_SET_PARAM) / sizeof(unsigned int);
+        message.set_param.param_addr = (void *)MCU_TO_DEV(&vsp_param);
+        message.set_param.param_size = sizeof(vsp_param);
+
+        DspPostVspMessage((unsigned int *)&message, message.header.size + 1);
+        mdelay(100);
+
+        unsigned int vma_config_size = vpa_config_header.vma_config_length;
+        SpiFlashRead(config_offset + vpa_config_header.vma_config_offset, (unsigned char *)(tmp_buffer), vma_config_size);
+
+        memset((void *)&vsp_param, 0, sizeof(vsp_param));
+        vsp_param.type = VSP_PARAM_TYPE_VMA_CONFIG;
+        vsp_param.param.vma_config.buff_addr = (unsigned int)MCU_TO_DEV(tmp_buffer);
+        vsp_param.param.vma_config.buff_size = vma_config_size;
+
+        message.header.type  = VMT_MD_SET_PARAM;
+        message.header.param = 0;
+        message.header.magic = 0;
+        message.header.size  = sizeof(VMB_CM_SET_PARAM) / sizeof(unsigned int);
+        message.set_param.param_addr = (void *)MCU_TO_DEV(&vsp_param);
+        message.set_param.param_size = sizeof(vsp_param);
+
+        DspPostVspMessage((unsigned int *)&message, message.header.size + 1);
+        mdelay(10);
+    }
+    return 0;
+}
+

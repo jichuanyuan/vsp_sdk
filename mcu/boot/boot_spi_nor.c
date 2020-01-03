@@ -83,7 +83,7 @@ int BootLoadSpiNorImage(void)
 
     // Load Main
     uint32_t image_addr;
-    uint32_t image_size = CONFIG_STAGE2_DRAM_SIZE;
+    uint32_t image_size;
 
 #ifdef CONFIG_GX8008B
     image_addr = boot_info.info.norflash.boot_addr + CONFIG_STAGE1_DRAM_SIZE;
@@ -92,26 +92,29 @@ int BootLoadSpiNorImage(void)
 #endif
 
 #ifdef CONFIG_BOARD_SUPPORT_MULTIBOOT
+    image_size = CONFIG_STAGE2_DRAM_SIZE;
     BootBoardGetImageInfo(&image_addr, &image_size);
 #endif
 
 #ifdef CONFIG_GX8008B
     extern int sflash_readdata(unsigned int offset, void *to, unsigned int len);
 # ifdef CONFIG_MCU_ENABLE_XIP
-    extern int _stage2_xip_start_text_, _stage2_xip_end_text_;
-    extern int _stage2_sram_start_text_, _stage2_sram_end_text_;
-    extern int _stage2_sram_start_data_, _stage2_sram_end_data_;
+    extern uint32_t _stage2_xip_start_text_, _stage2_xip_end_text_;
+    extern uint32_t _stage2_sram_start_text_, _stage2_sram_end_text_;
+    extern uint32_t _stage2_sram_start_data_, _stage2_sram_end_data_;
     uint32_t stage2_xip_text_len  = (uint32_t)&_stage2_xip_end_text_  - (uint32_t)&_stage2_xip_start_text_;
     uint32_t stage2_sram_text_len = (uint32_t)&_stage2_sram_end_text_ - (uint32_t)&_stage2_sram_start_text_;
     uint32_t stage2_sram_data_len = (uint32_t)&_stage2_sram_end_data_ - (uint32_t)&_stage2_sram_start_data_;
     uint32_t stage2_sram_text_offset = image_addr + stage2_xip_text_len;
     uint32_t stage2_sram_data_offset = image_addr + stage2_xip_text_len + stage2_sram_text_len;
-    sflash_readdata(stage2_sram_text_offset, (void *)&_stage2_sram_start_text_, stage2_sram_text_len);
-    sflash_readdata(stage2_sram_data_offset, (void *)&_stage2_sram_start_data_, stage2_sram_data_len);
+    sflash_readdata(stage2_sram_text_offset, (void *)((uint32_t)&_stage2_sram_start_text_ + (CONFIG_STAGE1_DRAM_BASE - CONFIG_STAGE1_IRAM_BASE)), stage2_sram_text_len);
+    sflash_readdata(stage2_sram_data_offset, (void *)((uint32_t)&_stage2_sram_start_data_), stage2_sram_data_len);
 # else /* CONFIG_MCU_ENABLE_XIP */
+    image_size = CONFIG_STAGE2_DRAM_SIZE;
     sflash_readdata(image_addr, (char *)CONFIG_STAGE2_DRAM_BASE, image_size);
 # endif /* CONFIG_MCU_ENABLE_XIP */
 #else /* CONFIG_GX8008B */
+    image_size = CONFIG_STAGE2_DRAM_SIZE;
     s_flash_read((char *)CONFIG_STAGE2_DRAM_BASE, image_addr, image_size);
 #endif /* CONFIG_GX8008B */
 

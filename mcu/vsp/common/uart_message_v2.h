@@ -9,8 +9,8 @@
 #ifndef __MCU_UART_MESSAGE_V2__
 #define __MCU_UART_MESSAGE_V2__
 
-#define MSG_HOST_MAGIC  0x42656868 // BUXX
-#define MSG_SLAVE_MAGIC 0x68686542
+#define MSG_HOST_MAGIC  0x42555858 // BUXX
+#define MSG_SLAVE_MAGIC 0x58585542
 
 /*
  * Message command
@@ -37,54 +37,65 @@ typedef enum {
 }MSG_TYPE;
 
 typedef enum {
-    MSG_REQ_REBOOT            = NEW_MSG(MSG_TYPE_REQ, 0x01),    // This used for OTA.
-    MSG_REQ_FW_VERSION        = NEW_MSG(MSG_TYPE_REQ, 0x02),
-    MSG_REQ_FW_CRC32_RESULT   = NEW_MSG(MSG_TYPE_REQ, 0x03),
-    MSG_REQ_UPGRADEABLE       = NEW_MSG(MSG_TYPE_REQ, 0x04),
-    MSG_REQ_UPGRADE_MODE      = NEW_MSG(MSG_TYPE_REQ, 0x05),
-    MSG_SET_UPGRADE_INFO      = NEW_MSG(MSG_TYPE_REQ, 0x06),
-    MSG_SET_UPGRADE_DATA      = NEW_MSG(MSG_TYPE_REQ, 0x07),
-    MSG_REQ_UPGRADE_STATUS    = NEW_MSG(MSG_TYPE_REQ, 0X08),
-    MSG_REQ_FW_BACKUP         = NEW_MSG(MSG_TYPE_REQ, 0x09),
-    MSG_REQ_FW_ROLLING        = NEW_MSG(MSG_TYPE_REQ, 0x0A),
+    MSG_REQ_REBOOT                  = NEW_MSG(MSG_TYPE_REQ, 0x01),    // This used for OTA.
+    MSG_REQ_FW_VERSION              = NEW_MSG(MSG_TYPE_REQ, 0x02),
+    MSG_REQ_FW_CRC32_RESULT         = NEW_MSG(MSG_TYPE_REQ, 0x03),
+    MSG_REQ_UPGRADEABLE             = NEW_MSG(MSG_TYPE_REQ, 0x04),
+    MSG_REQ_UPGRADE_MODE            = NEW_MSG(MSG_TYPE_REQ, 0x05),
+    MSG_SET_UPGRADE_INFO            = NEW_MSG(MSG_TYPE_REQ, 0x06),
+    MSG_SET_UPGRADE_DATA            = NEW_MSG(MSG_TYPE_REQ, 0x07),
+    MSG_REQ_UPGRADE_STATUS          = NEW_MSG(MSG_TYPE_REQ, 0X08),
+    MSG_REQ_FW_BACKUP               = NEW_MSG(MSG_TYPE_REQ, 0x09),
+    MSG_REQ_FW_ROLLING              = NEW_MSG(MSG_TYPE_REQ, 0x0A),
 
-    MSG_NTF_BT_STATUS         = NEW_MSG(MSG_TYPE_NTF, 0x01),
-    MSG_NTF_AUDIO_OUT_FORMAT  = NEW_MSG(MSG_TYPE_NTF, 0x02),
-    MSG_NTF_PHONE_STATUS      = NEW_MSG(MSG_TYPE_NTF, 0x03),
-    MSG_NTF_MUSIC_STATUS      = NEW_MSG(MSG_TYPE_NTF, 0x04),
-    MSG_NTF_MIC_ON            = NEW_MSG(MSG_TYPE_NTF, 0x05),
-    MSG_NTF_AUDIO_CODE_FORMAT = NEW_MSG(MSG_TYPE_NTF, 0x06),
+    MSG_NTF_BT_STATUS               = NEW_MSG(MSG_TYPE_NTF, 0x01),
+    MSG_NTF_AUDIO_OUT_FORMAT        = NEW_MSG(MSG_TYPE_NTF, 0x02),
+    MSG_NTF_PHONE_STATUS            = NEW_MSG(MSG_TYPE_NTF, 0x03),
+    MSG_NTF_MUSIC_STATUS            = NEW_MSG(MSG_TYPE_NTF, 0x04),
+    MSG_NTF_MIC_ON                  = NEW_MSG(MSG_TYPE_NTF, 0x05),
+    MSG_NTF_AUDIO_CODE_FORMAT       = NEW_MSG(MSG_TYPE_NTF, 0x06),
 
-    MSG_NTF_START_PCM         = NEW_MSG(MSG_TYPE_NTF, 0x07),    // This used for post PCM to others.
-    MSG_NTF_STOP_PCM          = NEW_MSG(MSG_TYPE_NTF, 0x08),
+    MSG_NTF_START_PCM               = NEW_MSG(MSG_TYPE_NTF, 0x07),    // This used for post PCM to others.
+    MSG_NTF_STOP_PCM                = NEW_MSG(MSG_TYPE_NTF, 0x08),
 
-    MSG_NTF_SET_BAUDRATE      = NEW_MSG(MSG_TYPE_NTF, 0x09),
-    MSG_NTF_HEARTBEATS        = NEW_MSG(MSG_TYPE_NTF, 0x80),
+    MSG_NTF_SET_BAUDRATE            = NEW_MSG(MSG_TYPE_NTF, 0x09),
 
-    MSG_NTF_PCM_START         = NEW_MSG(MSG_TYPE_NTF, 0x81),    // This used for uart player by PCM.
-    MSG_NTF_PCM_DATA          = NEW_MSG(MSG_TYPE_NTF, 0x82),
-    MSG_NTF_PCM_DONE          = NEW_MSG(MSG_TYPE_NTF, 0x83),
-    MSG_NTF_PCM_READY         = NEW_MSG(MSG_TYPE_NTF, 0x84),
+    MSG_NTF_UART_PROXY_START        = NEW_MSG(MSG_TYPE_NTF, 0x0A),
+    MSG_NTF_UART_PROXY_DATA         = NEW_MSG(MSG_TYPE_NTF, 0x0B),
+    MSG_NTF_UART_PROXY_READY        = NEW_MSG(MSG_TYPE_NTF, 0x0C),
+    MSG_NTF_UART_PROXY_OPERATION    = NEW_MSG(MSG_TYPE_NTF, 0x0D),
+
+    MSG_NTF_UART_GET_HOST_CONDITION = NEW_MSG(MSG_TYPE_NTF, 0x0E),
+    MSG_NTF_UART_HOST_CONDITION     = NEW_MSG(MSG_TYPE_NTF, 0x0F),
+
+    MSG_NTF_HEARTBEATS              = NEW_MSG(MSG_TYPE_NTF, 0x80),
+
+    MSG_NTF_PCM_START               = NEW_MSG(MSG_TYPE_NTF, 0x81),    // This used for uart player by PCM.
+    MSG_NTF_PCM_DATA                = NEW_MSG(MSG_TYPE_NTF, 0x82),
+    MSG_NTF_PCM_DONE                = NEW_MSG(MSG_TYPE_NTF, 0x83),
+    MSG_NTF_PCM_READY               = NEW_MSG(MSG_TYPE_NTF, 0x84),
 } UART_MSG_ID;
 
 typedef struct {
      unsigned int magic;                        // When you send a pack, just need to prepare this-
-     unsigned cmd:16;                           // -this
+     unsigned cmd:16;                           // -this-
      unsigned seq:8;
-     unsigned flags:8;                          // -this
+     unsigned flags:8;                          // -this-
      unsigned length:16;
      unsigned crc32:32;
 }  __attribute__((packed)) MESSAGE_HEADER;
 
 typedef struct {
     MESSAGE_HEADER msg_header; // Its default magic is that you set in init, set magic value is 0 to use it.
-    unsigned char *body_addr;                   // -this
+    unsigned char *body_addr;                   // -this-
+    unsigned char port;                         // -this-
     unsigned int len;                           // -and this.
 } MSG_PACK;
 
 typedef int (*MSG_PACK_CALLBACK)(MSG_PACK * pack, void *priv);
 
 typedef struct {
+    unsigned char port;
     UART_MSG_ID msg_id;
     unsigned char *msg_buffer;
     unsigned int msg_buffer_length;
