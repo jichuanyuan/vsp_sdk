@@ -19,21 +19,25 @@ config VSP_VPA_FEATURES_DIM
 
 menu "Factory settings"
 
-config VSP_VPA_FACTORY_ENABLE_CALC_AF
-    bool "Enable Calc AF [Calc Wave Amplitude and The Main Frequence Point]"
+config VSP_VPA_FACTORY_ENABLE_MIC_CALC_AF
+    bool "Enable Mic Calc AF [Calc Mic Wave Amplitude and The Main Frequence Point]"
     default y
 
-config VSP_VPA_FACTORY_ENABLE_CALC_SNR
-    bool "Enable Calc SNR"
+config VSP_VPA_FACTORY_ENABLE_REF_CALC_AF
+    bool "Enable Ref Calc AF [Calc Ref Wave Amplitude and The Main Frequence Point]"
     default y
 
-if VSP_VPA_FACTORY_ENABLE_CALC_SNR
+config VSP_VPA_FACTORY_ENABLE_MIC_CALC_SNR
+    bool "Enable Mic Calc SNR"
+    default n
 
-config VSP_VPA_FACTORY_NOISE_SHIFT_TIME
+if VSP_VPA_FACTORY_ENABLE_MIC_CALC_SNR
+
+config VSP_VPA_FACTORY_SNR_NOISE_SHIFT_TIME
     int "No Signal Start Time (unit of Context)"
     default 30
 
-config VSP_VPA_FACTORY_SIGNAL_SHIFT_TIME
+config VSP_VPA_FACTORY_SNR_SIGNAL_SHIFT_TIME
     int "Signal Start Time (unit of Context)"
     default 210
 

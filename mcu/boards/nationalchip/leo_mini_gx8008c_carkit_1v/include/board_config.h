@@ -17,9 +17,9 @@
  */
 #define CONFIG_BOARD_PATH           boards/nationalchip/leo_mini_gx8008c_carkit_1v
 
-#define CONFIG_DW_UART0_CLK          29491200
-#define CONFIG_DW_UART1_CLK          29491200
-#define CONFIG_SPL_DESIGNWARE_UART_CLKDIV 16  /* (CONFIG_DW_UART_CLK + (8 * baudrate)) / (16 * baudrate) */
+#define CONFIG_DW_UART0_CLK          192000000
+#define CONFIG_DW_UART1_CLK          192000000
+#define CONFIG_SPL_DESIGNWARE_UART_CLKDIV 4  /* (CONFIG_DW_UART_CLK + (8 * baudrate)) / (16 * baudrate) */
 #define CONFIG_SPL_DESIGNWARE_UART_CLKDLF 0  /* (CONFIG_DW_UART_CLK % (16 * baudrate) * 1.0) / (16 * baudrate) * (1 << 4) */
 #define CONFIG_SERIAL_PORT          1
 #define CONFIG_SERIAL_BAUD_RATE     115200
@@ -34,5 +34,7 @@
 #define CONFIG_SF_DEFAULT_MODE          0
 
 /* GPIO Settings */
+#define CONFIG_BOARD_GPIO_RESET_BT  28
+#define CONFIG_BOARD_GPIO_LED01     5
 
 #endif    /* __BOARD_CONFIG_H__ */

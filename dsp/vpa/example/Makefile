@@ -13,7 +13,7 @@ include vpa/example/src/Makefile
 include vpa/example/base/Makefile
 
 INCLUDE_DIR += vpa/example/include
-LIB_DIR     += vpa/example/lib
+LIB_DIR     += output vpa/example/lib
 LIBS        += -lkws
 
 proc_objs   += $(algorithm_objs)

@@ -2,11 +2,11 @@
 # coding=utf-8
 
 
-#Voice Signal Preprocess
-#Copyright (C) 2001-2019 NationalChip Co., Ltd
-#ALL RIGHTS RESERVED!
+# Voice Signal Preprocess
+# Copyright (C) 2001-2019 NationalChip Co., Ltd
+# ALL RIGHTS RESERVED!
 #
-#Factory_Mode_Instructions.txt: Factory Mode Instructions
+# Factory_Mode_Instructions.txt: Factory Mode Instructions
 #
 #
 
@@ -17,7 +17,6 @@ import time, threading
 import os
 import datetime
 import pygame
-import wave
 import winreg
 import tkinter.messagebox
 import re
@@ -28,35 +27,37 @@ serial_raet = 115200
 int_wait_for_serial_ready = 5
 
 dict_global_flags = {
-        "testing_flag":False, \
-                "auto_testing_flag":False, \
-                "all_finish_flag":False, \
-                "mic_test_flag":False, \
-                "mic_test_result":False, \
-                "speaker_test_flag":False, \
-                "speaker_test_result":False, \
-                "led_test_flag":False, \
-                "led_test_result":False, \
-                "bluetooth_test_flag":False, \
-                "bluetooth_test_result":False, \
-                "FM_test_flag":False, \
-                "FM_test_result":False, \
-                "uart_test_flag":False, \
-                "uart_test_result":False}
+                "testing_flag": False,
+                "auto_testing_flag": False,
+                "all_finish_flag": False,
+                "mic_test_flag": False,
+                "mic_test_result": False,
+                "speaker_test_flag": False,
+                "speaker_test_result": False,
+                "led_test_flag": False,
+                "led_test_result": False,
+                "bluetooth_test_flag": False,
+                "bluetooth_test_result": False,
+                "FM_test_flag": False,
+                "FM_test_result": False,
+                "uart_test_flag": False,
+                "uart_test_result": False}
 
 dict_global_report = {}
 dict_serial_config = {}
 
-str_output_file_serial_log = "output/" + time.strftime('%Y-%m-%d %H-%M-%S',time.localtime(time.time())) + "-serial_log.txt"
-str_output_file_test_log = "output/" + time.strftime('%Y-%m-%d %H-%M-%S',time.localtime(time.time())) + "-test_log.txt"
-str_output_file_test_report = "output/" + time.strftime('%Y-%m-%d %H-%M-%S',time.localtime(time.time())) + "-test_report.txt"
+str_output_file_serial_log = "output/" + time.strftime('%Y-%m-%d %H-%M-%S', time.localtime(time.time())) + "-serial_log.txt"
+str_output_file_test_log = "output/" + time.strftime('%Y-%m-%d %H-%M-%S', time.localtime(time.time())) + "-test_log.txt"
+str_output_file_test_report = "output/" + time.strftime('%Y-%m-%d %H-%M-%S', time.localtime(time.time())) + "-test_report.txt"
 
-int_test_timeout = 25                            #单位秒
+int_test_timeout = 25                            # 单位秒
 time_test_start = datetime.datetime.now()
 
 str_test_cmd = "24567"
 str_mic_test_over = "Mic Test Result"
 str_mic_test_result_pass = "Mic Pass"
+str_ref_test_over = "Ref Test Result"
+str_ref_test_result_pass = "Ref Pass"
 str_uart_test_over = "Uart Test Result"
 str_uart_test_result_pass = "Uart Pass"
 str_otp_test_over = "OTP Test Result"
@@ -80,7 +81,7 @@ def fun_clear_text(text):
     text.delete(0.0, END)
     text['state'] = "disabled"
 
-def fun_refresh_text_and_append_test_log_file(text, str_text): 
+def fun_refresh_text_and_append_test_log_file(text, str_text):
     global str_output_file_test_log
     str_time = time.strftime('%Y-%m-%d %H:%M:%S',time.localtime(time.time()))
     str_tmp =  str_time + str_text
@@ -89,6 +90,12 @@ def fun_refresh_text_and_append_test_log_file(text, str_text):
 
 def fun_test_mic(text):
     if text.find(str_mic_test_result_pass) != -1:
+        return True
+    else:
+        return False
+
+def fun_test_ref(text):
+    if text.find(str_ref_test_result_pass) != -1:
         return True
     else:
         return False
@@ -120,7 +127,7 @@ def fun_test_reset():
     global dict_global_flags
     for key in dict_global_flags.keys():
         dict_global_flags[key] = False
-        
+
     #button_led_ok['state'] = "normal"
     #button_led_err['state'] = "normal"
     #button_speaker_ok['state'] = "normal"
@@ -134,23 +141,23 @@ def fun_test_reset():
     dict_global_flags["testing_flag"] = False
     dict_global_flags["auto_testing_flag"] = False
     button_test['state'] = "normal"
-    
+
 def fun_thread_serial():
     global dict_global_flags
     global int_test_timeout
     global serial_board
     global time_test_start
     global str_output_file_serial_log
-    
+
     flag_time_test_start_need_set = True
     sn_result = ''
     test_result = ''
 
     pygame.mixer.init()
     pygame.mixer.music.load("test.wav")
-    
+
     with open(str_output_file_serial_log, 'ab') as file_handle:
-        while True:                                             
+        while True:
             GetSerName()
             try:
                 serial_board.close()
@@ -162,7 +169,7 @@ def fun_thread_serial():
             pygame.mixer.music.stop()
             sn_result = ''
             test_result = ''
-            
+
             if dict_global_flags["auto_testing_flag"] == False:
                 lock_thread_all.release()
                 time.sleep(1)
@@ -174,18 +181,19 @@ def fun_thread_serial():
                 list_serial_port.append(list(list_serial_sub)[0])
 
             if serial_port in list_serial_port:
-                pygame.mixer.music.play(-1)
+                if g_need_player == '1':
+                    pygame.mixer.music.play(-1)
                 fun_clear_text(text_log)
-                fun_refresh_text_and_append_test_log_file(text_log, "-[提示]:找到串口，延时"+ str(int_wait_for_serial_ready) +"秒以确保串口准备完成,请等待。\n")   #将字符串前加上时间戳，然后显示到text组件中、追加到测试log文件
+                fun_refresh_text_and_append_test_log_file(text_log, "-[提示]:找到串口，延时" + str(int_wait_for_serial_ready) + "秒以确保串口准备完成,请等待。\n")   # 将字符串前加上时间戳，然后显示到text组件中、追加到测试log文件
                 time.sleep(int_wait_for_serial_ready)
             else:
                 fun_clear_text(text_log)
-                fun_refresh_text_and_append_test_log_file(text_log, "-[提示]:串口"+ str(serial_port) +"未找到，1秒后自动重新尝试寻找。\n")   #将字符串前加上时间戳，然后显示到text组件中、追加到测试log文件
+                fun_refresh_text_and_append_test_log_file(text_log, "-[提示]:串口" + str(serial_port) + "未找到，1秒后自动重新尝试寻找。\n")   # 将字符串前加上时间戳，然后显示到text组件中、追加到测试log文件
                 lock_thread_all.release()
                 time.sleep(1)
                 continue
 
-            #pygame.mixer.music.play(-1)
+            # pygame.mixer.music.play(-1)
 
             list_serial_port = []
             list_serial = list(serial.tools.list_ports.comports())
@@ -203,7 +211,7 @@ def fun_thread_serial():
                     flag_time_test_start_need_set = True
                     lock_thread_all.release()
                     continue
-                    
+
                 fun_clear_text(text_log)
                 text_serial['state'] = "normal"
                 text_serial.delete(0.0, END)
@@ -214,7 +222,7 @@ def fun_thread_serial():
                 str_tmp_text = ""
 
                 while dict_global_flags["auto_testing_flag"] == True:
-                    #str_tmp_text = ""
+                    # str_tmp_text = ""
                     list_str_tmp_text = []
                     try:
                         int_serial_len = serial_board.inWaiting()
@@ -232,7 +240,7 @@ def fun_thread_serial():
                             fun_test_reset()
                             flag_time_test_start_need_set = True
                             break
-                            
+
                         str_tmp_text = str_tmp_text + str(b_tmp)
                         list_str_tmp_text.append(str_tmp_text)
                         #file_handle.write(str_tmp_text.encode())
@@ -245,24 +253,34 @@ def fun_thread_serial():
                             flag_time_test_start_need_set = False
 
                         if _str_tmp_text.find(str_mic_test_over) != -1:
-                            if fun_test_mic(_str_tmp_text) == True: 
+                            if fun_test_mic(_str_tmp_text) == True:
                                 fun_refresh_text_and_append_test_log_file(text_log, "-[自动更新]:麦克风正常。\n")
                                 test_result = test_result + ' mic:OK'
-                                lable_mic['bg'] = 'green'       
+                                lable_mic['bg'] = 'green'
                             else:
                                 fun_refresh_text_and_append_test_log_file(text_log, "-[自动更新]:麦克风故障。\n")
                                 test_result = test_result + ' mic:Fail'
-                                lable_mic['bg'] = 'red'                                                            
+                                lable_mic['bg'] = 'red'
 
-                        if _str_tmp_text.find(str_uart_test_over) != -1:      
-                            if fun_test_uart(_str_tmp_text) == True:                                                                                                   
+                        if _str_tmp_text.find(str_ref_test_over) != -1:
+                            if fun_test_ref(_str_tmp_text) == True:
+                                fun_refresh_text_and_append_test_log_file(text_log, "-[自动更新]:参考音正常。\n")
+                                test_result = test_result + ' ref:OK'
+                                lable_ref['bg'] = 'green'
+                            else:
+                                fun_refresh_text_and_append_test_log_file(text_log, "-[自动更新]:参考音故障。\n")
+                                test_result = test_result + ' ref:Fail'
+                                lable_ref['bg'] = 'red'
+
+                        if _str_tmp_text.find(str_uart_test_over) != -1:
+                            if fun_test_uart(_str_tmp_text) == True:
                                 fun_refresh_text_and_append_test_log_file(text_log, "-[自动更新]:串口正常。\n")
                                 test_result = test_result + ' UART:OK'
-                                lable_uart['bg'] = 'green'       
+                                lable_uart['bg'] = 'green'
                             else:
                                 fun_refresh_text_and_append_test_log_file(text_log, "-[自动更新]:串口故障。\n")
                                 test_result = test_result + ' UART:Fail'
-                                lable_uart['bg'] = 'red'         
+                                lable_uart['bg'] = 'red'
 
                         if _str_tmp_text.find(str_otp_test_over) != -1:
                             if fun_test_otp(_str_tmp_text) == True:
@@ -437,6 +455,7 @@ def fun_button_test_command():
     lable_FM['bg'] = 'pink'
     lable_bluetooth['bg'] = 'pink'
     lable_mic['bg'] = 'pink'
+    lable_ref['bg'] = 'pink'
     lable_uart['bg'] = 'pink'
     lable_otp['bg'] = 'pink'
     lable_sn['bg'] = 'pink'
@@ -479,43 +498,45 @@ def GetSerName():
 
     try:
         i = 0
-        regkey = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,r"HARDWARE\DEVICEMAP\SERIALCOMM")
+        regkey = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DEVICEMAP\SERIALCOMM")
         while True:
             name, value, type = winreg.EnumValue(regkey, i)
             #print (name, value)
             if 'USBSER000' in name:
                 serial_port = value
-                break;
+                break
             if 'USBSER001' in name:
                 serial_port = value
-                break;
+                break
             if 'USBSER002' in name:
                 serial_port = value
-                break;
+                break
             if 'USBSER003' in name:
                 serial_port = value
-                break;
+                break
             i += 1
     except WindowsError:
         pass
-        
+
 #######################################################################################################
 if os.path.exists("output") == False:
     os.mkdir("output")
 
 conf = configparser.ConfigParser()
 conf.read("config.ini")
-g_tools_name = conf.get('SETTING','name')
-g_full_screen = conf.get('SETTING','fullscreen')
-g_serial_rate = conf.get('SETTING','serial_rate')
-g_serial_port = conf.get('SETTING','serial_port')
-str_test_cmd = conf.get('SETTING','test_cmd')
-g_wait_time = conf.get('SETTING','wait_time')
-g_mic = conf.get('TEST','mic')
-g_uart = conf.get('TEST','uart')
-g_otp = conf.get('TEST','otp')
-g_sn = conf.get('TEST','sn')
-g_speaker = conf.get('TEST','speaker')
+g_tools_name = conf.get('SETTING', 'name')
+g_full_screen = conf.get('SETTING', 'fullscreen')
+g_serial_rate = conf.get('SETTING', 'serial_rate')
+g_serial_port = conf.get('SETTING', 'serial_port')
+str_test_cmd = conf.get('SETTING', 'test_cmd')
+g_wait_time = conf.get('SETTING', 'wait_time')
+g_need_player = conf.get('SETTING', 'need_player')
+g_mic = conf.get('TEST', 'mic')
+g_ref = conf.get('TEST', 'ref')
+g_uart = conf.get('TEST', 'uart')
+g_otp = conf.get('TEST', 'otp')
+g_sn = conf.get('TEST', 'sn')
+g_speaker = conf.get('TEST', 'speaker')
 
 #### 1 test windows
 #serial_port = dict_serial_config["serial_port"]
@@ -534,7 +555,7 @@ root = Tk()
 root.title(g_tools_name)
 if g_full_screen == '1':
     root.attributes('-fullscreen', True)
-    
+
 varstr_text_log_text = StringVar()
 varstr_text_log_text.set('测试信息:\n')
 varstr_button_test_text = StringVar()
@@ -547,14 +568,20 @@ lable_mic.pack(side=TOP, fill=BOTH, expand=1)
 if g_mic == '1':
     frame_1_mic.pack(side=LEFT, fill=BOTH, expand=1)
 
-frame_1_uart = Frame(frame_1, bd=20)             
-lable_uart       = Label(frame_1_uart, text="串口", font=("Arial", 20), bg="pink", bd=10)           
-lable_uart.pack(side=TOP, fill=BOTH, expand=1)                                                       
+frame_1_ref = Frame(frame_1, bd=20)
+lable_ref = Label(frame_1_ref, text="参考音", font=("Arial", 20), bg="pink", bd=10)
+lable_ref.pack(side=TOP, fill=BOTH, expand=1)
+if g_ref == '1':
+    frame_1_ref.pack(side=LEFT, fill=BOTH, expand=1)
+
+frame_1_uart = Frame(frame_1, bd=20)
+lable_uart       = Label(frame_1_uart, text="串口", font=("Arial", 20), bg="pink", bd=10)
+lable_uart.pack(side=TOP, fill=BOTH, expand=1)
 if g_uart == '1':
     frame_1_uart.pack(side=LEFT, fill=BOTH, expand=1)
 
-frame_1_speaker = Frame(frame_1, bd=20)         
-lable_speaker   = Label(frame_1_speaker, text="扬声器", font=("Arial", 20), bg="pink", bd=10)       
+frame_1_speaker = Frame(frame_1, bd=20)
+lable_speaker   = Label(frame_1_speaker, text="扬声器", font=("Arial", 20), bg="pink", bd=10)
 lable_speaker.pack(side=TOP, fill=BOTH, expand=1)
 if g_speaker == '1':
     frame_1_speaker.pack(side=LEFT, fill=BOTH, expand=1)
@@ -563,27 +590,27 @@ frame_1_FM = Frame(frame_1, bd=20)
 lable_FM   = Label(frame_1_FM, text="FM", font=("Arial", 20), bg="pink", bd=10)
 lable_FM.pack(side=TOP, fill=BOTH, expand=1)
 #button_FM_ok   = Button(frame_1_FM, state=DISABLED, text='正常', font=("Arial", 20), bd = 4, fg = "green", command=fun_button_FM_ok_command)
-#button_FM_ok.pack(side=LEFT, fill=BOTH, expand=1)                                              
+#button_FM_ok.pack(side=LEFT, fill=BOTH, expand=1)
 #button_FM_err  = Button(frame_1_FM, state=DISABLED, text='故障', font=("Arial", 20), bd = 4, fg = "red", command=fun_button_FM_err_command)
-#button_FM_err.pack(side=RIGHT, fill=BOTH, expand=1)                                            
-#frame_1_FM.pack(side=LEFT, fill=BOTH, expand=1)                                                
+#button_FM_err.pack(side=RIGHT, fill=BOTH, expand=1)
+#frame_1_FM.pack(side=LEFT, fill=BOTH, expand=1)
 
 frame_1_led = Frame(frame_1, bd=20)
-lable_led       = Label(frame_1_led, text='LED灯', font=("Arial", 20), bg='pink', bd=10)            
-lable_led.pack(side=TOP, fill=BOTH, expand=1)                                                       
+lable_led       = Label(frame_1_led, text='LED灯', font=("Arial", 20), bg='pink', bd=10)
+lable_led.pack(side=TOP, fill=BOTH, expand=1)
 #button_led_ok   = Button(frame_1_led, state=DISABLED, text='正常', font=("Arial", 20), bd = 4, fg = "green", command=fun_button_led_ok_command)
-#button_led_ok.pack(sid=LEFT, fill=BOTH, expand=1)                                                   
+#button_led_ok.pack(sid=LEFT, fill=BOTH, expand=1)
 #button_led_err  = Button(frame_1_led, state=DISABLED, text='故障', font=("Arial", 20), bd = 4, fg = "red", command=fun_button_led_err_command)
-#button_led_err.pack(sid=RIGHT, fill=BOTH, expand=1)                                                 
+#button_led_err.pack(sid=RIGHT, fill=BOTH, expand=1)
 #frame_1_led.pack(side=LEFT, fill=BOTH, expand=1)
 
 frame_1_bluetooth = Frame(frame_1, bd=20)
-lable_bluetooth       = Label(frame_1_bluetooth, text='蓝牙', font=("Arial", 20), bg='pink', bd=10)            
-lable_bluetooth.pack(side=TOP, fill=BOTH, expand=1)                                                       
+lable_bluetooth       = Label(frame_1_bluetooth, text='蓝牙', font=("Arial", 20), bg='pink', bd=10)
+lable_bluetooth.pack(side=TOP, fill=BOTH, expand=1)
 #button_bluetooth_ok   = Button(frame_1_bluetooth, state=DISABLED, text='正常', font=("Arial", 20), bd = 4, fg = "green", command=fun_button_bluetooth_ok_command)
-#button_bluetooth_ok.pack(sid=LEFT, fill=BOTH, expand=1)                                                   
+#button_bluetooth_ok.pack(sid=LEFT, fill=BOTH, expand=1)
 #button_bluetooth_err  = Button(frame_1_bluetooth, state=DISABLED, text='故障', font=("Arial", 20), bd = 4, fg = "red", command=fun_button_bluetooth_err_command)
-#button_bluetooth_err.pack(sid=RIGHT, fill=BOTH, expand=1)                                                 
+#button_bluetooth_err.pack(sid=RIGHT, fill=BOTH, expand=1)
 #frame_1_bluetooth.pack(side=LEFT, fill=BOTH, expand=1)
 
 frame_1_otp = Frame(frame_1, bd=20)
@@ -600,12 +627,12 @@ if g_sn == '1':
 
 frame_1.pack(fill=BOTH, expand=1)
 
-frame_2 = Frame(root)                           
+frame_2 = Frame(root)
 button_test      = Button(frame_2, textvariable=varstr_button_test_text, font=("Arial", 40), bd = 4, fg = "blue", command=fun_button_test_command)
-button_test.pack(sid=RIGHT, fill=BOTH, expand=1)                                                    
+button_test.pack(sid=RIGHT, fill=BOTH, expand=1)
 #button_save      = Button(frame_2, text='保存', font=("Arial", 40), bd = 4, fg = "orange", command=fun_button_save_command, state=DISABLED)
-#button_save.pack(sid=LEFT, fill=BOTH, expand=1)                                                     
-frame_2.pack(fill=BOTH, expand=1)               
+#button_save.pack(sid=LEFT, fill=BOTH, expand=1)
+frame_2.pack(fill=BOTH, expand=1)
 
 frame_3 = Frame(root)
 scrollbar_log = Scrollbar(root)
@@ -621,15 +648,15 @@ scrollbar_serial.pack(side=RIGHT, fill=Y)
 text_serial = Text(frame_3, font=("Arial", 10), bd=4, height=10, state=DISABLED)
 scrollbar_serial.config(command=text_serial.yview)
 text_serial.config(yscrollcommand=scrollbar_serial.set)
-text_serial.pack(side=LEFT, fill=BOTH, expand=1)                                                    
-frame_3.pack(fill=BOTH, expand=1)               
+text_serial.pack(side=LEFT, fill=BOTH, expand=1)
+frame_3.pack(fill=BOTH, expand=1)
 
-frame_5 = Frame(root)                           
+frame_5 = Frame(root)
 button_exit = Button(frame_5, text="退出", font=("Arial", 20), bd = 4, fg = "black", command=fun_button_exit_command)
-button_exit.pack(side=BOTTOM, fill=BOTH, expand=1)                                                    
-frame_5.pack()                                  
+button_exit.pack(side=BOTTOM, fill=BOTH, expand=1)
+frame_5.pack()
 
-thread_serial.start()                                                                               
+thread_serial.start()
 
-root.mainloop()                 
+root.mainloop()
 

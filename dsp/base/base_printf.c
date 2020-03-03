@@ -30,7 +30,13 @@ static char s_printf_buffer[UART_PRINTF_BUFFER_SIZE];
 void DspUartInit()
 {
     DspWriteReg(UART_REG_BASE + 0x00, 0x000);
-#if defined(CONFIG_DSP_FREQUENCE_297M)
+#if defined(CONFIG_DSP_FREQUENCE_200M)
+    DspWriteReg(UART_REG_BASE + 0x0c, 200000000 / 16 / 115200);
+#elif defined(CONFIG_DSP_FREQUENCE_150M)
+    DspWriteReg(UART_REG_BASE + 0x0c, 150000000 / 16 / 115200);
+#elif defined(CONFIG_DSP_FREQUENCE_100M)
+    DspWriteReg(UART_REG_BASE + 0x0c, 100000000 / 16 / 115200);
+#elif defined(CONFIG_DSP_FREQUENCE_297M)
     DspWriteReg(UART_REG_BASE + 0x0c, 297000000 / 16 / 115200);
 #elif defined(CONFIG_DSP_FREQUENCE_396M)
     DspWriteReg(UART_REG_BASE + 0x0c, 396000000 / 16 / 115200);

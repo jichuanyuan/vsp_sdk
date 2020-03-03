@@ -630,6 +630,8 @@ static int _PlcModeInit(VSP_MODE_TYPE prev_mode)
     s_uac_state.uac_state = 1;
 
     VspInitializePlcEvent();
+    PLC_EVENT plc_event = {.event_id = VSP_WAKE_UP_EVENT_ID};
+    VspTriggerPlcEvent(plc_event);
 #ifdef CONFIG_VSP_PLC_MODE_ENABLE_STANDBY
     s_standby_state.state = VSP_STANDBY_STATE_WAIT;
 #endif

@@ -1,5 +1,5 @@
 # Voice Signal Preprocess
-# Copyright (C) 2001-2018 NationalChip Co., Ltd
+# Copyright (C) 2001-2020 NationalChip Co., Ltd
 # ALL RIGHTS RESERVED!
 #
 # Kconfig: DSP Kconfig
@@ -49,6 +49,18 @@ choice
     prompt "DSP Work Frequence:"
     default DSP_FREQUENCE_400M if GX8010NRE || GX8008B
 
+    config DSP_FREQUENCE_100M
+        bool "100MHz"
+        depends on GX8010NRE || GX8008B
+
+    config DSP_FREQUENCE_150M
+        bool "150MHz"
+        depends on GX8010NRE || GX8008B
+
+    config DSP_FREQUENCE_200M
+        bool "200MHz"
+        depends on GX8010NRE || GX8008B
+
     config DSP_FREQUENCE_400M
         bool "400MHz"
         depends on GX8010NRE || GX8008B
@@ -89,6 +101,7 @@ config DSP_ENABLE_PRINTF
       Support printf(...) to DSP UART port
 
 if DSP_ENABLE_PRINTF
+
 choice
     prompt "printf method select: "
     default DSP_ENABLE_UART_PRINTF
@@ -100,6 +113,22 @@ choice
         bool "HOST"
 
 endchoice
+
+config DSP_ENABLE_NORMAL_PRINTF
+    bool "Enable printf(...) on DSP"
+    default n
+    help
+        Support printf(...) to DSP UART port
+
+config DSP_ENABLE_U_PRINTF
+    bool "Enable u_printf(...) on DSP [Olny For Customer-product Printing]"
+    default n
+    help
+        Support u_printf(...) to DSP UART port
+
+if DSP_ENABLE_NORMAL_PRINTF
+
+comment ""
 
 config DSP_PRINT_PUBLIC_ID
     bool "Print PUBLIC ID while booting"
@@ -122,6 +151,8 @@ config DSP_PRINT_SUSPEND_RESUME
 
 endif
 
+endif
+
 comment ""
 
 config DSP_ENABLE_XIP
@@ -135,14 +166,7 @@ if DSP_ENABLE_XIP
 
 config DSP_XIP_SIZE_KB
     int "XIP size kept for DSP(KB)"
-    default 256
-
-config DSP_LOAD_FROM
-    hex
-    default VSP_UAC_LOAD_DSP_FROM if VSP_HAS_UAC_MODE
-    default VSP_PLC_LOAD_DSP_FROM if VSP_HAS_PLC_MODE
-    default VSP_CODEC_LOAD_DSP_FROM if VSP_HAS_CODEC_MODE
-    default VSP_FACTORY_LOAD_DSP_FROM if VSP_HAS_FACTORY_MODE
+    default 1024
 
 endif
 

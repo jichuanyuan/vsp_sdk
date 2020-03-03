@@ -40,8 +40,6 @@
 
 #define LOG_TAG "[HOOK]"
 
-#define IMAGEINFO_OFFSET (FLASH_TOTAL_SIZE/2 - FLASH_BLOCK_SIZE - IMAGEINFO_SIZE)
-
 
 //=================================================================================================
 static int s_connect_state = -1;                  //0: bluetooth connect;1: bt connected，ble unconnected;2:ble connected，bt unconnected; 3:bt,ble connected;
@@ -340,7 +338,7 @@ static void _Burn3266(void)
 
     // Set baudrate
     printf(LOG_TAG"_Burn3266SetBaudrate ");
-    if (!_Burn3266SetBaudrate(3*1000*1000)){
+    if (!_Burn3266SetBaudrate(2*1000*1000)){
         printf("failed!\n");
         UartSetBaudrate(UART_PORT0, 115200);
         //goto failure_exit;
@@ -712,7 +710,6 @@ int HookEventResponse(PLC_EVENT plc_event)
 
 int HookProcessInit(void)
 {
-    ImageInfoInit(IMAGEINFO_OFFSET);
     _HookCheckBurn3266();
     return 0;
 }

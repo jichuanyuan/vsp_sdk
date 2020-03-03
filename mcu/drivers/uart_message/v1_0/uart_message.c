@@ -18,7 +18,7 @@
 #include <driver/delay.h>
 #include <driver/sw_fifo.h>
 #include <driver/imageinfo.h>
-
+#include <driver/otp.h>
 #include <driver/uart_message.h>
 
 typedef struct {
@@ -130,25 +130,26 @@ char UartSendWavEnd(void)
     return 0;
 }
 
-static void _GetImageinfoVersion(unsigned char *ver, unsigned char len)
+static void _GetImageinfoVersion(unsigned char *image_info, unsigned char len)
 {
-    uint32_t image_version;
-    if (len < 3) return;
+    uint32_t version;
 
-    ImageInfoGetImageVersion(&image_version);
-    if (image_version != 0xFFFFFFFF)
-    {
-        ver[0] = (image_version>>16) & 0xFF;
-        ver[1] = (image_version>>8) & 0xFF;
-        ver[2] = (image_version) & 0xFF;
+    if (len < 3) return;
+    ImageInfoGetImageVersion(&version);
+    if (version != 0xFFFFFFFF) {
+        image_info[0] = (version>>16) & 0xFF;
+        image_info[1] = (version>>8) & 0xFF;
+        image_info[2] = (version) & 0xFF;
     }
-    else
-    {
+    else {
         // Default version 1.0.0
-        ver[0] = 1;
-        ver[1] = 0;
-        ver[2] = 0;
+        image_info[0] = 1;
+        image_info[1] = 0;
+        image_info[2] = 0;
     }
+
+    if (len < (3+OTP_CHIP_NAME_LENGTH)) return;
+    OtpGetChipName((char *)image_info+3, OTP_CHIP_NAME_LENGTH);
 }
 
 char UartSendImageinfo(void)
@@ -163,18 +164,18 @@ char UartSendImageinfo(void)
         .type_id         = 0x02,
         .command_id      = UCI_NOTIFY_TX_IMAGEINFO
     };
-    unsigned char version[3] = {0};
+    unsigned char image_info[3+OTP_CHIP_NAME_LENGTH] = {0};
     unsigned char temp_checksum = 0;
 
-    _GetImageinfoVersion(version, sizeof(version));
-    tx_buff.total_length = sizeof(version) + 6;
-    tx_buff.payload_length = sizeof(version) + 2;
+    _GetImageinfoVersion(image_info, sizeof(image_info));
+    tx_buff.total_length = sizeof(image_info) + 6;
+    tx_buff.payload_length = sizeof(image_info) + 2;
     temp_checksum = _UartCalcCheckSum(&tx_buff.payload_length, 3);
-    temp_checksum += _UartCalcCheckSum(version, sizeof(version));
+    temp_checksum += _UartCalcCheckSum(image_info, sizeof(image_info));
 
     _UartSendMessage(&tx_buff, 10);
-    for (int i = 0; i < sizeof(version); i++)
-        UartSendByte(UART_PORT0, (int)version[i]);
+    for (int i = 0; i < sizeof(image_info); i++)
+        UartSendByte(UART_PORT0, (int)image_info[i]);
     UartSendByte(UART_PORT0, (int) temp_checksum);
 
     return 0;

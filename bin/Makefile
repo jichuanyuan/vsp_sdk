@@ -79,10 +79,12 @@ prepare:
 output/dsp.fw: output/dump_dsp
 	@echo [Dump DSP $@]
 	@$^ -o $@
+	@cp -f output/dsp.fw ../output
 
 output/mcu.fw: output/dump_mcu
 	@echo [Dump MCU $@]
 	@$^ -o $@
+	@cp -f output/mcu.fw ../output
 
 
 IMAGE_VERSION               := $(shell cat ../mcu/boards/$(CONFIG_BOARD_VENDOR)/$(CONFIG_BOARD_MODEL)/image_version | \
@@ -143,7 +145,7 @@ vsp.bin: output/dsp.fw
 	@echo " ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ "
     endif
 	@rm -f ./output/vsp.zip
-	@zip -q -j ./output/vsp.zip ../output/vsp.bin ../mcu/boards/$(CONFIG_BOARD_VENDOR)/$(CONFIG_BOARD_MODEL)/flash_map.json ../.config
+	@zip -q -j ./output/vsp.zip ../output/mcu_nor.bin ./output/dsp.fw ./output/vsp.bin ../mcu/boards/$(CONFIG_BOARD_VENDOR)/$(CONFIG_BOARD_MODEL)/flash_map.json ../.config
 	@echo "---------------------------------------------------"
 	@ls -l output/ota.bin
 	@ls -l output/$@

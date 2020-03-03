@@ -65,12 +65,12 @@ config BOARD_SUPPORT_MULTIBOOT
 
 config BOARD_GX8008_BT_SSD_V1_SECOND_IMAGE_ADDR
     hex "Second Image Address"
-    default 0x200000
+    default 0xf0000
     depends on BOARD_SUPPORT_MULTIBOOT
 
 config BOARD_GX8008_BT_SSD_V1_SECOND_IMAGE_SIZE_KB
     int "Second Image Size(KB)"
-    default 512
+    default 1024
     depends on BOARD_SUPPORT_MULTIBOOT
 
 endif

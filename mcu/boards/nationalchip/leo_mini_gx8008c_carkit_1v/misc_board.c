@@ -10,6 +10,7 @@
 #include <common.h>
 #include <errno.h>
 #include <misc_regs.h>
+#include <board_config.h>
 
 #include <driver/misc.h>
 #include <driver/padmux.h>
@@ -32,7 +33,7 @@ static const PADMUX_PAD_CONFIG _pad_configs[] = {
     { 2, 0},  // UART0RX     | PD1PORT02
     { 3, 0},  // UART0TX     | PD1PORT03
     { 4, 0},  // UART1TX     | OTP_AVDD_EN | PD1PORT04
-//  { 5, 4},  // SDBGTDI     | DDBGTDI     | UART0_RTS   | SDA0       | PD1PORT05
+    { 5, 4},  // SDBGTDI     | DDBGTDI     | UART0_RTS   | SDA0       | PD1PORT05
 //  { 6, 4},  // SDBGTDO     | DDBGTDO     | UART0_CTS   | SCL0       | PD1PORT06
 //  { 7, 4},  // SDBGTMS     | DDBGTMS     | SDA1        | PCM1INBCLK | PD1PORT07
 //  { 8, 4},  // SDBGTCK     | DDBGTCK     | SDA1        | PCM1INLRCK | PD1PORT08
@@ -41,7 +42,7 @@ static const PADMUX_PAD_CONFIG _pad_configs[] = {
 //  {11, 3},  // PCM0OUTAT0  | SPI1MOSI    | SCL0        | PD1PORT15
 //  {12, 2},  // PCM0OUTLRCK | SPI1CSn     | PD1PORT16
 //  {13, 2},  // PCM0OUTBCLK | SPI1MISO    | PD1PORT17
-    {14, 0},  // SPI0WP      | SDA1        | PD1PORT28
+    {14, 2},  // SPI0WP      | SDA1        | PD1PORT28
     {15, 0},  // SPI0HOLD    | SCL1        | PD1PORT29
 //  {16, 2},  // PCM0INMCLK  | PDMDAT1     | PD1PORT32
 //  {17, 3},  // PCM0INLRCK  | PDMDAT0     | PCM0OUTLRCK | PD1PORT33
@@ -66,6 +67,11 @@ void BoardInit(void)
 
     // Init Uart0 for serial protocol interaction
     UartInit(UART_PORT0, 460800);
+
+    GpioSetDirection(CONFIG_BOARD_GPIO_RESET_BT, GPIO_DIRECTION_OUTPUT);
+    GpioSetDirection(CONFIG_BOARD_GPIO_LED01, GPIO_DIRECTION_OUTPUT);
+    GpioSetLevel(CONFIG_BOARD_GPIO_RESET_BT, GPIO_LEVEL_HIGH);
+    GpioSetLevel(CONFIG_BOARD_GPIO_LED01, GPIO_LEVEL_HIGH);
 }
 
 void BoardDone(void)

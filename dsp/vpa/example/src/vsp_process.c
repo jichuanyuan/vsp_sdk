@@ -65,6 +65,7 @@ int VspProcessActive(VSP_CONTEXT *context)
 {
     int result = 0;
     result |= VspProcessInvalidateMicBuffer(context);
+    result |= VspProcessInvalidateRefBuffer(context);
     // Software AGC
 #ifdef CONFIG_VSP_VPA_EXAMPLE_ENABLE_AGC
     result |= VspDoSoftAgc(context);

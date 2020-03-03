@@ -59,7 +59,7 @@ int VspProcessInvalidateRefBuffer(VSP_CONTEXT *context)
     int current_frame_index         = context->frame_index % frame_num_per_channel;
     
     for (int i = 0; i < ctx_header->ref_num; i++) {
-        void *ref_buffer = (void *)ctx_header->mic_buffer + i * frame_length_per_channel + current_frame_index * frame_length;
+        void *ref_buffer = (void *)ctx_header->ref_buffer + i * frame_length_per_channel + current_frame_index * frame_length;
         xthal_dcache_region_invalidate(ref_buffer, frame_num_per_context * frame_length);
     }
     

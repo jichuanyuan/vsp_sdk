@@ -75,11 +75,17 @@ FLAH_TOTAL_SIZE := $(shell ../scripts/decode_json.sh $(FLASH_MAP) "flash_total_s
 FLAH_BLOCK_SIZE := $(shell ../scripts/decode_json.sh $(FLASH_MAP) "flash_block_size")
 PROXY_OFFSET    := $(shell ../scripts/decode_json.sh $(FLASH_MAP) "proxy")
 DSP_FW_OFFSET   := $(shell ../scripts/decode_json.sh $(FLASH_MAP) "dsp.fw")
+IMAGE_INFO_OFFSET       := $(shell ../scripts/decode_json.sh $(FLASH_MAP) "imageinfo.bin")
+DSP_FACTORY_FW_OFFSET   := $(shell ../scripts/decode_json.sh $(FLASH_MAP) "dsp_factory.fw")
+OEM_OFFSET              := $(shell ../scripts/decode_json.sh $(FLASH_MAP) "oem")
 
 CCFLAGS += -DFLASH_TOTAL_SIZE=$(FLAH_TOTAL_SIZE)
 CCFLAGS += -DFLASH_BLOCK_SIZE=$(FLAH_BLOCK_SIZE)
 CCFLAGS += -DPROXY_OFFSET=$(PROXY_OFFSET)
 CCFLAGS += -DDSP_FW_OFFSET=$(DSP_FW_OFFSET)
+CCFLAGS += -DIMAGE_INFO_OFFSET=$(IMAGE_INFO_OFFSET)
+CCFLAGS += -DDSP_FACTORY_FW_OFFSET=$(DSP_FACTORY_FW_OFFSET)
+CCFLAGS += -DOEM_OFFSET=$(OEM_OFFSET)
 endif
 
 # The build time of mcu

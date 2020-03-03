@@ -347,10 +347,10 @@ static int uart_wait_strings(const char *str, int timeout_ms)
 }
 
 static unsigned char buffer_all[1024*1024*8] = {0};
-static unsigned char *buffer;
-static int uart_ota_test(char* dev)
+static int uart_ota_test_leo(char* dev)
 {
 // 1
+    unsigned char *buffer = NULL;
     uart_config(dev, 57600, 8, 1, 'N');
     //read_flash((char*)0, buffer_all, 1024*128);
     buffer = state1_bin;
@@ -475,6 +475,231 @@ static int uart_ota_test(char* dev)
     return 0;
 }
 
+static int uart_baudrate = 2000000;
+static unsigned char boot_buf[1024*64] = {0};
+static unsigned char fw_buf[1024*1028*8] = {0};
+static int uart_ota_test_mini(char* dev)
+{
+// 1
+    printf("for mini ota\n");
+    unsigned long long start_time = 0;
+    unsigned char get_char;
+    int ret;
+    unsigned char send_char = 0xef;
+    uart_config(dev, 57600, 8, 1, 'N');
+    read_flash((char*)3, boot_buf, 1024*128);
+    reboot_chip();
+
+    while (1) {
+	    ret = uart_try_read(&get_char, 1);
+	    if (ret)
+	        if (get_char == 'M')
+	            break;
+	    // for leo mini
+	    uart_write(&send_char, 1);
+	    usleep(1000);
+	}
+
+    start_time = get_time_ms();
+    printf("get M message\n");
+
+// 2
+    int stage1_size = 0;
+    uint32_t checksum = 0;
+    unsigned char buf[16] = {0};
+    int len = 64 * 1024;
+    uint32_t stage1_crc = 0;
+
+    stage1_size = 4 * 1024;
+    stage1_size = stage1_size / 4;
+    buf[0] = 'Y';
+    buf[1] = (stage1_size >>  0) & 0xFF;
+    buf[2] = (stage1_size >>  8) & 0xFF;
+    buf[3] = (stage1_size >> 16) & 0xFF;
+    buf[4] = (stage1_size >> 24) & 0xFF;
+    uart_write(buf, 5);
+
+    stage1_size = stage1_size * 4 - 4;
+    stage1_crc = CRC32_OTA(boot_buf+4, stage1_size);
+    uart_write(boot_buf + 4, stage1_size);
+    uart_write((uint8_t *)&stage1_crc, 4);
+
+    if (uart_wait_strings("F", 10000) < 0) {
+        return -1;
+    }
+    printf("get F message\n");
+
+    if (uart_wait_strings("S", 10000) < 0) {
+        return -1;
+    }
+    printf("get S message\n");
+    uart_write((uint8_t *)&uart_baudrate, 4);
+
+// 3
+    uart_config(dev, uart_baudrate, 8, 1, 'N');
+    if (uart_wait_strings("GET", 10000) < 0) {
+        return -1;
+    }
+    printf("get GET message\n");
+
+// 4
+    int i = 0;
+    char ch = '\0';
+    len -= 16 * 1024;
+    unsigned char *stage2_buf = boot_buf + 16 * 1024;
+
+    for (i = 0, checksum = 0; i < len; i++)
+        checksum += stage2_buf[i];
+
+    uart_write((char *)&checksum, 4);
+    uart_write((char *)&len, 4);
+    printf("len %d\n", len);
+    while (1) {
+        sleep(1);
+        uart_write(stage2_buf, len);
+
+        uart_read(&ch, 1);
+        if (ch == 'O') {
+            printf("get O message\n");
+            break;
+        } else if (ch == 'E') {
+            printf("get E message\n");
+            continue;
+        } else {
+            printf("Unknown character! %c\n", ch);
+            return -1;
+        }
+    }
+
+    //**************************************************************//
+    int index = 0;
+    unsigned char *pbuf;
+    if (uart_wait_strings("OTA", 10000) < 0)
+    {
+        return -1;
+    }
+    printf("get OTA message\n");
+
+    read_flash((char*)2, fw_buf, 1024*1024*8);
+    len = 1024*64;
+    int all_len = 1024*1024*2;
+    pbuf = fw_buf;
+
+    uart_write((char *)&all_len, 4);
+
+    while(all_len > 0)
+    {
+        pbuf = fw_buf + index*1024*64;
+
+        for (i = 0, checksum = 0; i < len; i++)
+            checksum += pbuf[i];
+
+        printf("%d: len-->%d | checksum-->0x%08x\n", index, len, checksum);
+        uart_write((char *)&checksum, 4);
+        uart_write((char *)&len, 4);
+
+        uart_write(pbuf, len);
+
+        uart_read(&ch, 1);
+        if (ch == 'O')
+        {
+            printf("%d: get O message\n", index);
+            all_len -= 1024*64;
+            index++;
+        }
+        else if (ch == 'E')
+        {
+            printf("get E message\n");
+            return -1;
+        }
+        else
+        {
+            printf("Unknown character! %c\n", ch);
+            return -1;
+        }
+    }
+
+    printf("load from uart %lld\n", get_time_ms()-start_time);
+
+    return 0;
+}
+
+//===============================================================================================================
+/*
+ *  This extra small demo sends a random samples to your speakers.
+ */
+#include <alsa/asoundlib.h>
+
+#define UAC_CAPTURE_TIME_S 5
+#define UAC_CAPTURE_BUFFER_SIZE (UAC_CAPTURE_TIME_S * 16000 * 2) //Byte
+static char *device = "plughw:1,0";                              /* playback device */
+unsigned buffer[UAC_CAPTURE_BUFFER_SIZE] = {0};                  /* some random data */
+unsigned int buffer_size = UAC_CAPTURE_BUFFER_SIZE;
+int uac_test_captrue_playback(void)
+{
+    int err;
+    snd_pcm_t *handlep;
+    snd_pcm_t *handlec;
+    snd_pcm_sframes_t frames;
+
+    if ((err = snd_pcm_open(&handlep, device, SND_PCM_STREAM_PLAYBACK, 0)) < 0)
+    {
+        printf("Playback open error: %s\n", snd_strerror(err));
+        exit(EXIT_FAILURE);
+    }
+    if ((err = snd_pcm_open(&handlec, device, SND_PCM_STREAM_CAPTURE, 0)) < 0)
+    {
+        printf("Capture open error: %s\n", snd_strerror(err));
+        exit(EXIT_FAILURE);
+    }
+
+    if ((err = snd_pcm_set_params(handlep,
+                                  SND_PCM_FORMAT_S16_LE,
+                                  SND_PCM_ACCESS_RW_INTERLEAVED,
+                                  1,
+                                  16000,
+                                  1,
+                                  500000)) < 0)
+    { /* 0.5sec */
+        printf("Playback open error: %s\n", snd_strerror(err));
+        exit(EXIT_FAILURE);
+    }
+    if ((err = snd_pcm_set_params(handlec,
+                                  SND_PCM_FORMAT_S16_LE,
+                                  SND_PCM_ACCESS_RW_INTERLEAVED,
+                                  1,
+                                  16000,
+                                  1,
+                                  500000)) < 0)
+    { /* 0.5sec */
+        printf("Capture open error: %s\n", snd_strerror(err));
+        exit(EXIT_FAILURE);
+    }
+    snd_pcm_readi(handlec, buffer, buffer_size / 2);
+
+    printf("uac capture done!\n");
+
+    frames = snd_pcm_writei(handlep, buffer, buffer_size / 2);
+    sleep(1);
+    if (frames < 0)
+        frames = snd_pcm_recover(handlep, frames, 0);
+    if (frames < 0)
+    {
+        printf("snd_pcm_writei failed: %s\n", snd_strerror(frames));
+    }
+    if (frames > 0 && frames < (long)buffer_size / 2)
+        printf("Short write (expected %li, wrote %li)\n", (long)buffer_size / 2, frames);
+
+    output_file_path = _MakeStrName();
+    output_file = _WriteWaveHeader(output_file_path, 1, 16000, buffer_size);
+    fwrite(buffer, buffer_size, 1, output_file);
+    fclose(output_file);
+
+    snd_pcm_close(handlep);
+    snd_pcm_close(handlec);
+    return 0;
+}
+
 int main(int argc, char *argv[])
 {
     if (argc < 2) {
@@ -484,12 +709,22 @@ int main(int argc, char *argv[])
 
     if (argc == 3)
     {
-        if(memcmp("ota1", argv[2], 4) == 0)
+        if(memcmp("ota_leo", argv[2], 7) == 0)
         {
-            uart_ota_test(argv[1]);
+            uart_ota_test_leo(argv[1]);
             return 0;
         }
     }
+
+    if (argc == 3)
+    {
+        if(memcmp("ota_mini", argv[2], 8) == 0)
+        {
+            uart_ota_test_mini(argv[1]);
+            return 0;
+        }
+    }
+
 
     uart_config(argv[1], 2000000, 8, 1, 'N');
     sys_init();
@@ -536,6 +771,7 @@ START:
             }
             case '3':
             {
+                uac_test_captrue_playback();
                 break;
             }
             case '4':
@@ -567,8 +803,8 @@ START:
             }
             case '7':
             {
-                printf("test 8008 ota please use cmd: ./maim.elf /dev/ttyUSB0 ota1\n");
-                printf("test 8008B or 8008c ota please use cmd: ./maim.elf /dev/ttyUSB0 ota2\n");
+                printf("test 8008 ota please use cmd: ./main.elf /dev/ttyUSB0 ota_leo\n");
+                printf("test 8008B or 8008c ota please use cmd: ./main.elf /dev/ttyUSB0 ota_mini\n");
                 break;
             }
             default:

@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2019 NationalChip Co., Ltd
+ * Copyright (C) 2001-2020 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * vsp_uart_proxy.c :
@@ -21,6 +21,7 @@
 #include <driver/uart.h>
 #include <driver/watchdog.h>
 #include <driver/dsp.h>
+#include <driver/timer.h>
 
 #include "uart_message_v2.h"
 
@@ -34,6 +35,8 @@
 
 #define LOG_TAG "[VSP_DOWNLOD_FROM_UART]"
 
+#define PROXY_DTAT_END_MAGIC ("yxorp")
+#define PROXY_DTAT_END_MAGIC_LENGTH sizeof(PROXY_DTAT_END_MAGIC)
 
 typedef enum {
     VPP_PART_1 = 1,  // user.json
@@ -52,7 +55,6 @@ typedef struct {
 
 typedef struct {
     unsigned int serial_baudRate;
-    unsigned int crc32;
 } VSP_SET_BAUDRATE;
 
 typedef enum {
@@ -63,12 +65,10 @@ typedef enum {
 
 static VSP_PROXY_OPERATION s_operation;
 
-static VSP_PROXY_INFO s_proxy_info = {
-    .part = (unsigned char)VPB_PART_1,
-    .rw = 0,
-    .offset = 0xffffff,
-    .size = 0,
-};
+union {
+    VSP_PROXY_INFO proxy_info;
+    unsigned char pack_ready_start_data_body_buffer[sizeof(VSP_PROXY_INFO) + 4];
+} s_pack_ready_start_body;
 
 static unsigned int s_start_ms = 0;
 
@@ -76,8 +76,9 @@ static MSG_PACK send_pack_ready = {
     .port = CONFIG_SERIAL_PORT,
     .msg_header.magic = MSG_HOST_MAGIC,
     .msg_header.cmd = MSG_NTF_UART_PROXY_READY,
-    .body_addr = (unsigned char *)&s_proxy_info,
-    .len = sizeof(s_proxy_info)
+    .msg_header.flags = 1,
+    .body_addr = (unsigned char *)&s_pack_ready_start_body.proxy_info,
+    .len = sizeof(VSP_PROXY_INFO)
 };
 
 static unsigned char send_pack_data_buffer[512] = {0};
@@ -85,19 +86,27 @@ static MSG_PACK send_pack_data = {
     .port = CONFIG_SERIAL_PORT,
     .msg_header.magic = MSG_HOST_MAGIC,
     .msg_header.cmd = MSG_NTF_UART_PROXY_DATA,
+    .msg_header.flags = 1,
     .body_addr = (unsigned char *)send_pack_data_buffer,
     .len = sizeof(send_pack_data_buffer)
 };
 
 static unsigned int s_work_timeout = 3000;
-static unsigned int s_timeout_ms = 60;
-static unsigned int s_high_baudreta_timeout_ms = 30;
+static unsigned int s_timeout_ms = 100;
+static unsigned int s_high_baudreta_timeout_ms = 50;
 static unsigned int s_get_size = 0;
 static unsigned int s_send_size = 0;
 static unsigned int need_recv_size = 0;
 
+static unsigned int s_timer_timeout_ms = 1000;
+static int _TimeCallback(void *private_data) {
+    return UartMessageAsyncSend((MSG_PACK *)private_data);
+}
+
 static int _uartRecvCallback(MSG_PACK * pack, void *priv)
 {
+    TimerUnregisterCallback(_TimeCallback);
+
     s_high_baudreta_timeout_ms = s_work_timeout;
 
     if (pack->msg_header.cmd == MSG_NTF_UART_PROXY_OPERATION) {
@@ -113,17 +122,17 @@ static int _uartRecvCallback(MSG_PACK * pack, void *priv)
             case VPO_ASK_BAUDRATE: {
                 VSP_SET_BAUDRATE set_baudrate = {
                     .serial_baudRate = PROXY_BAUDRATE,
-                    .crc32 = crc32(0, (unsigned char *)&set_baudrate.serial_baudRate, 4)
                 };
 
                 MSG_PACK send_pack = {
                     .port = CONFIG_SERIAL_PORT,
                     .msg_header.magic = MSG_HOST_MAGIC,
                     .msg_header.cmd = MSG_NTF_SET_BAUDRATE,
+                    .msg_header.flags = 1,
                     .body_addr = (unsigned char *)&set_baudrate,
                     .len = sizeof(set_baudrate)
                 };
-                UartMessageAsyncSend(&send_pack);
+                TimerRegisterCallback(_TimeCallback, (void*)&send_pack, s_timer_timeout_ms);
 
                 mdelay(5);
 
@@ -135,13 +144,13 @@ static int _uartRecvCallback(MSG_PACK * pack, void *priv)
                 };
                 UartMessageAsyncInit(&init_config);
 
-                WatchdogInit(5000, 1, NULL);
+                WatchdogInit(10000, 1, NULL);
                 break;
             }
             case VPO_HELLO: {
                 WatchdogDone();
-                s_proxy_info.offset = 0xffffff;
-                UartMessageAsyncSend(&send_pack_ready);
+                s_pack_ready_start_body.proxy_info.offset = 0xffffff;
+                TimerRegisterCallback(_TimeCallback, (void*)&send_pack_ready, s_timer_timeout_ms);
                 break;
             }
             default :
@@ -152,7 +161,7 @@ static int _uartRecvCallback(MSG_PACK * pack, void *priv)
     }
 
     if (pack->msg_header.cmd == MSG_NTF_UART_PROXY_START &&
-        pack->msg_header.length == sizeof(VSP_PROXY_INFO)) {
+        pack->len == sizeof(VSP_PROXY_INFO)) {
 
         s_get_size = 0;
         s_send_size = 0;
@@ -162,23 +171,23 @@ static int _uartRecvCallback(MSG_PACK * pack, void *priv)
             return 1;
         }
 
-        if (s_proxy_info.rw == 0) { // write
-            s_proxy_info.size = s_proxy_info.part == VPP_PART_1 ? (s_proxy_info.size <= VPS_PART_1 ? s_proxy_info.size : 0) : \
-                                s_proxy_info.part == VPP_PART_2 ? (s_proxy_info.size <= VPS_PART_2 ? s_proxy_info.size : 0) : \
-                                s_proxy_info.part == VPP_PART_3 ? (s_proxy_info.size <= VPS_PART_3 ? s_proxy_info.size : 0) : \
-                                s_proxy_info.part == VPP_PART_4 ? (s_proxy_info.size <= VPS_PART_4 ? s_proxy_info.size : 0) : 0;
-            need_recv_size = s_proxy_info.size;
-            if (s_proxy_info.size != 0 && s_proxy_info.part == VPP_PART_1 )
+        if (s_pack_ready_start_body.proxy_info.rw == 0) { // write
+            s_pack_ready_start_body.proxy_info.size = s_pack_ready_start_body.proxy_info.part == VPP_PART_1 ? (s_pack_ready_start_body.proxy_info.size <= VPS_PART_1 ? s_pack_ready_start_body.proxy_info.size : 0) : \
+                                s_pack_ready_start_body.proxy_info.part == VPP_PART_2 ? (s_pack_ready_start_body.proxy_info.size <= VPS_PART_2 ? s_pack_ready_start_body.proxy_info.size : 0) : \
+                                s_pack_ready_start_body.proxy_info.part == VPP_PART_3 ? (s_pack_ready_start_body.proxy_info.size <= VPS_PART_3 ? s_pack_ready_start_body.proxy_info.size : 0) : \
+                                s_pack_ready_start_body.proxy_info.part == VPP_PART_4 ? (s_pack_ready_start_body.proxy_info.size <= VPS_PART_4 ? s_pack_ready_start_body.proxy_info.size : 0) : 0;
+            need_recv_size = s_pack_ready_start_body.proxy_info.size;
+            if (s_pack_ready_start_body.proxy_info.size != 0 && s_pack_ready_start_body.proxy_info.part == VPP_PART_1 )
                  SpiFlashErase(PROXY_OFFSET, FLASH_TOTAL_SIZE - FLASH_BLOCK_SIZE - PROXY_OFFSET);
         } else { //read
-            s_proxy_info.size = s_proxy_info.part == VPP_PART_1 ? VPS_PART_1 : \
-                                s_proxy_info.part == VPP_PART_2 ? VPS_PART_2 : \
-                                s_proxy_info.part == VPP_PART_3 ? VPS_PART_3 : \
-                                s_proxy_info.part == VPP_PART_4 ? VPS_PART_4 : 0;
-            s_proxy_info.offset = 0;
+            s_pack_ready_start_body.proxy_info.size = s_pack_ready_start_body.proxy_info.part == VPP_PART_1 ? VPS_PART_1 : \
+                                s_pack_ready_start_body.proxy_info.part == VPP_PART_2 ? VPS_PART_2 : \
+                                s_pack_ready_start_body.proxy_info.part == VPP_PART_3 ? VPS_PART_3 : \
+                                s_pack_ready_start_body.proxy_info.part == VPP_PART_4 ? VPS_PART_4 : 0;
+            s_pack_ready_start_body.proxy_info.offset = 0;
         }
 
-        UartMessageAsyncSend(&send_pack_ready);
+        TimerRegisterCallback(_TimeCallback, (void*)&send_pack_ready, s_timer_timeout_ms);
         s_timeout_ms = s_work_timeout;
         s_start_ms = get_time_ms();
         return 0;
@@ -186,14 +195,14 @@ static int _uartRecvCallback(MSG_PACK * pack, void *priv)
 
     if (pack->msg_header.cmd == MSG_NTF_UART_PROXY_DATA) {
 
-        unsigned int write_offset = s_proxy_info.part == VPP_PART_1 ? (s_proxy_info.offset + pack->msg_header.length <= VPS_PART_1 ? s_proxy_info.offset + VPB_PART_1 : 0) : \
-                                    s_proxy_info.part == VPP_PART_2 ? (s_proxy_info.offset + pack->msg_header.length <= VPS_PART_2 ? s_proxy_info.offset + VPB_PART_2 : 0) : \
-                                    s_proxy_info.part == VPP_PART_3 ? (s_proxy_info.offset + pack->msg_header.length <= VPS_PART_3 ? s_proxy_info.offset + VPB_PART_3 : 0) : \
-                                    s_proxy_info.part == VPP_PART_4 ? (s_proxy_info.offset + pack->msg_header.length <= VPS_PART_4 ? s_proxy_info.offset + VPB_PART_4 : 0) : 0;
+        unsigned int write_offset = s_pack_ready_start_body.proxy_info.part == VPP_PART_1 ? (s_pack_ready_start_body.proxy_info.offset + pack->len <= VPS_PART_1 - PROXY_DTAT_END_MAGIC_LENGTH ? s_pack_ready_start_body.proxy_info.offset + VPB_PART_1 : 0) : \
+                                    s_pack_ready_start_body.proxy_info.part == VPP_PART_2 ? (s_pack_ready_start_body.proxy_info.offset + pack->len <= VPS_PART_2 - PROXY_DTAT_END_MAGIC_LENGTH ? s_pack_ready_start_body.proxy_info.offset + VPB_PART_2 : 0) : \
+                                    s_pack_ready_start_body.proxy_info.part == VPP_PART_3 ? (s_pack_ready_start_body.proxy_info.offset + pack->len <= VPS_PART_3 - PROXY_DTAT_END_MAGIC_LENGTH ? s_pack_ready_start_body.proxy_info.offset + VPB_PART_3 : 0) : \
+                                    s_pack_ready_start_body.proxy_info.part == VPP_PART_4 ? (s_pack_ready_start_body.proxy_info.offset + pack->len <= VPS_PART_4 - PROXY_DTAT_END_MAGIC_LENGTH ? s_pack_ready_start_body.proxy_info.offset + VPB_PART_4 : 0) : 0;
 
-        if (write_offset == 0 || s_proxy_info.offset != s_get_size) {
-            s_proxy_info.offset = 0xffffff;
-            UartMessageAsyncSend(&send_pack_ready);
+        if (write_offset == 0 || s_pack_ready_start_body.proxy_info.offset != s_get_size) {
+            s_pack_ready_start_body.proxy_info.offset = 0xffffff;
+            TimerRegisterCallback(_TimeCallback, (void*)&send_pack_ready, s_timer_timeout_ms);
             return -1;
         }
         if (SpiFlashInitPure(NULL, 0) != 0) {
@@ -201,30 +210,30 @@ static int _uartRecvCallback(MSG_PACK * pack, void *priv)
             return 1;
         }
 
-        SpiFlashWrite(write_offset, (unsigned char *)(pack->body_addr), pack->msg_header.length);
-        s_proxy_info.offset += pack->msg_header.length;
-        s_get_size += pack->msg_header.length;
+        SpiFlashWrite(write_offset, (unsigned char *)(pack->body_addr), pack->len);
+        s_pack_ready_start_body.proxy_info.offset += pack->len;
+        s_get_size += pack->len;
 
-        if (s_proxy_info.offset >= need_recv_size) {
-            SpiFlashWrite(write_offset + pack->msg_header.length, (unsigned char *)" ", 1);
+        if (s_pack_ready_start_body.proxy_info.offset >= need_recv_size) {
+            SpiFlashWrite(write_offset + pack->len, (unsigned char *)(PROXY_DTAT_END_MAGIC), PROXY_DTAT_END_MAGIC_LENGTH);
         }
 
-        UartMessageAsyncSend(&send_pack_ready);
+        TimerRegisterCallback(_TimeCallback, (void*)&send_pack_ready, s_timer_timeout_ms);
         s_timeout_ms = s_work_timeout;
         s_start_ms = get_time_ms();
         return 0;
     }
 
     if (pack->msg_header.cmd == MSG_NTF_UART_PROXY_READY) {
-        unsigned int read_offset = s_proxy_info.part == VPP_PART_1 ? (s_proxy_info.offset < VPS_PART_1 ? s_proxy_info.offset + VPB_PART_1 : 0) : \
-                                   s_proxy_info.part == VPP_PART_2 ? (s_proxy_info.offset < VPS_PART_2 ? s_proxy_info.offset + VPB_PART_2 : 0) : \
-                                   s_proxy_info.part == VPP_PART_3 ? (s_proxy_info.offset < VPS_PART_3 ? s_proxy_info.offset + VPB_PART_3 : 0) : \
-                                   s_proxy_info.part == VPP_PART_4 ? (s_proxy_info.offset < VPS_PART_4 ? s_proxy_info.offset + VPB_PART_4 : 0) : 0;
+        unsigned int read_offset = s_pack_ready_start_body.proxy_info.part == VPP_PART_1 ? (s_pack_ready_start_body.proxy_info.offset < VPS_PART_1 ? s_pack_ready_start_body.proxy_info.offset + VPB_PART_1 : 0) : \
+                                   s_pack_ready_start_body.proxy_info.part == VPP_PART_2 ? (s_pack_ready_start_body.proxy_info.offset < VPS_PART_2 ? s_pack_ready_start_body.proxy_info.offset + VPB_PART_2 : 0) : \
+                                   s_pack_ready_start_body.proxy_info.part == VPP_PART_3 ? (s_pack_ready_start_body.proxy_info.offset < VPS_PART_3 ? s_pack_ready_start_body.proxy_info.offset + VPB_PART_3 : 0) : \
+                                   s_pack_ready_start_body.proxy_info.part == VPP_PART_4 ? (s_pack_ready_start_body.proxy_info.offset < VPS_PART_4 ? s_pack_ready_start_body.proxy_info.offset + VPB_PART_4 : 0) : 0;
 
-        if (read_offset == 0 || s_proxy_info.offset != s_send_size) {
-            s_proxy_info.offset = 0xffffff;
+        if (read_offset == 0 || s_pack_ready_start_body.proxy_info.offset != s_send_size) {
+            s_pack_ready_start_body.proxy_info.offset = 0xffffff;
             s_send_size = 0;
-            UartMessageAsyncSend(&send_pack_ready);
+            TimerRegisterCallback(_TimeCallback, (void*)&send_pack_ready, s_timer_timeout_ms);
             return -1;
         }
         if (SpiFlashInitPure(NULL, 0) != 0) {
@@ -232,16 +241,16 @@ static int _uartRecvCallback(MSG_PACK * pack, void *priv)
             return 1;
         }
 
-        unsigned int leftover_size = s_proxy_info.part == VPP_PART_1 ? VPS_PART_1 - read_offset : \
-                                 s_proxy_info.part == VPP_PART_2 ? VPS_PART_2 - read_offset : \
-                                 s_proxy_info.part == VPP_PART_3 ? VPS_PART_3 - read_offset : \
-                                 s_proxy_info.part == VPP_PART_4 ? VPS_PART_4 - read_offset : 0;
+        unsigned int leftover_size = s_pack_ready_start_body.proxy_info.part == VPP_PART_1 ? VPS_PART_1 - read_offset : \
+                                 s_pack_ready_start_body.proxy_info.part == VPP_PART_2 ? VPS_PART_2 - read_offset : \
+                                 s_pack_ready_start_body.proxy_info.part == VPP_PART_3 ? VPS_PART_3 - read_offset : \
+                                 s_pack_ready_start_body.proxy_info.part == VPP_PART_4 ? VPS_PART_4 - read_offset : 0;
         unsigned int read_size = leftover_size > sizeof(send_pack_data_buffer) ? sizeof(send_pack_data_buffer) : leftover_size;
 
         SpiFlashReadPure(read_offset, send_pack_data.body_addr, read_size);
         send_pack_data.len = read_size;
         s_send_size += read_size;
-        UartMessageAsyncSend(&send_pack_data);
+        TimerRegisterCallback(_TimeCallback, (void*)&send_pack_data, s_timer_timeout_ms);
 
         s_timeout_ms = s_work_timeout;
         s_start_ms = get_time_ms();
@@ -267,8 +276,8 @@ int VspUartProxy(void)
     UART_MSG_REGIST regist_info_1 = {
         .msg_id = MSG_NTF_UART_PROXY_START,
         .port = init_config.port,
-        .msg_buffer = (unsigned char *)&s_proxy_info,
-        .msg_buffer_length = sizeof(s_proxy_info),
+        .msg_buffer = (unsigned char *)&s_pack_ready_start_body.proxy_info,
+        .msg_buffer_length = sizeof(s_pack_ready_start_body),
         .msg_pack_callback = _uartRecvCallback,
         .priv = "start"
 
@@ -276,7 +285,7 @@ int VspUartProxy(void)
     UartMessageAsyncRegist(&regist_info_1);
 
 
-    unsigned char buffer[512] = {0};
+    unsigned char buffer[512 + 4] = {0};
     UART_MSG_REGIST regist_info_2 = {
         .msg_id = MSG_NTF_UART_PROXY_DATA,
         .port = init_config.port,
@@ -291,8 +300,8 @@ int VspUartProxy(void)
     UART_MSG_REGIST regist_info_3 = {
         .msg_id = MSG_NTF_UART_PROXY_READY,
         .port = init_config.port,
-        .msg_buffer = (unsigned char *)&s_proxy_info,
-        .msg_buffer_length = sizeof(s_proxy_info),
+        .msg_buffer = (unsigned char *)&s_pack_ready_start_body.proxy_info,
+        .msg_buffer_length = sizeof(s_pack_ready_start_body),
         .msg_pack_callback = _uartRecvCallback,
         .priv = "ready"
 
@@ -315,7 +324,8 @@ int VspUartProxy(void)
         return 1;
     }
 
-    UartMessageAsyncSend(&send_pack_ready);
+    s_pack_ready_start_body.proxy_info.offset = 0xffffff;
+    TimerRegisterCallback(_TimeCallback, (void*)&send_pack_ready, s_timer_timeout_ms);
 
     s_start_ms =  get_time_ms();
 
@@ -332,11 +342,12 @@ int VspUartProxy(void)
                 };
                 UartMessageAsyncInit(&init_config);
 
-                UartMessageAsyncSend(&send_pack_ready);
+                TimerRegisterCallback(_TimeCallback, (void*)&send_pack_ready, s_timer_timeout_ms);
             }
         }
 
         if ((get_time_ms() - s_start_ms) > s_timeout_ms) {
+            TimerUnregisterCallback(_TimeCallback);
             break;
         }
     };

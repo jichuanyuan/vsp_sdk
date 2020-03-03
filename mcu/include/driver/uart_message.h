@@ -32,13 +32,16 @@ typedef enum {
     UCI_NOTIFY_TX_ORIGIN_PCM_DATA,
     UCI_NOTIFY_TX_PCM_DATA_END,
     UCI_NOTIFY_TX_MTC,
+    UCI_NOTIFY_TX_NAVI = 0x08,
+    UCI_NOTIFY_TX_CANCEL,
+    UCI_NOTIFY_TX_CARMOUNT_CONTROL,
     UCI_NOTIFY_TX_IMAGEINFO = 0x20,
     UCI_NOTIFY_TX_PREPARE_BURN_BT = 0x21,
 
     //command id rx
     UCI_NOTIFY_RX_CONNECT_STATE = 0,
-    UCI_NOTIFY_RX_WAV_STREAM_STATE = 3,
-    UCI_NOTIFY_RX_MUSIC_STATE = 6,
+    UCI_NOTIFY_RX_WAV_STREAM_STATE = 0x03,
+    UCI_NOTIFY_RX_MUSIC_STATE = 0x06,
     UCI_NOTIFY_RX_LED_STATE = 0x0C,
     UCI_NOTIFY_RX_MTC_STATE = 0x0E,
     UCI_NOTIFY_RX_QUERY_IMAGEINFO = 0x20,
@@ -56,6 +59,7 @@ typedef enum {
     UCA_MUSIC_NEXT,
     UCA_VOLUME_UP,
     UCA_VOLUME_DOWN,
+    UCA_SONGNAME,
 
     //phone state
     UCA_PHONE_ANSWER = 0,
@@ -68,6 +72,15 @@ typedef enum {
 
     //Query information
     UCA_QUERY_IMAGEINFO = 0,
+
+    UCA_BACKNAVI = 0,
+    UCA_STOPNAVI,
+
+    UCA_CARMOUNT_CONTROL_OPEN = 0,
+    UCA_CARMOUNT_CONTROL_CLOSE,
+
+    UCA_CANCEL = 0,
+
 } UART_COMMAND_ACTION;
 
 //=================================================================================================

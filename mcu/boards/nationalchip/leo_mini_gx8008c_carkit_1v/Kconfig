@@ -42,6 +42,23 @@ config BOARD_SUPPORT_ANALOG_VAD_WAKEUP
     default y
 
 #-------------------------------------------------#
+# Support Multi Boot
+
+config BOARD_SUPPORT_MULTIBOOT
+    bool "Enable Multi-Boot"
+    default n
+
+config BOARD_GX8008C_CARKIT_1V0_SECOND_IMAGE_ADDR
+    hex "Second Image Address"
+    default 0xf0000
+    depends on BOARD_SUPPORT_MULTIBOOT
+
+config BOARD_GX8008C_CARKIT_1V0_SECOND_IMAGE_SIZE_KB
+    int "Second Image Size(KB)"
+    default 1024
+    depends on BOARD_SUPPORT_MULTIBOOT
+
+#-------------------------------------------------#
 
 endif
 

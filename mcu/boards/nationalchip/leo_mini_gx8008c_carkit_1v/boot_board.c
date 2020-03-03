@@ -91,7 +91,8 @@ static struct pll_dto {
 } dto_table[] = {
     {1, 0x07FFFFFF,  1      },  // MCU            150 MHz
     /*{2  , 0x02E147AE , 1 <<  1} ,  // APB2_0       54MHz*/
-    {3 , 0x0192A737, 1 <<  2} ,  // APB2_uart     29.4912MHz
+//    {3 , 0x0192A737, 1 <<  2} ,  // APB2_uart     29.4912MHz
+    {3, 0x0A3D70A4, 1 <<  2},  //APB2_UART      192 MHz
 #if defined(CONFIG_DSP_FREQUENCE_400M)
     {5, 0x15555555, 1 << 16},  // DSP           400 MHz
 #else
@@ -164,3 +165,17 @@ void BootBoardInit(void)
     gx_setup_pll_mini_controller();
     gx_setup_pll_full_controller();
 }
+
+
+#ifdef CONFIG_BOARD_SUPPORT_MULTIBOOT
+int BootBoardGetImageInfo(unsigned int *image_addr, unsigned int *image_size)
+{
+    BootPadMuxSetFunction(4, 2);
+    BootGpioSetDirection(4, GPIO_DIRECTION_INPUT);
+    if (BootGpioGetLevel(4) == GPIO_LEVEL_LOW) {
+        *image_addr = CONFIG_BOARD_GX8008C_CARKIT_1V0_SECOND_IMAGE_ADDR;
+        *image_size = CONFIG_BOARD_GX8008C_CARKIT_1V0_SECOND_IMAGE_SIZE_KB * 1024;
+    }
+    return 0;
+}
+#endif

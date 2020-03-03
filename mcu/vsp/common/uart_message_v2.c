@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2019 NationalChip Co., Ltd
+ * Copyright (C) 2001-2020 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * uart_message_v2.c: MCU uart communication protocol
@@ -162,14 +162,12 @@ static int _UartMessagePrepareRecv(MSG_PACK* pack)
             if (s_uart_msg_regist_array[i].msg_buffer == NULL) break;
             pack->body_addr = s_uart_msg_regist_array[i].msg_buffer + s_uart_msg_regist_array[i].msg_buffer_offset;
             s_uart_msg_regist_array[i].msg_buffer_offset += pack->msg_header.length;
-            pack->len = pack->msg_header.length;
             return 0;
         }
     }
 
     if (pack->msg_header.length > s_uart_common_recv_buff_length) {
         pack->body_addr = NULL;
-        pack->len = 0;
         return 0;
     }
 
@@ -179,7 +177,6 @@ static int _UartMessagePrepareRecv(MSG_PACK* pack)
     pack->body_addr = s_uart_common_recv_buff + s_uart_common_recv_buff_offset;
     s_uart_common_recv_buff_offset += pack->msg_header.length;
     s_uart_common_recv_buff_offset %= s_uart_common_recv_buff_length;
-    pack->len = pack->msg_header.length;
 
     return 0;
 }
@@ -215,12 +212,18 @@ static int _UartMessageAsyncRecvDoneCallback(int port, void* priv)
     MESSAGE_HANDLE *msg_handle = _GetMessageHandle(port);
     if(msg_handle == NULL) return -1;
 
+    msg_handle->cur_recv_pack.len = msg_handle->cur_recv_pack.msg_header.length - (msg_handle->cur_recv_pack.msg_header.flags ? 4 : 0);
+
     if ((msg_handle->cur_recv_pack.msg_header.flags == 0) || \
-        _CheckCrc(msg_handle->cur_recv_pack.body_addr, msg_handle->cur_recv_pack.len - 4, \
-                  *(unsigned char *)(msg_handle->cur_recv_pack.body_addr + msg_handle->cur_recv_pack.len - 4))) {
+        _CheckCrc(msg_handle->cur_recv_pack.body_addr, msg_handle->cur_recv_pack.msg_header.length - 4, \
+                *(msg_handle->cur_recv_pack.body_addr + msg_handle->cur_recv_pack.msg_header.length - 1) << 24 | \
+                *(msg_handle->cur_recv_pack.body_addr + msg_handle->cur_recv_pack.msg_header.length - 2) << 16 | \
+                *(msg_handle->cur_recv_pack.body_addr + msg_handle->cur_recv_pack.msg_header.length - 3) << 8 | \
+                *(msg_handle->cur_recv_pack.body_addr + msg_handle->cur_recv_pack.msg_header.length - 4) )) {
+
         VspQueuePut(&s_uart_recv_pack_queue, (unsigned char *)&msg_handle->cur_recv_pack);
     } else {;
-//        printf(LOG_TAG"!!!recv body_crc32 err.");
+//        printf(LOG_TAG"!!!recv body_crc32 err.\n");
     }
     memset(&msg_handle->cur_recv_pack, 0, sizeof(MSG_PACK));
     msg_handle->cur_recv_pack.port = msg_handle->port;
@@ -242,7 +245,7 @@ static int _UartMessageAsyncRecvHeadDoneCallback(int port, void* priv)
 
     if (_CheckCrc((unsigned char *)&(msg_handle->cur_recv_pack.msg_header), 10, msg_handle->cur_recv_pack.msg_header.crc32) \
         && _UartMessagePrepareRecv(&msg_handle->cur_recv_pack) == 0) {
-        if ( msg_handle->cur_recv_pack.len == 0) {
+        if ( msg_handle->cur_recv_pack.msg_header.length == 0) {
             VspQueuePut(&s_uart_recv_pack_queue, (unsigned char *)&msg_handle->cur_recv_pack);
             memset(&msg_handle->cur_recv_pack, 0, sizeof(MSG_PACK));
             msg_handle->cur_recv_pack.port = msg_handle->port;
@@ -251,7 +254,7 @@ static int _UartMessageAsyncRecvHeadDoneCallback(int port, void* priv)
             return 0;
         }
 
-        UartAsyncRecvBuffer(msg_handle->port, msg_handle->cur_recv_pack.body_addr, msg_handle->cur_recv_pack.len,
+        UartAsyncRecvBuffer(msg_handle->port, msg_handle->cur_recv_pack.body_addr, msg_handle->cur_recv_pack.msg_header.length,
                             (UART_RECV_DONE_CALLBACK)_UartMessageAsyncRecvDoneCallback, priv);
     } else {
         memset(&msg_handle->cur_recv_pack, 0, sizeof(MSG_PACK));
@@ -295,6 +298,7 @@ static int  _UartMessageAsyncSendDoneCallback(int port, void *priv)
     if(msg_handle == NULL) return -1;
 
     static unsigned int send_body_len[2] = {0};
+    static unsigned int body_crc32 = 0;
 
     if (msg_handle->cur_send_pack.len) { // 如果有body,发送body
         send_body_len[port] = msg_handle->cur_send_pack.len;
@@ -302,7 +306,14 @@ static int  _UartMessageAsyncSendDoneCallback(int port, void *priv)
         UartAsyncSendBuffer(msg_handle->port, msg_handle->cur_send_pack.body_addr, msg_handle->cur_send_pack.len,
                             (UART_SEND_DONE_CALLBACK) _UartMessageAsyncSendDoneCallback,
                             &msg_handle->cur_send_pack);
+        body_crc32 = crc32(0, msg_handle->cur_send_pack.body_addr, msg_handle->cur_send_pack.len);
         msg_handle->cur_send_pack.len = 0;
+        return 0;
+    } else if (msg_handle->cur_send_pack.msg_header.flags) {
+        UartAsyncSendBuffer(msg_handle->port, (unsigned char *)&body_crc32, 4,
+                            (UART_SEND_DONE_CALLBACK) _UartMessageAsyncSendDoneCallback,
+                            &msg_handle->cur_send_pack);
+        msg_handle->cur_send_pack.msg_header.flags = 0;
         return 0;
     } else if ((msg_handle->cur_send_pack.body_addr >= s_uart_common_send_buff) && (msg_handle->cur_send_pack.body_addr < (s_uart_common_send_buff + s_uart_common_send_buff_length))) {
         s_uart_common_send_buff_hold[0] += send_body_len[port]; //如果发送的body是存在内部buff中的，清除占用
@@ -342,7 +353,7 @@ int UartMessageAsyncSend(MSG_PACK *pack)
         s_uart_common_send_buff_hold[1] = s_uart_common_send_buff_offset;
     } // 将body中的小数据暂存到内部buff
 
-    pack->msg_header.length = pack->len;
+    pack->msg_header.length = pack->len + (pack->msg_header.flags ? 4 : 0);
 
     if (pack->msg_header.magic == 0) pack->msg_header.magic = msg_handle->magic;
 

@@ -13,28 +13,49 @@
 
 #ifdef CONFIG_DSP_ENABLE_PRINTF
 
-#   ifdef CONFIG_DSP_ENABLE_UART_PRINTF
+# ifdef CONFIG_DSP_ENABLE_UART_PRINTF
 
 void DspUartInit();
 #define DspLogInit DspUartInit
 
 int DspUartPrintf(char *fmt, ...);
+#  ifdef CONFIG_DSP_ENABLE_NORMAL_PRINTF
 #define printf DspUartPrintf
+#  else
+#define printf(...)
+#  endif
 
-#   endif
+#  ifdef CONFIG_DSP_ENABLE_U_PRINTF
+#define u_printf DspUartPrintf
+#  else
+#define u_printf(...)
+#  endif
 
-#   ifdef CONFIG_DSP_ENABLE_HOST_PRINTF
+# endif
+
+# ifdef CONFIG_DSP_ENABLE_HOST_PRINTF
 
 void DspHostInit();
 #define DspLogInit DspHostInit
 
 void DspHostPrintf(char *fmt, ...);
+#  ifdef CONFIG_DSP_ENABLE_NORMAL_PRINTF
 #define printf DspHostPrintf
+#  else
+#define printf(...)
+#  endif
 
-#   endif
+#  ifdef CONFIG_DSP_ENABLE_U_PRINTF
+#define u_printf DspHostPrintf
+#  else
+#define u_printf(...)
+#  endif
+
+# endif
 
 #else
 
+#define u_printf(...)
 #define printf(...)
 #define DspLogInit() while(0)
 

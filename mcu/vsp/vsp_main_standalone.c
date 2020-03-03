@@ -26,7 +26,7 @@
 #include <driver/usb_gadget.h>
 #include <driver/udc.h>
 #include <driver/dma_axi.h>
-
+#include <driver/imageinfo.h>
 #include <vsp_message.h>
 
 #include "vsp_mode.h"
@@ -70,6 +70,8 @@ static void _SystemInit(void)
     OtpGetPublicID(&public_id);
     printf("PUBLIC ID:  [%016llx]\n", public_id);
     OtpDone();
+
+    ImageInfoInit(IMAGE_INFO_OFFSET);
 
 #ifdef CONFIG_GX8008B
     dw_dmac_init();

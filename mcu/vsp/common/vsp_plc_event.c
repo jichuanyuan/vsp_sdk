@@ -181,8 +181,8 @@ int VspInitializePlcEvent(void)
     VspVoicePlayerInit(NULL);
 #endif
 
-    HookProcessInit();
     VspQueueInit(&s_plc_misc_event_queue, s_plc_misc_event_queue_buffer, VSP_PLC_MISC_QUEUE_LEN * sizeof(PLC_EVENT), sizeof(PLC_EVENT));
+    HookProcessInit();
 
     return 0;
 }

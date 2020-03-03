@@ -14,15 +14,7 @@
 #include <driver/spi_flash.h>
 #include <driver/delay.h>
 
-#ifndef FLASH_TOTAL_SIZE
-#define FLASH_TOTAL_SIZE 0x200000
-#endif
 
-#ifndef FLASH_BLOCK_SIZE
-#define FLASH_BLOCK_SIZE (64 * 1024)
-#endif
-
-#define OEM_OFFSET (FLASH_TOTAL_SIZE - FLASH_BLOCK_SIZE)
 #define USER_DATA_OFFSET (OEM_OFFSET + sizeof(OEM_INFO))
 
 #define LOG_TAG "[Driver-Oem]"

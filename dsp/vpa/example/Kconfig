@@ -14,9 +14,6 @@ config VSP_VPA_NEED_SNPU
 
 config VSP_VPA_SRAM_SIZE_KB
     default 1280
-    
-config VSP_VPA_KWS_VALUE
-    default 100
 
 #----------------------------------------------#
 
@@ -70,8 +67,8 @@ config VSP_VPA_EXAMPLE_ENABLE_KWS
 
 if VSP_VPA_EXAMPLE_ENABLE_KWS
     # (VSP_KWS_MODEL_INPUT_DIM + VSP_KWS_MODEL_STATE_SIZE + VSP_KWS_MODEL_OUTPUT_DIM)
-    config VPA_SNPU_BUFFER_SIZE
-        int "SNPU Buffer Size"
+    config VSP_VPA_SNPU_BUFFER_SIZE
+        prompt "SNPU Buffer Size"
         default 2480
 
 endif

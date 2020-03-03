@@ -176,7 +176,13 @@ static struct {
 
 static void _VspDspCyclesInit(unsigned int context_duration)
 {
-#if defined(CONFIG_DSP_FREQUENCE_400M)
+#if defined(CONFIG_DSP_FREQUENCE_100M)
+    s_dsp_cycles.ctx_cycles = context_duration * 100000;
+#elif defined(CONFIG_DSP_FREQUENCE_150M)
+    s_dsp_cycles.ctx_cycles = context_duration * 150000;
+#elif defined(CONFIG_DSP_FREQUENCE_200M)
+    s_dsp_cycles.ctx_cycles = context_duration * 200000;
+#elif defined(CONFIG_DSP_FREQUENCE_400M)
     s_dsp_cycles.ctx_cycles = context_duration * 400000;
 #elif defined(CONFIG_DSP_FREQUENCE_516M)
     s_dsp_cycles.ctx_cycles = context_duration * 516000;

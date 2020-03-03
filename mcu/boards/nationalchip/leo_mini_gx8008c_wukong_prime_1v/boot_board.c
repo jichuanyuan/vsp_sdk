@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2019 NationalChip Co., Ltd
+ * Copyright (C) 2001-2020 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * boot_board.c: Boot Board Configurations for for GX8008C_WUKONG_PRIME_V1.0_20190522 board
@@ -109,7 +109,7 @@ static struct pll_dto {
 #error "set not supported value to CONFIG_FLASH_SPI_CLK_SRC!"
 #endif
     {11, 0x0aaaaaaa, 1 << 18} ,  // spi_master    200MHz
-    {12, 0x0A3D70A4, 1 << 19} ,  // apb2_uart2    29.4912MHz
+    {12, 0x0A3D70A4, 1 << 19} ,  // apb2_uart2    192MHz
     {13, 0x02aaaaab, 1 << 21} ,  // ref_clk_out1  50MHz
     {14, 0x02aaaaab, 1 << 20} ,  // ref_clk_out0  50MHz
     {15, 0x00a3d70a, 1 << 22} ,  // otp_clk       12MHz

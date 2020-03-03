@@ -2,7 +2,6 @@
 #include <stdint.h>
 #include <string.h>
 #include <termios.h>
-//#include <sys/types.h>
 #include <signal.h>
 #include <stdbool.h> 
 #include <fcntl.h>
@@ -21,9 +20,11 @@ int sys_init(void);
 int UartTest(void); 
 void reboot_chip(void);
 void read_flash(unsigned char* address, char* buffer, int len);
+int uart_try_read(uint8_t *buf, int size);
 
-/* crc32.c */             
-uint32_t crc32 (uint32_t crc, const unsigned char/*Bytef*/ *p, unsigned int/*uInt*/ len);
+/* crc32.c */
+uint32_t crc32 (uint32_t crc, const unsigned char/*Bytef*/ *p, unsigned int/*uInt*/ len);             
+unsigned int CRC32_OTA(unsigned char* pBuffer, unsigned int nSize);
 
 # define cpu_to_le32(x)		(x)
 # define le32_to_cpu(x)		(x)

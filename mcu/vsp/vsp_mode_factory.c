@@ -41,13 +41,21 @@
 #define MUSIC_BUFFER ((const short *)vsp_mode_factory_speaker_test_wav_buffer)
 #define MUSIC_LENGTH ((vsp_mode_factory_speaker_test_wav_buffer_len - 48)  / 1024 * 1024)
 
-#define FACTORY_TEST_MIC_PREFORMANCE_MAX_COUNT  (CONFIG_VSP_VPA_FACTORY_SIGNAL_SHIFT_TIME + 10)
-#define FACTORY_TEST_MIC_CONSISTENCY_THRESHOLD  6
+#ifdef CONFIG_VSP_VPA_FACTORY_ENABLE_MIC_CALC_SNR
+#if CONFIG_VSP_FACTORY_TEST_MIC_AND_REF_TMIE < CONFIG_VSP_VPA_FACTORY_SNR_SIGNAL_SHIFT_TIME
+#error "The time you test mic must not be less than the time you test snr!"
+#endif
+#endif
+
+#define FACTORY_TEST_MIC_REF_PREFORMANCE_MAX_COUNT  (CONFIG_VSP_FACTORY_TEST_MIC_AND_REF_TMIE)
+#define FACTORY_TEST_MIC_CONSISTENCY_THRESHOLD  4
+
+#define FACTORY_TEST_SPEAKER_PLAY_TIME      (2*1000) // millisecond
 
 #ifdef CONFIG_MCU_ENABLE_CPU
 #define VPA_FLASH_OFFSET CONFIG_VSP_FACTORY_LOAD_DSP_FROM
 #else
-#define VPA_FLASH_OFFSET DSP_FW_OFFSET
+#define VPA_FLASH_OFFSET DSP_FACTORY_FW_OFFSET
 #endif
 
 #define LOG_TAG "[Factory]"
@@ -70,7 +78,7 @@ typedef struct {
     int amplitude; // The signal of amplitude
     int frequency; // The frequency at maximum energy
     int snr;       // The snr of the microphone board
-} VSP_FACTORY_MIC_PERFORMANCE;
+} VSP_FACTORY_PERFORMANCE;
 
 //=================================================================================================
 
@@ -101,6 +109,51 @@ static void _TestLedDone(void)
 {
     printf (LOG_TAG"Test Led Done\n\n\n");
     LedDone();
+}
+
+//-------------------------------------------------------------------------------------------------
+static volatile int g_play_count = 0;
+static int _FactoryTestSpeakerCallback(unsigned int sdc_addr, void *priv)
+{
+    g_play_count++;
+    unsigned int music_length = MUSIC_LENGTH;
+    AudioOutSetVolume(AUDIO_OUT_ROUTE_BUFFER, 128);
+    AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, 0, music_length);
+
+    return 0;
+}
+
+static void _TestSpeakerInit(void)
+{
+    printf (LOG_TAG"Test Speaker Init\n");
+
+    const unsigned char *music_buffer = (unsigned char *)MUSIC_BUFFER;
+    unsigned int music_length         = MUSIC_LENGTH;
+    AUDIO_OUT_BUFFER_CONFIG buffer_config = {
+        .sample_rate  = AUDIO_OUT_SAMPLE_RATE_8000,
+        .channel_type = AUDIO_OUT_CHANNEL_MONO,
+        .buffer_addr  = (const short *)MCU_TO_DEV(music_buffer + 48),
+        .buffer_size  = music_length,
+        .play_callback = _FactoryTestSpeakerCallback
+    };
+    g_play_count = 0;
+
+    AudioOutInit(NULL, &buffer_config);
+}
+
+static void _TestSpeakerFunction(void)
+{
+    printf (LOG_TAG"Test Speaker Function\n");
+    unsigned int music_length = MUSIC_LENGTH;
+    AudioOutSetVolume(AUDIO_OUT_ROUTE_BUFFER, 128);
+    AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, 0, music_length);
+}
+
+static void _TestSpeakerDone(void)
+{
+    while(FACTORY_TEST_SPEAKER_PLAY_TIME/200 > g_play_count);
+    AudioOutDone();
+    printf (LOG_TAG"Test Speaker Done\n\n\n");
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -157,9 +210,9 @@ static int _TestMicDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
     return 0;
 }
 
-static void _TestMicInit(void)
+static void _TestMicAndRefInit(void)
 {
-    printf (LOG_TAG"Test Mic Init\n");
+    printf (LOG_TAG"Test Mic and Ref Init\n");
 #ifndef CONFIG_MCU_ENABLE_CPU
     if (VspInitializeVpa(VspGetSRAMContextHeader(), _TestMicDspCallback, NULL)) {
 #else
@@ -186,17 +239,41 @@ static void _TestMicInit(void)
         printf(LOG_TAG"Failed to initialize the Audio In Device!\n");
         return;
     }
+
+#ifdef CONFIG_VSP_FACTORY_ENABLE_RECORD_AND_PLAY_BY_SELF
+    const unsigned char *music_buffer = (unsigned char *)MUSIC_BUFFER;
+    unsigned int music_length         = MUSIC_LENGTH;
+    AUDIO_OUT_BUFFER_CONFIG buffer_config = {
+        .sample_rate  = AUDIO_OUT_SAMPLE_RATE_8000,
+        .channel_type = AUDIO_OUT_CHANNEL_MONO,
+        .buffer_addr  = (const short *)MCU_TO_DEV(music_buffer + 48),
+        .buffer_size  = music_length,
+        .play_callback = _FactoryTestSpeakerCallback
+    };
+    AudioOutInit(NULL, &buffer_config);
+#endif
 }
 
-static void _TestMicFunction(void)
+static void _TestMicAndRefFunction(void)
 {
-    printf (LOG_TAG"Test Mic Function\n");
+    printf (LOG_TAG"Test Mic and Ref Function\n");
+    int i;
     int k = 1; // Need initialize 1
-    int test_result = 1;
-    int fail_count = 0;
+    int mic_test_result = 1;
+    int ref_test_result = 1;
+    int mic_fail_count = 0;
+    int ref_fail_count = 0;
 
-    VSP_FACTORY_MIC_PERFORMANCE mic_performance[CONFIG_MIC_ARRAY_MIC_NUM];
-    while (k < FACTORY_TEST_MIC_PREFORMANCE_MAX_COUNT) {
+#ifdef CONFIG_VSP_FACTORY_ENABLE_RECORD_AND_PLAY_BY_SELF
+    unsigned int music_length = MUSIC_LENGTH;
+    AudioOutSetVolume(AUDIO_OUT_ROUTE_BUFFER, 128);
+    AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, 0, music_length);  //Play test signal
+    mdelay(500);
+#endif
+
+    VSP_FACTORY_PERFORMANCE mic_performance[CONFIG_MIC_ARRAY_MIC_NUM];
+    VSP_FACTORY_PERFORMANCE ref_performance[CONFIG_VSP_REF_NUM];
+    while (k <= FACTORY_TEST_MIC_REF_PREFORMANCE_MAX_COUNT) {
         if (k < g_context_index) {
             for (; k < g_context_index; k++) {
                 VSP_CONTEXT *ctx_addr = NULL;
@@ -207,44 +284,76 @@ static void _TestMicFunction(void)
                 VspGetDDRContext(k, &ctx_addr, &ctx_size);
 #endif
                 float *features = DEV_TO_MCU(ctx_addr->features);
-                for (int i = 0; i < CONFIG_MIC_ARRAY_MIC_NUM; i++) {
-                    int level     = features[i * 4 + 0];
-                    int amplitude = features[i * 4 + 1] * 1000000;
-                    int frequency = features[i * 4 + 2];
-                    int snr       = features[i * 4 + 3];
-                    mic_performance[i].level     = level;
-                    mic_performance[i].amplitude = amplitude;
-                    mic_performance[i].frequency = frequency;
-                    mic_performance[i].snr       = snr;
-                    printf (LOG_TAG" Mic%d: [Level:%d dB, Amp:0.%06d, Fre:%d Hz, SNR:%d]\n", i, level, amplitude, frequency, snr);
+                for (i = 0; i < CONFIG_MIC_ARRAY_MIC_NUM; i++) {
+                    mic_performance[i].level     = features[i * 4 + 0];
+                    mic_performance[i].amplitude = features[i * 4 + 1] * 1000000;
+                    mic_performance[i].frequency = features[i * 4 + 2];
+                    mic_performance[i].snr       = features[i * 4 + 3];
                 }
-
                 // Check microphone consistency
-                for (int i = 1; i < CONFIG_MIC_ARRAY_MIC_NUM; i++) {
+                for (i = 1; i < CONFIG_MIC_ARRAY_MIC_NUM; i++) {
                     int level_difference     = mic_performance[i].level - mic_performance[i - 1].level;
                     int frequency_difference = mic_performance[i].frequency - mic_performance[i - 1].frequency;
                     int threshold            = FACTORY_TEST_MIC_CONSISTENCY_THRESHOLD;
-                    if (level_difference < threshold && level_difference > -threshold && frequency_difference == 0 && mic_performance[i-1].amplitude > 0 && mic_performance[i].amplitude > 0) {
-                        printf (LOG_TAG" Test Mic%d and Mic%d consistency -------------> Pass\n", i - 1, i);
-                    }
-                    else {
-                        printf (LOG_TAG" Test Mic%d and Mic%d consistency -------------> Failed\n", i - 1, i);
-                        fail_count++;
+                    if (level_difference < threshold && level_difference > -threshold
+                        && frequency_difference == 0
+                        && mic_performance[i-1].amplitude > 0 && mic_performance[i].amplitude > 0
+                        && mic_performance[i-1].frequency == 1000 && mic_performance[i].frequency == 1000) {
+                        // printf(LOG_TAG" Test M%d and M%d ---> Pass\n", i - 1, i);
+                    } else {
+                        printf (LOG_TAG"M%d: [L:%d dB, A:0.%06d, F:%d Hz, S:%d]\n"
+                                , i-1
+                                , mic_performance[i-1].level
+                                , mic_performance[i-1].amplitude
+                                , mic_performance[i-1].frequency
+                                , mic_performance[i-1].snr);
+                        printf (LOG_TAG"M%d: [L:%d dB, A:0.%06d, F:%d Hz, S:%d]\n"
+                                , i
+                                , mic_performance[i].level
+                                , mic_performance[i].amplitude
+                                , mic_performance[i].frequency
+                                , mic_performance[i].snr);
+                        printf (LOG_TAG"[%d] Test M%d and M%d ---> Failed\n", k, i - 1, i);
+                        mic_fail_count++;
                     }
                 }
-                printf ("\n");
+
+                for (i = 0; i < CONFIG_VSP_REF_NUM; i++) {
+                    int mic_num   = CONFIG_MIC_ARRAY_MIC_NUM;
+                    ref_performance[i].level     = features[mic_num*4 + i * 4 + 0];
+                    ref_performance[i].amplitude = features[mic_num*4 + i * 4 + 1] * 1000000;
+                    ref_performance[i].frequency = features[mic_num*4 + i * 4 + 2];
+                }
+                // Check the reference channel
+                for (i = 1; i < CONFIG_VSP_REF_NUM; i++) {
+                    if (ref_performance[i-1].amplitude > 0 && ref_performance[i].amplitude > 0
+                        && ref_performance[i-1].frequency == 1000 && ref_performance[i].frequency == 1000) {
+                        // printf(LOG_TAG" Test R%d and R%d ---> Pass\n", i - 1, i);
+                    } else {
+                        printf (LOG_TAG"R%d: [L:%d dB, A:0.%06d, F:%d Hz]\n"
+                                , i-1
+                                , ref_performance[i-1].level
+                                , ref_performance[i-1].amplitude
+                                , ref_performance[i-1].frequency);
+                        printf (LOG_TAG"R%d: [L:%d dB, A:0.%06d, F:%d Hz]\n"
+                                , i
+                                , ref_performance[i].level
+                                , ref_performance[i].amplitude
+                                , ref_performance[i].frequency);
+                        printf(LOG_TAG"[%d] Test R%d and R%d ---> Failed\n", k, i - 1, i);
+                        ref_fail_count++;
+                    }
+                }
             }
         }
         mdelay(VSP_FRAME_LENGTH);
     }
 
-    if(fail_count > 5)
-    {
-        test_result = 0;
-    }
+    if (mic_fail_count > 5) mic_test_result = 0;
+    if (ref_fail_count > 5) ref_test_result = 0;
 
-    printf("Mic Test Result : %s\n", test_result ? "Mic Pass" : "Mic Failed");
-
+    printf("Mic Test Result : %s\n", mic_test_result ? "Mic Pass" : "Mic Failed");
+    printf("Ref Test Result : %s\n", ref_test_result ? "Ref Pass" : "Ref Failed");
 
 #ifdef CONFIG_MCU_ENABLE_CPU
     VSP_COMMAND    *command_addr;
@@ -254,7 +363,7 @@ static void _TestMicFunction(void)
 
     command_addr->cmd_id = 233;
     command_size = sizeof("Mic Test Result : Mic Failed") + 1;
-    memcpy((void *)DEV_TO_MCU(command_addr->cmd_data), (test_result ? "Mic Test Result : Mic Pass  " : "Mic Test Result : Mic Failed"), 1 + sizeof("Mic Test Result : Mic Failed"));
+    memcpy((void *)DEV_TO_MCU(command_addr->cmd_data), (mic_test_result ? "Mic Test Result : Mic Pass  " : "Mic Test Result : Mic Failed"), 1 + sizeof("Mic Test Result : Mic Failed"));
     VSP_MSG_MCU_CPU response;
 
     response.header.type = VMT_MC_SEND_COMMAND;
@@ -271,46 +380,17 @@ static void _TestMicFunction(void)
     g_context_index = 0;
 }
 
-static void _TestMicDone(void)
+static void _TestMicAndRefDone(void)
 {
     AudioInDone();
+#ifdef CONFIG_VSP_FACTORY_ENABLE_RECORD_AND_PLAY_BY_SELF
+    AudioOutDone();
+#endif
     VspCleanupVpa();
-    printf (LOG_TAG"Test Mic Done\n\n\n");
+    printf (LOG_TAG"Test Mic and Ref Done\n\n\n");
 }
 
-//-------------------------------------------------------------------------------------------------
-
-static void _TestSpeakerInit(void)
-{
-    printf (LOG_TAG"Test Speaker Init\n");
-
-    const unsigned char *music_buffer = (unsigned char *)MUSIC_BUFFER;
-    unsigned int music_length         = MUSIC_LENGTH;
-    AUDIO_OUT_BUFFER_CONFIG buffer_config = {
-        .sample_rate  = AUDIO_OUT_SAMPLE_RATE_16000,
-        .channel_type = AUDIO_OUT_CHANNEL_MONO,
-        .buffer_addr  = (const short *)music_buffer,
-        .buffer_size  = music_length
-    };
-    music_buffer = MCU_TO_DEV(music_buffer + 48);
-    buffer_config.buffer_addr  = (const short *)music_buffer;
-    buffer_config.buffer_size  = music_length;
-    AudioOutInit(NULL, &buffer_config);
-}
-
-static void _TestSpeakerFunction(void)
-{
-    printf (LOG_TAG"Test Speaker Function\n");
-    unsigned int music_length = MUSIC_LENGTH;
-    AudioOutSetVolume(AUDIO_OUT_ROUTE_BUFFER, 128);
-    AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, 0, music_length);
-    mdelay(1500);
-}
-
-static void _TestSpeakerDone(void)
-{
-    printf (LOG_TAG"Test Speaker Done\n\n\n");
-}
+//--------------------------------------------------------------------------------------------
 
 static void _TestUartInit(void)
 {
@@ -546,15 +626,14 @@ static void _TestHostFunction(void) {
 //-------------------------------------------------------------------------------------------------
 
 static VSP_FACTORY_TEST_SUITE g_factory_test_suite[] = {
-    {"Test Led",     '1', _TestLedInit,     _TestLedDone,     _TestLedFunction},
-    {"Test Mic",     '2', _TestMicInit,     _TestMicDone,     _TestMicFunction},
-    {"Test Speaker", '3', _TestSpeakerInit, _TestSpeakerDone, _TestSpeakerFunction},
-    {"Test Uart",    '4', _TestUartInit,    _TestUartDone,    _TestUartFunction},
-    {"Test SN",      '5', _TestSnInit,      _TestSnDone,      _TestSnFunction},
-    {"Test OTP",     '6', _TestOTPInit,     _TestOTPDone,     _TestOTPFunction},
-    {"Test Finish",  '7', _TestFinishInit,  _TestFinishDone,  _TestFinishFunction},
-    {"Test Host",    '8', _TestHostInit,    _TestHostDone,    _TestHostFunction},
-
+    {"Test Led",         '1', _TestLedInit,       _TestLedDone,       _TestLedFunction},
+    {"Test Mic And Ref", '2', _TestMicAndRefInit, _TestMicAndRefDone, _TestMicAndRefFunction},
+    {"Test Speaker",     '3', _TestSpeakerInit,   _TestSpeakerDone,   _TestSpeakerFunction},
+    {"Test Uart",        '4', _TestUartInit,      _TestUartDone,      _TestUartFunction},
+    {"Test SN",          '5', _TestSnInit,        _TestSnDone,        _TestSnFunction},
+    {"Test OTP",         '6', _TestOTPInit,       _TestOTPDone,       _TestOTPFunction},
+    {"Test Finish",      '7', _TestFinishInit,    _TestFinishDone,    _TestFinishFunction},
+    {"Test Host",        '8', _TestHostInit,      _TestHostDone,      _TestHostFunction},
 
     {"Cmd Read OEM",    'a', _ReadOemInit,   _ReadOemDone,   _ReadOemFunction},
     {"Cmd Write OEM",   'b', _WriteOemInit,  _WriteOemDone,  _WriteOemFunction},
@@ -599,7 +678,7 @@ static void _FactoryUartRecvCmd(void)
 {
     char c = 0;
 #ifdef CONFIG_MCU_ENABLE_UART_PRINTF
-    if (0 == UartTryRecvByte(UART_PORT0, (unsigned char *)(&c))) {
+    if (0 == UartTryRecvByte(UART_PORT1, (unsigned char *)(&c))) {
         printf (LOG_TAG" Get Input: %c\n", c);
         _FactoryFunction(c);
     }
