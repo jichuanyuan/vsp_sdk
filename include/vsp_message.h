@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2019 NationalChip Co., Ltd
+ * Copyright (C) 2001-2020 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * vsp_message.h: Message Definition
@@ -54,7 +54,7 @@ typedef enum {
 
     //--------------------------------------------------------------------------
 
-    // MCU to DSP Message: Request  7
+    // MCU to DSP Message: Request  8
     VMT_MD_HELLO = 0x0,             // Init a DSP module
     VMT_MD_PROCESS,                 // a frame of data is available
     VMT_MD_CLEANUP,                 // Call DSP to clean up
@@ -62,8 +62,9 @@ typedef enum {
     VMT_MD_SET_PARAM,               // Call DSP to set parameters
     VMT_MD_RUN_SNPU_TASK_DONE,      // Post result of SNPU task
     VMT_MD_REQUEST_AUTHORIZE_KEY_DONE,  // Post authorize for algorithm
+    VMT_MD_REQUEST_FLASH_BRIDGE_DONE,            // Response VMT_DM_REQUEST_FLASH_BRIDGE
 
-    // DSP to MCU Message: Response 8
+    // DSP to MCU Message: Response 9
     VMT_DM_HELLO_DONE = 0x0,        // Feedback from DSP module Echo
     VMT_DM_PROCESS_DONE,
     VMT_DM_PROCESS_ERROR,
@@ -72,6 +73,7 @@ typedef enum {
     VMT_DM_SET_PARAM_DONE,
     VMT_DM_RUN_SNPU_TASK,           // Run a SNPU Task
     VMT_DM_REQUEST_AUTHORIZE_KEY,       // Request authorize for algorithm
+    VMT_DM_REQUEST_FLASH_BRIDGE,            // Request mcu read/write flash
 
 } VSP_MSG_TYPE;
 
@@ -351,9 +353,16 @@ typedef struct {                    // 3 x 32bits
 
 // VMT_MD_REQUEST_AUTHORIZE_KEY_DONE
 typedef struct {
-    void        *key_addr;          // 4 x 32bits
+    void        *key_addr;          // 2 x 32bits
     unsigned int key_size;
 } VMB_MD_REQUEST_AUTHORIZE_KEY_DONE;
+
+// VMT_MD_REQUEST_FLASH_BRIDGE_DONE
+typedef struct {
+    void        *addr;          // 2 x 32bits
+    unsigned int size;
+} VMB_MD_RESPONSE_FLASH_BRIDGE;
+
 
 typedef struct {                    // 5 x 32bits
     VSP_MSG_HEADER header;
@@ -363,6 +372,7 @@ typedef struct {                    // 5 x 32bits
         VMB_MD_SET_PARAM set_param;
         VMB_MD_RUN_SNPU_TASK_DONE run_snpu_task_done;
         VMB_MD_REQUEST_AUTHORIZE_KEY_DONE request_authorize_key_done;
+        VMB_MD_RESPONSE_FLASH_BRIDGE response_flash_bridge;
     };
 } VSP_MSG_MCU_DSP;
 
@@ -414,6 +424,16 @@ typedef struct {                    // 4 x 32bits
     unsigned int output_size;
 } VMB_DM_REQUEST_AUTHORIZE_KEY;
 
+// VMT_DM_REQUEST_FLASH_BRIDGE
+typedef struct {                    // 3 x 32bits
+    enum {
+        FLASH_BRIDGE_WRITE,
+        FLASH_BRIDGE_READ,
+    } cmd;
+    void        *addr;
+    unsigned int size;
+} VMB_DM_REQUEST_FLASH_BRIDGE;
+
 typedef struct {                    // 9 x 32bits
     VSP_MSG_HEADER header;
     union {
@@ -423,6 +443,7 @@ typedef struct {                    // 9 x 32bits
         VMB_DM_SET_PARAM_DONE set_param_done;
         VMB_DM_RUN_SNPU_TASK run_snpu_task;
         VMB_DM_REQUEST_AUTHORIZE_KEY request_authorize_key;
+        VMB_DM_REQUEST_FLASH_BRIDGE request_flash_bridge;
     };
 } VSP_MSG_DSP_MCU;
 

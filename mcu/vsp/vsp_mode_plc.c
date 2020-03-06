@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2019 NationalChip Co., Ltd
+ * Copyright (C) 2001-2020 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * vsp_mode_plc.c:
@@ -63,7 +63,7 @@
 #define VPA_FLASH_OFFSET DSP_FW_OFFSET
 #endif
 //=================================================================================================
-
+#define FLASH_OFFSET_VPA_CONFIGE VPB_PART_2
 #ifdef CONFIG_VSP_PLC_MODE_ENABLE_STANDBY
 // Timeout Count
 #define AVAD_TIMEOUT_COUNT      (2000) // The unit is milliseconds
@@ -84,6 +84,16 @@ static struct {
 } s_standby_state = {0};
 #endif
 
+typedef struct {
+    unsigned int work_flage; //0:no work;1;write;2:read.
+    void *source_addr;
+    unsigned int source_size;
+    unsigned int flash_offset;
+} FLASH_BRIDGE_HANDLE;
+
+#ifdef CONFIG_VSP_PLC_MODE_ENABLE_FLASH_BRIDGE
+static FLASH_BRIDGE_HANDLE s_flash_bridge_handle = {.flash_offset = USER_STORAGE_OFFSET};
+#endif
 //=================================================================================================
 
 #ifdef CONFIG_VSP_PLC_ESR_WAKEUP_AFTER_KWS
@@ -224,6 +234,63 @@ static const VSP_UAC_SUB_MODE_INFO s_uac_sub_mode_list[] = {
 };
 
 //=================================================================================================
+#ifdef CONFIG_VSP_PLC_MODE_ENABLE_FLASH_BRIDGE
+static int _PlcAudioInRecordCallback(int frame_index, void *priv);
+static int _FlashBridgeProcess(void)
+{
+    int result = -1;
+    unsigned int work_flage = s_flash_bridge_handle.work_flage;
+    s_flash_bridge_handle.work_flage = 0;
+
+    if (work_flage == 0 || s_flash_bridge_handle.source_size > FLASH_BLOCK_SIZE || s_flash_bridge_handle.flash_offset == 0) result = -1;
+    else {
+        AudioInDone();
+        VspSuspendVpa();
+        mdelay(10);
+
+        if (SpiFlashInit(NULL, 0) != 0) {
+            printf(LOG_TAG"Flash init error!\n");
+            result = -1;
+        }
+
+        if (work_flage == 1) {  // write
+            result =  SpiFlashErase(s_flash_bridge_handle.flash_offset, FLASH_BLOCK_SIZE);
+            if (result != -1)
+                result = SpiFlashWrite(s_flash_bridge_handle.flash_offset, s_flash_bridge_handle.source_addr, s_flash_bridge_handle.source_size);
+            if (result != -1)
+                result = SpiFlashRead(s_flash_bridge_handle.flash_offset, s_flash_bridge_handle.source_addr, s_flash_bridge_handle.source_size) == -1 ? -1 : 0;
+        } else if (work_flage == 2) { // read
+            result = SpiFlashRead(s_flash_bridge_handle.flash_offset, s_flash_bridge_handle.source_addr, s_flash_bridge_handle.source_size) == -1 ? -1 : 1;
+        }
+
+        // Start Audio In
+        // Audio In should be put at the tail.
+        AUDIO_IN_CONFIG audio_in_config;
+#ifdef CONFIG_VSP_PLC_WORKS_ON_SRAM
+        VspGetSRAMAudioInConfig(&audio_in_config);
+#else
+        VspGetDDRAudioInConfig(&audio_in_config);
+#endif
+        audio_in_config.record_callback = _PlcAudioInRecordCallback;
+        if (AudioInInit(&audio_in_config, 0)) {
+            printf(LOG_TAG"Failed to initialize the Audio In Device!\n");
+            result = -1;
+        }
+    }
+
+    printf (LOG_TAG"Mic Gain is %d dB\n", AudioInGetMicGain());
+    printf (LOG_TAG"Ref Gain is %d dB\n", AudioInGetRefGain());
+    VSP_MSG_MCU_DSP message;
+    message.header.type = VMT_MD_REQUEST_FLASH_BRIDGE_DONE;
+    message.header.param = result;
+    message.header.size = sizeof(VMB_MD_RESPONSE_FLASH_BRIDGE) / sizeof(unsigned int);
+    message.response_flash_bridge.addr = (void *)MCU_TO_DEV(s_flash_bridge_handle.source_addr);
+    message.response_flash_bridge.size = s_flash_bridge_handle.source_size;
+    DspPostVspMessage((unsigned int *)&message.header.value, message.header.size + 1);
+
+    return result; // result == -1 : error
+}
+#endif
 
 static int _PlcDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
 {
@@ -348,6 +415,14 @@ static int _PlcDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
 #endif
         }
     }
+
+#ifdef CONFIG_VSP_PLC_MODE_ENABLE_FLASH_BRIDGE
+    if (request->header.type == VMT_DM_REQUEST_FLASH_BRIDGE) {
+        s_flash_bridge_handle.source_addr = DEV_TO_MCU(request->request_flash_bridge.addr);
+        s_flash_bridge_handle.source_size = request->request_flash_bridge.size;
+        s_flash_bridge_handle.work_flage = request->request_flash_bridge.cmd + 1;
+    }
+#endif
     return 0;
 }
 
@@ -401,18 +476,15 @@ static int _PlcAudioInRecordCallback(int frame_index, void *priv)
         // Send a context to DSP
         VSP_MSG_MCU_DSP message;
         message.header.type = VMT_MD_PROCESS;
-#ifdef CONFIG_VSP_PLC_MODE_ENABLE_TALKING_MODE
-        PLC_STATUS_RESULT plc_status;
-        memset(&plc_status, 0, sizeof(PLC_STATUS_RESULT));
-        VspGetPlcStatus(PGS_TALKING, &plc_status);
-        if (plc_status.talking.value) {
+
+        PLC_STATUS plc_status = {.vpa_mode = PLC_STATUS_VPA_ACTIVE};
+        VspGetPlcStatus(PST_SWITCH_VPA_MODE, &plc_status);
+        if (plc_status.vpa_mode == PLC_STATUS_VPA_TALKING) {
             message.header.param = VSP_PROCESS_TALKING;
-        } else {
+        } else if (plc_status.vpa_mode == PLC_STATUS_VPA_ACTIVE) {
             message.header.param = VSP_PROCESS_ACTIVE;
         }
-#else
-        message.header.param = VSP_PROCESS_ACTIVE;
-#endif
+
         message.header.magic = context_index;
         message.header.size = sizeof(VMB_MD_PROCESS) / sizeof(unsigned int);
         message.process.context_addr = (void *)MCU_TO_DEV(ctx_addr);
@@ -477,7 +549,7 @@ static int _PlcWatchDogLevelCallback(int tmp, void *priv)
 static int _UacInit(void)
 {
 #ifdef CONFIG_VSP_PLC_MODE_ENABLE_CAPTURE
-#define UAC_CAPTURE_CHANNEL_NUM  CONFIG_VSP_OUT_NUM
+#define UAC_CAPTURE_CHANNEL_NUM  CONFIG_VSP_OUT_INTERLACED_NUM
 #define UAC_PLAYBACK_CHANNEL_NUM 2
 
     UAC2_CHANNEL_CONFIG vsp_to_uac2_channel_config;
@@ -637,7 +709,7 @@ static int _PlcModeInit(VSP_MODE_TYPE prev_mode)
 #endif
 
 #ifdef CONFIG_VSP_PLC_ENABLE_LOAD_VPA_CONFIG_FROM_FLASH
-    VspLoadVpaConfigFromFlash(VPB_PART_2, (unsigned char *)s_audio_out_buffer);
+    VspLoadVpaConfigFromFlash(FLASH_OFFSET_VPA_CONFIGE, (unsigned char *)s_audio_out_buffer);
 #endif
 
     printf(LOG_TAG"Init PLC mode done with %d ms\n", get_time_ms() - start);
@@ -714,6 +786,9 @@ static void _UacUpdateUI(void)
 static void _PlcModeTick(void)
 {
     VspPlcEventTick();
+#ifdef CONFIG_VSP_PLC_MODE_ENABLE_FLASH_BRIDGE
+    _FlashBridgeProcess();
+#endif
 
 #ifdef CONFIG_VSP_PLC_ESR_WAKEUP_AFTER_KWS
 #ifdef CONFIG_VSP_PLC_WORKS_ON_SRAM

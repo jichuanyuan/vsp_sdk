@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2019 NationalChip Co., Ltd
+ * Copyright (C) 2001-2020 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * audio_out.h: MCU AudioOut Driver HAL
@@ -68,7 +68,7 @@ int AudioOutPlay(const AUDIO_OUT_ROUTE route, const short *frame, const unsigned
 int AudioOutStop(const AUDIO_OUT_ROUTE route);
 int AudioOutRefresh(const AUDIO_OUT_ROUTE route);
 
-int AudioOutSetVolume(const AUDIO_OUT_ROUTE route, const unsigned int volume);
+int AudioOutSetVolume(const AUDIO_OUT_ROUTE route, const int volume);
 int AudioOutSetMute(const AUDIO_OUT_ROUTE route, const unsigned int mute);
 
 typedef enum {

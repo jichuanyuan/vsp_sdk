@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2019 NationalChip Co., Ltd
+ * Copyright (C) 2001-2020 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * vsp_core.c: VSP Core Implement
@@ -529,7 +529,9 @@ static int _VspCoreLoadDsp(VSP_CORE *vsp_core, const VMB_CM_LOAD_DSP *dsp_firmwa
         void *dsp_ptcm_buffer = dsp_buffer.virt_addr;
         void *dsp_dtcm_buffer = dsp_ptcm_buffer + dsp_firmware->ptcm_size;
         void *dsp_sram_buffer = dsp_dtcm_buffer + dsp_firmware->dtcm_size;
+#ifdef CONFIG_DSP_ENABLE_DDR
         void *dsp_ddr_buffer  = dsp_sram_buffer + dsp_firmware->sram_size;
+#endif
         memcpy(dsp_ptcm_buffer, dsp_firmware->ptcm_addr, dsp_firmware->ptcm_size);
         memcpy(dsp_dtcm_buffer, dsp_firmware->dtcm_addr, dsp_firmware->dtcm_size);
         memcpy(dsp_sram_buffer, dsp_firmware->sram_addr, dsp_firmware->sram_size);

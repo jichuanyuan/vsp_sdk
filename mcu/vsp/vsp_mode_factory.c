@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2019 NationalChip Co., Ltd
+ * Copyright (C) 2001-2020 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * vsp_mode_factory.c: VSP Factory mode
@@ -117,7 +117,7 @@ static int _FactoryTestSpeakerCallback(unsigned int sdc_addr, void *priv)
 {
     g_play_count++;
     unsigned int music_length = MUSIC_LENGTH;
-    AudioOutSetVolume(AUDIO_OUT_ROUTE_BUFFER, 128);
+    AudioOutSetVolume(AUDIO_OUT_ROUTE_BUFFER, 0);
     AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, 0, music_length);
 
     return 0;
@@ -145,7 +145,7 @@ static void _TestSpeakerFunction(void)
 {
     printf (LOG_TAG"Test Speaker Function\n");
     unsigned int music_length = MUSIC_LENGTH;
-    AudioOutSetVolume(AUDIO_OUT_ROUTE_BUFFER, 128);
+    AudioOutSetVolume(AUDIO_OUT_ROUTE_BUFFER, 0);
     AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, 0, music_length);
 }
 
@@ -266,7 +266,7 @@ static void _TestMicAndRefFunction(void)
 
 #ifdef CONFIG_VSP_FACTORY_ENABLE_RECORD_AND_PLAY_BY_SELF
     unsigned int music_length = MUSIC_LENGTH;
-    AudioOutSetVolume(AUDIO_OUT_ROUTE_BUFFER, 128);
+    AudioOutSetVolume(AUDIO_OUT_ROUTE_BUFFER, 0);
     AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, 0, music_length);  //Play test signal
     mdelay(500);
 #endif

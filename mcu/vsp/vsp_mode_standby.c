@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2019 NationalChip Co., Ltd
+ * Copyright (C) 2001-2020 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * vsp_mode_bypass.c: VSP STANDBY mode
@@ -71,6 +71,7 @@ static struct {
     SNPU_TASK               kws_task;
 } s_standby_state = {0};
 
+#ifdef CONFIG_VSP_STANDBY_MODE_ENABLE_WAKEUP_KWS
 static const VSP_LED_TASK s_wake_led_task = {
     .mode = VSP_LED_MODE_MASTER,
     .origin = 0,
@@ -79,7 +80,7 @@ static const VSP_LED_TASK s_wake_led_task = {
     .loop_times = 1,
     .frames = (void *)vsp_wake_led_buffer,
 };
-
+#endif
 
 //=================================================================================================
 

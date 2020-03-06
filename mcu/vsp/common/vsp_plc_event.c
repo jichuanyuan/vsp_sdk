@@ -126,15 +126,23 @@ int _PlcEventProcVoicePlayer(unsigned int event_id)
 #endif
 
 //=================================================================================================
-int VspGetPlcStatus(PLC_GET_STATUS get_status, PLC_STATUS_RESULT *plc_status_result)
+static PLC_STATUS s_plc_status = {
+    .vpa_mode = 0,
+};
+
+int VspGetPlcStatus(PLC_STATUS_TYPE status_type, PLC_STATUS *plc_status_result)
 {
-    switch (get_status) {
-        case PGS_TALKING: {
-            plc_status_result->talking.value = HookGetTalkingStatus();
-            break;
-        }
-        default:
-            break;
+    if(status_type & PST_SWITCH_VPA_MODE) {
+        plc_status_result->vpa_mode = s_plc_status.vpa_mode;
+    }
+
+    return 0;
+}
+
+int VspSetPlcStatus(PLC_STATUS_TYPE status_type, PLC_STATUS *plc_status_result)
+{
+    if(status_type & PST_SWITCH_VPA_MODE) {
+        s_plc_status.vpa_mode = plc_status_result->vpa_mode;
     }
 
     return 0;

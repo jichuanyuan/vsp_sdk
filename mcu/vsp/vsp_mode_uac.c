@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2019 NationalChip Co., Ltd
+ * Copyright (C) 2001-2020 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * vsp_mode_uac.c: VSP UAC mode implements a USB UAC/HID/UART device, which can:
@@ -38,6 +38,7 @@
 
 #include "common/vsp_led_player.h"
 #include "common/vsp_vpa.h"
+#include "common/vsp_plc_event.h"
 
 #include "vsp_mode.h"
 #include "vsp_buffer.h"
@@ -227,7 +228,7 @@ static int _UacMuteButtonCallback(unsigned int port, void *pdata)
 static int _UacDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
 {
     if (request->header.type == VMT_DM_PROCESS_DONE) {
-        if (request->header.param == VSP_PROCESS_ACTIVE) {
+        if (request->header.param == VSP_PROCESS_ACTIVE || request->header.param == VSP_PROCESS_TALKING) {
             VSP_CONTEXT *context = DEV_TO_MCU(request->process_done.context_addr);
             short *out_buffer = DEV_TO_MCU(context->out_buffer);
 
@@ -264,6 +265,9 @@ static int _UacDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
             if (context->kws) {
                 s_uac_state.kws_value = context->kws;
                 s_uac_state.kws_enable = 5; // Control led blink duration of 5 * 30ms
+
+                PLC_EVENT plc_event = {.event_id = s_uac_state.kws_value, .ctx_index = context->ctx_index};
+                VspTriggerPlcEvent(plc_event);
             }
         }
     }
@@ -282,8 +286,11 @@ static int _UacUsbAudioPlayCallback(unsigned int read_addr, unsigned int size)
 
 static int _UacVolumeCtrlCallback(const unsigned int volume, void *private_data)
 {
-    // 0 - 8192 => 0 - 128
-    AudioOutSetVolume(AUDIO_OUT_ROUTE_BUFFER, volume / 64);
+    if (volume == 0)
+        AudioOutSetMute(AUDIO_OUT_ROUTE_BUFFER, 1);
+    else
+        // 1 - 8192 => -18 - 0dB
+        AudioOutSetVolume(AUDIO_OUT_ROUTE_BUFFER, (int)(volume / 430) - 18);
     return 0;
 }
 
@@ -431,7 +438,15 @@ static int _UacAudioInRecordCallback(int frame_index, void *priv)
         // Send a context to DSP
         VSP_MSG_MCU_DSP message;
         message.header.type = VMT_MD_PROCESS;
-        message.header.param = VSP_PROCESS_ACTIVE;
+
+        PLC_STATUS plc_status = {.vpa_mode = PLC_STATUS_VPA_ACTIVE};
+        VspGetPlcStatus(PST_SWITCH_VPA_MODE, &plc_status);
+        if (plc_status.vpa_mode == PLC_STATUS_VPA_TALKING) {
+            message.header.param = VSP_PROCESS_TALKING;
+        } else if (plc_status.vpa_mode == PLC_STATUS_VPA_ACTIVE) {
+            message.header.param = VSP_PROCESS_ACTIVE;
+        }
+
         message.header.magic = context_index;
         message.header.size = sizeof(VMB_MD_PROCESS) / sizeof(unsigned int);
         message.process.context_addr = (void *)MCU_TO_DEV(ctx_addr);
@@ -520,7 +535,7 @@ static int _UacModeInit(VSP_MODE_TYPE prev_mode)
 #endif
 
     // Start UAC
-#define UAC_CAPTURE_CHANNEL_NUM ((CONFIG_VSP_OUT_NUM * VSP_SAMPLE_RATE) / VSP_UAC_MODE_CAPTURE_SAMPLE_RATE)
+#define UAC_CAPTURE_CHANNEL_NUM ((CONFIG_VSP_OUT_INTERLACED_NUM * VSP_SAMPLE_RATE) / VSP_UAC_MODE_CAPTURE_SAMPLE_RATE)
 #define UAC_PLAYBACK_CHANNEL_NUM 2
     UAC2_CHANNEL_CONFIG vsp_to_uac2_channel_config;
     vsp_to_uac2_channel_config.sample_rate = VSP_UAC_MODE_CAPTURE_SAMPLE_RATE;
@@ -621,6 +636,7 @@ static int _UacModeInit(VSP_MODE_TYPE prev_mode)
     UsbslaveInit();
 #endif
 
+    VspInitializePlcEvent();
     printf(LOG_TAG"Init UAC mode done with %d ms\n", get_time_ms() - start);
     return 0;
 }
@@ -749,6 +765,7 @@ static void _UacUpdateUI(void)
 
 static void _UacModeTick(void)
 {
+    VspPlcEventTick();
 #ifdef CONFIG_VSP_UAC_MODE_ENABLE_UPGRADE
     int  len;
 

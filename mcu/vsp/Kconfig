@@ -480,9 +480,9 @@ if VSP_HAS_PLC_MODE
         default n
         depends on VSP_UART_PROXY_ENABLE
 
-    config VSP_PLC_MODE_ENABLE_TALKING_MODE
-        bool "Enable Talking Mode"
-        default y
+    config VSP_PLC_MODE_ENABLE_FLASH_BRIDGE
+        bool "Enable Flash Bridge, Flash map need has user_storage "
+        default n
 
     config VSP_PLC_CONTEXT_OFFSET_BETWEEN_MIC_AND_REF
         int "Context Offset between MIC and REF"

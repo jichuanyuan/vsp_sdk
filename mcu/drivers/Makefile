@@ -1,6 +1,6 @@
 #
 # Voice Signal Preprocess
-# Copyright (C) 2001-2018 NationalChip Co., Ltd
+# Copyright (C) 2001-2020 NationalChip Co., Ltd
 # ALL RIGHTS RESERVED!
 #
 # Makefile: drivers/ source list
@@ -65,7 +65,9 @@ dev_objs += drivers/misc/drv_misc.o
 -include drivers/otp/Makefile
 
 # OEM
+ifneq ($(CONFIG_MCU_ENABLE_CPU), y)
 dev_objs += drivers/oem/oem.o
+endif
 
 # PADMUX
 ifeq ($(CONFIG_GX8008B), y)

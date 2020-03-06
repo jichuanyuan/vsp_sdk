@@ -1,6 +1,6 @@
 #
 # Voice Signal Preprocess
-# Copyright (C) 2001-2018 NationalChip Co., Ltd
+# Copyright (C) 2001-2020 NationalChip Co., Ltd
 # ALL RIGHTS RESERVED!
 #
 # Makefile: MCU Top Makefile
@@ -70,17 +70,19 @@ ASFLAGS        += -DMCU_VERSION=\"$(MCU_VERSION)\"
 
 # Get flash map for gx8008/gx8008b/gx8008c
 ifneq ($(CONFIG_MCU_ENABLE_CPU), y)
-FLASH_MAP       := "./boards/$(CONFIG_BOARD_VENDOR)/$(CONFIG_BOARD_MODEL)/flash_map.json"
-FLAH_TOTAL_SIZE := $(shell ../scripts/decode_json.sh $(FLASH_MAP) "flash_total_size")
-FLAH_BLOCK_SIZE := $(shell ../scripts/decode_json.sh $(FLASH_MAP) "flash_block_size")
-PROXY_OFFSET    := $(shell ../scripts/decode_json.sh $(FLASH_MAP) "proxy")
-DSP_FW_OFFSET   := $(shell ../scripts/decode_json.sh $(FLASH_MAP) "dsp.fw")
+FLASH_MAP               := "./boards/$(CONFIG_BOARD_VENDOR)/$(CONFIG_BOARD_MODEL)/flash_map.json"
+FLAH_TOTAL_SIZE         := $(shell ../scripts/decode_json.sh $(FLASH_MAP) "flash_total_size")
+FLAH_BLOCK_SIZE         := $(shell ../scripts/decode_json.sh $(FLASH_MAP) "flash_block_size")
+USER_STORAGE_OFFSET     := $(shell ../scripts/decode_json.sh $(FLASH_MAP) "user_storage")
+PROXY_OFFSET            := $(shell ../scripts/decode_json.sh $(FLASH_MAP) "proxy")
+DSP_FW_OFFSET           := $(shell ../scripts/decode_json.sh $(FLASH_MAP) "dsp.fw")
 IMAGE_INFO_OFFSET       := $(shell ../scripts/decode_json.sh $(FLASH_MAP) "imageinfo.bin")
 DSP_FACTORY_FW_OFFSET   := $(shell ../scripts/decode_json.sh $(FLASH_MAP) "dsp_factory.fw")
 OEM_OFFSET              := $(shell ../scripts/decode_json.sh $(FLASH_MAP) "oem")
 
 CCFLAGS += -DFLASH_TOTAL_SIZE=$(FLAH_TOTAL_SIZE)
 CCFLAGS += -DFLASH_BLOCK_SIZE=$(FLAH_BLOCK_SIZE)
+CCFLAGS += -DUSER_STORAGE_OFFSET=$(USER_STORAGE_OFFSET)
 CCFLAGS += -DPROXY_OFFSET=$(PROXY_OFFSET)
 CCFLAGS += -DDSP_FW_OFFSET=$(DSP_FW_OFFSET)
 CCFLAGS += -DIMAGE_INFO_OFFSET=$(IMAGE_INFO_OFFSET)

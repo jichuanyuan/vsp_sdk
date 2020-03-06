@@ -1,5 +1,5 @@
 # Voice Signal Preprocess
-# Copyright (C) 2001-2019 NationalChip Co., Ltd
+# Copyright (C) 2001-2020 NationalChip Co., Ltd
 # ALL RIGHTS RESERVED!
 #
 # Kconfig: MCU setting
@@ -24,6 +24,14 @@ choice
         select MCU_UDC_ENABLE_GS
 endchoice
 
+config MCU_ENABLE_TTYACM_THROUGH_USB
+    bool "Enable ttyACMx through USB"
+    select MCU_UDC_ENABLE_GS
+    default n
+    help
+        If you need usb serial port, say Y here!
+
+comment ""
 config MCU_ENABLE_DEBUG
     depends on MCU_ENABLE_PRINTF
     bool "Enable Debug Output"
@@ -181,6 +189,7 @@ config MCU_UDC_ENABLE_HID
     bool
     default n
 
+# ttyACM Through USB
 config MCU_UDC_ENABLE_GS
     select MCU_UDC_ENABLED
     bool

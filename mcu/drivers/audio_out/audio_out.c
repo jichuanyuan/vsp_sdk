@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2019 NationalChip Co., Ltd
+ * Copyright (C) 2001-2020 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED
  *
  * audio_out.c: MCU AudioOut HAL
@@ -22,6 +22,11 @@
 #include <driver/clock.h>
 
 typedef struct {
+    unsigned short gain;
+    short          value_dB;
+} AUDIO_OUT_DB_TABLE;
+
+typedef struct {
     AUDIO_OUT_PLAY_CB play_callback;
 
     unsigned int fre_div;
@@ -39,6 +44,17 @@ typedef enum {
 } AUDIO_OUT_PCM1IN_TYPE;
 
 static AUDIO_OUT_STATE s_audio_out_state;
+
+static const AUDIO_OUT_DB_TABLE table_dB[] = {
+    {16 , -18}, {18 , -17}, {20 , -16}, {23 , -15}, {25 , -14},
+    {28 , -13}, {32 , -12}, {36 , -11}, {40 , -10}, {45 ,  -9},
+    {51 ,  -8}, {57 ,  -7}, {64 ,  -6}, {72 ,  -5}, {81 ,  -4},
+    {91 ,  -3}, {102,  -2}, {114,  -1}, {128,   0}, {144,   1},
+    {162,   2}, {181,   3}, {203,   4}, {228,   5}, {256,   6},
+    {288,   7}, {323,   8}, {362,   9}, {407,  10}, {460,  11},
+    {512,  12}, {576,  13}, {646,  14}, {725,  15}, {814,  16},
+    {913,  17}, {1023, 18}
+};
 //=================================================================================================
 static int _AudioOutPcm1InAdjust(AUDIO_OUT_PCM1IN_TYPE type)
 {
@@ -390,17 +406,28 @@ int AudioOutStop(const AUDIO_OUT_ROUTE route)
     return 0;
 }
 
-int AudioOutSetVolume(const AUDIO_OUT_ROUTE route, const unsigned int volume)
+int AudioOutSetVolume(const AUDIO_OUT_ROUTE route, const int volume)
 {
     volatile AUDIO_OUT_REGS *regs = (volatile AUDIO_OUT_REGS *)(MCU_REG_BASE_AOUT);
 
+    unsigned short gain = 0;
+    for (int i = 0; i < sizeof(table_dB)/sizeof(AUDIO_OUT_DB_TABLE); i++) {
+            if (table_dB[i].value_dB == volume) {
+                gain = table_dB[i].gain;
+                break;
+            }
+    }
+
+    if (!gain)
+        return -1;
+
     if (route == AUDIO_OUT_ROUTE_PCM1IN) {
-        regs->audio_play_route[0].vol_ctrl.bits.vol_level = volume;
+        regs->audio_play_route[0].vol_ctrl.bits.vol_level = gain;
         regs->audio_play_route[0].set_newframe_ctrl.value = 2;
         return 0;
     }
     else if (route == AUDIO_OUT_ROUTE_BUFFER) {
-        regs->audio_play_route[1].vol_ctrl.bits.vol_level = volume;
+        regs->audio_play_route[1].vol_ctrl.bits.vol_level = gain;
         return 0;
     }
     else

@@ -399,6 +399,14 @@ int main(int argc, char **argv)
                     break;
                 }
 #endif
+                case VMT_MD_REQUEST_FLASH_BRIDGE_DONE:
+                {
+                    // request.header.param == -1 or can not received this message, mean's Failed
+                    // request.header.param == 0 : write; request.header.param == 1 : read;
+                    if (0 == VspQueueGet(&s_task_queue, (unsigned int *)&request.response_flash_bridge.addr)) continue;
+                    if (0 == VspQueueGet(&s_task_queue, (unsigned int *)&request.response_flash_bridge.size)) continue;
+                    break;
+                }
                 default:
                 {
                     // Unknown Message

@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * copyright (c) 2001-2019 nationalchip co., ltd
+ * copyright (c) 2001-2020 nationalchip co., ltd
  * all rights reserved!
  *
  * vsp_hook_compatible.c
@@ -188,7 +188,7 @@ static int _PlcEventProcWav(int wav_offset, unsigned int wav_size)
         .play_callback = _PlcEventAudioOutCallback
     };
     AudioOutInit(NULL, &buffer_config);
-    AudioOutSetVolume(AUDIO_OUT_ROUTE_BUFFER, 128);
+    AudioOutSetVolume(AUDIO_OUT_ROUTE_BUFFER, 0);
 
     printf (LOG_TAG"[wav] sample_rate:[%d], channels:%d\n", buffer_config.sample_rate, buffer_config.channel_type);
     _PlcEventPlayWavByFrameInit(wav_offset, wav_size);
@@ -287,7 +287,7 @@ static enum mad_flow _PlcEventDecodeMp3Output(void *data, struct mad_header cons
             .play_callback = _PlcEventAudioOutCallback
         };
         AudioOutInit(NULL, &buffer_config);
-        AudioOutSetVolume(AUDIO_OUT_ROUTE_BUFFER, 28);
+        AudioOutSetVolume(AUDIO_OUT_ROUTE_BUFFER, -13);
     }
 
     while (samples--) {
@@ -604,7 +604,4 @@ int HookProcessTick(void)
     _VspPlcEventTick();
     return 0;
 }
-
-//=================================================================================================
-int HookGetTalkingStatus(void) { return 0;}
 

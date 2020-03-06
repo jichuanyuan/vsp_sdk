@@ -19,22 +19,23 @@ typedef struct {
 #define AUDIO_IN_RECORD_DONE_EVENT_ID (97)
 
 typedef enum {
-    PGS_TALKING,
-} PLC_GET_STATUS;
+    PST_SWITCH_VPA_MODE = 1,
+} PLC_STATUS_TYPE;
 
 typedef struct {
-    int value;
-} PLC_STATUS_TALKING;
+    enum {
+        PLC_STATUS_VPA_ACTIVE,
+        PLC_STATUS_VPA_TALKING,
+        PLC_STATUS_VPA_BYPASS,
+        PLC_STATUS_VPA_IDLE
+    } vpa_mode;
+} PLC_STATUS;
 
-typedef struct {
-    union {
-        PLC_STATUS_TALKING talking;
-    };
-} PLC_STATUS_RESULT;
 
 int VspInitializePlcEvent(void);
 int VspTriggerPlcEvent(PLC_EVENT plc_event);
 void VspPlcEventTick(void);
-int VspGetPlcStatus(PLC_GET_STATUS get_status, PLC_STATUS_RESULT *plc_status_result);
+int VspGetPlcStatus(PLC_STATUS_TYPE status_type, PLC_STATUS *plc_status_data);
+int VspSetPlcStatus(PLC_STATUS_TYPE status_type, PLC_STATUS *plc_status_data);
 
 #endif /* __VSP_PLC_EVENT_H__ */

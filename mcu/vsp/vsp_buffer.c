@@ -242,7 +242,11 @@ short * VspGetSRAMOutPutAddr(void)
 
 unsigned int VspGetSRAMMicBufferLength(void)
 {
+#ifdef CONFIG_VSP_OUT_INTERLACED
+    return s_context_header.out_buffer_size / CONFIG_VSP_OUT_NUM * CONFIG_VSP_OUT_INTERLACED_NUM;
+#else
     return s_context_header.out_buffer_size;
+#endif
 }
 
 unsigned int VspGetSRAMBufferLength(void)

@@ -17,7 +17,6 @@
 #define FLASH_BLOCK_SIZE (64 * 1024)
 #endif
 
-#define OEM_OFFSET (FLASH_TOTAL_SIZE - FLASH_BLOCK_SIZE)
 #define USER_DATA_OFFSET (OEM_OFFSET + sizeof(OEM_INFO))
 
 #define OEM_SIZE        (sizeof(OEM_INFO))

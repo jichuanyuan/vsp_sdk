@@ -16,6 +16,5 @@
 int HookProcessInit(void);
 int HookEventResponse(PLC_EVENT plc_event);
 int HookProcessTick(void);
-int HookGetTalkingStatus(void);
 
 #endif // __VSP_HOOK_H__

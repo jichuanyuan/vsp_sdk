@@ -18,6 +18,3 @@ int HookEventResponse(PLC_EVENT plc_event) { return 0;}
 
 int HookProcessTick(void) { return 0;}
 
-//=================================================================================================
-int HookGetTalkingStatus(void) { return 0;}
-

@@ -489,6 +489,8 @@ static char _UartGetState(void)
         case UCI_NOTIFY_RX_WAV_STREAM_STATE:
         {
             s_wav_stream_state = UartGetCommandState();
+            PLC_STATUS plc_status = {.vpa_mode = s_wav_stream_state == 1 ? PLC_STATUS_VPA_TALKING : PLC_STATUS_VPA_ACTIVE};
+            VspSetPlcStatus(PST_SWITCH_VPA_MODE, &plc_status);
             break;
         }
         case UCI_NOTIFY_RX_MUSIC_STATE:
@@ -728,9 +730,4 @@ int HookProcessTick(void)
     return 0;
 }
 
-//=================================================================================================
-int HookGetTalkingStatus(void)
-{
-    if (1 == s_wav_stream_state) return 1;
-    else return 0;
-}
+

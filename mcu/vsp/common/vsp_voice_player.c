@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2019 NationalChip Co., Ltd
+ * Copyright (C) 2001-2020 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * vsp_voice_player.c : Vsp voice player driver, data from flash
@@ -26,6 +26,11 @@
 static unsigned int s_uart_data_ready = 0;
 static unsigned int s_uart_playing = 0;
 #endif
+
+static struct {
+    int volume;
+    unsigned int mute;
+} s_player_handle;
 
 #if defined CONFIG_VSP_ENABLE_WAV_VOICE_PLAYER
 //=================================================================================================
@@ -280,7 +285,8 @@ int _VspVoicePlayerProcWav(int wav_offset, unsigned int wav_size)
             .play_callback = _VspVoicePlayerAudioOutCallback
         };
         AudioOutInit(NULL, &buffer_config);
-        AudioOutSetVolume(AUDIO_OUT_ROUTE_BUFFER, 128);
+        AudioOutSetVolume(AUDIO_OUT_ROUTE_BUFFER, s_player_handle.volume);
+        AudioOutSetMute(AUDIO_OUT_ROUTE_BUFFER,s_player_handle.mute);
 
         printf (LOG_TAG"[wav] sample_rate:[%d], channels:%d\n", buffer_config.sample_rate, buffer_config.channel_type);
         _VspVoicePlayerPlayWavByFrameInit(wav_offset + wav_header_len, wav_size - wav_header_len);
@@ -384,7 +390,8 @@ static enum mad_flow _VspVoicePlayerDecodeMp3Output(void *data, struct mad_heade
             .play_callback = _VspVoicePlayerAudioOutCallback
         };
         AudioOutInit(NULL, &buffer_config);
-        AudioOutSetVolume(AUDIO_OUT_ROUTE_BUFFER, 28);
+        AudioOutSetVolume(AUDIO_OUT_ROUTE_BUFFER, s_player_handle.volume);
+        AudioOutSetMute(AUDIO_OUT_ROUTE_BUFFER,s_player_handle.mute);
     }
 
     while (samples--) {
@@ -509,6 +516,9 @@ static int _MsgPackCallback_UartPlayPcm(MSG_PACK * pack, void *priv)
 
 int VspVoicePlayerInit(VSP_VOICE_PLAYER_INIT_CONFIG *config)
 {
+    s_player_handle.volume = 0;
+    s_player_handle.mute = 0;
+
 #ifdef CONFIG_VSP_ENABLE_UART_WAV_PLAYER
     if (config != NULL) {
         _FlowControl = config->Uart_Player_Flow_Control;
@@ -590,6 +600,22 @@ int VspVoicePlayerDone(VSP_VOICE_PLAYER_INIT_CONFIG *config)
     return 0;
 }
 
+int VspVoicePlayerSetVolume(int volume)
+{
+    s_player_handle.volume = volume;
+    return volume;
+}
+
+int VspVoicePlayerGetVolume(void)
+{
+    return s_player_handle.volume;
+}
+
+int VspVoicePlayerMute(unsigned int mute)
+{
+    s_player_handle.mute = mute;
+    return mute;
+}
 int VspVoicePlayerPlay(int offset, unsigned int size)
 {
 #if defined CONFIG_VSP_ENABLE_WAV_VOICE_PLAYER
