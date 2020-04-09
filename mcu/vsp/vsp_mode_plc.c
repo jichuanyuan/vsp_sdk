@@ -190,9 +190,9 @@ static void _UacSubModeVadProce(void)
     for (unsigned int i = 0; i < sizeof(s_uac_hid_vad_table) / sizeof(VSP_UAC_HID_VAD_TABLE); ++i) {
         if(s_uac_state.vad_value == s_uac_hid_vad_table[i].vad) {
             s_uac_state.hid_key[2] = s_uac_hid_vad_table[i].key;
-            HidWrite(s_uac_state.hid_handle, s_uac_state.hid_key, 8);
+            HidWrite(s_uac_state.hid_handle, (unsigned char *)s_uac_state.hid_key, 8);
             s_uac_state.hid_key[2] = 0x00;
-            HidWrite(s_uac_state.hid_handle, s_uac_state.hid_key, 8);
+            HidWrite(s_uac_state.hid_handle, (unsigned char *)s_uac_state.hid_key, 8);
             break;
         }
     }
@@ -212,9 +212,9 @@ static void _UacSubModeKwsProce(void)
         for (unsigned int i = 0; i < sizeof(s_uac_hid_kws_table) / sizeof(VSP_UAC_HID_KWS_TABLE); ++i) {
             if(s_uac_state.kws_value == s_uac_hid_kws_table[i].kws) {
                 s_uac_state.hid_key[2] = s_uac_hid_kws_table[i].key;
-                HidWrite(s_uac_state.hid_handle, s_uac_state.hid_key, 8);
+                HidWrite(s_uac_state.hid_handle, (unsigned char *)s_uac_state.hid_key, 8);
                 s_uac_state.hid_key[2] = 0x00;
-                HidWrite(s_uac_state.hid_handle, s_uac_state.hid_key, 8);
+                HidWrite(s_uac_state.hid_handle, (unsigned char *)s_uac_state.hid_key, 8);
                 break;
             }
         }
@@ -311,6 +311,23 @@ static int _PlcDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
             plc_event.event_id = DSP_PROCESS_DONE_EVENT_ID;
             plc_event.ctx_index = context->ctx_index;
             VspTriggerPlcEvent(plc_event); // Notify to send wav to bluetooth
+
+#ifdef CONFIG_VSP_PLC_MODE_ENABLE_CODEC_OUT_I2S
+            VSP_CONTEXT_HEADER *ctx_header = VspGetSRAMContextHeader();
+#if defined CONFIG_VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_MIC0
+            int frame_length       = ctx_header->frame_length * ctx_header->sample_rate / 1000;
+            int context_sample_num = frame_length * ctx_header->frame_num_per_context;
+            int context_num_per_channel = ctx_header->frame_num_per_channel / ctx_header->frame_num_per_context;
+            int current_context_index = context->ctx_index % context_num_per_channel;
+            unsigned int current_mic_addr = (unsigned int)(ctx_header->mic_buffer + context_sample_num * current_context_index);
+            void *play_addr = (void *)(current_mic_addr - (unsigned int)ctx_header->mic_buffer);
+#elif defined CONFIG_VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_OUTPUT0
+            void *play_addr = (void *)((unsigned int)context->out_buffer - (unsigned int)ctx_header->ctx_buffer);
+#endif
+            int   play_size = (ctx_header->out_buffer_size / ctx_header->out_num) / 8 * 8;
+
+            AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, play_addr, play_size);
+#endif
 
 #ifdef CONFIG_VSP_PLC_WORKS_ON_SRAM
             AudioBuffProduce(s_uac_state.audio_in_handle, out_buffer, VspGetSRAMMicBufferLength());
@@ -428,11 +445,6 @@ static int _PlcDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
 
 //=================================================================================================
 
-static int _UacErrorNotifyCallback(void)
-{
-    return 0;
-}
-
 static int _UacConnectNotifyCallback(unsigned int state)
 {
     return 0;
@@ -446,8 +458,13 @@ static const UAC2_DEVICE_DESCRIPTION _uac2_device_description = {
 };
 
 static UAC2_CALLBACKS s_uac2_callback = {
-    .error_callback = _UacErrorNotifyCallback,
-    .notify_callback = _UacConnectNotifyCallback,
+    .volume_callback                 = NULL,
+    .mute_callback                   = NULL,
+    .auto_gain_control_callback      = NULL,
+    .bass_boost_callback             = NULL,
+
+    .notify_callback                 = _UacConnectNotifyCallback,
+    .audio_out_get_sdc_addr_callback = NULL,
 };
 
 //=================================================================================================
@@ -589,6 +606,52 @@ static int _UacInit(void)
     return 0;
 }
 
+static int _CodecInit(void)
+{
+    // Initialize Audio Playback
+#ifdef CONFIG_VSP_PLC_MODE_ENABLE_CODEC
+#ifdef CONFIG_VSP_PLC_MODE_ENABLE_CODEC_OUT_I2S
+    AUDIO_OUT_BUFFER_CONFIG buffer_config;
+    memset((void *)&buffer_config, 0, sizeof(AUDIO_OUT_BUFFER_CONFIG));
+#if defined(CONFIG_VSP_SAMPLE_RATE_8K)
+    buffer_config.sample_rate = AUDIO_OUT_SAMPLE_RATE_8000;
+#elif defined(CONFIG_VSP_SAMPLE_RATE_16K)
+    buffer_config.sample_rate = AUDIO_OUT_SAMPLE_RATE_16000;
+#elif defined(CONFIG_VSP_SAMPLE_RATE_48K)
+    buffer_config.sample_rate = AUDIO_OUT_SAMPLE_RATE_48000;
+#else
+#error "OUT sample rate is not supported!"
+#endif
+
+    buffer_config.channel_type = AUDIO_OUT_CHANNEL_MONO;
+
+    VSP_CONTEXT_HEADER *ctx_header = VspGetSRAMContextHeader();
+#if defined CONFIG_VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_MIC0
+    buffer_config.buffer_addr = (const short *) ctx_header->mic_buffer;
+    buffer_config.buffer_size = (ctx_header->mic_buffer_size + 1023) / 1024 * 1024;
+#elif defined CONFIG_VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_OUTPUT0
+    buffer_config.buffer_addr = (const short *) ctx_header->ctx_buffer;
+    buffer_config.buffer_size = (ctx_header->ctx_size * ctx_header->ctx_num + 1023) / 1024 * 1024;
+#endif
+#define _BUFFER_CONFIG_ &buffer_config
+#else
+#define _BUFFER_CONFIG_ NULL
+#endif
+
+#ifdef CONFIG_VSP_PLC_MODE_ENABLE_CODEC_PCM1IN_PLAYER
+    AUDIO_OUT_PCM1IN_CONFIG pcm1in_config;
+    pcm1in_config.sample_rate = AUDIO_OUT_SAMPLE_RATE_48000;
+    pcm1in_config.channel_type = AUDIO_OUT_CHANNEL_STEREO;
+    pcm1in_config.clock_type = AUDIO_OUT_CLOCK_SYNC;
+#define _PCM1IN_CONFIG_ &pcm1in_config
+#else
+#define _PCM1IN_CONFIG_ NULL
+#endif
+    AudioOutInit(_PCM1IN_CONFIG_, _BUFFER_CONFIG_);
+#endif
+    return 0;
+}
+
 //=================================================================================================
 
 #ifdef CONFIG_VSP_PLC_MODE_ENABLE_STANDBY
@@ -669,6 +732,8 @@ static int _PlcModeInit(VSP_MODE_TYPE prev_mode)
 
     // Start UAC
     _UacInit();
+
+    _CodecInit();
 
     mdelay(50); // wait LOAD_DSP to initialize
 #ifdef CONFIG_VSP_PLC_WORKS_ON_SRAM
@@ -852,6 +917,7 @@ static void _PlcModeTick(void)
 
 #ifdef CONFIG_VSP_PLC_MODE_ENABLE_CAPTURE
     uac_core_task();
+    AudioBuffPrintStatus(0);
 #endif
 }
 

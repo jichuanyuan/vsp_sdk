@@ -14,6 +14,8 @@
 
 #include <driver/delay.h>
 
+#define LOG_TAG "[UAC/FIFO] "
+#define PRINT(format, ...) printf(LOG_TAG format, ##__VA_ARGS__)
 #define AOUT_MAX_READ_LEN 3072
 
 typedef struct {
@@ -42,6 +44,7 @@ typedef struct {
 
 static BUFF_MANAGE bm;
 static unsigned int ain_buff_used_size;
+static unsigned int uac_us_fifo_overflow, uac_us_fifo_underflow; // us : upstream
 
 static inline unsigned int num_ones(unsigned int num)
 {
@@ -154,7 +157,7 @@ void * AudioBuffProduce(unsigned int handle,void *buff,unsigned int size)
         }
 
         if (i == AIN_BUFFER_NUM) {
-            printf ("%s, Invalid buff addr : %p\n", __func__, buff);
+            PRINT ("%s, Invalid buff addr : %p\n", __func__, buff);
             return NULL;
         }
 
@@ -164,7 +167,8 @@ void * AudioBuffProduce(unsigned int handle,void *buff,unsigned int size)
 
         if (bm.used_seg & (1 << cur_seg)) {
             if (bm.ain_start && !bm.ain_first_read) {
-                printf("ain overflow, used_seg : %x, wr_seg : %d, rd_seg : %d\n", bm.used_seg, bm.wr_seg, bm.rd_seg);
+                //PRINT("ain overflow, used_seg : %x, wr_seg : %d, rd_seg : %d\n", bm.used_seg, bm.wr_seg, bm.rd_seg);
+                uac_us_fifo_overflow = 1;
                 bm.need_recover = true;
             }
         }
@@ -238,7 +242,8 @@ void * AudioBuffConsume(unsigned int handle,unsigned int size)
             }
             return (void *)bm.rd_ptr;
         } else {
-            printf("ain underflow, used_seg : %x, rd_seg: %d, wr_seg : %d\n", bm.used_seg, bm.rd_seg, bm.wr_seg);
+            //PRINT("ain underflow, used_seg : %x, rd_seg: %d, wr_seg : %d\n", bm.used_seg, bm.rd_seg, bm.wr_seg);
+            uac_us_fifo_underflow = 1;
             bm.need_recover = true;
         }
     }
@@ -293,4 +298,22 @@ unsigned int AudioBuffTotalLen(unsigned int handle)
 unsigned int AudioBuffUsedLen(unsigned int handle)
 {
     return ain_buff_used_size;
+}
+
+/*
+ * 用于监测 uac fifo 的状态，可放在 tick 中调用
+ */
+void AudioBuffPrintStatus(unsigned int handle)
+{
+    if (uac_us_fifo_overflow) {
+        PRINT ("uac fifo overflowed\n");
+        uac_us_fifo_overflow = 0;
+    }
+
+    if (uac_us_fifo_underflow) {
+        PRINT ("uac fifo underflowed\n");
+        uac_us_fifo_underflow = 0;
+    }
+
+    return ;
 }

@@ -63,6 +63,10 @@ void gx_irq_init(void)
 	for (i = 0; i < IRQ_CHANNEL_NUM / 4; i++)
 		writel(0xFFFFFFFF, MCU_REG_BASE_INTC + INTX_IRQ_NSOURCE_03_00 + i * 4);
 
+    _request_irq(MCU_IRQ_USB_WU);    /* 41 */
+    _request_irq(MCU_IRQ_USB);       /* 42 */
+    _request_irq(MCU_IRQ_USB_DMA);   /* 43 */
+
     _request_irq(MCU_IRQ_DW_UART0);  /* 00 */
     _request_irq(MCU_IRQ_DW_UART1);  /* 01 */
     _request_irq(MCU_IRQ_DW_I2C0);   /* 02 */
@@ -91,9 +95,6 @@ void gx_irq_init(void)
     _request_irq(MCU_IRQ_A7_WDT);    /* 38 */
     _request_irq(MCU_IRQ_DSP);       /* 39 */
     _request_irq(MCU_IRQ_AUDIO_OUT); /* 40 */
-    _request_irq(MCU_IRQ_USB_WU);    /* 41 */
-    _request_irq(MCU_IRQ_USB);       /* 42 */
-    _request_irq(MCU_IRQ_USB_DMA);   /* 43 */
 
     /* enable all interrupts */
     writel(0xFFFFFFFF, MCU_REG_BASE_INTC + INTC_IRQ_ENABLEINT);

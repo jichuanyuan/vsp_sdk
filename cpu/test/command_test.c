@@ -1,27 +1,101 @@
 /* Voice Signal Preprocess
- * Copyright (C) 1991-2019 Nationalchip Co., Ltd
+ * Copyright (C) 1991-2020 Nationalchip Co., Ltd
  * All Rights Reserved!
  *
  * command_test:
  *
  */
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <fcntl.h>
 #include <unistd.h>
 #include <string.h>
+#include <getopt.h>
 
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <sys/ioctl.h>
 
 #include <vsp_ioctl.h>
+#include <vsp_command.h>
 
 #define VSP_DEV_PATH "/dev/"VSP_DEVICE_NAME
+
+int option_mode = VSP_IOC_MODE_ACTIVE;
+static const char *option_string = "m:vh?";
+
+static void print_uac_info(VSP_IOC_UAC_INFO *info)
+{
+    if (!info->uac_ctrl_info_valid)
+        return ;
+
+    printf("dir          : %s\n",   (info->uac_ctrl_dir == VSP_UAC_CTRL_DIR_DOWNSTREAM) ? "ds" : "us");
+
+    switch (info->uac_ctrl_type) {
+        case VSP_UAC_CTRL_TYPE_VOLUME:
+            printf("type         : %s\n",   "volume");
+            printf("value        : %d\n",   info->uac_ctrl_value.volume);
+            break;
+        case VSP_UAC_CTRL_TYPE_MUTE:
+            printf("type         : %s\n",   "mute");
+            printf("value        : %s\n",   info->uac_ctrl_value.enable ? "enable" : "disable");
+            break;
+        case VSP_UAC_CTRL_TYPE_AUTO_GAIN_CONTROL:
+            printf("type         : %s\n",   "agc");
+            printf("value        : %s\n",   info->uac_ctrl_value.enable ? "enable" : "disable");
+            break;
+        case VSP_UAC_CTRL_TYPE_BASS_BOOST:
+            printf("type         : %s\n",   "bass boost");
+            printf("value        : %s\n",   info->uac_ctrl_value.enable ? "enable" : "disable");
+            break;
+        default:
+            printf("type         : %s\n",   "unknow");
+            printf("value        : %s\n",   info->uac_ctrl_value.enable ? "enable" : "disable");
+            break;
+    }
+
+    return ;
+}
 
 int main(int argc, char **argv)
 {
     int result;
+
+    int opt;
+    while((opt = getopt(argc, argv, option_string)) != -1)
+    {
+        switch(opt)
+        {
+            case 'm':
+                if (strncmp(optarg, "active", 1) == 0) {
+                    option_mode = VSP_IOC_MODE_ACTIVE;
+                } else if (strncmp(optarg, "uac", 1) == 0) {
+                    option_mode = VSP_IOC_MODE_UAC;
+                } else if (strncmp(optarg, "bypass", 1) == 0) {
+                    option_mode = VSP_IOC_MODE_BYPASS;
+                } else if (strncmp(optarg, "test", 1) == 0) {
+                    option_mode = VSP_IOC_MODE_TEST;
+                } else {
+                    printf("Unsupport VSP mode: %s\n", optarg);
+                }
+                break;
+            case 'v':   /* Version */
+                printf("command_test version: 1.0.0\n");
+                return 0;
+            case 'h':   /* Help */
+                printf("command_test [-m <active|uac|bypass>] <output file>\n");
+                return 0;
+            case '?':
+                if (isprint (optopt))
+                    fprintf(stderr, "Unknown option `-%c'.\n", optopt);
+                else
+                    fprintf(stderr, "Unknown option character `\\x%x'.\n", optopt);
+                return 1;
+            default:
+                abort();
+        }
+    }
 
     // Open Device
     int fd = open(VSP_DEV_PATH, O_RDONLY);
@@ -58,10 +132,10 @@ int main(int argc, char **argv)
     printf("==========================================================\n");
 
     // Switch Mode to ACTIVE
-    VSP_IOC_MODE_TYPE work_mode = VSP_IOC_MODE_ACTIVE;
+    VSP_IOC_MODE_TYPE work_mode = option_mode;
     result = ioctl(fd, VSP_IOC_SWITCH_MODE, work_mode);
-    if (result || work_mode != VSP_IOC_MODE_ACTIVE) {
-        printf("Failed to switch to ACTIVE mode!\n");
+    if (result || work_mode != option_mode) {
+        printf("Failed to switch to %d mode!\n", work_mode);
         return -1;
     }
 
@@ -85,16 +159,145 @@ int main(int argc, char **argv)
         printf("command data    = 0x%x\n", *((unsigned int*)(command.cmd_data.addr)));
     }
 
+    FILE* output_file = NULL;
+    char *output_file_path = "./test.wav";
+    output_file = fopen(output_file_path, "wb");
+    if (output_file == NULL) {
+        fprintf (stderr, "Failed to create features file:%s!\n", output_file_path);
+        return -1;
+    }
+
     while (1) {
+        memset(command.cmd_data.addr, 0, command.cmd_data.size);
         result = ioctl(fd, VSP_IOC_GET_MCU_COMMAND, &command);
         if (result) {
             printf("Failed to Get Command!\n");
             continue;
         }
-        if (command.cmd_id) {
+        if (0 && command.cmd_id) {
             printf("command id      = %d\n", command.cmd_id);
             if (info.cmd_data_size) {
                 printf("command data    = 0x%x\n", *((unsigned int*)(command.cmd_data.addr)));
+            }
+            printf("index = %d\n", command.cmd_index);
+            for (int i = 0; i < sizeof(VSP_IOC_UAC_INFO); i++) {
+                printf("0x%x,", *((unsigned char *)command.cmd_data.addr + i));
+                if (i == 15)
+                    printf("\n");
+            }
+        }
+
+        if (command.cmd_id == VCI_UAC_INFO) { // just a demo ,save tmp_buffer data to test.wav
+
+            static unsigned int read_handle = 0;
+            static unsigned int read_cycle_num = 0;
+
+            VSP_IOC_UAC_INFO *ttt = NULL;
+            ttt  = (VSP_IOC_UAC_INFO *)(command.cmd_data.addr);
+            printf("\n1 <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<\n");
+            printf("total_size   : %d\n",   ttt->total_size);
+            printf("read_offset  : %d\n",   ttt->read_offset);
+            printf("read_size    : %d\n",   ttt->read_size);
+            printf("cycle_num    : %d\n",   ttt->cycle_num);
+            printf("write_offset : %d\n",   ttt->write_offset);
+            printf("data.addr    : %p\n",   ttt->data.addr);
+            printf("data.size    : %d\n",   ttt->data.size);
+            print_uac_info(ttt);
+
+            VSP_IOC_UAC_INFO tmp_buf_info;
+            memcpy(&tmp_buf_info, ttt, sizeof(VSP_IOC_UAC_INFO));
+
+            if (read_cycle_num == tmp_buf_info.cycle_num){
+                tmp_buf_info.read_offset =  read_handle;
+                tmp_buf_info.read_size = tmp_buf_info.write_offset - read_handle;
+
+                tmp_buf_info.data.addr = malloc(tmp_buf_info.read_size);
+                if (tmp_buf_info.data.addr == NULL) {
+                    printf("malloc error\n");
+                    continue;
+                }
+                tmp_buf_info.data.size = tmp_buf_info.read_size;
+
+                result = ioctl(fd, VSP_IOC_READ_TMP_BUFFER, &tmp_buf_info);
+                if (result) {
+                    printf("Failed to READ TMP_BUFFER!\n");
+                    free(tmp_buf_info.data.addr);
+                    continue;
+                }
+                fwrite(tmp_buf_info.data.addr, tmp_buf_info.data.size, 1, output_file);
+                free(tmp_buf_info.data.addr);
+
+                read_handle = tmp_buf_info.write_offset;
+                read_cycle_num = tmp_buf_info.cycle_num;
+
+            } else if (read_cycle_num < tmp_buf_info.cycle_num) {
+                if (read_handle > tmp_buf_info.write_offset) {
+                    tmp_buf_info.read_offset =  read_handle;
+                    tmp_buf_info.read_size = tmp_buf_info.total_size - read_handle;
+
+                    tmp_buf_info.data.addr = malloc(tmp_buf_info.read_size);
+                    if (tmp_buf_info.data.addr == NULL) {
+                        printf("malloc error\n");
+                        continue;
+                    }
+                    tmp_buf_info.data.size = tmp_buf_info.read_size;
+
+                    result = ioctl(fd, VSP_IOC_READ_TMP_BUFFER, &tmp_buf_info);
+                    if (result) {
+                        printf("Failed to READ TMP_BUFFER!\n");
+                        free(tmp_buf_info.data.addr);
+                        continue;
+                    }
+                    fwrite(tmp_buf_info.data.addr, tmp_buf_info.data.size, 1, output_file);
+                    free(tmp_buf_info.data.addr);
+
+
+                    tmp_buf_info.read_offset =  read_handle;
+                    tmp_buf_info.read_size = tmp_buf_info.write_offset;
+
+                    tmp_buf_info.data.addr = malloc(tmp_buf_info.read_size);
+                    if (tmp_buf_info.data.addr == NULL) {
+                        printf("malloc error\n");
+                        continue;
+                    }
+                    tmp_buf_info.data.size = tmp_buf_info.read_size;
+                    result = ioctl(fd, VSP_IOC_READ_TMP_BUFFER, &tmp_buf_info);
+                    if (result) {
+                        printf("Failed to READ TMP_BUFFER!\n");
+                        free(tmp_buf_info.data.addr);
+                        continue;
+                    }
+                    fwrite(tmp_buf_info.data.addr, tmp_buf_info.data.size, 1, output_file);
+                    free(tmp_buf_info.data.addr);
+
+                    read_handle = tmp_buf_info.write_offset;
+                    read_cycle_num = tmp_buf_info.cycle_num;
+
+                } else if(read_handle <= tmp_buf_info.write_offset) {
+//                    printf("ccc\n");
+
+                    tmp_buf_info.read_offset =  read_handle;
+                    tmp_buf_info.read_size = tmp_buf_info.write_offset;
+
+                    tmp_buf_info.data.addr = malloc(tmp_buf_info.read_size);
+                    if (tmp_buf_info.data.addr == NULL) {
+                        printf("malloc error\n");
+                        continue;
+                    }
+                    tmp_buf_info.data.size = tmp_buf_info.read_size;
+                    result = ioctl(fd, VSP_IOC_READ_TMP_BUFFER, &tmp_buf_info);
+                    if (result) {
+                        printf("Failed to READ TMP_BUFFER!\n");
+                        free(tmp_buf_info.data.addr);
+                        continue;
+                    }
+                    fwrite(tmp_buf_info.data.addr, tmp_buf_info.data.size, 1, output_file);
+                    free(tmp_buf_info.data.addr);
+
+                    read_handle = tmp_buf_info.write_offset;
+                    read_cycle_num = tmp_buf_info.cycle_num;
+
+                }
             }
         }
     }

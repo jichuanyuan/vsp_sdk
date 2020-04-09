@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2020 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * counter_delay.c: MCU Counter Driver for time, delay functions
@@ -32,26 +32,27 @@
 
 unsigned long long get_time_us(void)
 {
-	unsigned int timebase_l = readl(MCU_VA_COUNTER_2_VALUE);
-	unsigned long long timebase_h = readl(MCU_VA_COUNTER_2_ACCSNAP);
-	return timebase_l | (timebase_h << 32);
+    /*使用volatile增加指令复杂度，减少单位时间内ahb总线占用*/
+    volatile unsigned int timebase_l = readl(MCU_VA_COUNTER_2_VALUE);
+    volatile unsigned long long timebase_h = readl(MCU_VA_COUNTER_2_ACCSNAP);
+    return timebase_l | (timebase_h << 32);
 }
 
 unsigned int get_time_ms(void)
 {
-	return (unsigned int)(get_time_us() / 1000);
+    return (unsigned int)(get_time_us() / 1000);
 }
 
 void udelay(unsigned int usec)
 {
-	unsigned long long due = get_time_us() + usec;/* get current timestamp */
-	while (get_time_us() < due + 1);
+    unsigned long long due = get_time_us() + usec;/* get current timestamp */
+    while (get_time_us() < due + 1);
 }
 
 void mdelay(unsigned int msec)
 {
-	while (msec--)
-		udelay(1000);
+    while(msec--)
+        udelay(1000);
 }
 
 //=================================================================================================

@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2020 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * link.ld: link description
@@ -101,6 +101,12 @@ SECTIONS
         *(COMMON)
         . = ALIGN(4);
         _end_bss_ = .;
+    } > stage2_dram
+    .boot_switch :
+    {
+        _start_boot_switch_ = .;
+        . += 4;
+        . = ALIGN(4);
     } > stage2_dram
     .dummy_for_stage2_stack_hold :
     {

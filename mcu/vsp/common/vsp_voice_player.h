@@ -10,6 +10,7 @@
 #define __VSP_VOICE_PLAYER_H__
 
 #include <driver/audio_out.h>
+#include "vsp_plc_event.h"
 
 typedef struct {
     AUDIO_OUT_SAMPLE_RATE   sample_rate;    // range : 0x01 - 0x07 : 48000 44100 32000 24000 22050 16000 11025 8000
@@ -32,7 +33,7 @@ int VspVoicePlayerGetVolume(void); // return volume
 
 int VspVoicePlayerMute(unsigned int mute); // mute == 1 : mute;
 
-int VspVoicePlayerPlay(int offset, unsigned int size); // offset: input data's address in flash
+int VspVoicePlayerPlay(int offset, unsigned int size, PLC_RESURCE_TYPE type); // offset: input data's address in flash
 
 int VspVoicePlayerTick(void *priv); // Its need be called in tick_loop.
 

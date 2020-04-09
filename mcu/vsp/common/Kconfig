@@ -1,5 +1,5 @@
 # Voice Signal Preprocess
-# Copyright (C) 2001-2019 NationalChip Co., Ltd
+# Copyright (C) 2001-2020 NationalChip Co., Ltd
 # ALL RIGHTS RESERVED!
 #
 # Kconfig: VSP Common Kconfig
@@ -82,6 +82,9 @@ menu "VSP Basic Functions settings"
 
             config VSP_ENABLE_MP3_VOICE_PLAYER
                 bool "MP3"
+
+            config VSP_ENABLE_ALL_TYPES_VOICE_PLAYER
+                bool "Both"
         endchoice
 
         if VSP_ENABLE_WAV_VOICE_PLAYER
@@ -109,12 +112,11 @@ menu "VSP Basic Functions settings"
                         default 0x5A494D49
                     comment""
                 endif
+        endif
 
         config VSP_VOICE_PLAYER_WAV_FRAME_SIZE
             int "Each frame size(Byte) for audio out, multiple of 1024! Generally do not have to modify it!"
             default 1024
-
-        endif
     endif
 
     menu "Vsp Plc Settings"

@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2020 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * vspfeed.c: Feed a wav file to VSP, include microphone and reference data.
@@ -81,21 +81,36 @@ static FILE * _ReadWaveHeader(const char *path,
 char option_input_path[1024] = "input.wav";
 int option_return_on_error = 0;
 int option_silence = 0;
+int option_mode = VSP_IOC_MODE_ACTIVE;
+unsigned int out_channel_enable = 1;
 
 //-------------------------------------------------------------------------------------------------
 
-static const char *option_string = "svh?";
+static const char *option_string = "m:svhO?";
 
 int main(int argc, char **argv)
 {
     int result;
-    
+
     // Get option value from command line
     int opt;
     while((opt = getopt(argc, argv, option_string)) != -1)
     {
         switch(opt)
         {
+            case 'm':
+                if (strncmp(optarg, "active", 1) == 0) {
+                    option_mode = VSP_IOC_MODE_ACTIVE;
+                } else if (strncmp(optarg, "uac", 1) == 0) {
+                    option_mode = VSP_IOC_MODE_UAC;
+                } else if (strncmp(optarg, "bypass", 1) == 0) {
+                    option_mode = VSP_IOC_MODE_BYPASS;
+                } else if (strncmp(optarg, "test", 1) == 0) {
+                    option_mode = VSP_IOC_MODE_TEST;
+                } else {
+                    printf("Unsupport VSP mode: %s\n", optarg);
+                }
+                break;
             case 's':
                 option_silence = 1;
                 break;
@@ -103,8 +118,12 @@ int main(int argc, char **argv)
                 printf("vspfeed version: 1.0.0\n");
                 return 0;
             case 'h':   /* Help */
-                printf("vspfeed [-r][-s] <output file>\n");
+                printf("vspfeed [-m <active|uac|bypass>] [-O] <output file>\n"
+                       "    -O                     : Disable dumping OUT channels\n");
                 return 0;
+            case 'O':
+                out_channel_enable = 0;
+                break;
             case '?':
                 if (isprint (optopt))
                     fprintf(stderr, "Unknown option `-%c'.\n", optopt);
@@ -119,14 +138,14 @@ int main(int argc, char **argv)
     if (optind < argc) {
         strncpy(option_input_path, argv[optind], 1024);
     }
-    
+
     // Open Device
     int vsp_fd = open(VSP_DEV_PATH, O_RDONLY);
     if (vsp_fd < 0) {
         fprintf(stderr, "Failed to open VSP device!\n");
         return vsp_fd;
     }
-    
+
     // Get Context size
     VSP_IOC_INFO info;
     result = ioctl(vsp_fd, VSP_IOC_GET_INFO, &info);
@@ -134,8 +153,8 @@ int main(int argc, char **argv)
         fprintf(stderr, "Failed to get VSP device info!\n");
         return result;
     }
-    
-    unsigned int channel_num = info.mic_num + info.ref_num;
+
+    unsigned int channel_num = info.mic_num + info.ref_num + info.out_num;
     unsigned int frame_size = info.frame_length * info.sample_rate / 1000;
     unsigned int channel_size = frame_size * info.frame_num;
     unsigned int buffer_size = channel_num * channel_size * sizeof(short);
@@ -167,7 +186,7 @@ int main(int argc, char **argv)
     int sample_num = wave_header.wave_data_info.data_size * 8 / SAMPLE_BITS / wave_header.wave_format.channels;
     int context_num = sample_num / channel_size;
     int duration = context_num * channel_size * 1000 / wave_header.wave_format.sample_rate;
-    
+
     printf("==========================================================\n");
     printf(" Message Version:               %x\n", info.msg_version);
     printf(" Kernel's IOC Version:          %x\n", info.ioc_version);
@@ -188,15 +207,15 @@ int main(int argc, char **argv)
     printf(" Context Num:                   %d (contexts)\n", context_num);
     printf(" Feed Duration:                 %d (ms)\n", duration);
     printf("==========================================================\n");
-    
+
     // Switch to Test Mode
-    VSP_IOC_MODE_TYPE work_mode = VSP_IOC_MODE_TEST;
+    VSP_IOC_MODE_TYPE work_mode = option_mode;
     result = ioctl(vsp_fd, VSP_IOC_SWITCH_MODE, work_mode);
     if (result) {
-        fprintf(stderr, "Failed to switch MCU to Test Mode:%d!\n", work_mode);
+        fprintf(stderr, "Failed to switch MCU to %d Mode!\n", work_mode);
         return -1;
     }
-    
+
     // Prepare Context
     VSP_IOC_CONTEXT context;
     memset(&context, 0, sizeof(context));
@@ -208,6 +227,14 @@ int main(int argc, char **argv)
         context.ref_buffer[i].addr = context_buffer + (info.mic_num + i) * channel_size;
         context.ref_buffer[i].size = channel_size * sizeof(short);
     }
+
+    context.out_buffer.addr = malloc(info.out_num * channel_size);
+    if (!context.out_buffer.addr) {
+        fprintf(stderr, "Failed to allocate %d bytes for context.out_buffer.addr!\n", info.out_num * channel_size);
+        return -1;
+    }
+    context.out_buffer.size = info.out_num * channel_size * sizeof(short);
+    memset(context.out_buffer.addr, 0, context.out_buffer.size);
 
     // Start
     printf(" Start\n");
@@ -240,6 +267,14 @@ int main(int argc, char **argv)
             for (int k = 0; k < wave_header.wave_format.channels && k < channel_num; k++)
                 *(context_buffer + channel_size * k + j) = samples[k];
 
+        }
+
+        if (out_channel_enable) {
+            for (int i = 0; i < info.out_num; i++) {
+                memcpy(context.out_buffer.addr + i * channel_size * sizeof(short),
+                       context_buffer + (info.mic_num + info.ref_num + i) * channel_size,
+                       channel_size * sizeof(short));
+            }
         }
 
         // Send data to vsp

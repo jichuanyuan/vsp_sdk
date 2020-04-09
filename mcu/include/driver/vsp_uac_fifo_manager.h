@@ -40,4 +40,7 @@ unsigned int AudioBuffUsedLen(unsigned int handle);
 int AudioBuffUsedInfo(unsigned int handle);
 int AudioBuffConsumeCheck(unsigned int handle, unsigned int want_len);
 
+// 用于监测 uac fifo 的状态，可放在 tick 中调用
+void AudioBuffPrintStatus(unsigned int handle);
+
 #endif

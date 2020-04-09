@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2019 NationalChip Co., Ltd
+ * Copyright (C) 2001-2020 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * vsp_ioctl.h: VSP I/O Control command between user space application and device driver
@@ -117,6 +117,45 @@ typedef struct {
     VSP_IOC_BUFFER  cmd_data;
 } VSP_IOC_COMMAND;
 
+// For VSP_IOC_GET_MCU_COMMAND
+typedef struct {
+    enum {
+        TMP_BUF_OK,
+        TMP_BUF_READ_OFFSET_TOO_LARGE,
+        TMP_BUF_READ_SIZE_TOO_LARGE,
+    } status;
+
+    // tmp buff info
+    unsigned int    total_size;
+    unsigned int    read_offset;
+    unsigned int    read_size;
+    unsigned int    cycle_num;
+    unsigned int    write_offset;
+
+    // uac control info
+    int uac_ctrl_info_valid;          /* 0 : invalid, 1 : valid  */
+    enum {
+        VSP_UAC_CTRL_DIR_DOWNSTREAM,
+        VSP_UAC_CTRL_DIR_UPSTREAM,
+    } uac_ctrl_dir;
+
+    enum {
+        VSP_UAC_CTRL_TYPE_UNKNOW,
+        VSP_UAC_CTRL_TYPE_VOLUME,
+        VSP_UAC_CTRL_TYPE_MUTE,
+        VSP_UAC_CTRL_TYPE_AUTO_GAIN_CONTROL,
+        VSP_UAC_CTRL_TYPE_BASS_BOOST,
+    } uac_ctrl_type;
+
+    union {
+        int volume;
+        int enable;
+    } uac_ctrl_value;
+
+    // bluetooth info, to be added
+
+    VSP_IOC_BUFFER  data;
+} VSP_IOC_UAC_INFO;
 //-------------------------------------------------------------------------------------------------
 // For VSP_IOC_GET_WAKEUP_REASON
 // The Enum is clone of VSP_CPU_WAKE_UP_REASON
@@ -153,6 +192,7 @@ typedef struct {
 #define VSP_IOC_EXIT_VSP            (0x010B)    /* VSP_IOC_EXIT_VSP */
 #define VSP_IOC_ENTER_UPGRADE       (0x010C)    /* VSP_IOC_ENTER_UPGRADE */
 #define VSP_IOC_GET_MCU_COMMAND     (0x010D)    /* VSP_IOC_GET_MCU_COMMAND */
+#define VSP_IOC_READ_TMP_BUFFER     (0x010E)    /* VSP_IOC_READ_TMP_BUFFER */
 
 // For LED
 #define VSP_IOC_PUT_LED_FRAME       (0x0201)    /* VSP_IOC_LED_FRAME */

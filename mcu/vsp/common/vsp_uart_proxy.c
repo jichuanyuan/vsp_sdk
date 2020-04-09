@@ -347,6 +347,13 @@ int VspUartProxy(void)
         }
 
         if ((get_time_ms() - s_start_ms) > s_timeout_ms) {
+            UART_MSG_INIT_CONFIG init_config = {
+                .magic = MSG_HOST_MAGIC,
+                .port = CONFIG_SERIAL_PORT,
+                .baudrate = CONFIG_SERIAL_BAUD_RATE,
+                .reinit_flag = 1
+            };
+            UartMessageAsyncInit(&init_config);
             TimerUnregisterCallback(_TimeCallback);
             break;
         }

@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2019 NationalChip Co., Ltd
+ * Copyright (C) 2001-2020 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * vsp_plc_event.h:
@@ -18,8 +18,27 @@ typedef struct {
 #define DSP_PROCESS_DONE_EVENT_ID     (98)  // Used to notify board to send wav to bluetooth
 #define AUDIO_IN_RECORD_DONE_EVENT_ID (97)
 
+//=============================================================================//
+typedef enum {
+    PBT_UNDEFINE        = 0x0,
+    PBT_OTHER           = 0x1,
+    PBT_VOICE_PLAY      = 0x2,
+    PBT_UART_ASYNC_SEND = 0x4,
+    PBT_LED_CONTRL      = 0x8,
+    PBT_ENABLE_UART_SEND_WAV = 0xa,
+} PLC_BEHAVIOR_TYPE;
+
+typedef enum {
+    PRT_UNDEFINE,
+    PRT_WAV,
+    PRT_MP3,
+    PRT_BIN,
+} PLC_RESURCE_TYPE;
+
+//=============================================================================//
 typedef enum {
     PST_SWITCH_VPA_MODE = 1,
+    PST_NEW_VOICE_PLAY_TASK = 2,
 } PLC_STATUS_TYPE;
 
 typedef struct {
@@ -29,6 +48,7 @@ typedef struct {
         PLC_STATUS_VPA_BYPASS,
         PLC_STATUS_VPA_IDLE
     } vpa_mode;
+    unsigned char new_voice_play_task;
 } PLC_STATUS;
 
 

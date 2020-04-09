@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 1991-2019 NationalChip Co., Ltd
+ * Copyright (C) 1991-2020 NationalChip Co., Ltd
  * All Right Reserved!
  *
  * vsp_command.h: Command mcu to cpu related definition
@@ -17,6 +17,10 @@ typedef struct {
     unsigned int            cmd_num;
     unsigned int            cmd_data_size;
 } VSP_COMMAND_HEADER;
+
+enum {
+    VCI_UAC_INFO = 0xfffffffe,           // used for get uac info
+} VSP_COMMAND_ID;
 
 typedef struct {
     VSP_COMMAND_HEADER     *cmd_header;

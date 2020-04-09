@@ -358,7 +358,7 @@ static int _UartProcessInit(void)
     UART_MSG_REGIST registe;
     
     registe.msg_id = MSG_NTF_AUDIO_CODE_FORMAT;
-    msg_regist_1.port = config.port;
+    registe.port = config.port;
     registe.msg_pack_callback = (MSG_PACK_CALLBACK) _UartAudioFmtChange;
     registe.msg_buffer = g_fmt_buffer;
     registe.msg_buffer_length = sizeof(g_fmt_buffer);

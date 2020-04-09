@@ -1,5 +1,5 @@
 # Voice Signal Preprocess
-# Copyright (C) 2001-2019 NationalChip Co., Ltd
+# Copyright (C) 2001-2020 NationalChip Co., Ltd
 # ALL RIGHTS RESERVED!
 #
 # Kconfig: VSP Kconfig
@@ -216,10 +216,66 @@ if VSP_HAS_UAC_MODE
         default n
         select MCU_UDC_ENABLE_HID
 
+    if VSP_UAC_MODE_ENABLE_SEND_HID
+        choice
+            prompt "HID Protocol :"
+            default VSP_UAC_MODE_HID_PROTOCOL_KEYBOARD
+
+            config VSP_UAC_MODE_HID_PROTOCOL_KEYBOARD
+                bool "Keyboard"
+                select MCU_UDC_HID_PROTOCOL_KEYBOARD
+
+            config VSP_UAC_MODE_HID_PROTOCOL_NONE
+                bool "No Protocol(naked data)"
+                select MCU_UDC_HID_PROTOCOL_NONE
+        endchoice
+
+        config VSP_UAC_MODE_ENABLE_HID_DOWNSTREAM
+            bool "HID Enable Downstream"
+            select MCU_UDC_HID_ENABLE_DOWNSTREAM
+            default n
+    endif
+
     config VSP_UAC_MODE_ENABLE_PLAYBACK
         bool "Enable UAC Playback"
         select  MCU_UDC_UAC2_ENABLE_PLAYBACK
         default y
+
+    if VSP_UAC_MODE_ENABLE_PLAYBACK && VSP_UAC_WORKS_ON_LINUX
+        config VSP_UAC_MODE_ENABLE_PLAYBACK_FORWARD_CPU
+            bool "Enable FORWARD UAC PLAYBACK DATA TO CPU"
+            default n
+    endif
+
+    if VSP_UAC_MODE_ENABLE_PLAYBACK
+        choice
+            prompt "Playback Sample Rate :"
+            default VSP_UAC_MODE_PLAYBACK_SAMPLE_RATE_48K
+
+            config VSP_UAC_MODE_PLAYBACK_SAMPLE_RATE_8K
+                bool "8KHz"
+
+            config VSP_UAC_MODE_PLAYBACK_SAMPLE_RATE_16K
+                bool "16KHz"
+
+            config VSP_UAC_MODE_PLAYBACK_SAMPLE_RATE_32K
+                bool "32KHz"
+
+            config VSP_UAC_MODE_PLAYBACK_SAMPLE_RATE_48K
+                bool "48KHz"
+        endchoice
+
+        config VSP_UAC_MODE_PLAYBACK_CHANNEL_NUMBER
+            int "Playback Channel Number"
+            default 2
+
+        config MCU_UDC_UAC2_PLAYBACK_CHANNEL
+            default VSP_UAC_MODE_PLAYBACK_CHANNEL_NUMBER
+
+        config VSP_UAC_MODE_PLAYBACK_BIT_WIDTH
+            int "Playback Sample Bit Width"
+            default 16
+    endif
 
     config VSP_UAC_MODE_ENABLE_CAPTURE
         bool "Enable UAC Capture"
@@ -249,6 +305,15 @@ if VSP_HAS_UAC_MODE
             config VSP_UAC_MODE_CAPTURE_SAMPLE_RATE_96K
                 bool "96KHz"
         endchoice
+
+        config MCU_UDC_UAC2_CAPTURE_CHANNEL
+            default VSP_OUT_INTERLACED_NUM
+
+        if VSP_UAC_WORKS_ON_LINUX
+            config VSP_UAC_MODE_ENABLE_CAPTURE_FROM_CPU
+                bool "Enable Forward Uac Capture From CPU"
+                default n
+        endif
     endif
 
     # hide
@@ -278,6 +343,22 @@ if VSP_HAS_UAC_MODE
         bool "DDR (with Linux, dynamic buffer)"
 
     endchoice
+
+    if VSP_UAC_WORKS_ON_LINUX
+        choice
+            prompt "Mcu Post Context to Cpu by AudioIn or Dsp callback"
+            default VSP_UAC_POST_CONTEXT_TO_CPU_BY_DSP
+
+        config VSP_UAC_POST_CONTEXT_TO_CPU_BY_DSP
+            bool "DSP"
+        config VSP_UAC_POST_CONTEXT_TO_CPU_BY_AUDIOIN
+            bool "Audio In"
+        endchoice
+    endif
+
+    config VSP_UAC_WITHOUT_DSP
+        bool "Use Uac Mode Without DSP"
+        default n
 
     config VSP_UAC_LOAD_DSP_FROM
         hex "DSP Firmware Position on Flash"
@@ -390,9 +471,57 @@ if VSP_HAS_PLC_MODE
         default n
         select MCU_UDC_ENABLE_HID
 
+    if VSP_PLC_MODE_ENABLE_SEND_HID
+        choice
+            prompt "HID Protocol :"
+            default VSP_PLC_MODE_HID_PROTOCOL_KEYBOARD
+
+            config VSP_PLC_MODE_HID_PROTOCOL_KEYBOARD
+                bool "Keyboard"
+                select MCU_UDC_HID_PROTOCOL_KEYBOARD
+
+            config VSP_PLC_MODE_HID_PROTOCOL_NONE
+                bool "No Protocol(naked data)"
+                select MCU_UDC_HID_PROTOCOL_NONE
+        endchoice
+
+        config VSP_PLC_MODE_ENABLE_HID_DOWNSTREAM
+            bool "HID Enable Downstream"
+            select MCU_UDC_HID_ENABLE_DOWNSTREAM
+            default n
+    endif
+
     config VSP_PLC_MODE_ENABLE_WATCHDOG
        bool "Enable WatchDog"
        default n
+
+    menuconfig VSP_PLC_MODE_ENABLE_CODEC
+        bool "Enable Codec"
+        depends on !VSP_VOICE_PLAYER_ENABLE
+        default n
+
+    if VSP_PLC_MODE_ENABLE_CODEC
+        config VSP_PLC_MODE_ENABLE_CODEC_OUT_I2S
+            bool "Out Route I2S and DAC"
+            default y
+
+        if VSP_PLC_MODE_ENABLE_CODEC_OUT_I2S
+            choice
+                prompt "Source Select:"
+                default VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_OUTPUT0
+
+                config VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_OUTPUT0
+                    bool "OUTPUT_0"
+
+                config VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_MIC0
+                    bool "MIC0"
+            endchoice
+        endif
+
+        config VSP_PLC_MODE_ENABLE_CODEC_PCM1IN_PLAYER
+            bool "PCM1IN Player"
+            default n
+    endif
 
     config VSP_PLC_WATCHDOG_RESET_TIMEOUT
        int "Watchdog Reset Timeout, Range 1 to 65535 (in unit of ms)"
@@ -417,6 +546,11 @@ if VSP_HAS_PLC_MODE
             bool "Enable UAC Capture"
             select  MCU_UDC_UAC2_ENABLE_CAPTURE
             default y
+
+        if VSP_PLC_MODE_ENABLE_CAPTURE
+            config MCU_UDC_UAC2_CAPTURE_CHANNEL
+                default VSP_OUT_INTERLACED_NUM
+        endif
     endif
 
     choice

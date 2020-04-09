@@ -20,17 +20,15 @@
 
 #include "../include/u_uac2.h"
 #include <driver/usb_gadget.h>
-
 #include <driver/vsp_uac_fifo_manager.h>
+#include <driver/uac2_core.h>
 
-extern unsigned int get_next_buff(void);
-extern void uac_core_playback_callback(unsigned int recv_size);
-extern void uac_core_capture_callback(unsigned int send_size);
 extern void uac_core_playback_start_callback(void);
 extern void uac_core_playback_stop_callback(void);
 extern void uac_core_capture_start_callback(void);
 extern void uac_core_capture_stop_callback(void);
 
+#define INFO(fmt, ...) printf (fmt, ##__VA_ARGS__)
 #define ERR(fmt, ...) printf (fmt, ##__VA_ARGS__)
 #define DBG(fmt, ...)
 
@@ -57,7 +55,6 @@ extern void uac_core_capture_stop_callback(void);
 #define AOUT_THRED_PERCENTAGE     10
 #define AIN_THRED_SCALE_FACTOR    2
 #define MAX_FB_RBUF_SIZE          4
-#define MAX_DTO_FREQ_ADJUST_RANGE 5000
 
 static struct audio_dev   g_agdev;
 static struct f_uac2_opts g_opts;
@@ -81,13 +78,14 @@ static u8 g_hs_epin_fb_rbuf[MAX_FB_RBUF_SIZE];
  *  controlled by two clock sources :
  *    CLK_5 := c_srate, and CLK_6 := p_srate
  */
-#define USB_OUT_IT_ID    1
-#define IO_IN_IT_ID      2
-#define IO_OUT_OT_ID     3
-#define USB_IN_OT_ID     4
-#define USB_OUT_CLK_ID   5
-#define USB_IN_CLK_ID    6
-#define FEATURE_UNIT_ID  7
+#define USB_OUT_IT_ID      1
+#define IO_IN_IT_ID        2
+#define IO_OUT_OT_ID       3
+#define USB_IN_OT_ID       4
+#define USB_OUT_CLK_ID     5
+#define USB_IN_CLK_ID      6
+#define FEATURE_UNIT_ID    7
+#define FEATURE_UNIT_ID_C  8  // capture, upstream
 
 #define CONTROL_ABSENT   0
 #define CONTROL_RDONLY   1
@@ -109,6 +107,22 @@ static u8 g_hs_epin_fb_rbuf[MAX_FB_RBUF_SIZE];
 #define DRIVER_DESC           "GX USB Audio Gadget"
 #define DRIVER_VERSION        "AUG 28, 2017"
 
+#define MUTE_CONTROL              (CONTROL_RDWR << 0)
+#define VOLUME_CONTROL            (CONTROL_RDWR << 2)
+#define BASS_CONTROL              (0x3 << 4)
+#define MID_CONTROL               (0x3 << 6)
+#define TREBLE_CONTROL            (0x3 << 8)
+#define GRAPHIC_EQUALIZER_CONTROL (0x3 << 10)
+#define AUTOMATIC_GAIN_CONTROL    (CONTROL_RDWR << 12)
+#define DELAY_CONTROL             (0x3 << 14)
+#define BASS_BOOST_CONTROL        (CONTROL_RDWR << 16)
+#define LOUDNESS_CONTROL          (0x3 << 18)
+#define INPUT_GAIN_CONTROL        (0x3 << 20)
+#define INPUT_GAIN_PAID_CONTROL   (0x3 << 22)
+#define PHASE_INVERTER_CONTROL    (0x3 << 24)
+#define UNDERFLOW_CONTROL         (0x3 << 26)
+#define OVERFLOW_CONTROL          (0x3 << 28)
+
 static struct usb_function_instance *fi_uac2;
 static struct usb_function          *f_uac2;
 
@@ -122,8 +136,28 @@ static int p_ssize  = UAC2_DEF_PSSIZE;
 static int c_chmask = UAC2_DEF_CCHMASK;
 /* Capture Default 48 KHz */
 static int c_srate  = UAC2_DEF_CSRATE;
-/* Capture Default 16bits/sample */
-static int c_ssize  = UAC2_DEF_CSSIZE;
+/* Capture Default 16bits/sample */static int c_ssize  = UAC2_DEF_CSSIZE;
+
+// Feature unit status
+
+#define PLAYBACK_VOLUME_MIN 18
+#define PLAYBACK_VOLUME_MAX 36
+#define PLAYBACK_VOLUME_RES 1
+#define PLAYBACK_VOLUME_DEFAULT 18
+
+#define CAPTURE_VOLUME_MIN 18
+#define CAPTURE_VOLUME_MAX 36
+#define CAPTURE_VOLUME_RES 1
+#define CAPTURE_VOLUME_DEFAULT 18
+static unsigned int cur_volume     = PLAYBACK_VOLUME_DEFAULT;
+static int          cur_mute       = 0; // 0 or 1
+static int          cur_bass_boost = 0; // 0 or 1
+static int          cur_ag         = 0; // 0 or 1
+
+static unsigned int cur_volume_c     = CAPTURE_VOLUME_DEFAULT;
+static int          cur_mute_c       = 0; // 0 or 1
+static int          cur_bass_boost_c = 0; // 0 or 1
+static int          cur_ag_c         = 0; // 0 or 1
 
 struct uac2_req {
     struct uac2_rtd_params *pp; /* parent param */
@@ -196,6 +230,41 @@ struct audio_dev {
     struct snd_uac2_chip uac2;
 };
 
+struct cntrl_cur_lay1 {
+    __u8    bCUR;
+};
+
+struct cntrl_range_lay1 {
+    __u16   wNumSubRanges;
+    __u8    bMIN;
+    __u8    bMAX;
+    __u8    bRES;
+}__attribute__((packed));
+
+
+struct cntrl_cur_lay2 {
+    __u16   wCUR;
+};
+
+struct cntrl_range_lay2 {
+    __u16   wNumSubRanges;
+    __u16   wMIN;
+    __u16   wMAX;
+    __u16   wRES;
+}__attribute__((packed));
+
+
+struct cntrl_cur_lay3 {
+    __u32    dCUR;
+};
+
+struct cntrl_range_lay3 {
+    __u16    wNumSubRanges;
+    __u32    dMIN;
+    __u32    dMAX;
+    __u32    dRES;
+}  __attribute__((packed));
+
 #define UAC2_DT_FEATURE_UNIT_SIZE(ch) (6 + (ch + 1) * 4)
 #define DECLARE_UAC2_FEATURE_UNIT_DESCRIPTOR(ch)         \
     struct uac2_feature_unit_descriptor_##ch {           \
@@ -235,23 +304,131 @@ static inline uint num_channels(uint chanmask)
     return num;
 }
 
-static unsigned int cur_volume = 0x1c00;
-static bool         cur_mute = false;
 static void agout_ep_complete(struct usb_ep *ep, struct usb_request *req)
 {
+    int control_selector = req->stream_id & 0xff;
+    int entity_id = req->stream_id >> 8;
 
-    if (req->stream_id== UAC_FU_VOLUME) {
-        cur_volume = *(__u16 *)req->buf;
-        if (our_callback_ops.callback_ops.audio_out_volume_callback)
-            our_callback_ops.callback_ops.audio_out_volume_callback(cur_volume,NULL);
-    } else if (req->stream_id== UAC_FU_MUTE) {
-        if (*(__u16 *)req->buf == 1)
-            cur_mute = true;
-        else
-            cur_mute = false;
-        if (our_callback_ops.callback_ops.audio_out_mute_callback)
-            our_callback_ops.callback_ops.audio_out_mute_callback(cur_mute,NULL);
-        DBG ("mute, req len : %d value %d cur_mute %d\n", req->length,*(__u16 *)req->buf,cur_mute);
+    if (entity_id == FEATURE_UNIT_ID) {
+        switch (control_selector) {
+            case UAC_FU_VOLUME:
+                {
+                    struct cntrl_cur_lay2 *volume = req->buf;
+
+                    cur_volume = volume->wCUR;
+
+                    if (our_callback_ops.callback_ops.volume_callback)
+                        our_callback_ops.callback_ops.volume_callback(UAC2_CONTROL_DOWNSTREAM, cur_volume);
+                    DBG ("set volume : 0x%x\n", cur_volume);
+                }
+                break;
+            case UAC_FU_MUTE:
+                {
+                    struct cntrl_cur_lay1 *mute = req->buf;
+
+                    if (mute->bCUR == 1)
+                        cur_mute = 1;
+                    else
+                        cur_mute = 0;
+
+                    if (our_callback_ops.callback_ops.mute_callback)
+                        our_callback_ops.callback_ops.mute_callback(UAC2_CONTROL_DOWNSTREAM, cur_mute);
+                    DBG ("set mute : %d\n", cur_mute);
+                }
+                break;
+            case UAC_FU_AUTOMATIC_GAIN:
+                {
+                    struct cntrl_cur_lay1 *ag = req->buf;
+
+                    if (ag->bCUR == 1)
+                        cur_ag = 1;
+                    else
+                        cur_ag = 0;
+
+                    if (our_callback_ops.callback_ops.auto_gain_control_callback)
+                        our_callback_ops.callback_ops.auto_gain_control_callback(UAC2_CONTROL_DOWNSTREAM, cur_ag);
+                    DBG ("set ag : %d\n", cur_ag);
+                }
+                break;
+            case UAC_FU_BASS_BOOST:
+                {
+                    struct cntrl_cur_lay1 *bb = req->buf;
+
+                    if (bb->bCUR == 1)
+                        cur_bass_boost = 1;
+                    else
+                        cur_bass_boost = 0;
+
+                    if (our_callback_ops.callback_ops.bass_boost_callback)
+                        our_callback_ops.callback_ops.bass_boost_callback(UAC2_CONTROL_DOWNSTREAM, cur_bass_boost);
+                    DBG ("set bass boot : %d\n", cur_bass_boost);
+                }
+                break;
+
+            default:
+                ;
+        }
+    } else if (entity_id == FEATURE_UNIT_ID_C) {
+        switch (control_selector) {
+            case UAC_FU_VOLUME:
+                {
+                    struct cntrl_cur_lay2 *volume = req->buf;
+
+                    cur_volume_c = volume->wCUR;
+
+                    if (our_callback_ops.callback_ops.volume_callback)
+                        our_callback_ops.callback_ops.volume_callback(UAC2_CONTROL_UPSTREAM, cur_volume_c);
+                    DBG ("set volume : 0x%x\n", cur_volume_c);
+                }
+                break;
+            case UAC_FU_MUTE:
+                {
+                    struct cntrl_cur_lay1 *mute = req->buf;
+
+                    if (mute->bCUR == 1)
+                        cur_mute_c = 1;
+                    else
+                        cur_mute_c = 0;
+
+                    if (our_callback_ops.callback_ops.mute_callback)
+                        our_callback_ops.callback_ops.mute_callback(UAC2_CONTROL_UPSTREAM, cur_mute_c);
+                    DBG ("set mute : %d\n", cur_mute_c);
+                }
+                break;
+            case UAC_FU_AUTOMATIC_GAIN:
+                {
+                    struct cntrl_cur_lay1 *ag = req->buf;
+
+                    if (ag->bCUR == 1)
+                        cur_ag_c = 1;
+                    else
+                        cur_ag_c = 0;
+
+                    if (our_callback_ops.callback_ops.auto_gain_control_callback)
+                        our_callback_ops.callback_ops.auto_gain_control_callback(UAC2_CONTROL_UPSTREAM, cur_ag_c);
+                    DBG ("set ag : %d\n", cur_ag_c);
+                }
+                break;
+            case UAC_FU_BASS_BOOST:
+                {
+                    struct cntrl_cur_lay1 *bb = req->buf;
+
+                    if (bb->bCUR == 1)
+                        cur_bass_boost_c = 1;
+                    else
+                        cur_bass_boost_c = 0;
+
+                    if (our_callback_ops.callback_ops.bass_boost_callback)
+                        our_callback_ops.callback_ops.bass_boost_callback(UAC2_CONTROL_UPSTREAM, cur_bass_boost_c);
+                    DBG ("set bass boot : %d\n", cur_bass_boost_c);
+                }
+                break;
+
+            default:
+                ;
+        }
+    } else {
+        ;
     }
 
     return ;
@@ -492,6 +669,7 @@ static int agdev_sof_timer_callback(void)
 enum {
     STR_ASSOC,
     STR_IF_CTRL,
+#if 0
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_CAPTURE
     STR_CLKSRC_IN,
 #endif
@@ -516,7 +694,12 @@ enum {
 #endif
 
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_PLAYBACK
-    STR_FEATURE_UNIT,
+    //STR_FEATURE_UNIT,
+#endif
+
+#ifdef CONFIG_MCU_UDC_UAC2_ENABLE_CAPTURE
+    //STR_FEATURE_UNIT_C,
+#endif
 #endif
 };
 
@@ -532,6 +715,7 @@ static char clksrc_out[8];
 static struct usb_string strings_fn[] = {
     [STR_ASSOC].s        =  NULL,
     [STR_IF_CTRL].s      =  "Topology Control",
+#if 0
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_CAPTURE
     [STR_CLKSRC_IN].s    =  clksrc_in,
 #endif
@@ -556,7 +740,12 @@ static struct usb_string strings_fn[] = {
 #endif
 
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_PLAYBACK
-    [STR_FEATURE_UNIT].s = "Feature Unit",
+    //[STR_FEATURE_UNIT].s = "Playback Feature Unit",
+#endif
+
+#ifdef CONFIG_MCU_UDC_UAC2_ENABLE_CAPTURE
+    //[STR_FEATURE_UNIT_C].s = "Capture Feature Unit",
+#endif
 #endif
     { },
 };
@@ -674,7 +863,7 @@ static struct uac2_output_terminal_descriptor usb_in_ot_desc = {
     .bTerminalID        =  USB_IN_OT_ID,
     .wTerminalType      =  cpu_to_le16(UAC_TERMINAL_STREAMING),
     .bAssocTerminal     =  0,
-    .bSourceID          =  IO_IN_IT_ID,
+    .bSourceID          =  FEATURE_UNIT_ID_C, //IO_IN_IT_ID,
     .bCSourceID         =  USB_IN_CLK_ID,
     .bmControls         =  (CONTROL_RDWR << COPY_CTRL),
 };
@@ -696,6 +885,7 @@ static struct uac2_output_terminal_descriptor io_out_ot_desc = {
 };
 #endif
 
+#if 0
 DECLARE_UAC2_FEATURE_UNIT_DESCRIPTOR(2);
 struct uac2_feature_unit_descriptor_2 feature_unit_desc = {
     .bLength = UAC2_DT_FEATURE_UNIT_SIZE(2),
@@ -704,8 +894,55 @@ struct uac2_feature_unit_descriptor_2 feature_unit_desc = {
     .bDescriptorSubtype = UAC_FEATURE_UNIT,
     .bUnitID = FEATURE_UNIT_ID,
     .bSourceID = USB_OUT_IT_ID,
-    .bmaControls[0] = cpu_to_le16((0x3 << 0) | (0x3 << 2)), // mute control && volume control
+    .bmaControls[0] = cpu_to_le16(MUTE_CONTROL | VOLUME_CONTROL | AUTOMATIC_GAIN_CONTROL | BASS_BOOST_CONTROL),
 };
+#else
+
+#ifdef CONFIG_MCU_UDC_UAC2_ENABLE_CAPTURE
+struct uac2_feature_unit_descriptor_c {
+    __u8   bLength;
+    __u8   bDescriptorType;
+    __u8   bDescriptorSubtype;
+    __u8   bUnitID;
+    __u8   bSourceID;
+    __le32 bmaControls[CONFIG_MCU_UDC_UAC2_CAPTURE_CHANNEL + 1];
+    __u8   iFeature;
+} __attribute__ ((packed));
+
+struct uac2_feature_unit_descriptor_c feature_unit_desc_c = {
+    .bLength = (6 + (CONFIG_MCU_UDC_UAC2_CAPTURE_CHANNEL + 1) * 4),
+    .bDescriptorType = USB_DT_CS_INTERFACE,
+
+    .bDescriptorSubtype = UAC_FEATURE_UNIT,
+    .bUnitID = FEATURE_UNIT_ID_C,
+    .bSourceID = IO_IN_IT_ID,
+    .bmaControls[0] = cpu_to_le16(MUTE_CONTROL | AUTOMATIC_GAIN_CONTROL),
+};
+#endif
+
+#ifdef CONFIG_MCU_UDC_UAC2_ENABLE_PLAYBACK
+struct uac2_feature_unit_descriptor_p {
+    __u8   bLength;
+    __u8   bDescriptorType;
+    __u8   bDescriptorSubtype;
+    __u8   bUnitID;
+    __u8   bSourceID;
+    __le32 bmaControls[CONFIG_MCU_UDC_UAC2_PLAYBACK_CHANNEL + 1];
+    __u8   iFeature;
+} __attribute__ ((packed));
+
+struct uac2_feature_unit_descriptor_p feature_unit_desc_p = {
+    .bLength = (6 + (CONFIG_MCU_UDC_UAC2_PLAYBACK_CHANNEL + 1) * 4),
+    .bDescriptorType = USB_DT_CS_INTERFACE,
+
+    .bDescriptorSubtype = UAC_FEATURE_UNIT,
+    .bUnitID = FEATURE_UNIT_ID,
+    .bSourceID = USB_OUT_IT_ID,
+    .bmaControls[0] = cpu_to_le16(MUTE_CONTROL | VOLUME_CONTROL | AUTOMATIC_GAIN_CONTROL | BASS_BOOST_CONTROL),
+};
+#endif
+
+#endif
 
 static struct uac2_ac_header_descriptor ac_hdr_desc = {
     .bLength            =  sizeof ac_hdr_desc,
@@ -728,7 +965,10 @@ static struct uac2_ac_header_descriptor ac_hdr_desc = {
 #endif
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_PLAYBACK
         sizeof io_out_ot_desc    +
-        sizeof feature_unit_desc +
+        sizeof feature_unit_desc_p +
+#endif
+#ifdef CONFIG_MCU_UDC_UAC2_ENABLE_CAPTURE
+        sizeof feature_unit_desc_c +
 #endif
         0,
     .bmControls = 0,
@@ -962,7 +1202,10 @@ static struct usb_descriptor_header *fs_audio_desc[] = {
 #endif
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_PLAYBACK
     (struct usb_descriptor_header *)&io_out_ot_desc,
-    (struct usb_descriptor_header *)&feature_unit_desc,
+    (struct usb_descriptor_header *)&feature_unit_desc_p,
+#endif
+#ifdef CONFIG_MCU_UDC_UAC2_ENABLE_CAPTURE
+    (struct usb_descriptor_header *)&feature_unit_desc_c,
 #endif
 
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_CAPTURE
@@ -1012,7 +1255,10 @@ static struct usb_descriptor_header *hs_audio_desc[] = {
 #endif
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_PLAYBACK
     (struct usb_descriptor_header *)&io_out_ot_desc,
-    (struct usb_descriptor_header *)&feature_unit_desc,
+    (struct usb_descriptor_header *)&feature_unit_desc_p,
+#endif
+#ifdef CONFIG_MCU_UDC_UAC2_ENABLE_CAPTURE
+    (struct usb_descriptor_header *)&feature_unit_desc_c,
 #endif
 
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_CAPTURE
@@ -1044,44 +1290,6 @@ static struct usb_descriptor_header *hs_audio_desc[] = {
 
     NULL,
 };
-
-
-struct cntrl_cur_lay1 {
-    __u8    bCUR;
-};
-
-struct cntrl_range_lay1 {
-    __u16   wNumSubRanges;
-    __u8    bMIN;
-    __u8    bMAX;
-    __u8    bRES;
-}
-__attribute__((packed));
-
-
-struct cntrl_cur_lay2 {
-    __u16   wCUR;
-};
-
-struct cntrl_range_lay2 {
-    __u16   wNumSubRanges;
-    __u16   wMIN;
-    __u16   wMAX;
-    __u16   wRES;
-}
-__attribute__((packed));
-
-
-struct cntrl_cur_lay3 {
-    __u32    dCUR;
-};
-
-struct cntrl_range_lay3 {
-    __u16    wNumSubRanges;
-    __u32    dMIN;
-    __u32    dMAX;
-    __u32    dRES;
-}  __attribute__((packed));
 
 static inline void free_ep(struct uac2_rtd_params *prm, struct usb_ep *ep)
 {
@@ -1174,6 +1382,8 @@ static int afunc_bind(struct usb_configuration *cfg, struct usb_function *fn)
 #endif
 
     std_ac_if_desc.iInterface = us[STR_IF_CTRL].id;
+
+#if 0
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_CAPTURE
     in_clk_src_desc.iClockSource = us[STR_CLKSRC_IN].id;
 #endif
@@ -1187,7 +1397,10 @@ static int afunc_bind(struct usb_configuration *cfg, struct usb_function *fn)
 #endif
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_PLAYBACK
     io_out_ot_desc.iTerminal = us[STR_IO_OT].id;
-    feature_unit_desc.iFeature = us[STR_FEATURE_UNIT].id;
+    //feature_unit_desc_p.iFeature = us[STR_FEATURE_UNIT].id;
+#endif
+#ifdef CONFIG_MCU_UDC_UAC2_ENABLE_CAPTURE
+    //feature_unit_desc_c.iFeature = us[STR_FEATURE_UNIT_C].id;
 #endif
 
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_PLAYBACK
@@ -1197,6 +1410,7 @@ static int afunc_bind(struct usb_configuration *cfg, struct usb_function *fn)
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_CAPTURE
     std_as_in_if0_desc.iInterface = us[STR_AS_IN_ALT0].id;
     std_as_in_if1_desc.iInterface = us[STR_AS_IN_ALT1].id;
+#endif
 #endif
 
     /* Initialize the configurable parameters */
@@ -1655,6 +1869,8 @@ static int in_rq_cur(struct usb_function *fn, const struct usb_ctrlrequest *cr)
     p_srate = opts->p_srate;
     c_srate = opts->c_srate;
 
+    DBG ("%s entityid : %d cs : %d\n", __func__, entity_id, control_selector);
+
     if (control_selector == UAC2_CS_CONTROL_SAM_FREQ) {
         struct cntrl_cur_lay3 c;
         memset(&c, 0, sizeof(struct cntrl_cur_lay3));
@@ -1671,9 +1887,7 @@ static int in_rq_cur(struct usb_function *fn, const struct usb_ctrlrequest *cr)
         *(u8 *)req->buf = 1;
         value = min_t(unsigned, w_length, 1);
     } else {
-        DBG(
-                "%s:%d control_selector=%d TODO!\n",
-                __func__, __LINE__, control_selector);
+        DBG("%s:%d control_selector=%d TODO!\n", __func__, __LINE__, control_selector);
     }
 
     switch (entity_id) {
@@ -1707,9 +1921,9 @@ static int in_rq_cur(struct usb_function *fn, const struct usb_ctrlrequest *cr)
                 c.bCUR = cur_mute;
             } else {
                 c.bCUR = cur_mute;
-                printk ("pc want know a sigle chanle's current mute control, CN : %d\n", channel_num);
             }
 
+            //printk ("pc want know a sigle chanle's current mute control, CN : %d\n", channel_num);
             value = min_t(unsigned, w_length, sizeof c);
             memcpy (req->buf, &c, value);
         } else if (control_selector == UAC_FU_VOLUME) {
@@ -1719,21 +1933,93 @@ static int in_rq_cur(struct usb_function *fn, const struct usb_ctrlrequest *cr)
                 c.wCUR = cur_volume;
             } else {
                 c.wCUR = cur_volume;
-                printk ("pc want know a sigle chanle's current volume control, CN : %d\n", channel_num);
             }
 
+            //printk ("pc want know a sigle chanle's current volume control, CN : %d\n", channel_num);
+            value = min_t(unsigned, w_length, sizeof c);
+            memcpy (req->buf, &c, value);
+        } else if (control_selector == UAC_FU_AUTOMATIC_GAIN) {
+            struct cntrl_cur_lay1 c;
+
+            if (channel_num == 0) {
+                c.bCUR = cur_ag;
+            } else {
+                c.bCUR = cur_ag;
+            }
+
+            //printk ("pc want know a sigle chanle's current automatic gain, CN : %d\n", channel_num);
+            value = min_t(unsigned, w_length, sizeof c);
+            memcpy (req->buf, &c, value);
+        } else if (control_selector == UAC_FU_BASS_BOOST) {
+            struct cntrl_cur_lay1 c;
+
+            if (channel_num == 0) {
+                c.bCUR = cur_bass_boost;
+            } else {
+                c.bCUR = cur_bass_boost;
+            }
+
+            //printk ("pc want know a sigle chanle's current bass boost, CN : %d\n", channel_num);
             value = min_t(unsigned, w_length, sizeof c);
             memcpy (req->buf, &c, value);
         } else {
-            DBG(
-                    "%s:%d control_selector=%d TODO!\n",
-                    __func__, __LINE__, control_selector);
+            DBG("%s:%d control_selector=%d TODO!\n", __func__, __LINE__, control_selector);
+        }
+        break;
+    case FEATURE_UNIT_ID_C:
+        if (control_selector == UAC_FU_MUTE) {
+            struct cntrl_cur_lay1 c;
+
+            if (channel_num == 0)
+                c.bCUR = cur_mute_c;
+            else
+                c.bCUR = cur_mute_c;
+
+            //printk ("pc want know a sigle chanle's current mute control, CN : %d\n", channel_num);
+            value = min_t(unsigned, w_length, sizeof c);
+            memcpy (req->buf, &c, value);
+        } else if (control_selector == UAC_FU_VOLUME) {
+            struct cntrl_cur_lay2 c;
+
+            if (channel_num == 0) {
+                c.wCUR = cur_volume_c;
+            } else {
+                c.wCUR = cur_volume_c;
+            }
+
+            //printk ("pc want know a sigle chanle's current volume control, CN : %d\n", channel_num);
+            value = min_t(unsigned, w_length, sizeof c);
+            memcpy (req->buf, &c, value);
+        } else if (control_selector == UAC_FU_AUTOMATIC_GAIN) {
+            struct cntrl_cur_lay1 c;
+
+            if (channel_num == 0) {
+                c.bCUR = cur_ag_c;
+            } else {
+                c.bCUR = cur_ag_c;
+            }
+
+            //printk ("pc want know a sigle chanle's current automatic gain, CN : %d\n", channel_num);
+            value = min_t(unsigned, w_length, sizeof c);
+            memcpy (req->buf, &c, value);
+        } else if (control_selector == UAC_FU_BASS_BOOST) {
+            struct cntrl_cur_lay1 c;
+
+            if (channel_num == 0) {
+                c.bCUR = cur_bass_boost_c;
+            } else {
+                c.bCUR = cur_bass_boost_c;
+            }
+
+            //printk ("pc want know a sigle chanle's current bass boost, CN : %d\n", channel_num);
+            value = min_t(unsigned, w_length, sizeof c);
+            memcpy (req->buf, &c, value);
+        } else {
+            DBG("%s:%d control_selector=%d TODO!\n", __func__, __LINE__, control_selector);
         }
         break;
     default :
-        DBG(
-                "%s:%d entity id = %d TODO!\n",
-                __func__, __LINE__, entity_id);
+        DBG("%s:%d entity id = %d TODO!\n", __func__, __LINE__, entity_id);
         break;
     }
 
@@ -1759,6 +2045,8 @@ static int in_rq_range(struct usb_function *fn, const struct usb_ctrlrequest *cr
     p_srate = opts->p_srate;
     c_srate = opts->c_srate;
 
+    DBG ("%s entityid : %d cs : %d\n", __func__, entity_id, control_selector);
+
     switch (entity_id) {
     case USB_OUT_CLK_ID:
     case USB_IN_CLK_ID:
@@ -1777,9 +2065,7 @@ static int in_rq_range(struct usb_function *fn, const struct usb_ctrlrequest *cr
             value = min_t(unsigned, w_length, sizeof r);
             memcpy(req->buf, &r, value);
         } else {
-            DBG(
-                    "%s:%d control_selector=%d TODO!\n",
-                    __func__, __LINE__, control_selector);
+            DBG("%s:%d control_selector=%d TODO!\n", __func__, __LINE__, control_selector);
         }
         break;
         //static int vol_level[20] = {0,2,3,4,6,8,11,16,23,32,45,64,91,128,181,256,362,512,724,1023};
@@ -1791,23 +2077,54 @@ static int in_rq_range(struct usb_function *fn, const struct usb_ctrlrequest *cr
 
             if (channel_num == 0) {
                 c.wNumSubRanges = 1;
-                c.wMIN = 0x0000;
-                c.wMAX = 0x2000;
-                c.wRES = 0x100;
+                c.wMIN = PLAYBACK_VOLUME_MIN;
+                c.wMAX = PLAYBACK_VOLUME_MAX;
+                c.wRES = PLAYBACK_VOLUME_RES;
             } else {
                 c.wNumSubRanges = 1;
-                c.wMIN = 0x0000;
-                c.wMAX = 0x2000;
-                c.wRES = 0x100;
-                printk ("pc want know a sigle chanle's range volume control, CN : %d\n", channel_num);
+                c.wMIN = PLAYBACK_VOLUME_MIN;
+                c.wMAX = PLAYBACK_VOLUME_MAX;
+                c.wRES = PLAYBACK_VOLUME_RES;
+                DBG ("pc want know a sigle chanle's range volume control, CN : %d\n", channel_num);
             }
 
             value = min_t(unsigned, w_length, sizeof c);
             memcpy (req->buf, &c, value);
+        } else if (control_selector == UAC_FU_AUTOMATIC_GAIN) {
+            return -EOPNOTSUPP;
+        } else if (control_selector == UAC_FU_BASS_BOOST) {
+            return -EOPNOTSUPP;
         } else {
-            DBG(
-                    "%s:%d control_selector=%d TODO!\n",
-                    __func__, __LINE__, control_selector);
+            DBG("%s:%d control_selector=%d TODO!\n", __func__, __LINE__, control_selector);
+        }
+        break;
+    case FEATURE_UNIT_ID_C:
+        if (control_selector == UAC_FU_MUTE)
+            return -EOPNOTSUPP;
+        else if (control_selector == UAC_FU_VOLUME) {
+            struct cntrl_range_lay2 c;
+
+            if (channel_num == 0) {
+                c.wNumSubRanges = 1;
+                c.wMIN = CAPTURE_VOLUME_MIN;
+                c.wMAX = CAPTURE_VOLUME_MAX;
+                c.wRES = CAPTURE_VOLUME_RES;
+            } else {
+                c.wNumSubRanges = 1;
+                c.wMIN = CAPTURE_VOLUME_MIN;
+                c.wMAX = CAPTURE_VOLUME_MAX;
+                c.wRES = CAPTURE_VOLUME_RES;
+                DBG ("pc want know a sigle chanle's range volume control, CN : %d\n", channel_num);
+            }
+
+            value = min_t(unsigned, w_length, sizeof c);
+            memcpy (req->buf, &c, value);
+        } else if (control_selector == UAC_FU_AUTOMATIC_GAIN) {
+            return -EOPNOTSUPP;
+        } else if (control_selector == UAC_FU_BASS_BOOST) {
+            return -EOPNOTSUPP;
+        } else {
+            DBG("%s:%d control_selector=%d TODO!\n", __func__, __LINE__, control_selector);
         }
         break;
     default :
@@ -1859,11 +2176,35 @@ static int out_rq_cur(struct usb_function *fn, const struct usb_ctrlrequest *cr)
         } else if (control_selector == UAC_FU_VOLUME) {
             req->stream_id = UAC_FU_VOLUME;
             value = w_length;
+        } else if (control_selector == UAC_FU_AUTOMATIC_GAIN) {
+            req->stream_id = UAC_FU_AUTOMATIC_GAIN;
+            value = w_length;
+        } else if (control_selector == UAC_FU_BASS_BOOST) {
+            req->stream_id = UAC_FU_BASS_BOOST;
+            value = w_length;
         } else {
-            DBG(
-                    "%s:%d control_selector=%d TODO!\n",
-                    __func__, __LINE__, control_selector);
+            DBG("%s:%d control_selector=%d TODO!\n", __func__, __LINE__, control_selector);
         }
+
+        req->stream_id |= (FEATURE_UNIT_ID << 8);
+        break;
+    case FEATURE_UNIT_ID_C:
+        if (control_selector == UAC_FU_MUTE) {
+            req->stream_id= UAC_FU_MUTE;
+            value = w_length;
+        } else if (control_selector == UAC_FU_VOLUME) {
+            req->stream_id = UAC_FU_VOLUME;
+            value = w_length;
+        } else if (control_selector == UAC_FU_AUTOMATIC_GAIN) {
+            req->stream_id = UAC_FU_AUTOMATIC_GAIN;
+            value = w_length;
+        } else if (control_selector == UAC_FU_BASS_BOOST) {
+            req->stream_id = UAC_FU_BASS_BOOST;
+            value = w_length;
+        } else {
+            DBG("%s:%d control_selector=%d TODO!\n", __func__, __LINE__, control_selector);
+        }
+        req->stream_id |= (FEATURE_UNIT_ID_C << 8);
         break;
     default :
         break;
@@ -1874,7 +2215,7 @@ static int out_rq_cur(struct usb_function *fn, const struct usb_ctrlrequest *cr)
 
 static int out_rq_range(struct usb_function *fn, const struct usb_ctrlrequest *cr)
 {
-    DBG ("%s, host want Set Range Param\n", __func__);
+    //printf ("%s, host want Set Range Param\n", __func__);
     return -EOPNOTSUPP;
 }
 
@@ -1913,6 +2254,9 @@ static int afunc_setup(struct usb_function *fn, const struct usb_ctrlrequest *cr
     struct usb_request *req = cdev->req;
     u16 w_length = le16_to_cpu(cr->wLength);
     int value = -EOPNOTSUPP;
+
+    DBG ("============  rt : 0x%02x r : 0x%02x v 0x%04x i 0x%04x l %d\n",
+        cr->bRequestType, cr->bRequest, cr->wValue, cr->wIndex, cr->wLength);
 
     /* Only Class specific requests are supposed to reach here */
     if ((cr->bRequestType & USB_TYPE_MASK) != USB_TYPE_CLASS)

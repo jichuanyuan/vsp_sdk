@@ -16,6 +16,9 @@
 #include <driver/audio_out.h>
 #include <driver/spi_flash.h>
 #include <driver/misc.h>
+#include <driver/delay.h>
+
+#include <mad.h>
 
 #include "uart_message_v2.h"
 #include "vsp_voice_player.h"
@@ -32,7 +35,7 @@ static struct {
     unsigned int mute;
 } s_player_handle;
 
-#if defined CONFIG_VSP_ENABLE_WAV_VOICE_PLAYER
+#if (defined CONFIG_VSP_ENABLE_WAV_VOICE_PLAYER || defined CONFIG_VSP_ENABLE_ALL_TYPES_VOICE_PLAYER)
 //=================================================================================================
 // Read from flash, to prepare for event response
 static unsigned char s_wav_buff[CONFIG_VSP_VOICE_PLAYER_WAV_FRAME_SIZE * 2] __attribute__((aligned(8))); // Need 8 bytes aligned
@@ -98,8 +101,9 @@ typedef struct
     RIFF_HEADER riff_header;
     WAVE_FORMAT wave_format;
 } WAVE_BASE_HEADER;
+#endif
 
-#elif defined CONFIG_VSP_ENABLE_MP3_VOICE_PLAYER
+#if (defined CONFIG_VSP_ENABLE_MP3_VOICE_PLAYER || defined CONFIG_VSP_ENABLE_ALL_TYPES_VOICE_PLAYER)
 //=================================================================================================
 // Decode MP3
 #define MP3_BUFFER_SIZE 4096
@@ -136,14 +140,14 @@ static int _VspVoicePlayerAudioOutCallback(unsigned int sdc_addr, void *priv)
 #ifdef CONFIG_VSP_ENABLE_UART_WAV_PLAYER
     s_uart_data_ready = 0;
 #endif
-#if defined CONFIG_VSP_ENABLE_WAV_VOICE_PLAYER
+#if (defined CONFIG_VSP_ENABLE_WAV_VOICE_PLAYER || defined CONFIG_VSP_ENABLE_ALL_TYPES_VOICE_PLAYER)
     if (s_vsp_event_play_wav.play_frame_index < s_vsp_event_play_wav.total_frames) {
         s_vsp_event_play_wav.refresh_flag = 1;
     }
-#elif defined CONFIG_VSP_ENABLE_MP3_VOICE_PLAYER
+#endif
+
+#if (defined CONFIG_VSP_ENABLE_MP3_VOICE_PLAYER || defined CONFIG_VSP_ENABLE_ALL_TYPES_VOICE_PLAYER)
     g_mp3_info.refresh_flag = 1; // For play mp3
-#else
-#error "Unknown Voice Type"
 #endif
 
     return 0;
@@ -151,7 +155,7 @@ static int _VspVoicePlayerAudioOutCallback(unsigned int sdc_addr, void *priv)
 
 //-------------------------------------------------------------------------------------------------
 
-#if defined CONFIG_VSP_ENABLE_WAV_VOICE_PLAYER
+#if (defined CONFIG_VSP_ENABLE_WAV_VOICE_PLAYER || defined CONFIG_VSP_ENABLE_ALL_TYPES_VOICE_PLAYER)
 static int _VspVoicePlayerGetWavInfo(const unsigned char *wav_addr, unsigned int *wav_header_len, unsigned int *sample_rate, unsigned short *channel_type)
 {
     WAVE_BASE_HEADER wave_base_header;
@@ -298,8 +302,9 @@ int _VspVoicePlayerProcWav(int wav_offset, unsigned int wav_size)
     }
 
 }
+#endif
 
-#elif defined CONFIG_VSP_ENABLE_MP3_VOICE_PLAYER
+#if (defined CONFIG_VSP_ENABLE_MP3_VOICE_PLAYER || defined CONFIG_VSP_ENABLE_ALL_TYPES_VOICE_PLAYER)
 static void _LoadMp3Data(unsigned int flash_offset, unsigned char *mp3_buffer, unsigned int mp3_size)
 {
     _VspVoicePlayerLoadVoiceData(flash_offset, mp3_buffer, mp3_size);
@@ -310,7 +315,10 @@ static enum mad_flow _VspVoicePlayerDecodeMp3Input(void *data, struct mad_stream
     int ret = 0;
     MP3_INFO *mp3_info = data;
 
-    if (s_vsp_event.event_id != 0) return MAD_FLOW_STOP;
+    PLC_STATUS plc_status_result;
+    VspGetPlcStatus(PST_NEW_VOICE_PLAY_TASK, &plc_status_result);
+    if (plc_status_result.new_voice_play_task)
+        return MAD_FLOW_STOP;
 
     int unproc_data_len = stream->bufend - stream->next_frame;
     if ( (mp3_info->read_size + mp3_info->frame_size - unproc_data_len) <= mp3_info->mp3_size) {
@@ -453,6 +461,9 @@ static enum mad_flow _VspVoicePlayerDecodeMp3Error(void *data, struct mad_stream
 int _VspVoicePlayerProcMp3(int mp3_offset, unsigned int mp3_size)
 {
     if (!mp3_size) return 0;
+
+    PLC_STATUS plc_status_result = {.new_voice_play_task = 0};
+    VspSetPlcStatus(PST_NEW_VOICE_PLAY_TASK, &plc_status_result);
 
     g_mp3_info.mp3_size   = mp3_size;
     g_mp3_info.pcm_size   = 0;
@@ -616,20 +627,29 @@ int VspVoicePlayerMute(unsigned int mute)
     s_player_handle.mute = mute;
     return mute;
 }
-int VspVoicePlayerPlay(int offset, unsigned int size)
+
+int VspVoicePlayerPlay(int offset, unsigned int size, PLC_RESURCE_TYPE type)
 {
-#if defined CONFIG_VSP_ENABLE_WAV_VOICE_PLAYER
-    return _VspVoicePlayerProcWav(offset, size);
-#elif defined CONFIG_VSP_ENABLE_MP3_VOICE_PLAYER
-    return _VspVoicePlayerProcMp3(offset, size);
+    if (type == PRT_WAV) {
+#if (defined CONFIG_VSP_ENABLE_WAV_VOICE_PLAYER || defined CONFIG_VSP_ENABLE_ALL_TYPES_VOICE_PLAYER)
+        return _VspVoicePlayerProcWav(offset, size);
 #else
-#error "Unknown Voice Type"
+        return 0;
 #endif
+    } else if (type == PRT_MP3) {
+#if (defined CONFIG_VSP_ENABLE_MP3_VOICE_PLAYER || defined CONFIG_VSP_ENABLE_ALL_TYPES_VOICE_PLAYER)
+        return _VspVoicePlayerProcMp3(offset, size);
+#else
+        return 0;
+#endif
+    } else {
+        return -1;
+    }
 }
 
 int VspVoicePlayerTick(void *priv)
 {
-#ifdef CONFIG_VSP_ENABLE_WAV_VOICE_PLAYER
+#if (defined CONFIG_VSP_ENABLE_WAV_VOICE_PLAYER || defined CONFIG_VSP_ENABLE_ALL_TYPES_VOICE_PLAYER)
     // Play audio by frame
     _VspVoicePlayerPlayWavByFrame();
 #endif

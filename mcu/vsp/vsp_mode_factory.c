@@ -736,7 +736,7 @@ static int _FactoryModeInit(VSP_MODE_TYPE prev_mode)
     return 0;
 }
 
-static void _FactoryModeDone(VSP_MODE_TYPE next_mode)
+static void _FactoryModeDone(VSP_MODE_TYPE next_mode) // when this be called, must make sure every test task was done.
 {
     UsbCompositeDone();
 

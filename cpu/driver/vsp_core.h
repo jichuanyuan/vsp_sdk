@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 1991-2019 NationalChip Co., Ltd
+ * Copyright (C) 1991-2020 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * vsp_core.h: VSP Core
@@ -54,6 +54,7 @@ int VspCoreGetBatteryVoltage(VSP_HANDLE *handle, unsigned long info_arg);
 int VspCoreGetMcuCommand(VSP_HANDLE *handle, unsigned long info_arg);
 int VspCoreSetParam(VSP_HANDLE *handle, unsigned long info_arg);
 int VspCoreEnterUpgrade(VSP_HANDLE *handle, unsigned long info_arg);
+int VspCoreReadTmpBuffer(VSP_HANDLE *handle, unsigned long arg);
 
 // For ALSA Commands
 int VspCoreGetRawContext(VSP_HANDLE *handle, VSP_CONTEXT *context);

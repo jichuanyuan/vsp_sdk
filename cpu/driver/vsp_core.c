@@ -1185,6 +1185,7 @@ int VspCorePutContext(VSP_HANDLE *handle, unsigned long arg)
         VSP_CONTEXT_HEADER *context_header = (VSP_CONTEXT_HEADER *)handle->vsp_core->ctx_header.virt_addr;
         unsigned int buffer_size = 0;
         /* For Mic/Ref Buffer */
+        int out_index = 0;
         int mic_index = 0;
         int ref_index = 0;
         unsigned int input_frame_size = context_header->frame_num_per_context * context_header->sample_rate * context_header->frame_length / 1000 * sizeof(short);
@@ -1192,6 +1193,16 @@ int VspCorePutContext(VSP_HANDLE *handle, unsigned long arg)
         // Fill data to context
         current_context->mic_gain = context.mic_gain;
         current_context->ref_gain = context.ref_gain;
+
+        // output buffer (out context)
+        buffer_size = input_frame_size;
+        for (out_index = 0; out_index < context_header->out_num; out_index++) {
+            if (context.out_buffer.addr && context.out_buffer.size >= context_header->out_buffer_size) {
+                short *out_buffer = gx_phys_to_virt((unsigned long)current_context->out_buffer);
+                gx_copy_from_user(out_buffer, context.out_buffer.addr, buffer_size);
+                gx_dcache_clean_range((unsigned int)out_buffer, buffer_size);
+            }
+        }
 
         // mic buffer (out context)
         buffer_size = input_frame_size;
@@ -1508,6 +1519,36 @@ int VspCoreGetMcuCommand(VSP_HANDLE *handle, unsigned long arg)
         }
     } else {
         result = -1;
+    }
+
+    mutex_unlock(&handle->mutex);
+    return result;
+}
+
+int VspCoreReadTmpBuffer(VSP_HANDLE *handle, unsigned long arg)
+{
+    VSP_IOC_UAC_INFO tmp_buf_info;
+    int result = -1;
+
+    if (_VspCoreCheckHandle(handle)) {
+        return result;
+    }
+
+    gx_copy_from_user(&tmp_buf_info, (void *)arg, sizeof(VSP_IOC_UAC_INFO));
+    mutex_lock(&handle->mutex);
+
+    tmp_buf_info.total_size = handle->vsp_core->tmp_buffer.size;
+    tmp_buf_info.status = TMP_BUF_OK;
+    if (tmp_buf_info.read_offset > tmp_buf_info.total_size) {
+        tmp_buf_info.status = TMP_BUF_READ_OFFSET_TOO_LARGE;
+    } else if (tmp_buf_info.read_offset + tmp_buf_info.read_size > tmp_buf_info.total_size) {
+        tmp_buf_info.status = TMP_BUF_READ_SIZE_TOO_LARGE;
+    } else if (tmp_buf_info.read_size > 0 && tmp_buf_info.data.addr && tmp_buf_info.data.size >= tmp_buf_info.read_size) {
+        gx_dcache_inv_range((unsigned int)((char *)handle->vsp_core->tmp_buffer.virt_addr + tmp_buf_info.read_offset), tmp_buf_info.read_size);
+        gx_copy_to_user(tmp_buf_info.data.addr,
+            (const void*)((char *)handle->vsp_core->tmp_buffer.virt_addr + tmp_buf_info.read_offset),
+            tmp_buf_info.read_size);
+        result = 0;
     }
 
     mutex_unlock(&handle->mutex);

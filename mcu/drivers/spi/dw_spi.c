@@ -284,7 +284,7 @@ int spi_xfer(const struct spi_device* spi_device, const uint8_t *tx, uint8_t *rx
 				len -= tmp_len;
 			}
 			tmp_len = len & ~0x03;
-			simple_dma_send((u8*)(spi_priv.regs + SPIM_RXDR), tx, tmp_len);
+			simple_dma_send((u8*)(spi_priv.regs + SPIM_TXDR), tx, tmp_len);
 		}
 
 		if(len != tmp_len){

@@ -16,12 +16,7 @@
 }while(0)
 
 #define SPI_BASE_ADDR           (0xa0303000)
-#ifdef CONFIG_GX8010NRE
 #define SPI_CS_ADDR             (0xa030a168)
-#elif defined CONFIG_GX8008B
-#define SPI_CS_ADDR             (0xa030a164)
-#define SPIM_ENHENCE_BASE        0x54000000
-#endif
 
 #define SPIM_CTRLR0             0x00
 #define SPIM_CTRLR1             0x04
@@ -85,9 +80,7 @@
 
 /*********************** regs for dma ***********************/
 #define GXSCPU_DMA_BASE   0xa0800000
-#define SPI_CHAN_TX       0x00
-#define SPI_CHAN_RX       0x01
-#define BLOCK_TS          0XFFF
+#define BLOCK_TS          0XFFC
 
 #define DW_DMAC_MAX_CH  8
 #define DW_REG(_name)   volatile unsigned int _name[2]
@@ -169,7 +162,8 @@ typedef struct spi_xfer{
     volatile uint32_t *cs_regs;
     uint32_t freq;
     uint32_t mode;
-    int32_t fifo_len;
+    int32_t  tx_fifo_len;
+    int32_t  rx_fifo_len;
 
     uint32_t len;
     uint8_t *tx;
@@ -216,7 +210,7 @@ typedef struct spi_xfer{
 #define DWC_ME2SP_CTRL0 DWC_CTLL_DST_WIDTH(0) | DWC_CTLL_SRC_WIDTH(0)|\
                         DWC_CTLL_DMS(1)       | DWC_CTLL_SMS(0)|\
                         DWC_CTLL_FC_M2P       | DWC_COM_CTRL0
-#define DWC_SP2ME_CTRL0 DWC_CTLL_DST_WIDTH(0) | DWC_CTLL_SRC_WIDTH(0)|\
+#define DWC_SP2ME_CTRL0 DWC_CTLL_DST_WIDTH(2) | DWC_CTLL_SRC_WIDTH(0)|\
                         DWC_CTLL_DMS(0)       | DWC_CTLL_SMS(1)|\
                         DWC_CTLL_FC_P2M       | DWC_COM_CTRL0
 #define DWC_SR2SP_CTRL0 DWC_CTLL_DST_WIDTH(0) | DWC_CTLL_SRC_WIDTH(0)|\

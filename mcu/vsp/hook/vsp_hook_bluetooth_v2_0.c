@@ -13,7 +13,7 @@
 #include <vsp_message.h>
 #include <vsp_context.h>
 #include <vsp_ext.h>
-
+#include "../common/vsp_vpa.h"
 
 #include <driver/misc.h>
 #include <driver/irr.h>
@@ -54,10 +54,12 @@ static int s_prepare_burn3266_flag = 0;            //0: not ready; 1: ready to b
 #define PARSE_INT_BIG_ENDIAN(p)     (((*(p))<<24) | (*(p+1)<<16) | (*(p+2)<<8) | (*(p+3)))
 #define BURN3266_FIRMWARE_SIZE      (1024*1024UL)
 #define BURN3266_FIRMWARE_MAC_OFFSET  0xFD000 // Offset of the BT mac in firmware
+#define BURN3266_GENIE_OFFSET_TO_MAC 0xC00 // 三元组存储位置为0xFDC00
 
 static unsigned int s_burn3266_unfinish_flag = 0;
 static unsigned int s_burn3266_firmware_address = 0; // BK3266 firmware address in spiflash
 static unsigned char s_burn3266_mac[6] = {0};
+static unsigned char s_burn3266_tlv[256] = {0};
 
 static int _UartTimeoutRecv(unsigned char *buf, unsigned int len, unsigned int timeout_ms)
 {
@@ -183,10 +185,14 @@ static int _Burn3266VerifyFirmware(void)
     firmware_crc32 = 0xFFFFFFFF;
     for (index = 0; index < BURN3266_FIRMWARE_SIZE; index += sizeof(tx_buf)) {
         SpiFlashRead(s_burn3266_firmware_address + index, tx_buf, sizeof(tx_buf));
-        // Change mac
         if (index == BURN3266_FIRMWARE_MAC_OFFSET) {
+            // 修改MAC
             for (j = 0; j < sizeof(s_burn3266_mac); j++) {
                 tx_buf[j] = s_burn3266_mac[sizeof(s_burn3266_mac)-1-j];
+            }
+            // 修改三元组
+            if ((s_burn3266_tlv[0] == 0x01) && (s_burn3266_tlv[1] != 0)) {
+                memcpy(tx_buf+j+BURN3266_GENIE_OFFSET_TO_MAC, s_burn3266_tlv, s_burn3266_tlv[1]+2);
             }
         }
         firmware_crc32 = _Burn3266Crc32(firmware_crc32, (const unsigned char *)tx_buf, sizeof(tx_buf));
@@ -213,10 +219,14 @@ static int _Burn3266WriteFirmware(void)
         memcpy(tx_buf, tx_cmd, sizeof(tx_cmd));
         memcpy(tx_buf+8, &write_addr, sizeof(write_addr));
         SpiFlashRead(s_burn3266_firmware_address + i*FLASH_SECTOR_SIZE, tx_buf+12, FLASH_SECTOR_SIZE);
-        // Change mac
         if ((i*FLASH_SECTOR_SIZE) == BURN3266_FIRMWARE_MAC_OFFSET) {
+            // 恢复MAC
             for (j = 0; j < sizeof(s_burn3266_mac); j++) {
                 tx_buf[j+12] = s_burn3266_mac[sizeof(s_burn3266_mac)-1-j];
+            }
+            // 恢复三元组
+            if ((s_burn3266_tlv[0] == 0x01) && (s_burn3266_tlv[1] != 0)) {
+                memcpy(tx_buf+12+BURN3266_GENIE_OFFSET_TO_MAC, s_burn3266_tlv, s_burn3266_tlv[1]+2);
             }
         }
         UartSyncSendBuffer(UART_PORT0, tx_buf, 12+FLASH_SECTOR_SIZE);
@@ -398,17 +408,112 @@ failure_exit:
     while (1) {}
 }
 
+// Check if there is other tlv data to save
+static void _PrepareSaveTlv(unsigned char *p_tlv, unsigned char data_len)
+{
+    memset(s_burn3266_tlv, 0, sizeof(s_burn3266_tlv));
+    if ((data_len == 0) || (p_tlv[1] == 0) || (p_tlv[1] > (data_len-2))) return;
+
+    switch(p_tlv[0])
+    {
+        case 0x01:
+            // Type: 0x01三元组数据，格式: P:1234;M:1234567890abcdeffedcba1234567890;S:11:22:33:44:55:66;
+            if ((strstr((const char *)&p_tlv[2], "P:") != NULL) \
+              && (strstr((const char *)&p_tlv[2], "M:") != NULL) \
+              && (strstr((const char *)&p_tlv[2], "S:") != NULL))
+            {
+                memcpy(s_burn3266_tlv, p_tlv, p_tlv[1]+2);
+                printf(LOG_TAG"save tlv: %s\n", &s_burn3266_tlv[2]);
+            }
+        break;
+        default:
+        break;
+    }
+}
+
+// Halt DSP to disable flash access
+static void _HaltDsp(void)
+{
+    AudioInDone();
+    VspSuspendVpa();
+}
+
+// Copy from vsp_mode_plc.c
+static int _PlcAudioInRecordCallback(int frame_index, void *priv)
+{
+    if (frame_index > CONFIG_VSP_PLC_CONTEXT_OFFSET_BETWEEN_MIC_AND_REF) {
+        VSP_CONTEXT *ctx_addr;
+        unsigned int ctx_size;
+        unsigned context_index = frame_index - (CONFIG_VSP_PLC_CONTEXT_OFFSET_BETWEEN_MIC_AND_REF + 1);
+#ifdef CONFIG_VSP_PLC_WORKS_ON_SRAM
+        VspGetSRAMContext(context_index, &ctx_addr, &ctx_size);
+#else
+        VspGetDDRContext(context_index, &ctx_addr, &ctx_size);
+#endif
+        ctx_addr->mic_mask      = AudioInGetMicEnable();
+        ctx_addr->ref_mask      = 0xFFFF;
+        ctx_addr->frame_index   = context_index * CONFIG_VSP_FRAME_NUM_PER_CONTEXT;
+        ctx_addr->ctx_index     = context_index;
+        ctx_addr->vad           = 0;
+        ctx_addr->kws           = 0;
+        ctx_addr->mic_gain      = AudioInGetMicGain();
+        ctx_addr->ref_gain      = AudioInGetRefGain();
+        ctx_addr->direction     = -1;
+
+        // Send a context to DSP
+        VSP_MSG_MCU_DSP message;
+        message.header.type = VMT_MD_PROCESS;
+
+        PLC_STATUS plc_status = {.vpa_mode = PLC_STATUS_VPA_ACTIVE};
+        VspGetPlcStatus(PST_SWITCH_VPA_MODE, &plc_status);
+        if (plc_status.vpa_mode == PLC_STATUS_VPA_TALKING) {
+            message.header.param = VSP_PROCESS_TALKING;
+        } else if (plc_status.vpa_mode == PLC_STATUS_VPA_ACTIVE) {
+            message.header.param = VSP_PROCESS_ACTIVE;
+        }
+
+        message.header.magic = context_index;
+        message.header.size = sizeof(VMB_MD_PROCESS) / sizeof(unsigned int);
+        message.process.context_addr = (void *)MCU_TO_DEV(ctx_addr);
+        message.process.context_size = ctx_size;
+        DspPostVspMessage((unsigned int *)&message, message.header.size + 1);
+    }
+
+    return 0;
+}
+
+// Resume DSP
+static void _ResumeDsp(void)
+{
+    VspResumeVpa();
+    // Retart Audio In
+    // Copy from vsp_mode_plc.c
+    AUDIO_IN_CONFIG audio_in_config;
+#ifdef CONFIG_VSP_PLC_WORKS_ON_SRAM
+    VspGetSRAMAudioInConfig(&audio_in_config);
+#else
+    VspGetDDRAudioInConfig(&audio_in_config);
+#endif
+    audio_in_config.record_callback = _PlcAudioInRecordCallback;
+    if (AudioInInit(&audio_in_config, 0)) {
+        printf(LOG_TAG"Failed to initialize the Audio In Device!\n");
+    }
+}
+
 // Check if can burn 3266
 static void _PrepareBurn3266(void)
 {
     unsigned char *p_para = UartGetCommandData();
+    unsigned char para_len = UartGetCommandDataLength();
     unsigned int i, rx_crc32, calc_crc32;
     unsigned char buf[4096] = {0};
 
     s_prepare_burn3266_flag = 0;
-    // Firmware address check
+    if (para_len < (sizeof(s_burn3266_firmware_address)+sizeof(rx_crc32)+sizeof(s_burn3266_mac))) return;
+    // 3266 firmware address check
     s_burn3266_firmware_address = PARSE_INT_BIG_ENDIAN(p_para);
     if ((s_burn3266_firmware_address+BURN3266_FIRMWARE_SIZE) <= FLASH_TOTAL_SIZE) {
+        _HaltDsp();
         // Firmware crc32 check
         rx_crc32 = PARSE_INT_BIG_ENDIAN(p_para + 4);
         calc_crc32 = 0;
@@ -419,7 +524,7 @@ static void _PrepareBurn3266(void)
         if ((calc_crc32 != 0xa738ea1c)  /* the firmware is all 0x00 */
         && (calc_crc32 != 0x956bac74)  /* the firmware is all 0xFF */
         && (calc_crc32 == rx_crc32)) {
-            // MAC address check
+            // MAC check
             memcpy(s_burn3266_mac, p_para+8, sizeof(s_burn3266_mac));
             if ((s_burn3266_mac[0] == 0xFF) 
             && (s_burn3266_mac[1] == 0xFF) 
@@ -430,9 +535,12 @@ static void _PrepareBurn3266(void)
                 s_prepare_burn3266_flag = 0;
             }
             else {
+                _PrepareSaveTlv(p_para+8+sizeof(s_burn3266_mac), \
+                    para_len - (sizeof(s_burn3266_firmware_address)+sizeof(rx_crc32)+sizeof(s_burn3266_mac)));
                 s_prepare_burn3266_flag = 1;
             }
         }
+        _ResumeDsp();
     }
 
     // Send check result
@@ -445,19 +553,20 @@ static void _TriggerBurn3266(void)
 
     if (!s_prepare_burn3266_flag) return ;
 
+    _HaltDsp();
+
     // Write burn3266 state to flash
     UserDataRead(&user_data);
-    // data valid flag
-    user_data.data[0] = USER_DATA_VALID_FLAG; 
-    // burn3266 state
-    user_data.data[1] = 0x01; 
-    // Firmware address 
-    user_data.data[2] = (s_burn3266_firmware_address >> 24) & 0xFF; 
+    user_data.data[0] = USER_DATA_VALID_FLAG; // data valid flag
+    user_data.data[1] = 0x01; // burn3266 state
+    user_data.data[2] = (s_burn3266_firmware_address >> 24) & 0xFF; // 3266 firmware address 
     user_data.data[3] = (s_burn3266_firmware_address >> 16) & 0xFF; 
     user_data.data[4] = (s_burn3266_firmware_address >> 8) & 0xFF; 
     user_data.data[5] = s_burn3266_firmware_address & 0xFF; 
-    // MAC address
-    memcpy(user_data.data+6, s_burn3266_mac, sizeof(s_burn3266_mac)); 
+    memcpy(user_data.data+6, s_burn3266_mac, sizeof(s_burn3266_mac)); // MAC
+    if ((s_burn3266_tlv[0] == 0x01) && (s_burn3266_tlv[1] != 0)) {
+        memcpy(user_data.data+6+sizeof(s_burn3266_mac), s_burn3266_tlv, s_burn3266_tlv[1]+2); // 三元组
+    }
     UserDataWrite(&user_data);
 
     // Start to burn3266
@@ -473,7 +582,7 @@ void _HookCheckBurn3266(void)
     if ((user_data.data[0] == USER_DATA_VALID_FLAG)
     && (user_data.data[1] == 0x01)) {
         s_burn3266_firmware_address = PARSE_INT_BIG_ENDIAN(user_data.data+2);
-        memcpy(s_burn3266_mac, user_data.data+6, sizeof(s_burn3266_mac)); // mac address
+        memcpy(s_burn3266_mac, user_data.data+6, sizeof(s_burn3266_mac)); // MAC
         s_burn3266_unfinish_flag = 1;
     }
 }
@@ -679,6 +788,7 @@ static int _HookProcessUart(unsigned int event_id)
             break;
         case 101:
         case 100:
+            printf("wakeup\n");
             UartSendCommand(UCI_NOTIFY_TX_WAKEUP_STATE, UCA_WAKE_UP);
             //s_wav_stream_state = 1;
         case DSP_PROCESS_DONE_EVENT_ID: // event : DSP callback

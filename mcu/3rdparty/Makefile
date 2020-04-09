@@ -1,6 +1,6 @@
 #
 # Voice Signal Preprocess
-# Copyright (C) 2001-2018 NationalChip Co., Ltd
+# Copyright (C) 2001-2020 NationalChip Co., Ltd
 # ALL RIGHTS RESERVED!
 #
 # Makefile: drivers/ source list
@@ -24,4 +24,16 @@ INCLUDE_DIR   += $(LIBMAD_PRE)
 3rdparty_objs += $(LIBMAD_PRE)/timer.o
 3rdparty_objs += $(LIBMAD_PRE)/version.o
 #3rdparty_objs += $(LIBMAD_PRE)/test_mad.o
+
+ifeq ($(CONFIG_MCU_ENABLE_EASY_FLASH), y)
+EASYFLASH_PRE  = 3rdparty/easyflash
+3rdparty_objs += $(EASYFLASH_PRE)/src/easyflash.o
+3rdparty_objs += $(EASYFLASH_PRE)/src/ef_env.o
+3rdparty_objs += $(EASYFLASH_PRE)/src/ef_env_legacy.o
+3rdparty_objs += $(EASYFLASH_PRE)/src/ef_env_legacy_wl.o
+#3rdparty_objs += $(EASYFLASH_PRE)/src/ef_iap.o
+#3rdparty_objs += $(EASYFLASH_PRE)/src/ef_log.o
+3rdparty_objs += $(EASYFLASH_PRE)/src/ef_utils.o
+3rdparty_objs += $(EASYFLASH_PRE)/port/ef_port.o
+endif
 

@@ -30,7 +30,7 @@ typedef struct {
     unsigned char payload_length;
     unsigned char type_id;
     unsigned char command_id;
-    unsigned char command_data[32];
+    unsigned char command_data[256];
 } UART_COMMAND_PACKET_RX;
 
 typedef struct {
@@ -82,7 +82,7 @@ char UartGetPacket(void)
                     for (int i = 0; i < buff[2]; i++) buff[i + 3] = UartRecvByte(UART_PORT0);
                 else
                     return -1;
-                
+
                 UART_COMMAND_PACKET_RX *pCommandPacket = (UART_COMMAND_PACKET_RX *)buff;
                 if (_UartCalcCheckSum(&(pCommandPacket->payload_length), pCommandPacket->payload_length + 1) == pCommandPacket->command_data[pCommandPacket->payload_length-2])
                     return 0;
@@ -241,6 +241,11 @@ unsigned char *UartGetCommandData(void)
     return s_command_packet.command_data;
 }
 
+unsigned char UartGetCommandDataLength(void)
+{
+    return (s_command_packet.payload_length - 2);
+}
+
 char UartSendCompressedAudio(char *outbuff, char length)
 {
     UART_COMMAND_PACKET_TX tx_buff = {
@@ -264,228 +269,3 @@ char UartSendCompressedAudio(char *outbuff, char length)
 
     return 0;
 }
-
-//=================================================================================================
-/*
- *  mcu load fw from mcu_flash to bluetooth_flash
- *
-static void _StayInRomBT(void)
-{
-    char buff[6] = {0x01, 0xe0, 0xfc, 0x02, 0xaa, 0x55};
-    for (int i = 0; i < 6; i++)
-        UartSendByte(UART_PORT0, buff[i]);
-}
-
-static void _CleanBTFlash4K(unsigned char addr[4])
-{
-    char head[8] = {0x1, 0xe0, 0xfc, 0xff, 0xf4, 0x05, 0x00, 0x0b};
-    for (int i = 0; i < 8; i++)
-        UartSendByte(UART_PORT0, head[i]);
-    for (int i = 0; i < 4; i++)
-        UartSendByte(UART_PORT0, addr[i]);
-}
-
-static void _WriteBTFlash4K(unsigned char addr[4], unsigned char *data)
-{
-    char head[8] = {0x01, 0xe0, 0xfc, 0xff, 0xf4, 0x05, 0x10, 0x07};
-    for (int i = 0; i < 8; i++)
-        UartSendByte(UART_PORT0, head[i]);
-    for (int i = 0; i < 4; i++)
-        UartSendByte(UART_PORT0, addr[i]);
-    for (int i = 0; i < 4096; i++)
-        UartSendByte(UART_PORT0, data[i]);
-}
-
-static char _WriteModeAckCheck(char *inbuff, char state, unsigned char *addr)
-{
-    switch(state) {
-        case 0x01: {// Check acknowledge :  "set writemode successed" ,from bluetooth chip's
-            if (inbuff[0] == 0x04 && inbuff[1] == 0x0e && inbuff[2] == 0x05 &&
-                inbuff[3] == 0x01 && inbuff[4] == 0xe0 && inbuff[5] == 0xfc &&
-                inbuff[6] == 0xaa && inbuff[7] == 0x55)
-                return 1;
-            else
-                return 0;
-
-            break;
-        }
-        case 0x02: {// Check acknowledge :  "clean 4k flash successed" ,from bluetooth chip's
-            if (inbuff[0] == 0x04 && inbuff[1] == 0x0e && inbuff[2] == 0xff &&
-                inbuff[3] == 0x01 && inbuff[4] == 0xe0 && inbuff[5] == 0xfc &&
-                inbuff[6] == 0xf4 && inbuff[7] == 0x06 && inbuff[8] == 0x00 &&
-                inbuff[9] == 0x0b && inbuff[10] == 0x00 && inbuff[11] == addr[0] &&
-                inbuff[12] == addr[1] && inbuff[13] == addr[2] && inbuff[14] == addr[3])
-                return 1;
-            else
-                return 0;
-
-            break;
-        }
-        case 0x03: {// Check acknowledge :  "write 4k flash successed" ,from bluetooth chip's
-            if (inbuff[0] == 0x04 && inbuff[1] == 0x0e && inbuff[2] == 0xff &&
-                inbuff[3] == 0x01 && inbuff[4] == 0xe0 && inbuff[5] == 0xfc &&
-                inbuff[6] == 0xf4 && inbuff[7] == 0x06 && inbuff[8] == 0x00 &&
-                inbuff[9] == 0x07 && inbuff[10] == 0x00 && inbuff[11] == addr[0] &&
-                inbuff[12] == addr[1] && inbuff[13] == addr[2] && inbuff[14] == addr[3])
-                return 1;
-            else
-                return 0;
-
-            break;
-        }
-        default:
-
-            return 0;
-    }
-}
-
-static char _WriteModeUartGet(char stage, unsigned char addr[4])
-{
-    char inbuff[20] = {0};
-    char state = -1;
-    switch(stage) {
-        case 0x00: {
-            if (UartGetUsedRxFifoLen() >= 14) {
-                UartRecvBuffer(inbuff, 14);
-                if (_WriteModeAckCheck(inbuff, stage, addr))
-                    state = 0;
-            }
-            break;
-        }
-        case 0x01: {
-            if (UartGetUsedRxFifoLen() >= 8) {
-                UartRecvBuffer(inbuff, 8);
-                if (_WriteModeAckCheck(inbuff, stage, addr))
-                    state = 1;
-            }
-            break;
-        }
-        case 0x02: {
-            if (UartGetUsedRxFifoLen() >= 15) {
-                UartRecvBuffer(inbuff, 15);
-                if (_WriteModeAckCheck(inbuff, stage, addr))
-                    state = 2;
-                }
-            break;
-        }
-        case 0x03: {
-            if (UartGetUsedRxFifoLen() >= 15) {
-                UartRecvBuffer(inbuff, 15);
-                if (_WriteModeAckCheck(inbuff, stage, addr))
-                    state = 3;
-            }
-            break;
-        }
-    }
-
-    return state;
-}
-
-extern void serial_init_port(int baudrate);
-static char _UartUpdateBlueToothChip(void)
-{
-    char tmp_flag = 1;
-    unsigned char addr[4] = {0x00, 0x00, 0x00, 0x00};
-    int overtime_cnt = 0;
-    int btCodeAddr = 0x200000;
-    LED_PIXEL ledWriteMode = {
-        .bits = {2,0,0,0}
-    };
-    LED_PIXEL ledWrong = {
-        .bits = {0,0,2,0}
-    };
-    LED_PIXEL ledFinish = {
-        .bits = {0,2,0,0}
-    };
-
-    gx_disable_irq();
-    LedSetPixel(0, ledWriteMode);
-    serial_init_port(115200);
-    //write mode
-    while (tmp_flag) {
-        _StayInRomBT();
-        mdelay(5);
-        overtime_cnt++;
-        if (_WriteModeUartGet(0x01, addr) == 1)
-            tmp_flag = 0;
-        if (overtime_cnt > 2000) {
-            LedSetPixel(0, ledWrong);
-            while (1) {
-                // TODO : Time out
-            };
-        }
-    }
-    //clean bluetooth flash
-    tmp_flag = 1;
-    overtime_cnt = 0;
-    for (int i = 0; i < 256; i++) {
-        _CleanBTFlash4K(addr);
-        while (tmp_flag) {
-            overtime_cnt++;
-            mdelay(5);
-            if (_WriteModeUartGet(0x02, addr) == 2)
-                tmp_flag = 0;
-            if (overtime_cnt > 2000) {
-                LedSetPixel(0, ledWrong);
-                while (1) {
-                    // TODO : Time out
-                };
-            }
-        }
-        tmp_flag = 1;
-        overtime_cnt = 0;
-        addr[1] += 0x10;
-        if (addr[1] == 0x00) {
-            addr[2] += 0x01;
-        }
-    }
-    //write bluetooth flash
-    tmp_flag = 1;
-    overtime_cnt = 0;
-    btCodeAddr = BT_CODE_ADDR_START;
-    addr[0] = 0x00;
-    addr[1] = 0x00;
-    addr[2] = 0x00;
-    addr[3] = 0x00;
-    for (int i = 0; i < BT_FLASH_LEN; i++) {
-        unsigned char btUpdateData[4096];
-        if (SpiFlashRead(btCodeAddr, btUpdateData, 4096) == -1) {
-            LedSetPixel(0, ledWrong);
-            while (1) {
-                // TODO : Time out
-            };
-        }
-        _WriteBTFlash4K(addr, btUpdateData);
-        while (tmp_flag) {
-            overtime_cnt++;
-            mdelay(5);
-            if (_WriteModeUartGet(0x03, addr) == 3)
-                tmp_flag = 0;
-            if (overtime_cnt > 2000) {
-                LedSetPixel(0, ledWrong);
-                while (1) {
-                    // TODO : Time out
-                };
-            }
-        }
-        tmp_flag = 1;
-        overtime_cnt = 0;
-        addr[1] += 0x10;
-        btCodeAddr += 0x1000;
-        if (addr[1] == 0x00)
-            addr[0] += 0x01;
-    }
-
-    tmp_flag = 1;
-    LedSetPixel(0, ledFinish);
-    while(tmp_flag) {
-        mdelay(10);
-        if (overtime_cnt++ > 1000)
-            tmp_flag = 0;
-    }
-
-    return 0;
-}
-*/
-
-

@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2020 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * vsp_upgrade.c: vsp upgrade function
@@ -25,7 +25,6 @@
 #define JUMP_2_ADDR(addr) ((void(*)(void))(addr))()
 #define STAGE1_LEN        (32 * 1024)
 
-extern void serial_init_port(int baudrate);
 
 static void _VspWaitArmPoweroff(void)
 {
@@ -56,16 +55,16 @@ void _SerialDown(unsigned int base_addr, unsigned int max_len)
     for(i = 0; i < 4; i++)
     {
         length >>= 8;
-        length |= ((unsigned int)UartGet()) << 24;
+        length |= ((unsigned int)UartRecvByte(CONFIG_SERIAL_PORT)) << 24;
     }
     if(length > max_len / 4)
         length = max_len / 4;
     for(i = 0; i < (length << 2); i++)
     {
-        dat = UartGet();
+        dat = UartRecvByte(CONFIG_SERIAL_PORT);
         *(volatile unsigned char *)(base_addr + i) = dat;
     }
-    UartPut('F');
+    UartSendByte(CONFIG_SERIAL_PORT, 'F');
 }
 
 static void RunBootFileStage1(void)
@@ -97,12 +96,12 @@ void VspUpgrade(void)
     mode->uart_boot  = 0;
     mode->usb_boot   = 0;
 
-    serial_init_port(57600);
+    UartInit(CONFIG_SERIAL_PORT, 57600);
     start = get_time_us();
     while((get_time_us() - start) < 100000){
-        UartPut(0x4d); // 'M'
-        UartPut(0xf8);
-        ret = UartTryGet(&c);
+        UartSendByte(CONFIG_SERIAL_PORT, 0x4d); // 'M'
+        UartSendByte(CONFIG_SERIAL_PORT, 0xf8);
+        ret = UartTryRecvByte(CONFIG_SERIAL_PORT, (unsigned char *)&c);
         if (c == 'Y')
             break;
     }
@@ -110,7 +109,7 @@ void VspUpgrade(void)
         _SerialDown(STAGE1_SRAM_BASE, STAGE1_LEN);
         mode->uart_boot = BOOT_MODE_UART;
     }else{
-        serial_init_port(CONFIG_SERIAL_BAUD_RATE);
+        UartInit(CONFIG_SERIAL_PORT, CONFIG_SERIAL_BAUD_RATE);
         UsbslaveDownloaderInit();
         UsbslaveInit();
         UsbslaveEnterDownloadMode();

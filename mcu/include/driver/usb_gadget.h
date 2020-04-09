@@ -39,22 +39,28 @@ typedef struct  {
     const char *serial_number;      //
 } UAC2_DEVICE_DESCRIPTION;
 
-typedef void *(*UAC2_DATA_CALLBACK)(int size, void *private_data);
-typedef int (*UAC2_VOLUME_CALLBACK)(unsigned int volume, void *private_data);
-typedef int (*UAC2_MUTE_CALLBACK)(unsigned int mute, void *private_data);
-typedef int (*UAC2_ERROR_CALLBACK)(void);
+enum UAC2_CONTROL_DIRECTION {
+    UAC2_CONTROL_DOWNSTREAM,
+    UAC2_CONTROL_UPSTREAM,
+};
+
 typedef int (*UAC2_NOTIFY_CALLBACK)(unsigned int/*UAC2_STATE*/ state);
 typedef unsigned int (*UAC2_AOUTGETSDCADDR_CALLBACK)(void);
 
+typedef int (*UAC2_VOLUME_CALLBACK)(enum UAC2_CONTROL_DIRECTION dir, unsigned int volume);
+typedef int (*UAC2_MUTE_CALLBACK)(enum UAC2_CONTROL_DIRECTION dir, int mute);
+typedef int (*UAC2_AUTO_GAIN_CONTROL_CALLBACK)(enum UAC2_CONTROL_DIRECTION dir, int open);
+typedef int (*UAC2_BASS_BOOST_CALLBACK)(enum UAC2_CONTROL_DIRECTION dir, int open);
 
 typedef struct {
-    // UAC2_DATA_CALLBACK audio_in_data_callback;
-    // UAC2_DATA_CALLBACK audio_out_data_callback;
     unsigned int aout_buff_handle;
     unsigned int ain_buff_handle;
-    UAC2_VOLUME_CALLBACK audio_out_volume_callback;
-    UAC2_MUTE_CALLBACK audio_out_mute_callback;
-    UAC2_ERROR_CALLBACK error_callback;
+
+    UAC2_VOLUME_CALLBACK            volume_callback;
+    UAC2_MUTE_CALLBACK              mute_callback;
+    UAC2_AUTO_GAIN_CONTROL_CALLBACK auto_gain_control_callback;
+    UAC2_BASS_BOOST_CALLBACK        bass_boost_callback;
+
     UAC2_NOTIFY_CALLBACK notify_callback;
     UAC2_AOUTGETSDCADDR_CALLBACK audio_out_get_sdc_addr_callback;
 } UAC2_CALLBACKS;
@@ -75,7 +81,8 @@ unsigned int/*UAC2_STATE*/ Uac2HidGetState(void);
 
 int HidOpen(void);
 int HidClose(int handle);
-unsigned int HidWrite(int handle, const char *buffer, unsigned int count);
+int HidWrite(int handle, unsigned char *buffer, unsigned int count);
+int HidRead(int handle, unsigned char *buffer, unsigned int count);
 
 // ------------------------------ gadget Serial --------------------------------------
 typedef struct {

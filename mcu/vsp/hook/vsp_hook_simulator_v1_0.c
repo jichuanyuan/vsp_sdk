@@ -93,7 +93,11 @@ static int _HookProcessUart(unsigned int event_id, unsigned int ctx_index)
     return 0;
 }
 
-int HookProcessInit(void) { return 0;}
+int HookProcessInit(void)
+{
+    UartInit(0, 115200);
+    return 0;
+}
 
 int HookEventResponse(PLC_EVENT plc_event)
 {

@@ -102,6 +102,8 @@ int UartGetCommandState(void);
 
 unsigned char *UartGetCommandData(void);
 
+unsigned char UartGetCommandDataLength(void);
+
 char UartSendCompressedAudio(char *outbuff, char length);
 
 #endif

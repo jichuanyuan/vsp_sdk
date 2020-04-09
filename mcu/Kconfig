@@ -94,6 +94,11 @@ choice
 endchoice
 endif
 
+config MCU_ENABLE_EASY_FLASH
+    bool "Enable EasyFlash (a key-value database)"
+    default n
+    help
+      https://github.com/armink/EasyFlash
 comment ""
 
 config MCU_MAIN_STACK_SIZE
@@ -179,13 +184,31 @@ config MCU_UDC_UAC2_ENABLE_PLAYBACK
     bool
     default n
 
+config MCU_UDC_UAC2_PLAYBACK_CHANNEL
+    int
+
 config MCU_UDC_UAC2_ENABLE_CAPTURE
     select MCU_UDC_ENABLE_UAC2
     bool
     default n
 
+config MCU_UDC_UAC2_CAPTURE_CHANNEL
+    int
+
 config MCU_UDC_ENABLE_HID
     select MCU_UDC_ENABLED
+    bool
+    default n
+
+config MCU_UDC_HID_PROTOCOL_KEYBOARD
+    bool
+    default n
+
+config MCU_UDC_HID_PROTOCOL_NONE
+    bool
+    default n
+
+config MCU_UDC_HID_ENABLE_DOWNSTREAM
     bool
     default n
 

@@ -1,5 +1,5 @@
 # Voice Signal Preprocess
-# Copyright (C) 2001-2020 NationalChip Co., Ltd
+# Copyright (C) 2001-2019 NationalChip Co., Ltd
 # ALL RIGHTS RESERVED!
 #
 # Kconfig: DSP Kconfig
@@ -95,10 +95,10 @@ config DSP_ENABLE_PROCESS_CYCLE_STATISTIC
 comment ""
 
 config DSP_ENABLE_PRINTF
-    bool "Enable printf(...) on DSP"
+    bool "Enable log printing on DSP"
     default n
     help
-      Support printf(...) to DSP UART port
+      Support log printing to DSP UART port
 
 if DSP_ENABLE_PRINTF
 
@@ -115,8 +115,8 @@ choice
 endchoice
 
 config DSP_ENABLE_NORMAL_PRINTF
-    bool "Enable printf(...) on DSP"
-    default n
+    bool "Enable printf(...) DSP [For Debug Printing]"
+    default y
     help
         Support printf(...) to DSP UART port
 

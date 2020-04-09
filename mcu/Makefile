@@ -112,6 +112,9 @@ INCLUDE_DIR    += arch/soc/$(CONFIG_SOC_MODEL)/include
 INCLUDE_DIR    += boards/$(CONFIG_BOARD_VENDOR)/$(CONFIG_BOARD_MODEL)/include
 INCLUDE_DIR    += include
 INCLUDE_DIR    += base/include
+ifeq ($(CONFIG_MCU_ENABLE_EASY_FLASH), y)
+INCLUDE_DIR    += 3rdparty/easyflash/inc
+endif
 ifeq ($(CONFIG_MCU_LINK_DSP_FIRMWARE), y)
 INCLUDE_DIR    += ../output
 endif

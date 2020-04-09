@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2019 NationalChip Co., Ltd
+ * Copyright (C) 2001-2020 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * vsp_plc_event.c:
@@ -50,21 +50,6 @@ VSP_QUEUE s_plc_voice_player_event_queue;
 #define VSP_PLC_LOAD_EVENT_BEHAVIOR_CONFIG_FROM VPB_PART_3
 #define VSP_PLC_RESOURCE_OFFSET_BASE VPB_PART_4
 
-typedef enum {
-    PBT_UNDEFINE        = 0x0,
-    PBT_OTHER           = 0x1,
-    PBT_VOICE_PLAY      = 0x2,
-    PBT_UART_ASYNC_SEND = 0x4,
-    PBT_LED_CONTRL      = 0x8,
-    PBT_ENABLE_UART_SEND_WAV = 0xa,
-} PLC_BEHAVIOR_TYPE;
-
-typedef enum {
-    PRT_UNDEFINE,
-    PRT_WAV,
-    PRT_MP3,
-    PRT_BIN,
-} PLC_RESURCE_TYPE;
 
 typedef struct {
     PLC_RESURCE_TYPE    resource_tpye;
@@ -115,7 +100,8 @@ int _PlcEventProcVoicePlayer(unsigned int event_id)
 
             unsigned int random = get_time_us() % resource_count;
             VspVoicePlayerPlay(VSP_PLC_RESOURCE_OFFSET_BASE + s_plc_event_behavior[i].resource[random].resource_offset, \
-                               s_plc_event_behavior[i].resource[random].resource_size);
+                               s_plc_event_behavior[i].resource[random].resource_size,
+                               s_plc_event_behavior[i].resource[random].resource_tpye);
 
             break;
         }
@@ -126,14 +112,15 @@ int _PlcEventProcVoicePlayer(unsigned int event_id)
 #endif
 
 //=================================================================================================
-static PLC_STATUS s_plc_status = {
-    .vpa_mode = 0,
-};
+static PLC_STATUS s_plc_status;
 
 int VspGetPlcStatus(PLC_STATUS_TYPE status_type, PLC_STATUS *plc_status_result)
 {
     if(status_type & PST_SWITCH_VPA_MODE) {
         plc_status_result->vpa_mode = s_plc_status.vpa_mode;
+    }
+    if(status_type & PST_NEW_VOICE_PLAY_TASK) {
+        plc_status_result->new_voice_play_task = s_plc_status.new_voice_play_task;
     }
 
     return 0;
@@ -144,6 +131,9 @@ int VspSetPlcStatus(PLC_STATUS_TYPE status_type, PLC_STATUS *plc_status_result)
     if(status_type & PST_SWITCH_VPA_MODE) {
         s_plc_status.vpa_mode = plc_status_result->vpa_mode;
     }
+    if(status_type & PST_NEW_VOICE_PLAY_TASK) {
+        s_plc_status.new_voice_play_task = plc_status_result->new_voice_play_task;
+    }
 
     return 0;
 }
@@ -151,15 +141,18 @@ int VspSetPlcStatus(PLC_STATUS_TYPE status_type, PLC_STATUS *plc_status_result)
 //=================================================================================================
 int VspTriggerPlcEvent(PLC_EVENT plc_event)
 {
-    if (plc_event.event_id > 99)
-        printf(LOG_TAG"event_id = %d\n", plc_event.event_id);
+//    if (plc_event.event_id > 99)
+//        printf(LOG_TAG"event_id = %d\n", plc_event.event_id);
 
 #ifdef CONFIG_VSP_PLC_LOAD_EVENT_BEHAVIOR_CONFIG_ENABLE
     for (int i = 0; i < CONFIG_VSP_PLC_EVENT_REGIST_NUM; i++) {
         if (s_plc_event_behavior[i].event_id == plc_event.event_id) {
 #ifdef CONFIG_VSP_PLC_VOICE_PROCESS_ENABLE
-            if (s_plc_event_behavior[i].behavior_type & PBT_VOICE_PLAY)
+            if (s_plc_event_behavior[i].behavior_type & PBT_VOICE_PLAY) {
                 VspQueuePut(&s_plc_voice_player_event_queue, (const unsigned char *)&plc_event);
+                PLC_STATUS plc_status_result = {.new_voice_play_task = 1};
+                VspSetPlcStatus(PST_NEW_VOICE_PLAY_TASK, &plc_status_result);
+            }
 #endif
 
             if (s_plc_event_behavior[i].behavior_type & PBT_OTHER)

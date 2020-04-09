@@ -468,7 +468,7 @@ static void gs_write_complete(struct usb_ep *ep, struct usb_request *req)
         /* FALL THROUGH */
     case 0:
         /* normal completion */
-        if (gs_buf_space_avail(&port->port_write_buf))
+        if (gs_buf_data_avail(&port->port_write_buf))
             gs_start_tx(port);
         break;
 

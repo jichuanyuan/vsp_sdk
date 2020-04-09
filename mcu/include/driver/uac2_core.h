@@ -25,20 +25,47 @@ enum uac_clock_sync_policy {
     UAC_CLOCK_SYNC_THROUGH_SOF,
 };
 
+#define PLAYBACK_DEFAULT_DROP_PKT_TIME_MS 100
+
+/*
+ * uac_core_config: uac core 配置参数
+ *
+ * @policy: 调频策略
+ *
+ * @playback_enable: 下行支持(usb host -> usb slave)
+ * @aout_buff: 存储下行数据用的 buff
+ * @aout_buff_len: buff 大小
+ * @playback_sample_rate: 下行采样率
+ * @playback_channel_num: 下行通道数
+ * @playback_bitwidth: 位宽
+ * @playback_pkt_drop_time_ms: 为了保证下行流的稳定，刚开始一段时间下行的数据会被丢掉，通过该值配置被丢掉数据的时间
+ *
+ * @capture_enable: 上行支持(usb slave -> usb host)
+ * @capture_sample_rate: 上行采样率
+ * @capture_channel_num: 上行通道数
+ * @capture_bitwidth: 位宽
+ */
 typedef struct uac_core_config {
     enum uac_clock_sync_policy policy;
 
     int           playback_enable;
     void         *aout_buff;
+    unsigned int  aout_buff_len;
     unsigned int  playback_sample_rate;
     unsigned int  playback_channel_num;
     unsigned int  playback_bitwidth;
+    unsigned int  playback_pkt_drop_time_ms;
 
     int           capture_enable;
     unsigned int  capture_sample_rate;
     unsigned int  capture_channel_num;
     unsigned int  capture_bitwidth;
 } uac_core_config_t;
+
+struct downstream_fifo_info {
+    unsigned int cycle_times;
+    unsigned int position;
+};
 
 /*
  * uac_core_init - Init basic uac core data structure
@@ -49,5 +76,11 @@ void uac_core_task (void);
 void uac_core_playback_callback (unsigned int recv_size);
 void uac_core_capture_callback  (unsigned int send_size);
 void uac_core_put_data          (unsigned int data_size); // like uac_core_playback_callback
+
+/*
+ * return : 0 for success, -1 for failed
+ */
+
+int uac_core_get_downstream_fifo_info(struct downstream_fifo_info *info);
 
 #endif

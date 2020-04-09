@@ -17,18 +17,25 @@
 #include "../include/u_uac2.h"
 #include "../include/hid_gx.h"
 
+#include <driver/irq.h>
+
 #define ERR(fmt, ...) printf (fmt, ##__VA_ARGS__)
 #define DBG(fmt, ...)
 
-// 支持下行 hid
-//#define ENABLE_DOWNSTREAM
-
-#define REPORT_LENGTH 128
+#define REPORT_LENGTH 64
 
 struct f_hidg_req_list {
     struct usb_request    *req;
     unsigned int           pos;
     struct list_head       list;
+};
+
+/* circular buffer */
+struct circular_buff {
+    unsigned         buf_size;
+    char            *buf;
+    char            *buf_get;
+    char            *buf_put;
 };
 
 struct f_hidg {
@@ -39,19 +46,31 @@ struct f_hidg {
     unsigned char           *report_desc;
     unsigned short           report_length;
 
-#ifdef ENABLE_DOWNSTREAM
-    unsigned int            qlen;
+#ifdef CONFIG_MCU_UDC_HID_ENABLE_DOWNSTREAM
+    unsigned int             qlen;
 #endif
     /* send report */
     bool                     write_pending;
     struct usb_request      *req;
     struct usb_function      func;
     struct usb_ep           *in_ep;
-#ifdef ENABLE_DOWNSTREAM
-    struct usb_ep            *out_ep;
+#ifdef CONFIG_MCU_UDC_HID_ENABLE_DOWNSTREAM
+    struct usb_ep           *out_ep;
 #endif
     bool                     is_open;
-    bool                    running;
+    bool                     running;
+
+    struct circular_buff     us_cb;
+#ifdef CONFIG_MCU_UDC_HID_ENABLE_DOWNSTREAM
+    struct circular_buff     ds_cb;
+#endif
+};
+
+struct hidg_func_node {
+    struct usb_function_instance *fi;
+    struct usb_function *f;
+    struct list_head node;
+    struct hidg_func_descriptor *func;
 };
 
 static inline struct f_hidg *func_to_hidg(struct usb_function *f)
@@ -67,7 +86,7 @@ static struct usb_interface_descriptor hidg_interface_desc = {
     .bDescriptorType      =  USB_DT_INTERFACE,
     /* .bInterfaceNumber     = DYNAMIC */
     .bAlternateSetting    =  0,
-#ifdef ENABLE_DOWNSTREAM
+#ifdef CONFIG_MCU_UDC_HID_ENABLE_DOWNSTREAM
     .bNumEndpoints        = 2,
 #else
     .bNumEndpoints        = 1,
@@ -89,7 +108,6 @@ static struct hid_descriptor hidg_desc = {
 };
 
 /* High-Speed Support */
-
 static struct usb_endpoint_descriptor hidg_hs_in_ep_desc = {
     .bLength             =  USB_DT_ENDPOINT_SIZE,
     .bDescriptorType     =  USB_DT_ENDPOINT,
@@ -102,7 +120,7 @@ static struct usb_endpoint_descriptor hidg_hs_in_ep_desc = {
                                 */
 };
 
-#ifdef ENABLE_DOWNSTREAM
+#ifdef CONFIG_MCU_UDC_HID_ENABLE_DOWNSTREAM
 static struct usb_endpoint_descriptor hidg_hs_out_ep_desc = {
     .bLength             = USB_DT_ENDPOINT_SIZE,
     .bDescriptorType     = USB_DT_ENDPOINT,
@@ -120,7 +138,7 @@ static struct usb_descriptor_header *hidg_hs_descriptors[] = {
     (struct usb_descriptor_header *)&hidg_interface_desc,
     (struct usb_descriptor_header *)&hidg_desc,
     (struct usb_descriptor_header *)&hidg_hs_in_ep_desc,
-#ifdef ENABLE_DOWNSTREAM
+#ifdef CONFIG_MCU_UDC_HID_ENABLE_DOWNSTREAM
     (struct usb_descriptor_header *)&hidg_hs_out_ep_desc,
 #endif
     NULL,
@@ -140,7 +158,7 @@ static struct usb_endpoint_descriptor hidg_fs_in_ep_desc = {
                                  */
 };
 
-#ifdef ENABLE_DOWNSTREAM
+#ifdef CONFIG_MCU_UDC_HID_ENABLE_DOWNSTREAM
 static struct usb_endpoint_descriptor hidg_fs_out_ep_desc = {
     .bLength        = USB_DT_ENDPOINT_SIZE,
     .bDescriptorType    = USB_DT_ENDPOINT,
@@ -158,13 +176,11 @@ static struct usb_descriptor_header *hidg_fs_descriptors[] = {
     (struct usb_descriptor_header *)&hidg_interface_desc,
     (struct usb_descriptor_header *)&hidg_desc,
     (struct usb_descriptor_header *)&hidg_fs_in_ep_desc,
-#ifdef ENABLE_DOWNSTREAM
+#ifdef CONFIG_MCU_UDC_HID_ENABLE_DOWNSTREAM
     (struct usb_descriptor_header *)&hidg_fs_out_ep_desc,
 #endif
     NULL,
 };
-
-/*                                 Strings                                 */
 
 #define CT_FUNC_HID_IDX    0
 
@@ -183,12 +199,9 @@ static struct usb_gadget_strings *ct_func_strings[] = {
     NULL,
 };
 
-struct hidg_func_node {
-    struct usb_function_instance *fi;
-    struct usb_function *f;
-    struct list_head node;
-    struct hidg_func_descriptor *func;
-};
+#ifdef CONFIG_MCU_UDC_ENABLE_UAC2
+extern struct uac_internal_callbacks our_callback_ops;
+#endif
 
 static LIST_HEAD(hidg_func_list);
 
@@ -196,10 +209,44 @@ static struct hidg_func_node g_entry;
 static struct f_hidg g_hidg;
 static struct f_hid_opts g_hid_opts;
 #define MAX_REPORT_LEN 8
-//#define MAX_Q_LEN 4
+
 static u8 g_report_rbuf[REPORT_LENGTH];
 
+#define US_BUFF_SIZE (REPORT_LENGTH * 10)
+#define DS_BUFF_SIZE (REPORT_LENGTH * 10)
+static u8 us_buff[US_BUFF_SIZE];
+#ifdef CONFIG_MCU_UDC_HID_ENABLE_DOWNSTREAM
+static u8 ds_buff[DS_BUFF_SIZE];
+#endif
 
+#if defined (CONFIG_MCU_UDC_HID_PROTOCOL_NONE)
+static struct hidg_func_descriptor our_hid_data = {
+    .subclass            = 0, /* No subclass */
+    .protocol            = 0, /* Keyboard */
+    //.protocol        = 0, /* NULL */
+    .report_length        = REPORT_LENGTH,
+    .report_desc_length  = 28,
+    .report_desc         = {
+        0x06, 0x00, 0xFF,
+        0x09, 0x00,
+        0xA1, 0x01,
+
+        0x06, 0x00, 0xFF,
+        0x09, 0x00,
+        0x15, 0x00,
+        0x26, 0xFF, 0x00,
+        0x75, 0x08,
+        0x95, 0x40,
+        0x81, 0x02,
+
+        0x09, 0x00,
+        0x91, 0x02,
+
+        0xC0,
+    }
+};
+#else
+// default CONFIG_MCU_UDC_HID_PROTOCOL_KEYBOARD
 /* hid descriptor for a keyboard temperarily*/
 static struct hidg_func_descriptor our_hid_data = {
     .subclass            = 0, /* No subclass */
@@ -248,89 +295,181 @@ static struct hidg_func_descriptor our_hid_data = {
         0xc0        /* END_COLLECTION                         */
     }
 };
+#endif
 
 /*-------------------------------------------------------------------------*/
-/*                              my Char Device                                */
-
-static void f_hidg_req_complete(struct usb_ep *ep, struct usb_request *req)
+/*
+ * circular_buf_alloc
+ *
+ * Allocate a circular buffer and all associated memory.
+ */
+static int circular_buf_alloc(struct circular_buff *cb, void *buf, unsigned size)
 {
-    struct f_hidg *hidg = (struct f_hidg *)ep->driver_data;
+    if (!buf)
+        return -1;
 
-    if (req->status != 0)
-        DBG("End Point Request ERROR: %d\n", req->status);
+    cb->buf      = (char *)buf;
+    cb->buf_size = size;
+    cb->buf_put  = cb->buf;
+    cb->buf_get  = cb->buf;
 
-    hidg->write_pending = 0;
-
-    return ;
-}
-
-unsigned int HidWrite(int handle, const char *buffer, unsigned int count)
-{
-    struct f_hidg *hidg  = (struct f_hidg *)handle;
-    ssize_t status = -ENOMEM;
-    char max_wait_count = 3;
-
-    if (!hidg->running)
-        return -ENXIO;
-    if (!hidg->is_open)
-        return -ENXIO;
-
-#define WRITE_COND (!hidg->write_pending)
-    /* write queue */
-    while (!WRITE_COND && max_wait_count--) {
-        mdelay(1);
-    }
-
-    if (!max_wait_count)
-        return -ENXIO;
-
-    count  = min_t(unsigned, count, hidg->report_length);
-    memcpy(hidg->req->buf, buffer, count);
-
-    hidg->req->status   = 0;
-    hidg->req->zero     = 0;
-    hidg->req->length   = count;
-    hidg->req->complete = f_hidg_req_complete;
-    hidg->req->context  = hidg;
-    hidg->write_pending = 1;
-
-    status = usb_ep_queue(hidg->in_ep, hidg->req);
-    if (status < 0) {
-        DBG("usb_ep_queue error on int endpoint %zd\n", status);
-        hidg->write_pending = 0;
-    } else {
-        status = count;
-    }
-
-    return status;
-}
-
-#undef WRITE_COND
-#undef READ_COND
-
-int HidClose(int handle)
-{
-    struct f_hidg *p_f_hidg = (struct f_hidg *)handle;
-    p_f_hidg->write_pending = true;
-    p_f_hidg->is_open = false;
+    DBG ("cb : %p buf : %p, size : %d\n", cb, buf, size);
 
     return 0;
 }
 
-int HidOpen(void)
+/*
+ * circular_buf_free
+ *
+ * Free the buffer and all associated memory.
+ */
+static void circular_buf_free(struct circular_buff *cb)
 {
-    int *handle = NULL;
-    handle = (int *)&g_hidg;
-    DBG("handle %p\n",handle);
-    g_hidg.is_open = true;
-    g_hidg.write_pending = false;
-
-    return (int)handle;
+    cb->buf      = NULL;
+    cb->buf_size = 0;
 }
+
+/*
+ * circular_buf_clear
+ *
+ * Clear out all data in the circular buffer.
+ */
+static void circular_buf_clear(struct circular_buff *cb)
+{
+    cb->buf_get = cb->buf_put;
+    /* equivalent to a get of all data available */
+}
+
+/*
+ * circular_buf_data_avail
+ *
+ * Return the number of bytes of data written into the circular
+ * buffer.
+ */
+static unsigned circular_buf_data_avail(struct circular_buff *cb)
+{
+    return (cb->buf_size + cb->buf_put - cb->buf_get) % cb->buf_size;
+}
+
+/*
+ * circular_buf_space_avail
+ *
+ * Return the number of bytes of space available in the circular
+ * buffer.
+ */
+static unsigned circular_buf_space_avail(struct circular_buff *cb)
+{
+    return (cb->buf_size + cb->buf_get - cb->buf_put - 1) % cb->buf_size;
+}
+
+/*
+ * circular_buf_put
+ *
+ * Copy data data from a user buffer and put it into the circular buffer.
+ * Restrict to the amount of space available.
+ *
+ * Return the number of bytes copied.
+ */
+static unsigned circular_buf_put(struct circular_buff *cb, const unsigned char *buf, unsigned count)
+{
+    unsigned len;
+
+    len  = circular_buf_space_avail(cb);
+    if (count > len)
+        count = len;
+
+    if (count == 0)
+        return 0;
+
+    len = cb->buf + cb->buf_size - cb->buf_put;
+    if (count > len) {
+        memcpy(cb->buf_put, buf, len);
+        memcpy(cb->buf, buf+len, count - len);
+        cb->buf_put = cb->buf + count - len;
+    } else {
+        memcpy(cb->buf_put, buf, count);
+        if (count < len)
+            cb->buf_put += count;
+        else /* count == len */
+            cb->buf_put = cb->buf;
+    }
+
+    return count;
+}
+
+/*
+ * circular_buf_get
+ *
+ * Get data from the circular buffer and copy to the given buffer.
+ * Restrict to the amount of data available.
+ *
+ * Return the number of bytes copied.
+ */
+static unsigned circular_buf_get(struct circular_buff *cb, unsigned char *buf, unsigned count)
+{
+    unsigned len;
+
+    len = circular_buf_data_avail(cb);
+    if (count > len)
+        count = len;
+
+    if (count == 0)
+        return 0;
+
+    len = cb->buf + cb->buf_size - cb->buf_get;
+    if (count > len) {
+        memcpy(buf, cb->buf_get, len);
+        memcpy(buf+len, cb->buf, count - len);
+        cb->buf_get = cb->buf + count - len;
+    } else {
+        memcpy(buf, cb->buf_get, count);
+        if (count < len)
+            cb->buf_get += count;
+        else /* count == len */
+            cb->buf_get = cb->buf;
+    }
+
+    return count;
+}
+
+/*
+ * hid_send_packet
+ *
+ * If there is data to send, a packet is built in the given
+ * buffer and the size is returned.  If there is no data to
+ * send, 0 is returned.
+ *
+ * Called with port_lock held.
+ */
+static int hid_send_packet(struct f_hidg *hidg, unsigned char *packet, unsigned size)
+{
+    unsigned len;
+
+    len = circular_buf_data_avail(&hidg->us_cb);
+    if (len < size)
+        size = len;
+    if (size != 0)
+        size = circular_buf_get(&hidg->us_cb, packet, size);
+    return size;
+}
+
+#ifdef CONFIG_MCU_UDC_HID_ENABLE_DOWNSTREAM
+static int hid_read_packet(struct f_hidg *hidg, unsigned char *packet, unsigned size)
+{
+    unsigned len;
+
+    len = circular_buf_data_avail(&hidg->ds_cb);
+    if (len < size)
+        size = len;
+    if (size != 0)
+        size = circular_buf_get(&hidg->ds_cb, packet, size);
+    return size;
+}
+#endif
 
 /*-------------------------------------------------------------------------*/
 /*                                usb_function                             */
-#ifdef ENABLE_DOWNSTREAM
+#ifdef CONFIG_MCU_UDC_HID_ENABLE_DOWNSTREAM
 static unsigned char req_buff[REPORT_LENGTH];
 struct usb_request *alloc_ep_req(struct usb_ep *ep, int len, int default_len)
 {
@@ -360,6 +499,7 @@ static inline struct usb_request *hidg_alloc_ep_req(struct usb_ep *ep,
     return alloc_ep_req(ep, length, length);
 }
 
+#if 0
 static void pt_buf(unsigned char *buff, unsigned int len)
 {
     unsigned int i;
@@ -375,21 +515,40 @@ static void pt_buf(unsigned char *buff, unsigned int len)
 
     printf ("\n");
 }
+#endif
 
 static void hidg_set_report_complete(struct usb_ep *ep, struct usb_request *req)
 {
     struct f_hidg *hidg = (struct f_hidg *) req->context;
+    bool disconnect = false;
     int status;
 
-    if (req->status) {
-        printf ("%s, req status : %d\n", __func__, req->status);
-        return ;
+    switch (req->status) {
+        case -ESHUTDOWN:
+            disconnect = true;
+            DBG ("hid disconnect\n");
+            break;
+
+        default:
+            /* presumably a transient fault */
+            DBG ("%s hid unknow status %d\n", __func__, req->status);
+            /* FALLTHROUGH */
+        case 0:
+            /* normal completion */
+            break;
     }
 
-    printf ("%s, received, req len : %d, actual : %d, status : %d\n", __func__, req->length, req->actual, req->status);
-    pt_buf(req->buf, req->length);
+    DBG ("%s, received, req len : %d, actual : %d, status : %d\n", __func__, req->length, req->actual, req->status);
+    //pt_buf(req->buf, req->length);
 
-    if (!hidg->running)
+    if (req->actual) {
+        unsigned int count;
+        count = circular_buf_put(&hidg->ds_cb, req->buf, req->actual);
+        if (count < req->actual)
+            DBG ("buff is overflowed\n");
+    }
+
+    if (disconnect || !hidg->running)
         return ;
 
     status = usb_ep_queue(hidg->out_ep, req);
@@ -397,6 +556,67 @@ static void hidg_set_report_complete(struct usb_ep *ep, struct usb_request *req)
         printf("%s queue req error --> %d\n", hidg->out_ep->name, status);
 }
 #endif
+
+static int hidwrite(struct f_hidg *hidg);
+
+static void f_hidg_req_complete(struct usb_ep *ep, struct usb_request *req)
+{
+    struct f_hidg *hidg = (struct f_hidg *)ep->driver_data;
+
+    hidg->write_pending = 0;
+
+    switch (req->status) {
+        default:
+            DBG ("%s unknow status %d\n", __func__, req->status);
+            /* FALL THROUGH */
+        case 0:
+            /* normal completion */
+            if (circular_buf_data_avail(&hidg->us_cb))
+                hidwrite(hidg);
+            break;
+
+        case -ESHUTDOWN:
+            /* disconnect */
+            DBG ("%s hid shutdown\n", __func__);
+            break;
+    }
+
+    return ;
+}
+
+static int hidwrite(struct f_hidg *hidg)
+{
+    int status = -ENOMEM;
+    unsigned int count;
+
+    if (!hidg->running)
+        return -ENXIO;
+    if (!hidg->is_open)
+        return -ENXIO;
+
+#define HID_IS_BUSY (hidg->write_pending)
+    if (HID_IS_BUSY)
+        return -1;
+
+    count = hid_send_packet(hidg, hidg->req->buf, hidg->report_length);
+    if (count == 0)
+        return 0;
+
+    hidg->req->status   = 0;
+    hidg->req->zero     = 0;
+    hidg->req->length   = count;
+    hidg->req->complete = f_hidg_req_complete;
+    hidg->req->context  = hidg;
+    hidg->write_pending = 1;
+
+    status = usb_ep_queue(hidg->in_ep, hidg->req);
+    if (status < 0) {
+        DBG("usb_ep_queue error on int endpoint %zd\n", status);
+        hidg->write_pending = 0;
+    }
+
+    return status;
+}
 
 static int hidg_setup(struct usb_function *f,
         const struct usb_ctrlrequest *ctrl)
@@ -501,7 +721,7 @@ static void hidg_disable(struct usb_function *f)
     struct f_hidg *hidg = func_to_hidg(f);
 
     usb_ep_disable(hidg->in_ep);
-#ifdef ENABLE_DOWNSTREAM
+#ifdef CONFIG_MCU_UDC_HID_ENABLE_DOWNSTREAM
     usb_ep_disable(hidg->out_ep);
 #endif
 
@@ -525,9 +745,6 @@ static void hidg_suspend(struct usb_function *f)
 
     return ;
 }
-#ifdef CONFIG_MCU_UDC_ENABLE_UAC2
-extern struct uac_internal_callbacks our_callback_ops;
-#endif
 
 static int hidg_set_alt(struct usb_function *f, unsigned intf, unsigned alt)
 {
@@ -552,8 +769,10 @@ static int hidg_set_alt(struct usb_function *f, unsigned intf, unsigned alt)
             goto fail;
         }
         hidg->in_ep->driver_data = hidg;
+
+        circular_buf_clear(&hidg->us_cb);
     }
-#ifdef ENABLE_DOWNSTREAM
+#ifdef CONFIG_MCU_UDC_HID_ENABLE_DOWNSTREAM
     if (hidg->out_ep != NULL) {
         int i;
         usb_ep_disable(hidg->out_ep);
@@ -572,14 +791,13 @@ static int hidg_set_alt(struct usb_function *f, unsigned intf, unsigned alt)
         }
 
         hidg->out_ep->driver_data = hidg;
+        circular_buf_clear(&hidg->ds_cb);
 
         /*
          * allocate a bunch of read buffers and queue them all at once.
          */
         for (i = 0; i < hidg->qlen && status == 0; i++) {
-            struct usb_request *req =
-                hidg_alloc_ep_req(hidg->out_ep,
-                        hidg->report_length);
+            struct usb_request *req = hidg_alloc_ep_req(hidg->out_ep, hidg->report_length);
             if (req) {
                 req->complete = hidg_set_report_complete;
                 req->context  = hidg;
@@ -603,18 +821,6 @@ static int hidg_set_alt(struct usb_function *f, unsigned intf, unsigned alt)
 #endif
 fail:
     return status;
-}
-
-unsigned int Uac2HidGetState(void)
-{
-#ifdef CONFIG_MCU_UDC_ENABLE_UAC2
-    if (our_callback_ops.callback_ops.notify_callback)
-    {
-        return our_callback_ops.state;
-    }
-    else
-#endif
-        return 0;
 }
 
 static int hidg_bind(struct usb_configuration *c, struct usb_function *f)
@@ -645,7 +851,7 @@ static int hidg_bind(struct usb_configuration *c, struct usb_function *f)
     if (!ep)
         goto fail;
     hidg->in_ep = ep;
-#ifdef ENABLE_DOWNSTREAM
+#ifdef CONFIG_MCU_UDC_HID_ENABLE_DOWNSTREAM
     status = -ENODEV;
     ep = usb_ep_autoconfig(c->cdev->gadget, &hidg_fs_out_ep_desc);
     if (!ep)
@@ -666,7 +872,7 @@ static int hidg_bind(struct usb_configuration *c, struct usb_function *f)
 
     hidg_hs_in_ep_desc.wMaxPacketSize = cpu_to_le16(hidg->report_length);
     hidg_fs_in_ep_desc.wMaxPacketSize = cpu_to_le16(hidg->report_length);
-#ifdef ENABLE_DOWNSTREAM
+#ifdef CONFIG_MCU_UDC_HID_ENABLE_DOWNSTREAM
     hidg_hs_out_ep_desc.wMaxPacketSize = cpu_to_le16(hidg->report_length);
     hidg_fs_out_ep_desc.wMaxPacketSize = cpu_to_le16(hidg->report_length);
 #endif
@@ -681,7 +887,7 @@ static int hidg_bind(struct usb_configuration *c, struct usb_function *f)
 
     hidg_hs_in_ep_desc.bEndpointAddress =
         hidg_fs_in_ep_desc.bEndpointAddress;
-#ifdef ENABLE_DOWNSTREAM
+#ifdef CONFIG_MCU_UDC_HID_ENABLE_DOWNSTREAM
     hidg_hs_out_ep_desc.bEndpointAddress =
         hidg_fs_out_ep_desc.bEndpointAddress;
 #endif
@@ -733,6 +939,12 @@ static void hidg_free(struct usb_function *f)
     struct f_hid_opts *opts;
 
     hidg = func_to_hidg(f);
+
+    circular_buf_free(&hidg->us_cb);
+#ifdef CONFIG_MCU_UDC_HID_ENABLE_DOWNSTREAM
+    circular_buf_free(&hidg->ds_cb);
+#endif
+
     opts = container_of(f->fi, struct f_hid_opts, func_inst);
     memset(hidg, 0, sizeof(struct f_hidg));
 
@@ -747,7 +959,7 @@ static void hidg_unbind(struct usb_configuration *c, struct usb_function *f)
 
     /* disable/free request and end point */
     usb_ep_disable(hidg->in_ep);
-#ifdef ENABLE_DOWNSTREAM
+#ifdef CONFIG_MCU_UDC_HID_ENABLE_DOWNSTREAM
     usb_ep_disable(hidg->out_ep);
 #endif
     usb_ep_free_request(hidg->in_ep, hidg->req);
@@ -788,14 +1000,18 @@ static struct usb_function *hidg_alloc(struct usb_function_instance *fi)
     hidg->func.suspend = hidg_suspend;
 
     hidg->running      = 0;
-#ifdef ENABLE_DOWNSTREAM
+
+    circular_buf_alloc(&hidg->us_cb, us_buff, sizeof(us_buff));
+#ifdef CONFIG_MCU_UDC_HID_ENABLE_DOWNSTREAM
+    circular_buf_alloc(&hidg->ds_cb, ds_buff, sizeof(ds_buff));
     hidg->qlen = 1;
 #endif
 
     return &hidg->func;
 }
 
-/****************************** Configurations ******************************/
+/*-------------------------- internal interface --------------------------*/
+
 static struct usb_function_driver hid_func = {
     .name = "hid",
     .alloc_inst = hidg_alloc_inst,
@@ -901,4 +1117,72 @@ int HidDone(void)
     ret = hid_mod_uninit();
 
     return ret;
+}
+
+/*----------------------------------- API -----------------------------------*/
+
+int HidOpen(void)
+{
+    int *handle = NULL;
+    handle = (int *)&g_hidg;
+    DBG("handle %p\n",handle);
+    g_hidg.is_open = true;
+    g_hidg.write_pending = 0;
+
+    return (int)handle;
+}
+
+int HidClose(int handle)
+{
+    struct f_hidg *p_f_hidg = (struct f_hidg *)handle;
+    p_f_hidg->write_pending = 1;
+    p_f_hidg->is_open = false;
+
+    return 0;
+}
+
+int HidWrite(int handle, unsigned char *buffer, unsigned int count)
+{
+    struct f_hidg *hidg  = (struct f_hidg *)handle;
+    int ret = 0;
+
+    if (count) {
+        gx_disable_irq();
+        ret = circular_buf_put(&hidg->us_cb, buffer, count);
+        gx_enable_irq();
+    }
+
+    hidwrite(hidg);
+
+    return ret;
+}
+
+int HidRead(int handle, unsigned char *buffer, unsigned int count)
+{
+#ifdef CONFIG_MCU_UDC_HID_ENABLE_DOWNSTREAM
+    struct f_hidg *hidg  = (struct f_hidg *)handle;
+    int ret = 0;
+
+    if (count) {
+        gx_disable_irq();
+        ret = hid_read_packet(hidg, buffer, count);
+        gx_enable_irq();
+    }
+
+    return ret;
+#else
+    return 0;
+#endif
+}
+
+unsigned int Uac2HidGetState(void)
+{
+#ifdef CONFIG_MCU_UDC_ENABLE_UAC2
+    if (our_callback_ops.callback_ops.notify_callback)
+    {
+        return our_callback_ops.state;
+    }
+    else
+#endif
+        return 0;
 }

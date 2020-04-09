@@ -1,6 +1,6 @@
 #
 # Voice Signal Preprocess
-# Copyright (C) 2001-2018 NationalChip Co., Ltd
+# Copyright (C) 2001-2020 NationalChip Co., Ltd
 # ALL RIGHTS RESERVED!
 #
 # Makefile: Firmware Binary Dumper
@@ -102,11 +102,6 @@ PROXY_OFFSET                := $(shell ../scripts/decode_json.sh $(FLASH_MAP) "p
 OEM_OFFSET                  := $(shell ../scripts/decode_json.sh $(FLASH_MAP) "oem")
 # Get offset from flash_map.json, this file is necessary for vsp.bin
 
-
-ttt:=../output/dsp.fw
-
-
-
 vsp.bin: output/dsp.fw
 	@make -C ../tools/imageinfo mkimageinfo
 	@rm -f output/ota.bin output/$@
@@ -125,14 +120,19 @@ vsp.bin: output/dsp.fw
 	@echo "---------------------------------------------------"
 	@echo
 	@cp ../output/mcu_nor.bin ./output
+	@../scripts/check_fw_size.sh output/mcu_nor.bin $$(($(MCU_NOR_BIN_OFFSET))) $$(($(DSP_FW_OFFSET)))
 	@../scripts/mkimage.sh $$(($(IMAGE_INFO_OFFSET))) output/mcu_nor.bin $$(($(MCU_NOR_BIN_OFFSET))) output/ota.bin
+	@../scripts/check_fw_size.sh output/dsp.fw $$(($(DSP_FW_OFFSET))) $$(($(IMAGE_INFO_OFFSET)))
 	@../scripts/mkimage.sh $$(($(IMAGE_INFO_OFFSET))) output/dsp.fw $$(($(DSP_FW_OFFSET))) output/ota.bin
 	@../tools/imageinfo/mkimageinfo -S $$(($(IMAGE_VERSION))) -f output/ota.bin -o output/imageinfo.bin
 	@cat output/imageinfo.bin >> output/ota.bin
 	@../scripts/mkimage.sh $$(($(FLAH_TOTAL_SIZE))) output/ota.bin 0 output/$@
     ifeq (../output/mcu_main_factory.bin,$(wildcard ../output/mcu_main_factory.bin))
     ifeq (../output/dsp_factory.fw,$(wildcard ../output/dsp_factory.fw))
+	@cp ../output/mcu_main_factory.bin ../output/dsp_factory.fw ./output
+	@../scripts/check_fw_size.sh output/mcu_main_factory.bin $$(($(MCU_MAIN_FACTORY_BIN_OFFSET))) $$(($(DSP_FACTORY_FW_OFFSET)))
 	@../scripts/mkimage.sh $$(($(FLAH_TOTAL_SIZE))) ../output/mcu_main_factory.bin $$(($(MCU_MAIN_FACTORY_BIN_OFFSET))) output/$@
+	@../scripts/check_fw_size.sh output/mcu_main_factory.bin $$(($(DSP_FACTORY_FW_OFFSET))) $$(($(PROXY_OFFSET)))
 	@../scripts/mkimage.sh $$(($(FLAH_TOTAL_SIZE))) ../output/dsp_factory.fw $$(($(DSP_FACTORY_FW_OFFSET))) output/$@
     else
 	@echo " _____________________________Warning__________________________________ "
@@ -144,8 +144,18 @@ vsp.bin: output/dsp.fw
 	@echo "|Can not find mcu_main_factory.bin, vsp.bin is without factory Firmware|"
 	@echo " ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ "
     endif
+	@cp vsp_zip_readme.md output/README.md
+	@git rev-parse HEAD >> output/README.md
+	@echo "branch info:" >> output/README.md
+	@git branch -v | awk '/\*/' >> output/README.md
+	@echo "pc info:" >> output/README.md
+	@echo $$USER >> output/README.md
+	@pwd >> output/README.md
+	@echo "time:" >> output/README.md
+	@date >>  output/README.md
+	@echo >>  output/README.md
 	@rm -f ./output/vsp.zip
-	@zip -q -j ./output/vsp.zip ../output/mcu_nor.bin ./output/dsp.fw ./output/vsp.bin ../mcu/boards/$(CONFIG_BOARD_VENDOR)/$(CONFIG_BOARD_MODEL)/flash_map.json ../.config
+	@zip -q -j ./output/vsp.zip ../output/mcu_nor.bin ./output/dsp.fw ./output/vsp.bin ../mcu/boards/$(CONFIG_BOARD_VENDOR)/$(CONFIG_BOARD_MODEL)/flash_map.json ../.config ./output/README.md
 	@echo "---------------------------------------------------"
 	@ls -l output/ota.bin
 	@ls -l output/$@
