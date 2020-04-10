@@ -39,6 +39,7 @@
 #include "common/vsp_vpa.h"
 #include "common/vsp_plc_event.h"
 #include "common/vsp_uart_proxy.h"
+#include "common/vsp_agc.h"
 
 #define LOG_TAG "[PLC]"
 
@@ -486,8 +487,13 @@ static int _PlcAudioInRecordCallback(int frame_index, void *priv)
         ctx_addr->ctx_index     = context_index;
         ctx_addr->vad           = 0;
         ctx_addr->kws           = 0;
+#ifdef CONFIG_VSP_PLC_ENABLE_AGC
+        ctx_addr->mic_gain      = VspAgcGetMicGain();
+        ctx_addr->ref_gain      = VspAgcGetRefGain();
+#else
         ctx_addr->mic_gain      = AudioInGetMicGain();
         ctx_addr->ref_gain      = AudioInGetRefGain();
+#endif
         ctx_addr->direction     = -1;
 
         // Send a context to DSP
@@ -509,6 +515,9 @@ static int _PlcAudioInRecordCallback(int frame_index, void *priv)
         DspPostVspMessage((unsigned int *)&message, message.header.size + 1);
     }
 
+#ifdef CONFIG_VSP_PLC_ENABLE_AGC
+    VspAudioInAgcAdjustGain();
+#endif
     return 0;
 }
 //=================================================================================================
@@ -777,6 +786,12 @@ static int _PlcModeInit(VSP_MODE_TYPE prev_mode)
     VspLoadVpaConfigFromFlash(FLASH_OFFSET_VPA_CONFIGE, (unsigned char *)s_audio_out_buffer);
 #endif
 
+#ifdef CONFIG_VSP_PLC_ENABLE_AGC
+    // Enable AGC
+    VspInitGainControl(NULL);
+    VspAudioInInitAgcConfig(NULL);
+    VspAudionInSetAgcSmoothParam(50);
+#endif
     printf(LOG_TAG"Init PLC mode done with %d ms\n", get_time_ms() - start);
     return 0;
 }

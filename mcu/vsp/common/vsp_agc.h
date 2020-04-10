@@ -30,7 +30,7 @@ unsigned char VspAgcGetRefGain(void);
 
 int VspAudioInInitAgcConfig(AUDIO_IN_AGC_CONFIG *agc_handle);
 int VspInitGainControl(VSP_AGC_HANDLE *acg_config);
-int VspAudioInAgcAdjustGain();
+int VspAudioInAgcAdjustGain(void);
 int VspAudionInSetAgcSmoothParam(unsigned int threshold);
 
 

@@ -1,6 +1,6 @@
 #
 # Voice Signal Preprocess
-# Copyright (C) 2001-2019 NationalChip Co., Ltd
+# Copyright (C) 2001-2020 NationalChip Co., Ltd
 # ALL RIGHTS RESERVED!
 #
 # Makefile: source list of VSP Common
@@ -23,5 +23,9 @@ endif
 ifeq ($(CONFIG_VSP_UART_PROXY_ENABLE), y)
 common_objs += vsp/common/vsp_uart_proxy.o
 endif
+ifeq ($(CONFIG_VSP_AGC_FUNCTION_ENABLE), y)
+common_objs += vsp/common/vsp_agc.o
+endif
+
 
 

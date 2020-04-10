@@ -6,6 +6,7 @@
  */
 
 #include <stdio.h>
+#include <string.h>
 #include <driver/audio_mic.h>
 #include <driver/audio_ref.h>
 #include "vsp_agc.h"
@@ -40,7 +41,7 @@ unsigned char VspAgcGetRefGain(void)
 int VspInitGainControl(VSP_AGC_HANDLE *agc_handle)
 {
     if (agc_handle) {
-        memcpy(s_agc_handle, agc_handle, sizeof(VSP_AGC_HANDLE));
+        memcpy((void*)&s_agc_handle, (void*)agc_handle, sizeof(VSP_AGC_HANDLE));
     } else {
         // The default value will keep tha agc dose not modify the default gain vaule
         s_agc_handle.curr_agc_ctrl.mic_gain = AudioInGetMicGain();
@@ -52,7 +53,7 @@ int VspInitGainControl(VSP_AGC_HANDLE *agc_handle)
     return 0;
 }
 
-int VspAudioInAgcAdjustGain()
+int VspAudioInAgcAdjustGain(void)
 {
     // Need be carefull to increase the gain
     unsigned int agc_eng    = AudioInGetAgcEnergy();
@@ -69,7 +70,6 @@ int VspAudioInAgcAdjustGain()
 
             int max_gain = mic_gain>ref_gain ? mic_gain:ref_gain;
             int min_gain = mic_gain>ref_gain ? ref_gain:mic_gain;
-            printf("g %d %d\n", min_gain, max_gain);
             if( max_gain > MAX_GAIN || min_gain < MIN_GAIN ) {
                 // gain is out of bound
             } else {

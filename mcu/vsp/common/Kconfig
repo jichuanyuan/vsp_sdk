@@ -147,5 +147,10 @@ menu "VSP Basic Functions settings"
             depends on VSP_PLC_LOAD_EVENT_BEHAVIOR_CONFIG_ENABLE
 
     endmenu # "Vsp Plc Settings"
+
+    config VSP_AGC_FUNCTION_ENABLE
+        bool "Enable AGC Function"
+        default n
+
 endmenu # "VSP Basic Functions settings"
 
