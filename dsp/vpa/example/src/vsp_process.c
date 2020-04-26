@@ -14,11 +14,13 @@
 #include <string.h>
 
 #include <vsp_context.h>
+#include <vsp_param.h>
 
 #include <base/base_reg.h>
 #include <base/base_printf.h>
 #include <base/base_mcu.h>
 #include <base/base_snpu.h>
+#include <base/base_otp.h>
 
 #include <vsp/vsp_process.h>
 #include <vsp/vsp_helper.h>
@@ -27,6 +29,7 @@
 #include "owl_kws.h"
 
 //=================================================================================================
+unsigned char sr[64] = {0};
 
 int VspInitialize(VSP_CONTEXT_HEADER *context_header)
 {
@@ -51,11 +54,51 @@ int VspHandleException(int execption)
     return 0;
 }
 
+static void _VspGetOtpInfo(VSP_PARAM *vsp_param)
+{
+    if (vsp_param->param.key.buff_size != 56) {
+        printf ("Invalid param_addr\n");
+        printf("\n(>﹏<) Verify Signature Failed!! (>﹏<)\n\n");
+        while(1);
+    }
+
+    // Get signature
+    memcpy ((void *)sr, (void *)(vsp_param->param.key.buff_addr), 56);
+    unsigned int dsp_key = OtpGetValue(OTP_DSP_KEY_LOW);
+    sr[56 + 0] = (char)(dsp_key >>  0) & 0xff;
+    sr[56 + 1] = (char)(dsp_key >>  8) & 0xff;
+    sr[56 + 2] = (char)(dsp_key >> 16) & 0xff;
+    sr[56 + 3] = (char)(dsp_key >> 24) & 0xff;
+    dsp_key = OtpGetValue(OTP_DSP_KEY_HIGH);
+    sr[56 + 4] = (char)(dsp_key >>  0) & 0xff;
+    sr[56 + 5] = (char)(dsp_key >>  8) & 0xff;
+    sr[56 + 6] = (char)(dsp_key >> 16) & 0xff;
+    sr[56 + 7] = (char)(dsp_key >> 24) & 0xff;
+
+}
+
 int VspSetParam(void *param_addr, unsigned int param_size)
 {
+    if (!param_addr) {
+        printf ("Invalid param_addr\n");
+        return -1;
+    }
+
 #ifdef CONFIG_VSP_VPA_EXAMPLE_ENABLE_KWS
     VspInitCtcUserKwsLabel(param_addr, param_size);
 #endif
+
+    xthal_dcache_region_invalidate(param_addr, param_size);
+    VSP_PARAM *vsp_param = (VSP_PARAM *)param_addr;
+    switch (vsp_param->type) {
+        case VSP_PARAM_TYPE_OTP_KEY:
+            _VspGetOtpInfo(vsp_param);
+            break;
+
+        default:
+            break;
+    }
+
     return 0;
 }
 
