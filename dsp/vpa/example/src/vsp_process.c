@@ -75,6 +75,9 @@ static void _VspGetOtpInfo(VSP_PARAM *vsp_param)
     sr[56 + 6] = (char)(dsp_key >> 16) & 0xff;
     sr[56 + 7] = (char)(dsp_key >> 24) & 0xff;
 
+    // Get ChipID
+    unsigned int public_id_low = OtpGetValue(OTP_PUBLIC_ID_LOW);
+    unsigned int public_id_high = OtpGetValue(OTP_PUBLIC_ID_HIGH);
 }
 
 int VspSetParam(void *param_addr, unsigned int param_size)
