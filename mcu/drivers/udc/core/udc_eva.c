@@ -40,6 +40,10 @@
 
 // data structure
 
+#ifdef CONFIG_MCU_UDC_ENABLE_UAC2
+extern struct uac_internal_callbacks our_callback_ops;
+#endif
+
 struct usb_udc {
     struct usb_gadget_driver  *driver;
     struct usb_gadget         *gadget;
@@ -1865,6 +1869,10 @@ static int composite_setup(struct usb_gadget *gadget, const struct usb_ctrlreque
             }
 
             value = set_config(cdev, ctrl, w_value);
+#ifdef CONFIG_MCU_UDC_ENABLE_UAC2
+            if (our_callback_ops.callback_ops.notify_callback)
+                our_callback_ops.callback_ops.notify_callback(NOTIFY_STATUS_DEVICE, USB_DEVICE_CONFIGURED);
+#endif
             break;
         case USB_REQ_GET_CONFIGURATION:
             if (ctrl->bRequestType != USB_DIR_IN)
@@ -3883,9 +3891,6 @@ static void evaudc_clear_stall_all_ep(struct evausb_udc *udc)
 
     return ;
 }
-#ifdef CONFIG_MCU_UDC_ENABLE_UAC2
-extern struct uac_internal_callbacks our_callback_ops;
-#endif
 
 static void lower_freq(void);
 static void recover_freq(void);
@@ -3928,7 +3933,7 @@ static void evaudc_startup_handler(struct evausb_udc *udc, u32 intrstatus)
 #ifdef CONFIG_MCU_UDC_ENABLE_UAC2
         our_callback_ops.state |= (1<<UAC2_CONNECT_STATE_BIT);
         if (our_callback_ops.callback_ops.notify_callback)
-            our_callback_ops.callback_ops.notify_callback(our_callback_ops.state);
+            our_callback_ops.callback_ops.notify_callback(NOTIFY_STATUS_DEVICE, USB_DEVICE_RESET);
 #endif
         evaudc_stop_activity(udc);
         evaudc_clear_stall_all_ep(udc);
@@ -3958,7 +3963,7 @@ static void evaudc_startup_handler(struct evausb_udc *udc, u32 intrstatus)
 #ifdef CONFIG_MCU_UDC_ENABLE_UAC2
         our_callback_ops.state &= ~(1<<UAC2_CONNECT_STATE_BIT);
         if (our_callback_ops.callback_ops.notify_callback)
-            our_callback_ops.callback_ops.notify_callback(our_callback_ops.state);
+            our_callback_ops.callback_ops.notify_callback(NOTIFY_STATUS_DEVICE, USB_DEVICE_SUSPEND);
 #endif
         //clear the interrupt
         udc->write_fn(udc->addr,PING_USB_IRQ_REG_ADDR,EVAUSB_STATUS_SUSPIEIRQ_MASK);
@@ -4310,6 +4315,10 @@ static void evaudc_handle_setup(struct evausb_udc *udc)
         udc->write_fn(udc->addr, UDC_FN_CTRL_REG_ADDR, dcfg);
 #endif
             evaudc_setaddress(udc);
+#ifdef CONFIG_MCU_UDC_ENABLE_UAC2
+            if (our_callback_ops.callback_ops.notify_callback)
+                our_callback_ops.callback_ops.notify_callback(NOTIFY_STATUS_DEVICE, USB_DEVICE_ADDRESSED);
+#endif
             return;
         case USB_REQ_CLEAR_FEATURE:
         case USB_REQ_SET_FEATURE:

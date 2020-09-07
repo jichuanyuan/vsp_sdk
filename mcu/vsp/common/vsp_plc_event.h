@@ -46,7 +46,8 @@ typedef struct {
         PLC_STATUS_VPA_ACTIVE,
         PLC_STATUS_VPA_TALKING,
         PLC_STATUS_VPA_BYPASS,
-        PLC_STATUS_VPA_IDLE
+        PLC_STATUS_VPA_IDLE,
+        PLC_STATUS_VPA_TEST
     } vpa_mode;
     unsigned char new_voice_play_task;
 } PLC_STATUS;

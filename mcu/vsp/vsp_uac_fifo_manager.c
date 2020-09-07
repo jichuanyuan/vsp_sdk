@@ -18,6 +18,12 @@
 #define PRINT(format, ...) printf(LOG_TAG format, ##__VA_ARGS__)
 #define AOUT_MAX_READ_LEN 3072
 
+#ifdef CONFIG_VSP_UAC_CAPTURE_ADVANCED_CONTROL
+#define START_GATE CONFIG_VSP_UAC_CAPTURE_START_CONTEXT
+#else
+#define START_GATE (AIN_BUFFER_NUM / 2)
+#endif
+
 typedef struct {
     unsigned int addr;
     unsigned int out_buff_addr;
@@ -196,7 +202,7 @@ void * AudioBuffConsume(unsigned int handle,unsigned int size)
             unsigned int cur_segment;
 
             avalible_context_number = num_ones(bm.used_seg);
-            start_gate     = AIN_BUFFER_NUM / 2;
+            start_gate     = START_GATE;
             cur_segment    = bm.wr_seg;
             bm.virt_wr_seg = cur_segment;
 

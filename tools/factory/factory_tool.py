@@ -25,6 +25,7 @@ import configparser
 serial_port = ""
 serial_raet = 115200
 int_wait_for_serial_ready = 5
+global g_enter_factory_cmd
 
 dict_global_flags = {
                 "testing_flag": False,
@@ -64,6 +65,10 @@ str_otp_test_over = "OTP Test Result"
 str_otp_test_result_pass = "OTP Pass"
 str_finish_test_over = "Finish Test Result"
 str_finish_test_result_pass = "Finish Pass"
+str_fm_test_over = "TX_FREQ Test Result"
+str_fm_test_result_pass = "TX_FREQ Pass"
+str_ble_test_over = "MAC Test Result"
+str_ble_test_result_pass = "MAC Test Result: Pass"
 
 def fun_append_test_log_file(file_name, data):
     with open(file_name, 'ab') as file_handle:
@@ -112,6 +117,18 @@ def fun_test_otp(text):
     else:
         return False
 
+def fun_test_fm(text):
+    if text.find(str_fm_test_result_pass) != -1:
+        return True
+    else:
+        return False
+
+def fun_test_ble(text):
+    if text.find(str_ble_test_result_pass) != -1:
+        return True
+    else:
+        return False
+
 def fun_test_reset():
     varstr_button_test_text.set('重新测试')
     lable_led['bg'] = 'pink'
@@ -141,6 +158,7 @@ def fun_test_reset():
     dict_global_flags["testing_flag"] = False
     dict_global_flags["auto_testing_flag"] = False
     button_test['state'] = "normal"
+    button_test_ble['state'] = "normal"
 
 def fun_thread_serial():
     global dict_global_flags
@@ -202,6 +220,7 @@ def fun_thread_serial():
 
             if serial_port in list_serial_port:
                 try:
+                    #print(str_test_cmd)
                     serial_board = serial.Serial(serial_port, serial_raet)
                     serial_board.flushInput()
                     serial_board.write(str_test_cmd.encode())
@@ -301,9 +320,30 @@ def fun_thread_serial():
                                 lable_sn.config(text=str_temp)
                                 sn_result = str_temp
                             except:
-                                lable_sn['bg'] = 'red'
+                                #lable_sn['bg'] = 'red'
                                 sn_result = 'SN:0000000000000000'
                                 pass
+
+                        if _str_tmp_text.find(str_fm_test_over) != -1:
+                            if fun_test_fm(_str_tmp_text) == True:
+                                fun_refresh_text_and_append_test_log_file(text_log, "-[自动更新]:fm freq切换正常。\n")
+                                test_result = test_result + ' fm freq:OK'
+                                lable_FM['bg'] = 'green'
+                            else:
+                                fun_refresh_text_and_append_test_log_file(text_log, "-[自动更新]:fm freq切换故障。\n")
+                                test_result = test_result + ' fm freq:Fail'
+                                lable_FM['bg'] = 'red'
+
+                        if _str_tmp_text.find(str_ble_test_over) != -1:
+                            dict_global_flags['all_finish_flag'] = True
+                            if fun_test_ble(_str_tmp_text) == True:
+                                fun_refresh_text_and_append_test_log_file(text_log, "-[自动更新]:ble回连mac切换正常。\n")
+                                test_result = test_result + ' ble mac:OK'
+                                lable_bluetooth['bg'] = 'green'
+                            else:
+                                fun_refresh_text_and_append_test_log_file(text_log, "-[自动更新]:ble回连mac切换故障。\n")
+                                test_result = test_result + ' ble mac:Fail'
+                                lable_bluetooth['bg'] = 'red'
                         
                         if _str_tmp_text.find(str_finish_test_over) != -1:
                             fun_refresh_text_and_append_test_log_file(text_log, "-[自动更新]:测试全部完成。\n")
@@ -319,23 +359,27 @@ def fun_thread_serial():
                             dict_global_flags['all_finish_flag'] = True
                             flag_time_test_start_need_set = True
                             button_test['state'] = "normal"
+                            button_test_ble['state'] = "normal"
 
                         if dict_global_flags["all_finish_flag"] == True:
                             dict_global_flags["auto_testing_flag"] = False
                             serial_board.flushInput()
                             flag_time_test_start_need_set = True
                             button_test['state'] = "normal"
+                            button_test_ble['state'] = "normal"
                             break
                         
                         if dict_global_flags["auto_testing_flag"] == False:
                             flag_time_test_start_need_set = True
                             button_test['state'] = "normal"
+                            button_test_ble['state'] = "normal"
                             
                 lock_thread_all.release()
             else:
                 fun_refresh_text_and_append_test_log_file(text_log, "-[提示]:复查串口未找到，请检查与被测机器的连接,并重新测试。\n")
                 dict_global_flags["auto_testing_flag"] = False
                 button_test['state'] = "normal"
+                button_test_ble['state'] = "normal"
                 lock_thread_all.release()
                 continue
 '''
@@ -446,7 +490,73 @@ def fun_button_bluetooth_err_command():                                #当bluet
         lock_thread_serial.release()
 '''
 
+def fun_button_test_ble_command():
+    global g_str_test_cmd2
+    global str_test_cmd
+    lock_thread_all.acquire()
+    button_test_ble['state'] = "disabled"
+    varstr_button_test_text.set('重新测试')
+    lable_led['bg'] = 'pink'
+    lable_speaker['bg'] = 'pink'
+    lable_FM['bg'] = 'pink'
+    lable_bluetooth['bg'] = 'pink'
+    lable_mic['bg'] = 'pink'
+    lable_ref['bg'] = 'pink'
+    lable_uart['bg'] = 'pink'
+    lable_otp['bg'] = 'pink'
+    lable_sn['bg'] = 'pink'
+    lable_sn.config(text='SN:')
+
+    str_test_cmd = g_str_test_cmd2;
+    
+    global dict_global_flags
+    for key in dict_global_flags.keys():                    #修改记录测试状态全局变量为初始值
+        dict_global_flags[key] = False
+
+    #button_led_ok['state'] = "normal"                           #使能按键
+    #button_led_err['state'] = "normal"
+    #button_speaker_ok['state'] = "normal"
+    #button_speaker_err['state'] = "normal"
+    #button_bluetooth_ok['state'] = "normal"                           #使能按键
+    #button_bluetooth_err['state'] = "normal"
+    #button_FM_ok['state'] = "normal"
+    #button_FM_err['state'] = "normal"
+    #button_save['state'] = "normal"
+
+    dict_global_flags["testing_flag"] = True
+    dict_global_flags["auto_testing_flag"] = True
+    fun_refresh_text_and_append_test_log_file(text_log, "-[提示]:准备测试，开始寻找串口。如果超过10秒，请检查与被测机器的连接，或重启本软件。\n")
+    lock_thread_all.release()	
+    
+def fun_button_enter_factory_command():
+    list_serial_port = []
+    list_serial = list(serial.tools.list_ports.comports())
+    for list_serial_sub in list_serial:
+        list_serial_port.append(list(list_serial_sub)[0])
+    if serial_port in list_serial_port:
+        # fun_clear_text(text_log)
+        # fun_refresh_text_and_append_test_log_file(text_log, "-[提示]:找到串口，延时" + str(int_wait_for_serial_ready) + "秒以确保串口准备完成,请等待。\n")   # 将字符串前加上时间戳，然后显示到text组件中、追加到测试log文件
+        try:
+            serial_board = serial.Serial(serial_port, serial_raet)
+            serial_board.flushInput()
+            serial_board.write(g_enter_factory_cmd.encode())
+
+            # button_test['state'] = "normal"
+            # button_test_ble['state'] = "normal"
+            #button_enter_factory['state'] = "disabled"
+            # serial_port = g_serial_port
+            fun_clear_text(text_log)
+            fun_refresh_text_and_append_test_log_file(text_log, "-[提示]:进入产测成功！\n")
+            fun_refresh_text_and_append_test_log_file(text_log, "-[提示]:点击<开始测试>按键进行测试，然后点击<正常>/<故障>按键输入测试结果，最后点击<保存>按键保存测试结果。\n")
+        except:
+            fun_refresh_text_and_append_test_log_file(text_log, "-[提示]:进入产测模式失败！串口打开出现异常，请检查设备后重试。\n")
+            time.sleep(int_wait_for_serial_ready)
+    else:
+        fun_refresh_text_and_append_test_log_file(text_log, "-[提示]:进入产测模式失败！串口" + str(serial_port) + "未找到，请检查设备后重试。\n")   # 将字符串前加上时间戳，然后显示到text组件中、追加到测试log文件
+
 def fun_button_test_command():
+    global g_str_test_cmd1
+    global str_test_cmd
     lock_thread_all.acquire()
     button_test['state'] = "disabled"
     varstr_button_test_text.set('重新测试')
@@ -460,6 +570,8 @@ def fun_button_test_command():
     lable_otp['bg'] = 'pink'
     lable_sn['bg'] = 'pink'
     lable_sn.config(text='SN:')
+
+    str_test_cmd = g_str_test_cmd1;
     
     global dict_global_flags
     for key in dict_global_flags.keys():                    #修改记录测试状态全局变量为初始值
@@ -528,8 +640,10 @@ g_tools_name = conf.get('SETTING', 'name')
 g_full_screen = conf.get('SETTING', 'fullscreen')
 g_serial_rate = conf.get('SETTING', 'serial_rate')
 g_serial_port = conf.get('SETTING', 'serial_port')
-str_test_cmd = conf.get('SETTING', 'test_cmd')
+g_str_test_cmd1 = conf.get('SETTING', 'test_cmd')
+g_str_test_cmd2 = conf.get('SETTING', 'test_cmd2')
 g_wait_time = conf.get('SETTING', 'wait_time')
+g_enter_factory_cmd = conf.get('SETTING', 'enter_factory_cmd')
 g_need_player = conf.get('SETTING', 'need_player')
 g_mic = conf.get('TEST', 'mic')
 g_ref = conf.get('TEST', 'ref')
@@ -537,6 +651,10 @@ g_uart = conf.get('TEST', 'uart')
 g_otp = conf.get('TEST', 'otp')
 g_sn = conf.get('TEST', 'sn')
 g_speaker = conf.get('TEST', 'speaker')
+g_ble = conf.get('TEST', 'ble')
+g_fm = conf.get('TEST', 'fm')
+g_ble_test = conf.get('TEST', 'ble_test')
+g_enabel_enter_factory = conf.get('TEST', 'enabel_enter_factory')
 
 #### 1 test windows
 #serial_port = dict_serial_config["serial_port"]
@@ -589,11 +707,8 @@ if g_speaker == '1':
 frame_1_FM = Frame(frame_1, bd=20)
 lable_FM   = Label(frame_1_FM, text="FM", font=("Arial", 20), bg="pink", bd=10)
 lable_FM.pack(side=TOP, fill=BOTH, expand=1)
-#button_FM_ok   = Button(frame_1_FM, state=DISABLED, text='正常', font=("Arial", 20), bd = 4, fg = "green", command=fun_button_FM_ok_command)
-#button_FM_ok.pack(side=LEFT, fill=BOTH, expand=1)
-#button_FM_err  = Button(frame_1_FM, state=DISABLED, text='故障', font=("Arial", 20), bd = 4, fg = "red", command=fun_button_FM_err_command)
-#button_FM_err.pack(side=RIGHT, fill=BOTH, expand=1)
-#frame_1_FM.pack(side=LEFT, fill=BOTH, expand=1)
+if g_fm == '1':
+    frame_1_FM.pack(side=LEFT, fill=BOTH, expand=1)
 
 frame_1_led = Frame(frame_1, bd=20)
 lable_led       = Label(frame_1_led, text='LED灯', font=("Arial", 20), bg='pink', bd=10)
@@ -605,13 +720,10 @@ lable_led.pack(side=TOP, fill=BOTH, expand=1)
 #frame_1_led.pack(side=LEFT, fill=BOTH, expand=1)
 
 frame_1_bluetooth = Frame(frame_1, bd=20)
-lable_bluetooth       = Label(frame_1_bluetooth, text='蓝牙', font=("Arial", 20), bg='pink', bd=10)
+lable_bluetooth       = Label(frame_1_bluetooth, text='蓝牙回连MAC', font=("Arial", 20), bg='pink', bd=10)
 lable_bluetooth.pack(side=TOP, fill=BOTH, expand=1)
-#button_bluetooth_ok   = Button(frame_1_bluetooth, state=DISABLED, text='正常', font=("Arial", 20), bd = 4, fg = "green", command=fun_button_bluetooth_ok_command)
-#button_bluetooth_ok.pack(sid=LEFT, fill=BOTH, expand=1)
-#button_bluetooth_err  = Button(frame_1_bluetooth, state=DISABLED, text='故障', font=("Arial", 20), bd = 4, fg = "red", command=fun_button_bluetooth_err_command)
-#button_bluetooth_err.pack(sid=RIGHT, fill=BOTH, expand=1)
-#frame_1_bluetooth.pack(side=LEFT, fill=BOTH, expand=1)
+if g_ble == '1':
+    frame_1_bluetooth.pack(side=LEFT, fill=BOTH, expand=1)
 
 frame_1_otp = Frame(frame_1, bd=20)
 lable_otp       = Label(frame_1_otp, text='OTP', font=("Arial", 20), bg='pink', bd=10)
@@ -630,8 +742,12 @@ frame_1.pack(fill=BOTH, expand=1)
 frame_2 = Frame(root)
 button_test      = Button(frame_2, textvariable=varstr_button_test_text, font=("Arial", 40), bd = 4, fg = "blue", command=fun_button_test_command)
 button_test.pack(sid=RIGHT, fill=BOTH, expand=1)
-#button_save      = Button(frame_2, text='保存', font=("Arial", 40), bd = 4, fg = "orange", command=fun_button_save_command, state=DISABLED)
-#button_save.pack(sid=LEFT, fill=BOTH, expand=1)
+button_test_ble      = Button(frame_2, text='蓝牙设置', font=("Arial", 40), bd = 4, fg = "blue", command=fun_button_test_ble_command)
+button_enter_factory     = Button(frame_2, text='进入产测', font=("Arial", 40), bd = 4, fg = "blue", command=fun_button_enter_factory_command)
+if g_enabel_enter_factory == '1':
+    button_enter_factory.pack(sid=LEFT, fill=BOTH, expand=1)        
+if g_ble_test == '1':
+    button_test_ble.pack(sid=LEFT, fill=BOTH, expand=1)
 frame_2.pack(fill=BOTH, expand=1)
 
 frame_3 = Frame(root)
@@ -641,7 +757,10 @@ scrollbar_log.config(command=text_log.yview)
 text_log.config(yscrollcommand=scrollbar_log.set)
 text_log.pack(side=LEFT, fill=BOTH, expand=1)
 scrollbar_log.pack(side=LEFT, fill=Y)
-fun_refresh_text_and_append_test_log_file(text_log, "-[提示]:点击<开始测试>按键进行测试，然后点击<正常>/<故障>按键输入测试结果，最后点击<保存>按键保存测试结果。\n")
+if g_enabel_enter_factory == '1':
+    fun_refresh_text_and_append_test_log_file(text_log, "-[提示]:点击<进入产测>按键进入产测模式。\n")
+else:
+    fun_refresh_text_and_append_test_log_file(text_log, "-[提示]:点击<开始测试>按键进行测试，然后点击<正常>/<故障>按键输入测试结果，最后点击<保存>按键保存测试结果。\n")
 
 scrollbar_serial = Scrollbar(root)
 scrollbar_serial.pack(side=RIGHT, fill=Y)

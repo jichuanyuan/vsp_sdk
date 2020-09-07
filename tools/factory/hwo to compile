@@ -1,9 +1,9 @@
 windows:
 1) 安装windows上的python3工具, https://www.python.org/downloads/windows/
 2) 安装pyinstaller,用于把py文件生成windows的exe执行文件
-   pip install pyinstaller
+   pip3 install pyinstaller
 3) 安装必要的包
    pip3 install pyserial
-   pip install pygame
+   pip3 install pygame
 4) 编译exe
    pyinstaller --onefile ./factory_tool.py

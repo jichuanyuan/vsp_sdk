@@ -5,14 +5,10 @@ ledgen: LED Ring Frame Generator
     # sudo apt-get install libpng-dev
     # g++ ledgen.cc -o ledgen -lstdc++ -lpng
 
-boot: 下载工具
-
-bootx: 新的Flash下载工具
+bootx: Flash下载工具
     注意：
     新版bootx不需要-r指定波特率
-    bootx目录下所有.boot默认为12M配置
-    boot.dev 默认通讯不过usb转串口芯片,其他板级boot文件默认过usb转串口芯片
-
+    
 uactest: 一个用于测试UAC声卡输出效果的测试脚本
     运行在PC电脑上，当收到字符a，便录制指定长度的音频，送到思必驰ASR服务，进行识别，并将结果整理成HTML文件。
     安装方法:

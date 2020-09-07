@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2020 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED
  *
  * cpu.c: MCU's CPU Driver
@@ -91,9 +91,11 @@ int CpuSetVspCallback(CPU_VSP_CALLBACK callback, void *priv)
 
 int CpuPostVspMessage(const uint32_t *message, const uint32_t size)
 {
+    unsigned long long us = get_time_us();
     volatile CPU_INT_REGS *cpu_int_regs = (volatile CPU_INT_REGS *)(MCU_REG_BASE_CONFIG + REG_OFFSET_A7_CK_INT);
-    if (cpu_int_regs->ck_a7_int.bits.vsp_flag)
-        return -1;
+    while (cpu_int_regs->ck_a7_int.bits.vsp_flag) {
+        if (get_time_us() - us > 5000) return -1;
+    }
 
     volatile unsigned int * ck_a7_regs = (volatile unsigned int *)(MCU_REG_BASE_CONFIG + VSP_CK_A7_REG_OFFSET);
     for (int i = 0; i < size; i++)

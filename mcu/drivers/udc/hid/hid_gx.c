@@ -618,6 +618,25 @@ static int hidwrite(struct f_hidg *hidg)
     return status;
 }
 
+#ifdef CONFIG_MCU_UDC_HID_ENABLE_DOWNSTREAM
+static void hid_setup_complete(struct usb_ep *ep, struct usb_request *req)
+{
+		struct f_hidg *hidg = (struct f_hidg *) req->context;
+
+		if (req->status || req->actual != req->length) {
+				DBG("%s %d, %u/%u\n", __func__, req->status, req->actual, req->length);
+				return ;
+		}
+
+		if (req->actual) {
+				unsigned int count;
+				count = circular_buf_put(&hidg->ds_cb, req->buf, req->actual);
+				if (count < req->actual)
+						DBG ("buff is overflowed\n");
+		}
+}
+#endif
+
 static int hidg_setup(struct usb_function *f,
         const struct usb_ctrlrequest *ctrl)
 {
@@ -638,35 +657,45 @@ static int hidg_setup(struct usb_function *f,
                 | HID_REQ_GET_REPORT):
             DBG("get_report\n");
 
-        /* send an empty report */
-        length = min_t(unsigned, length, hidg->report_length);
-        memset(req->buf, 0x0, length);
+			/* send an empty report */
+			length = min_t(unsigned, length, hidg->report_length);
+			memset(req->buf, 0x0, length);
 
-        goto respond;
-        break;
+			goto respond;
+			break;
 
         case ((USB_DIR_IN | USB_TYPE_CLASS | USB_RECIP_INTERFACE) << 8
                 | HID_REQ_GET_PROTOCOL):
             DBG("get_protocol\n");
-        goto stall;
-        break;
+			goto stall;
+			break;
 
         case ((USB_DIR_OUT | USB_TYPE_CLASS | USB_RECIP_INTERFACE) << 8
                 | HID_REQ_SET_REPORT):
             DBG("set_report | wLength=%d\n", ctrl->wLength);
-        goto stall;
-        break;
+
+#ifdef CONFIG_MCU_UDC_HID_ENABLE_DOWNSTREAM
+            length = min_t(unsigned, length, hidg->report_length);
+            memset(req->buf, 0x0, length);
+           	req->complete = hid_setup_complete;
+           	req->context  = hidg;
+
+        	goto respond;
+#else
+			goto stall;
+#endif
+        	break;
 
         case ((USB_DIR_OUT | USB_TYPE_CLASS | USB_RECIP_INTERFACE) << 8
                 | HID_REQ_SET_PROTOCOL):
-            DBG("set_protocol\n");
-        goto stall;
-        break;
+        	DBG("set_protocol\n");
+            goto stall;
+			break;
 
         case ((USB_DIR_IN | USB_TYPE_STANDARD | USB_RECIP_INTERFACE) << 8
                 | USB_REQ_GET_DESCRIPTOR):
             switch (value >> 8) {
-            case HID_DT_HID:
+            	case HID_DT_HID:
                 {
                     struct hid_descriptor hidg_desc_copy = hidg_desc;
                     DBG("USB_REQ_GET_DESCRIPTOR: HID\n");
@@ -681,21 +710,19 @@ static int hidg_setup(struct usb_function *f,
                     goto respond;
                     break;
                 }
-            case HID_DT_REPORT:
-                length = min_t(unsigned short, length,
-                        hidg->report_desc_length);
-                DBG("USB_REQ_GET_DESCRIPTOR: REPORT length %d\n",length);
-                memcpy(req->buf, hidg->report_desc, length);
-                goto respond;
-                break;
+               case HID_DT_REPORT:
+               		length = min_t(unsigned short, length, hidg->report_desc_length);
+					DBG("USB_REQ_GET_DESCRIPTOR: REPORT length %d\n",length);
+					memcpy(req->buf, hidg->report_desc, length);
+                	goto respond;
+                	break;
 
-            default:
-                DBG("Unknown descriptor request 0x%x\n",
-                        value >> 8);
-                goto stall;
-                break;
+				default:
+					DBG("Unknown descriptor request 0x%x\n", value >> 8);
+					goto stall;
+					break;
             }
-        break;
+        	break;
 
     default:
         DBG("Unknown request 0x%x\n",
@@ -817,7 +844,7 @@ static int hidg_set_alt(struct usb_function *f, unsigned intf, unsigned alt)
 #ifdef CONFIG_MCU_UDC_ENABLE_UAC2
     our_callback_ops.state |= (1<<UAC2_HID_STATE_BIT);
     if (our_callback_ops.callback_ops.notify_callback)
-        our_callback_ops.callback_ops.notify_callback(our_callback_ops.state);
+        our_callback_ops.callback_ops.notify_callback(NOTIFY_STATUS_FUNCTION_HID, USB_FUNC_STATUS_ENABLE);
 #endif
 fail:
     return status;

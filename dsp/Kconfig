@@ -79,6 +79,19 @@ config DSP_SRAM_SIZE_KB
 
 comment ""
 
+choice
+    prompt "Encryption Key Selection"
+    default ENCRYPTION_KEY_NATIONALCHIP
+
+    config ENCRYPTION_KEY_NATIONALCHIP
+        bool "NationalChip"
+
+    config ENCRYPTION_KEY_CHIPGUIDE
+        bool "ChipGuide"
+endchoice
+
+comment ""
+
 config DSP_ENABLE_EXCEPTION_HANDLER
     bool "Enable Exception Handler"
     default n
@@ -91,6 +104,14 @@ config DSP_ENABLE_PROCESS_CYCLE_STATISTIC
     default n
     help
       If you say Y here, some functions will be enabled to get Process Cycle Count.
+
+if VSP_VPA_NEED_SNPU
+    config DSP_ENABLE_CTC_CYCLE_STATISTIC
+    bool "Enable Ctc Cycle Statistic"
+    default n
+    help
+      If you say Y here, some functions will be enabled to get Ctc Cycle Count.
+endif
 
 comment ""
 

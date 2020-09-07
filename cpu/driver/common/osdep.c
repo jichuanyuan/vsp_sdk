@@ -40,6 +40,7 @@ int gx_copy_from_user(void *to, const void *from, unsigned int n)
 void gx_cache_sync(const void *start, unsigned int size, int direction)
 {
 	flush_cache_all();
+	outer_flush_all();
 }
 
 void gx_dcache_inv_range(unsigned int addr, unsigned int size)
@@ -48,7 +49,7 @@ void gx_dcache_inv_range(unsigned int addr, unsigned int size)
 	phys_addr_t phys_start = virt_to_phys(p);
 
 	__cpuc_flush_dcache_area(p, size);
-	outer_flush_range(phys_start, phys_start + size);
+	outer_inv_range(phys_start, phys_start + size);
 }
 
 void gx_dcache_clean_range(unsigned int addr, unsigned int size)
@@ -57,7 +58,7 @@ void gx_dcache_clean_range(unsigned int addr, unsigned int size)
 	phys_addr_t phys_start = virt_to_phys(p);
 
 	__cpuc_flush_dcache_area(p, size);
-	outer_flush_range(phys_start, phys_start + size);
+	outer_clean_range(phys_start, phys_start + size);
 }
 
 void gx_dcache_flush_range(unsigned int start, unsigned int end)

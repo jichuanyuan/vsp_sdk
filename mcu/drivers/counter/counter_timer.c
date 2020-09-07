@@ -49,7 +49,7 @@ static int _CounterTimerISR(int irq, void *pdata)
     }
     
     // Clear Interrupt Status
-    unsigned int reg = readl(MCU_VA_COUNTER_1_STATUS);
+    volatile unsigned int reg = readl(MCU_VA_COUNTER_1_STATUS);
     reg |= 0x1;
     writel(reg, MCU_VA_COUNTER_1_STATUS);
     

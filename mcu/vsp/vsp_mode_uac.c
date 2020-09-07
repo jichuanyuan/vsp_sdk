@@ -246,6 +246,7 @@ static int _UacMuteButtonCallback(unsigned int port, void *pdata)
 
 //=================================================================================================
 
+#ifndef CONFIG_VSP_UAC_WITHOUT_DSP
 static int _UacDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
 {
     if (request->header.type == VMT_DM_PROCESS_DONE) {
@@ -298,6 +299,7 @@ static int _UacDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
     }
     return 0;
 }
+#endif
 
 //=================================================================================================
 
@@ -309,7 +311,10 @@ static int _UacUsbAudioPlayCallback(unsigned int read_addr, unsigned int size)
 
 //-------------------------------------------------------------------------------------------------
 
-#ifdef CONFIG_VSP_UAC_MODE_ENABLE_PLAYBACK_FORWARD_CPU
+static struct usb_status usb_dev_status, usb_hid_status;
+static struct usb_status usb_uac_us_status, usb_uac_ds_status;
+
+#if defined(CONFIG_VSP_UAC_MODE_PRODUCE_UAC_DOWNSTREAM_CONTROL_MSG) || defined(CONFIG_VSP_UAC_MODE_PRODUCE_UAC_UPSTREAM_CONTROL_MSG)
 typedef enum {
     UAC_CTRL_DIR_DOWNSTREAM,
     UAC_CTRL_DIR_UPSTREAM,
@@ -337,9 +342,10 @@ struct uac_ctrl_info {
 
     int in_use;
     struct list_head node;
-} uci[UAC_CTRL_INFO_NUMBER];
+};
 
-LIST_HEAD(uac_ctrl_head);
+static struct uac_ctrl_info uci[UAC_CTRL_INFO_NUMBER];
+static LIST_HEAD(uac_ctrl_head);
 
 static int get_uci(void)
 {
@@ -386,6 +392,7 @@ static int get_avalible_uci_num(void)
     return total;
 }
 
+#if 0
 static char *type_to_str(uac_ctrl_type_t type)
 {
     switch (type) {
@@ -415,6 +422,7 @@ static void list_used_uci(void)
     }
     printf ("total : %d\n", total);
 }
+#endif
 
 static int uci_produce(uac_ctrl_dir_t dir, uac_ctrl_type_t type, uac_ctrl_value_t value)
 {
@@ -480,30 +488,56 @@ static void _UacCtrlInfoTranslate(struct uac_ctrl_info *info, VSP_IOC_UAC_INFO *
 
     return ;
 }
+
+// called in isr context
+static void _UacStatusInfoTranslate(VSP_IOC_UAC_INFO *info)
+{
+    info->usb_dev_status    = usb_dev_status;
+    info->usb_uac_us_status = usb_uac_us_status;
+    info->usb_uac_ds_status = usb_uac_ds_status;
+    info->usb_hid_status    = usb_hid_status;
+
+    if (usb_dev_status.changed == 1)
+        usb_dev_status.changed = 0;
+
+    if (usb_uac_us_status.changed == 1)
+        usb_uac_us_status.changed = 0;
+
+    if (usb_uac_ds_status.changed == 1)
+        usb_uac_ds_status.changed = 0;
+
+    if (usb_hid_status.changed == 1)
+        usb_hid_status.changed = 0;
+
+    return ;
+}
 #endif
 
 static int _UacVolumeCtrlCallback(enum UAC2_CONTROL_DIRECTION dir, unsigned int volume)
 {
     switch (dir) {
         case UAC2_CONTROL_DOWNSTREAM:
-#ifdef CONFIG_VSP_UAC_MODE_ENABLE_PLAYBACK_FORWARD_CPU
+#ifdef CONFIG_VSP_UAC_MODE_PRODUCE_UAC_DOWNSTREAM_CONTROL_MSG
             {
                 uac_ctrl_value_t value;
                 value.volume = volume;
                 uci_produce(UAC_CTRL_DIR_DOWNSTREAM, UAC_CTRL_VOLUME, value);
             }
 #else
-            if (volume == 0) {
-                AudioOutSetMute(AUDIO_OUT_ROUTE_BUFFER, 1);
-            } else {
-                AudioOutSetMute(AUDIO_OUT_ROUTE_BUFFER, 0);
-                AudioOutSetVolume(AUDIO_OUT_ROUTE_BUFFER, volume - 18);
-            }
+            AudioOutSetVolume(AUDIO_OUT_ROUTE_BUFFER, volume);
 #endif
             break;
 
         case UAC2_CONTROL_UPSTREAM:
-            // not support now
+#ifdef CONFIG_VSP_UAC_MODE_PRODUCE_UAC_UPSTREAM_CONTROL_MSG
+            {
+                uac_ctrl_value_t value;
+                value.volume = volume;
+                uci_produce(UAC_CTRL_DIR_UPSTREAM, UAC_CTRL_VOLUME, value);
+            }
+#else
+            // not support
+#endif
             break;
 
         default:
@@ -519,7 +553,7 @@ static int _UacMuteCtrlCallback(enum UAC2_CONTROL_DIRECTION dir, int mute)
 
     switch (dir) {
         case UAC2_CONTROL_DOWNSTREAM:
-#ifdef CONFIG_VSP_UAC_MODE_ENABLE_PLAYBACK_FORWARD_CPU
+#ifdef CONFIG_VSP_UAC_MODE_PRODUCE_UAC_DOWNSTREAM_CONTROL_MSG
             {
                 uac_ctrl_value_t value;
                 value.mute = mute;
@@ -531,7 +565,15 @@ static int _UacMuteCtrlCallback(enum UAC2_CONTROL_DIRECTION dir, int mute)
             break;
 
         case UAC2_CONTROL_UPSTREAM:
-            // not support now
+#ifdef CONFIG_VSP_UAC_MODE_PRODUCE_UAC_UPSTREAM_CONTROL_MSG
+            {
+                uac_ctrl_value_t value;
+                value.mute = mute;
+                uci_produce(UAC_CTRL_DIR_UPSTREAM, UAC_CTRL_MUTE, value);
+            }
+#else
+            // not support
+#endif
             break;
 
         default:
@@ -544,19 +586,27 @@ int _UacAGCCtrlCallback(enum UAC2_CONTROL_DIRECTION dir, int open)
 {
     switch (dir) {
         case UAC2_CONTROL_DOWNSTREAM:
-#ifdef CONFIG_VSP_UAC_MODE_ENABLE_PLAYBACK_FORWARD_CPU
+#ifdef CONFIG_VSP_UAC_MODE_PRODUCE_UAC_DOWNSTREAM_CONTROL_MSG
             {
                 uac_ctrl_value_t value;
                 value.auto_gain_control = open;
                 uci_produce(UAC_CTRL_DIR_DOWNSTREAM, UAC_CTRL_AUTO_GAIN_CONTROL, value);
             }
 #else
-#endif
             // not support now
+#endif
             break;
 
         case UAC2_CONTROL_UPSTREAM:
+#ifdef CONFIG_VSP_UAC_MODE_PRODUCE_UAC_UPSTREAM_CONTROL_MSG
+            {
+                uac_ctrl_value_t value;
+                value.auto_gain_control = open;
+                uci_produce(UAC_CTRL_DIR_UPSTREAM, UAC_CTRL_AUTO_GAIN_CONTROL, value);
+            }
+#else
             // not support now
+#endif
             break;
 
         default:
@@ -569,19 +619,27 @@ int _UacBassBoostCtrlCallback(enum UAC2_CONTROL_DIRECTION dir, int open)
 {
     switch (dir) {
         case UAC2_CONTROL_DOWNSTREAM:
-#ifdef CONFIG_VSP_UAC_MODE_ENABLE_PLAYBACK_FORWARD_CPU
+#ifdef CONFIG_VSP_UAC_MODE_PRODUCE_UAC_DOWNSTREAM_CONTROL_MSG
             {
                 uac_ctrl_value_t value;
                 value.bass_boost = open;
                 uci_produce(UAC_CTRL_DIR_DOWNSTREAM, UAC_CTRL_BASS_BOOST, value);
             }
 #else
-#endif
             // not support now
+#endif
             break;
 
         case UAC2_CONTROL_UPSTREAM:
+#ifdef CONFIG_VSP_UAC_MODE_PRODUCE_UAC_UPSTREAM_CONTROL_MSG
+            {
+                uac_ctrl_value_t value;
+                value.bass_boost = open;
+                uci_produce(UAC_CTRL_DIR_UPSTREAM, UAC_CTRL_BASS_BOOST, value);
+            }
+#else
             // not support now
+#endif
             break;
 
         default:
@@ -590,8 +648,29 @@ int _UacBassBoostCtrlCallback(enum UAC2_CONTROL_DIRECTION dir, int open)
     return 0;
 }
 
-static int _UacConnectNotifyCallback(unsigned int state)
+static int _UacConnectNotifyCallback(enum notify_status_type type, unsigned int state)
 {
+    switch (type) {
+        case NOTIFY_STATUS_DEVICE:
+            usb_dev_status.changed   = 1;
+            usb_dev_status.st.status = state; // enum udc_device_status
+            break;
+        case NOTIFY_STATUS_FUNCTION_UAC_UPSTREAM:
+            usb_uac_us_status.changed   = 1;
+            usb_uac_us_status.st.enable = state; //state : 0/1
+            break;
+        case NOTIFY_STATUS_FUNCTION_UAC_DOWNSTREAM:
+            usb_uac_ds_status.changed   = 1;
+            usb_uac_ds_status.st.enable = state; //state : 0/1
+            break;
+        case NOTIFY_STATUS_FUNCTION_HID:
+            usb_hid_status.changed   = 1;
+            usb_hid_status.st.enable = state; //state : 0/1
+            break;
+        default:
+            break;
+    }
+
     return 0;
 }
 
@@ -616,6 +695,404 @@ static UAC2_CALLBACKS s_uac2_callback = {
     .notify_callback                 = _UacConnectNotifyCallback,
     .audio_out_get_sdc_addr_callback = _UacGetSdcAddrCallback,
 };
+
+//=================================================================================================
+
+#if defined (CONFIG_VSP_UAC_MODE_ENABLE_SEND_HID) && defined (CONFIG_VSP_UAC_MODE_HID_PROTOCOL_HUACHUANGSHIXUN)
+struct uac_mode_arm_msg {
+    int in_use;
+    VSP_PARAM_UAC_MODE_MSG msg;
+    struct list_head node;
+};
+
+#define MAX_UAC_MODE_MSG_NUMBER 10
+static struct uac_mode_arm_msg umam[MAX_UAC_MODE_MSG_NUMBER];
+static LIST_HEAD(uac_mode_arm_msg_head);
+
+static int parse_uac_mode_arm_msg(VSP_PARAM_UAC_MODE_MSG *msg)
+{
+    unsigned char hid_content[HID_MSG_MAX_PACKET_SIZE];
+    unsigned int  send_len = 0;
+    int ret;
+
+    if (!msg)
+        return -1;
+
+    //printf ("type : %d id : %d\n", msg->type, msg->content.hid);
+    switch (msg->type) {
+        case UAC_MODE_MSG_TYPE_HID:
+            switch (msg->hid.type) {
+                // report id : 1
+                case UAC_MODE_MSG_HID_VOLUME_UP:
+                    hid_content[0] = UAC_MODE_MSG_HID_VOLUME_UP_REPORT_ID; // report id
+                    hid_content[1] = 1 << 0;
+                    hid_content[2] = UAC_MODE_MSG_HID_VOLUME_UP_REPORT_ID; // report id
+                    hid_content[3] = 0;
+                    send_len = 4;
+                    break;
+                case UAC_MODE_MSG_HID_VOLUME_DOWN:
+                    hid_content[0] = UAC_MODE_MSG_HID_VOLUME_DOWN_REPORT_ID; // report id
+                    hid_content[1] = 1 << 1;
+                    hid_content[2] = UAC_MODE_MSG_HID_VOLUME_DOWN_REPORT_ID; // report id
+                    hid_content[3] = 0;
+                    send_len = 4;
+                    break;
+
+                // report id : 2
+                case UAC_MODE_MSG_HID_HOOKSWITH:
+                    hid_content[0] = UAC_MODE_MSG_HID_HOOKSWITH_REPORT_ID; // report id
+                    hid_content[1] = 1 << 0;
+                    hid_content[2] = UAC_MODE_MSG_HID_HOOKSWITH_REPORT_ID; // report id
+                    hid_content[3] = 0;
+                    send_len = 4;
+                    break;
+                case UAC_MODE_MSG_HID_PHONEMUTE:
+                    hid_content[0] = UAC_MODE_MSG_HID_PHONEMUTE_REPORT_ID; // report id
+                    hid_content[1] = 1 << 1;
+                    hid_content[2] = UAC_MODE_MSG_HID_PHONEMUTE_REPORT_ID; // report id
+                    hid_content[3] = 0;
+                    send_len = 4;
+                    break;
+
+                // report id : 7
+                case UAC_MODE_MSG_HID_PRIVATE:
+
+                    {
+#define HID_MSG_MAX_SEND_SIZE_EACH_PKT (HID_MSG_MAX_PACKET_SIZE - 2)
+                        // 如果单次要发送的数据量比较大，则将该包拆分成多次传输
+                        unsigned int left, offset, consume_size;
+
+                        left = msg->hid.len;
+                        offset = 0;
+
+                        while (left) {
+                            if (left >= HID_MSG_MAX_SEND_SIZE_EACH_PKT)
+                                consume_size = HID_MSG_MAX_SEND_SIZE_EACH_PKT;
+                            else
+                                consume_size = left;
+
+                            hid_content[0] = UAC_MODE_MSG_HID_PRIVATE_REPORT_ID;
+                            hid_content[1] = consume_size;
+                            memcpy(&hid_content[2], &msg->hid.content[offset], consume_size);
+
+                            offset += consume_size;
+                            left   -= consume_size;
+
+                            send_len = consume_size + 2;
+                            ret = HidWrite(s_uac_state.hid_handle, hid_content, send_len);
+                            if (ret != send_len) {
+                                printf ("hid write failed in hid private, ret : %d expect : %d\n", ret, send_len);
+                                break;
+                            }
+                        }
+                        send_len = 0; // already finish
+                    }
+
+                    break;
+
+                default:
+                    break;
+            }
+
+            if (send_len) {
+                ret = HidWrite(s_uac_state.hid_handle, hid_content, send_len);
+                if (ret != send_len)
+                    printf ("hid write failed, ret : %d, expect : %d\n", ret, send_len);
+            }
+            break;
+        case UAC_MODE_MSG_TYPE_NONE:
+        default:
+            break;
+    }
+
+    return 0;
+}
+
+static struct uac_mode_arm_msg* get_arm_msg(void)
+{
+    int i;
+
+    for  (i = 0; i < ARRAY_SIZE(umam); i++) {
+        if (!umam[i].in_use) {
+            umam[i].in_use = 1;
+            return &umam[i];
+        }
+    }
+
+    return NULL;
+}
+
+static void put_arm_msg(struct uac_mode_arm_msg* msg)
+{
+    if ((msg - &umam[0] < 0) || (msg - &umam[0] >= ARRAY_SIZE(umam)))
+        return ;
+
+    memset(msg, 0, sizeof(struct uac_mode_arm_msg));
+
+    return ;
+}
+
+// called in ISR context
+static int uac_mode_arm_msg_produce(VSP_PARAM_UAC_MODE_MSG *msg)
+{
+    struct uac_mode_arm_msg *msg_r;
+
+    if (!msg)
+        return -1;
+
+    msg_r = get_arm_msg();
+    if (!msg_r) {
+        printf ("%s, get msg failed\n", __func__);
+        return -1;
+    }
+
+    INIT_LIST_HEAD(&msg_r->node);
+    msg_r->msg = *msg;
+    list_add_tail(&msg_r->node, &uac_mode_arm_msg_head);
+
+    return 0;
+}
+
+// called in non-interrupted context
+static int uac_mode_arm_msg_consume(VSP_PARAM_UAC_MODE_MSG *msg)
+{
+    struct uac_mode_arm_msg *msg_r;
+
+    if (!msg)
+        return -1;
+
+    if (list_empty(&uac_mode_arm_msg_head))
+        return -1;
+
+    gx_disable_irq();
+    msg_r = list_first_entry(&uac_mode_arm_msg_head, struct uac_mode_arm_msg, node);
+    *msg = msg_r->msg;
+    list_del(&msg_r->node);
+    put_arm_msg(msg_r);
+    gx_enable_irq();
+
+    return 0;
+}
+
+static int uac_mode_arm_msg_is_available(void)
+{
+    if (list_empty(&uac_mode_arm_msg_head))
+        return 0;
+
+    return 1;
+}
+
+// hid downstream message
+#ifdef CONFIG_VSP_UAC_MODE_ENABLE_HID_DOWNSTREAM
+struct uac_mode_hid_msg_record {
+    int in_use;
+    struct list_head node;
+
+    struct hid_msg msg;
+};
+
+#define UAC_MODE_HID_MSG_RNUMBER 10
+static struct uac_mode_hid_msg_record umhmr[UAC_MODE_HID_MSG_RNUMBER];
+static LIST_HEAD(uac_mode_hid_msg_head);
+
+static struct uac_mode_hid_msg_record* get_hid_msg(void)
+{
+    int i;
+
+    for  (i = 0; i < ARRAY_SIZE(umhmr); i++) {
+        if (!umhmr[i].in_use) {
+            umhmr[i].in_use = 1;
+            return &umhmr[i];
+        }
+    }
+
+    return NULL;
+}
+
+static void put_hid_msg(struct uac_mode_hid_msg_record* msg)
+{
+    if ((msg - &umhmr[0] < 0) || (msg - &umhmr[0] >= ARRAY_SIZE(umhmr)))
+        return ;
+
+    memset(msg, 0, sizeof(struct uac_mode_hid_msg_record));
+
+    return ;
+}
+
+// called in non-interrupted context
+static int uac_mode_hid_msg_produce(struct hid_msg *msg)
+{
+    struct uac_mode_hid_msg_record *msg_r;
+
+    if (!msg)
+        return -1;
+
+    gx_disable_irq();
+    msg_r = get_hid_msg();
+    if (!msg_r) {
+        gx_enable_irq();
+        printf ("%s, get msg failed\n", __func__);
+        return -1;
+    }
+
+    INIT_LIST_HEAD(&msg_r->node);
+    msg_r->msg = *msg;
+    list_add_tail(&msg_r->node, &uac_mode_hid_msg_head);
+    gx_enable_irq();
+
+    return 0;
+}
+
+// called in ISR context
+static int uac_mode_hid_msg_consume(struct hid_msg *msg)
+{
+    struct uac_mode_hid_msg_record *msg_r;
+
+    if (!msg)
+        return -1;
+
+    if (list_empty(&uac_mode_hid_msg_head))
+        return -1;
+
+    msg_r = list_first_entry(&uac_mode_hid_msg_head, struct uac_mode_hid_msg_record, node);
+    *msg = msg_r->msg;
+    list_del(&msg_r->node);
+    put_hid_msg(msg_r);
+
+    return 0;
+}
+
+#if 0
+static int uac_mode_hid_msg_is_available(void)
+{
+    if (list_empty(&uac_mode_hid_msg_head))
+        return 0;
+
+    return 1;
+}
+#endif
+
+static unsigned int hid_msg_id3_value = -1;
+static unsigned int hid_msg_id4_value = -1;
+static unsigned int hid_msg_id5_value = -1;
+static unsigned int hid_msg_id6_value = -1;
+
+static void parse_uac_mode_hid_msg_in_huachaungshixun_protocol(void)
+{
+    int ret;
+    unsigned char hid_buf[HID_MSG_MAX_PACKET_SIZE];
+    unsigned char report_id, value;
+    unsigned int pkt_size;
+    struct hid_msg msg;
+
+    while (1) {
+        ret = HidRead(s_uac_state.hid_handle, hid_buf, 1);
+        if (!ret)
+            break;
+
+        report_id = hid_buf[0];
+        memset (&msg, 0, sizeof(struct hid_msg));
+
+        switch (report_id) {
+            case HID_MSG_RING_REPORT_ID:
+
+                ret = HidRead(s_uac_state.hid_handle, hid_buf, 1);
+                if (!ret)
+                    break;
+                value = hid_buf[0];
+
+                if (value != hid_msg_id3_value) {
+                    msg.valid = 1;
+                    msg.ph.msg_type = HID_MSG_RING;
+                    msg.ph.value    = value;
+
+                    hid_msg_id3_value = value;
+                }
+                break;
+
+            case HID_MSG_MUTE_REPORT_ID:
+
+                ret = HidRead(s_uac_state.hid_handle, hid_buf, 1);
+                if (!ret)
+                    break;
+                value = hid_buf[0];
+
+                if (value != hid_msg_id4_value) {
+                    msg.valid = 1;
+                    msg.ph.msg_type = HID_MSG_MUTE;
+                    msg.ph.value    = value;
+
+                    hid_msg_id4_value = value;
+                }
+                break;
+
+            case HID_MSG_OFFHOOK_REPORT_ID:
+
+                ret = HidRead(s_uac_state.hid_handle, hid_buf, 1);
+                if (!ret)
+                    break;
+                value = hid_buf[0];
+
+                if (value != hid_msg_id5_value) {
+                    msg.valid = 1;
+                    msg.ph.msg_type = HID_MSG_OFFHOOK;
+                    msg.ph.value    = value;
+
+                    hid_msg_id5_value = value;
+                }
+                break;
+
+            case HID_MSG_HOLD_REPORT_ID:
+
+                ret = HidRead(s_uac_state.hid_handle, hid_buf, 1);
+                if (!ret)
+                    break;
+                value = hid_buf[0];
+
+                if (value != hid_msg_id6_value) {
+                    msg.valid = 1;
+                    msg.ph.msg_type = HID_MSG_HOLD;
+                    msg.ph.value    = value;
+
+                    hid_msg_id6_value = value;
+                }
+                break;
+
+            case HID_MSG_PRIVATE_REPORT_ID:
+
+                ret = HidRead(s_uac_state.hid_handle, hid_buf, 1);
+                if (!ret)
+                    break;
+                pkt_size = hid_buf[0];
+
+                ret = HidRead(s_uac_state.hid_handle, hid_buf, pkt_size);
+                if (ret != pkt_size)
+                    break;
+
+                memcpy(msg.ph.content, hid_buf, pkt_size);
+                msg.ph.len = pkt_size;
+
+                msg.valid = 1;
+                msg.ph.msg_type = HID_MSG_PRIVATE;
+
+                break;
+            default:
+                break;
+        }
+
+        if (msg.valid)
+            uac_mode_hid_msg_produce(&msg);
+    }
+}
+
+static void parse_uac_mode_hid_msg(void)
+{
+    parse_uac_mode_hid_msg_in_huachaungshixun_protocol();
+
+    return ;
+}
+#endif
+#endif
 
 //=================================================================================================
 
@@ -717,12 +1194,91 @@ static int _UacModeProcProcess(volatile VSP_MSG_CPU_MCU *request)
     return 0;
 }
 
+#ifdef CONFIG_VSP_UAC_MODE_ENABLE_PLAYBACK_FORWARD_CPU
+static volatile int mcu_send_cmd_count = 0;
+static int aout_buff_len;
+
+static int mcu_send_cmd(void)
+{
+        VSP_COMMAND    *command_addr;
+        unsigned int    command_size;
+
+        struct downstream_fifo_info ds_fifo_info;
+        VSP_IOC_UAC_INFO tmp_buf_info;
+
+        uac_core_get_downstream_fifo_info(&ds_fifo_info);
+        memset(&tmp_buf_info, 0, sizeof(VSP_IOC_UAC_INFO));
+        tmp_buf_info.total_size    = aout_buff_len;
+        tmp_buf_info.cycle_num     = ds_fifo_info.cycle_times;
+        tmp_buf_info.write_offset  = ds_fifo_info.position;
+
+        _UacStatusInfoTranslate(&tmp_buf_info);
+
+#if defined (CONFIG_VSP_UAC_MODE_ENABLE_SEND_HID) && defined (CONFIG_VSP_UAC_MODE_HID_PROTOCOL_HUACHUANGSHIXUN) && defined (CONFIG_VSP_UAC_MODE_ENABLE_HID_DOWNSTREAM)
+        struct hid_msg   msg;
+
+        memset(&msg, 0, sizeof(struct hid_msg));
+        uac_mode_hid_msg_consume(&msg);
+        tmp_buf_info.hid_msg = msg;
+#endif
+
+#if defined(CONFIG_VSP_UAC_MODE_PRODUCE_UAC_DOWNSTREAM_CONTROL_MSG) || defined(CONFIG_VSP_UAC_MODE_PRODUCE_UAC_UPSTREAM_CONTROL_MSG)
+        if (get_avalible_uci_num()) {
+            struct uac_ctrl_info info = {0};
+
+            uci_consume(&info);
+            _UacCtrlInfoTranslate(&info, &tmp_buf_info);
+        }
+#endif
+
+        gx_disable_irq();
+        if(VspGetDDRNextCmd(&command_addr, &command_size)) {
+            gx_enable_irq();
+            return 0;
+        }
+
+        command_addr->cmd_id = VCI_UAC_INFO;
+
+        memcpy((void *)DEV_TO_MCU(command_addr->cmd_data), &tmp_buf_info, sizeof(VSP_IOC_UAC_INFO));
+
+        VSP_MSG_MCU_CPU response;
+
+        response.header.type = VMT_MC_SEND_COMMAND;
+        response.header.size = sizeof(VMB_MC_SEND_COMMAND) / sizeof(unsigned int);
+        response.header.magic = 0;
+        response.header.param = 0;
+        response.send_command.command_addr = (void *)MCU_TO_DEV(command_addr);
+        response.send_command.command_size = command_size;
+
+        while (CpuPostVspMessage((const unsigned int *)&response, response.header.size + 1) == -1);
+        gx_enable_irq();
+
+        return 0;
+}
+#endif
+
+static int _UacModeTask(void)
+{
+#ifdef CONFIG_VSP_UAC_MODE_ENABLE_PLAYBACK_FORWARD_CPU
+    if (mcu_send_cmd_count > 0) {
+        mcu_send_cmd();
+
+        gx_disable_irq();
+        mcu_send_cmd_count--;
+        gx_enable_irq();
+    }
+#endif
+
+    return 0;
+}
+
 static int _UacAudioInRecordCallback(int frame_index, void *priv)
 {
     if (frame_index > CONFIG_VSP_UAC_CONTEXT_OFFSET_BETWEEN_MIC_AND_REF) {
         VSP_CONTEXT *ctx_addr;
         unsigned int ctx_size;
         unsigned context_index = frame_index - (CONFIG_VSP_UAC_CONTEXT_OFFSET_BETWEEN_MIC_AND_REF + 1);
+
 #ifdef CONFIG_VSP_UAC_WORKS_ON_SRAM
         VspGetSRAMContext(context_index, &ctx_addr, &ctx_size);
 #else
@@ -740,7 +1296,6 @@ static int _UacAudioInRecordCallback(int frame_index, void *priv)
         ctx_addr->direction     = -1;
 
 #ifdef CONFIG_VSP_UAC_MODE_ENABLE_PLAYBACK_FORWARD_CPU
-        VSP_CONTEXT_HEADER * ctx_header = (VSP_CONTEXT_HEADER *)DEV_TO_MCU(ctx_addr->ctx_header);
 #ifdef CONFIG_VSP_UAC_POST_CONTEXT_TO_CPU_BY_AUDIOIN
         if (!s_uac_state.mute_enable) {
         // Send Context to CPU
@@ -756,41 +1311,10 @@ static int _UacAudioInRecordCallback(int frame_index, void *priv)
             _UacHandleCaptureCallback();
         }
 #endif
+
         _UacHandleCaptureCallback();
 
-        VSP_COMMAND    *command_addr;
-        unsigned int    command_size;
-        if(VspGetDDRNextCmd(&command_addr, &command_size))
-            return 0;
-
-        command_addr->cmd_id = VCI_UAC_INFO;
-
-        struct downstream_fifo_info ds_fifo_info;
-        uac_core_get_downstream_fifo_info(&ds_fifo_info);
-        VSP_IOC_UAC_INFO tmp_buf_info;
-        memset(&tmp_buf_info, 0, sizeof(VSP_IOC_UAC_INFO));
-        tmp_buf_info.total_size    = ctx_header->tmp_buffer_size;
-        tmp_buf_info.cycle_num     = ds_fifo_info.cycle_times;
-        tmp_buf_info.write_offset  = ds_fifo_info.position;
-
-        if (get_avalible_uci_num()) {
-            struct uac_ctrl_info info;
-
-            uci_consume(&info);
-            _UacCtrlInfoTranslate(&info, &tmp_buf_info);
-        }
-        memcpy((void *)DEV_TO_MCU(command_addr->cmd_data), &tmp_buf_info, sizeof(VSP_IOC_UAC_INFO));
-
-        VSP_MSG_MCU_CPU response;
-
-        response.header.type = VMT_MC_SEND_COMMAND;
-        response.header.size = sizeof(VMB_MC_SEND_COMMAND) / sizeof(unsigned int);
-        response.header.magic = 0;
-        response.header.param = 0;
-        response.send_command.command_addr = (void *)MCU_TO_DEV(command_addr);
-        response.send_command.command_size = command_size;
-
-        CpuPostVspMessage((const unsigned int *)&response, response.header.size + 1);
+        mcu_send_cmd_count++;
 #else
         // Send a context to DSP
         VSP_MSG_MCU_DSP message;
@@ -887,6 +1411,8 @@ static void _UacConfig(uac_core_config_t *config, UAC2_CHANNEL_CONFIG *playback,
 
     config->aout_buff            = ctx_header->tmp_buffer;
     config->aout_buff_len        = ctx_header->tmp_buffer_size;
+
+    aout_buff_len                = config->aout_buff_len;
 #else
     config->aout_buff            = s_audio_out_buffer;
     config->aout_buff_len        = AUDIO_OUT_BUFFER_SIZE;
@@ -1160,7 +1686,6 @@ static const VSP_LED_TASK s_uac_led_task = {
 #endif
 
 //-------------------------------------------------------------------------------------------------
-
 static void _UacUpdateUI(void)
 {
     unsigned int usb_current_state = 0;
@@ -1250,16 +1775,67 @@ static void _UacModeTick(void)
         s_uac_state.led_state = 0;
     }
 
+#if defined (CONFIG_VSP_UAC_MODE_ENABLE_SEND_HID) && defined (CONFIG_VSP_UAC_MODE_HID_PROTOCOL_HUACHUANGSHIXUN)
+    VSP_PARAM_UAC_MODE_MSG msg;
+
+    if (uac_mode_arm_msg_is_available()) {
+        uac_mode_arm_msg_consume(&msg);
+        parse_uac_mode_arm_msg(&msg);
+    }
+
+#ifdef CONFIG_VSP_UAC_MODE_ENABLE_HID_DOWNSTREAM
+    parse_uac_mode_hid_msg();
+#endif
+#endif
+
     uac_core_task();
     AudioBuffPrintStatus(0);
+
+    _UacModeTask();
 }
+
+#if defined (CONFIG_VSP_UAC_MODE_ENABLE_SEND_HID) && defined (CONFIG_VSP_UAC_MODE_HID_PROTOCOL_HUACHUANGSHIXUN)
+static int _UacModeProcSetParam(volatile VSP_MSG_CPU_MCU *request)
+{
+    VSP_PARAM_UAC_MODE_MSG *msg;
+
+    if ((request->set_param.param_addr == NULL) || (request->set_param.param_size != sizeof(VSP_PARAM_UAC_MODE_MSG)))
+        return -1;
+
+    msg = (VSP_PARAM_UAC_MODE_MSG *)DEV_TO_MCU(request->set_param.param_addr);
+    switch (msg->type) {
+        case UAC_MODE_MSG_TYPE_HID:
+            uac_mode_arm_msg_produce(msg);
+            break;
+        case UAC_MODE_MSG_TYPE_NONE:
+        default:
+            break;
+    }
+
+    VSP_MSG_MCU_CPU message;
+    message.header.type = VMT_MC_SET_PARAM_DONE;
+    message.header.size = sizeof(VMB_MC_SET_PARAM_DONE) / sizeof(unsigned int);
+    message.header.magic = request->header.magic;
+    message.header.param = request->header.param;
+    message.set_param_done.param_addr = request->set_param.param_addr;
+    message.set_param_done.param_size = request->set_param.param_size;
+    CpuPostVspMessage(&message.header.value, message.header.size + 1);
+
+    return 0;
+}
+#endif
 
 static int _UacModeProc(volatile VSP_MSG_CPU_MCU *request)
 {
     switch (request->header.type) {
         case VMT_CM_PROCESS:
             return _UacModeProcProcess(request);
+        case VMT_CM_SET_PARAM:
+#if defined (CONFIG_VSP_UAC_MODE_ENABLE_SEND_HID) && defined (CONFIG_VSP_UAC_MODE_HID_PROTOCOL_HUACHUANGSHIXUN)
+            return _UacModeProcSetParam(request);
+#else
             break;
+#endif
         default:
             return -1;
     }

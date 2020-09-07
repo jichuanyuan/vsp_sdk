@@ -15,14 +15,6 @@
 
 #define LOG_TAG "[IMAGEINFO]"
 
-typedef struct {
-    unsigned int   magic:32;
-    unsigned int   imageinfo_version:32;
-    unsigned int   image_version:32;
-    unsigned int   image_crc32:32;
-    unsigned int   imageinfo_crc32:32;
-} IMAGE_INFO;
-
 static IMAGE_INFO imageinfo;
 
 int ImageInfoGetImageVersion(unsigned int *image_version)

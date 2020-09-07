@@ -5,20 +5,19 @@
 #include <sys/types.h>
 #include <stdlib.h>
 #include <signal.h>
-#include <stdbool.h> 
+#include <stdbool.h>
 #include <fcntl.h>
 #include <time.h>
 #include <unistd.h>
 #include <sys/resource.h>
-#include<pthread.h>
+#include <pthread.h>
+#include <sys/types.h>
+#include <sys/stat.h>
 
 #include "port.h"
 #include "message.h"
 #include "include/opus.h"
 #include "jianggegushi.h"
-
-#include "state1.h"
-#include "state2.h"
 
 #define WAV_STREAM_SIZE  4096*1024
 
@@ -26,7 +25,7 @@ static unsigned char recv_buf[2048];
 static unsigned int wavIndex = 0;
 FILE *output_file = NULL;
 char *output_file_path = NULL;
-time_t timep; 
+time_t timep;
 static unsigned char *wav_stream;
 static unsigned int context_num = 0;
 static int wav_len = 0;
@@ -91,7 +90,7 @@ typedef struct
 #define NEW_MSG(type, nr) \
     (((type) << MSG_TYPESHIFT) | \
      ((nr)   << MSG_NRSHIFT))
-     
+
 typedef enum {
     MSG_NTF_AUDIO_CODE_FORMAT = NEW_MSG(MSG_TYPE_NTF, 0x06),
     MSG_NTF_PCM_START         = NEW_MSG(MSG_TYPE_NTF, 0x81),    // This used for uart player by PCM.
@@ -111,15 +110,15 @@ static FILE* _WriteWaveHeader(const char *path,
     FILE* file = fopen(path, "wb");
     if (file == NULL)
         return NULL;
-    
+
     RIFF_HEADER     riff_header;
     WAVE_FORMAT     wave_format;
     WAVE_DATA_INFO  wave_data_info;
-    
+
     riff_header.riff_id     = 0x46464952ul;
     riff_header.riff_size   = (sample_num * channel_num * SAMPLE_BITS / 8 + sizeof(wave_format) + 8);
     riff_header.riff_format = 0x45564157ul;
-    
+
     wave_format.format_id   = 0x20746D66ul;
     wave_format.format_size = sizeof(wave_format) - 8;
     wave_format.format_tag  = 1;
@@ -128,14 +127,14 @@ static FILE* _WriteWaveHeader(const char *path,
     wave_format.bytes_rate  = sample_rate * channel_num * SAMPLE_BITS / 8;
     wave_format.block_align = channel_num * SAMPLE_BITS / 8;
     wave_format.bits        = SAMPLE_BITS;
-    
+
     wave_data_info.data_tag = 0x61746164ul;
     wave_data_info.data_size= sample_num * channel_num * SAMPLE_BITS / 8;
-    
+
     fwrite(&riff_header, sizeof(riff_header), 1, file);
     fwrite(&wave_format, sizeof(wave_format), 1, file);
     fwrite(&wave_data_info, sizeof(wave_data_info), 1, file);
-    
+
     return file;
 }
 
@@ -147,7 +146,7 @@ static char *_MakeStrName(void)
 	for(; *p != '\0'; p++) {
 		if (*p==' ') {
 		 	*p = '_';
-		} 
+		}
 	}
 	*(p-1) = 0;
 
@@ -193,7 +192,7 @@ int _UartGetPacket(void)
     {
         printf("offline cmd %04x\n", request.cmd);
     }
-        
+
 #if 1
     switch(request.cmd) {
         case 0x03A0:
@@ -235,14 +234,14 @@ int _UartGetPacket(void)
                       fclose(output_file);
                       output_file = NULL;
                   }
-            
+
     		aiwifi_test(output_file_path);
     		break;
         case 0x0384:
                  {
                      int i = 0;
                      int size_len = 0;
-                     
+
                      if(wav_len >= jianggegushi_pcm_len)
                      {
                          wav_len = 0;
@@ -254,17 +253,17 @@ int _UartGetPacket(void)
                          send_msg.body =NULL;
                          send_msg.bodylen = 0;
                          MessageSend(&send_msg);
-                         
+
                          break;
                      }
 
                      size_len = SIZE_LEN;
-                     
+
                      if(wav_len + SIZE_LEN > jianggegushi_pcm_len)
                      {
                          size_len = jianggegushi_pcm_len - wav_len;
                      }
-                     
+
                      MESSAGE send_msg;
                      memset(&send_msg, 0, sizeof(MESSAGE));
                      send_msg.cmd = MSG_NTF_PCM_DATA;
@@ -273,7 +272,7 @@ int _UartGetPacket(void)
                      send_msg.bodylen = size_len;
                      wav_len += SIZE_LEN;
                      MessageSend(&send_msg);
-                        
+
                      break;
                  }
     }
@@ -309,13 +308,15 @@ static int sw_opus_init(void)
 void *thread_function(void *arg)
 {
     pthread_detach(pthread_self());
-    
+
     while(1)
     {
     	_UartGetPacket();
     }
 }
 
+//=====================================================================================================//
+// OTA
 static int uart_wait_strings(const char *str, int timeout_ms)
 {
     int i;
@@ -346,148 +347,37 @@ static int uart_wait_strings(const char *str, int timeout_ms)
     return -1;
 }
 
-static unsigned char buffer_all[1024*1024*8] = {0};
-static int uart_ota_test_leo(char* dev)
-{
-// 1
-    unsigned char *buffer = NULL;
-    uart_config(dev, 57600, 8, 1, 'N');
-    //read_flash((char*)0, buffer_all, 1024*128);
-    buffer = state1_bin;
-    reboot_chip();
+typedef struct {
+    int lzo_flag;
+    int uart_baudrate;
+    unsigned int compress_firmware_size;
+    unsigned int decompress_firmware_size;
+    unsigned int decompress_package_size;
+} VSP_OTA_CONFIG;
+VSP_OTA_CONFIG ota_config;
 
-    if (uart_wait_strings("M", 10000) < 0) {
-        return -1;
-    }
-    printf("get M message\n");
-
-// 2
-    int stage1_size = 0;
-    uint32_t checksum = 0;
-    unsigned char buf[16] = {0};
-    int len = state1_bin_len;
-
-    stage1_size = len;
-    stage1_size = stage1_size / 4;
-    buf[0] = 'Y';
-    buf[1] = (stage1_size >>  0) & 0xFF;
-    buf[2] = (stage1_size >>  8) & 0xFF;
-    buf[3] = (stage1_size >> 16) & 0xFF;
-    buf[4] = (stage1_size >> 24) & 0xFF;
-    uart_write(buf, 5);
-
-    stage1_size = stage1_size * 4 - 4;
-    uart_write(buffer + 4, stage1_size);
-    uart_write("boot", 4);
-    if (uart_wait_strings("F", 10000) < 0) {
-        return -1;
-    }
-    printf("get F message\n");
-
-// 3
-    uart_config(dev, 1000000, 8, 1, 'N');
-    if (uart_wait_strings("GET", 10000) < 0) {
-        return -1;
-    }
-    printf("get GET message\n");
-
-    int i = 0;
-    char ch = '\0';
-    int index = 0;
-
-    uart_write("S", 1);
-    //read_flash((char*)2, buffer, 1024*1024*8);
-    len = state2_bin_len;
-    
-    unsigned char *mcu_buffer = state2_bin;
-
-    for (i = 0, checksum = 0; i < len; i++)
-        checksum += mcu_buffer[i];
-
-    uart_write((char *)&checksum, 4);
-    uart_write((char *)&len, 4);
-
-    uart_write(mcu_buffer, len);
-
-    uart_read(&ch, 1);
-    if (ch == 'O') 
-    {
-        printf("get O message\n");
-    } 
-    else if (ch == 'E') 
-    {
-        printf("get E message\n");
-        return -1;
-    } 
-    else 
-    {
-        printf("Unknown character! %c\n", ch);
-        return -1;
-    }
-
-// 4
-    if (uart_wait_strings("OTA", 10000) < 0) 
-    {
-        return -1;
-    }
-    printf("get OTA message\n");
-
-    read_flash((char*)2, buffer_all, 1024*1024*8);
-    len = 1024*64;
-    int all_len = 1024*1024*2;
-    mcu_buffer = buffer_all;
-
-    uart_write((char *)&all_len, 4);
-
-    while(all_len > 0)
-    {
-        mcu_buffer = buffer_all + index*1024*64;
-
-        for (i = 0, checksum = 0; i < len; i++)
-            checksum += mcu_buffer[i];
-
-        printf("checksum %d = 0x%08x\n", index, checksum);
-        uart_write((char *)&checksum, 4);
-        uart_write((char *)&len, 4);
-
-        uart_write(mcu_buffer, len);
-
-        uart_read(&ch, 1);
-        if (ch == 'O') 
-        {
-            printf("%d: get O message\n", index);
-            all_len -= 1024*64;
-            index++;
-        } 
-        else if (ch == 'E') 
-        {
-            printf("get E message\n");
-            return -1;
-        } 
-        else 
-        {
-            printf("Unknown character! %c\n", ch);
-            return -1;
-        }
-    }
-
-    printf("uart ota finish\n");
-    return 0;
-}
-
-static int uart_baudrate = 2000000;
+static unsigned int package_size;
 static unsigned char boot_buf[1024*64] = {0};
 static unsigned char fw_buf[1024*1028*8] = {0};
-static int uart_ota_test_mini(char* dev)
+static unsigned int fw_len = 0;
+static void ota_init(void)
 {
-// 1
-    printf("for mini ota\n");
-    unsigned long long start_time = 0;
+    ota_config.lzo_flag = 1;                              // 0:无压缩  1：压缩
+    ota_config.uart_baudrate = 3000000;                   // ota升级的波特率
+    ota_config.compress_firmware_size = fw_len;           // ota固件压缩后的大小
+    ota_config.decompress_firmware_size = 2*1024*1024;    // ota固件没压缩的大小
+    ota_config.decompress_package_size = 64*1024;         // ota固件没压缩的每个包大小
+}
+
+static int uart_ota(char* dev)
+{
+    static unsigned long long start_time;
     unsigned char get_char;
     int ret;
     unsigned char send_char = 0xef;
+
+    ota_init();
     uart_config(dev, 57600, 8, 1, 'N');
-    read_flash((char*)3, boot_buf, 1024*128);
     reboot_chip();
 
     while (1) {
@@ -503,14 +393,14 @@ static int uart_ota_test_mini(char* dev)
     start_time = get_time_ms();
     printf("get M message\n");
 
-// 2
     int stage1_size = 0;
+    uint32_t crc = 0;
     uint32_t checksum = 0;
     unsigned char buf[16] = {0};
     int len = 64 * 1024;
     uint32_t stage1_crc = 0;
 
-    stage1_size = 4 * 1024;
+    stage1_size = 2 * 1024;
     stage1_size = stage1_size / 4;
     buf[0] = 'Y';
     buf[1] = (stage1_size >>  0) & 0xFF;
@@ -529,24 +419,23 @@ static int uart_ota_test_mini(char* dev)
     }
     printf("get F message\n");
 
-    if (uart_wait_strings("S", 10000) < 0) {
+    if (uart_wait_strings("C", 10000) < 0) {
         return -1;
     }
-    printf("get S message\n");
-    uart_write((uint8_t *)&uart_baudrate, 4);
+    printf("get C message\n");
+    uart_write((uint8_t *)&ota_config, sizeof(VSP_OTA_CONFIG));
 
-// 3
-    uart_config(dev, uart_baudrate, 8, 1, 'N');
+    uart_config(dev, ota_config.uart_baudrate, 8, 1, 'N');
+
     if (uart_wait_strings("GET", 10000) < 0) {
         return -1;
     }
     printf("get GET message\n");
 
-// 4
     int i = 0;
     char ch = '\0';
-    len -= 16 * 1024;
-    unsigned char *stage2_buf = boot_buf + 16 * 1024;
+    len -= 2 * 1024;
+    unsigned char *stage2_buf = boot_buf + 2*1024;
 
     for (i = 0, checksum = 0; i < len; i++)
         checksum += stage2_buf[i];
@@ -558,6 +447,7 @@ static int uart_ota_test_mini(char* dev)
         sleep(1);
         uart_write(stage2_buf, len);
 
+        ch = '\0';
         uart_read(&ch, 1);
         if (ch == 'O') {
             printf("get O message\n");
@@ -580,31 +470,41 @@ static int uart_ota_test_mini(char* dev)
     }
     printf("get OTA message\n");
 
-    read_flash((char*)2, fw_buf, 1024*1024*8);
-    len = 1024*64;
-    int all_len = 1024*1024*2;
     pbuf = fw_buf;
-
-    uart_write((char *)&all_len, 4);
-
-    while(all_len > 0)
+    unsigned char magic_num[5] = {0};
+    unsigned char *pfw_buf=fw_buf;
+    while(pfw_buf < fw_buf+fw_len)
     {
-        pbuf = fw_buf + index*1024*64;
+        if (ota_config.lzo_flag)        //压缩
+        {
+            // find "LZOO"
+            memset(magic_num, 0, sizeof(magic_num));
+            memcpy(magic_num, pfw_buf, 4);
+            if (strncmp(magic_num, "LZOO", 4) != 0) {
+                printf("magic [%s] is not LZOO\n", magic_num);
+                return -1;
+            }
+            //find size
+            package_size = ((pfw_buf[4]&0xff) | ((pfw_buf[5]&0xff) << 8) | ((pfw_buf[6]&0xff) << 16) | ((pfw_buf[7]&0xff) << 24));
+            pfw_buf += 8;
+        }
+        else                            //不压缩
+        {
+            package_size = ota_config.decompress_package_size;
+        }
 
-        for (i = 0, checksum = 0; i < len; i++)
-            checksum += pbuf[i];
+        crc = CRC32_OTA(pfw_buf, package_size);
+        uart_write((char *)&crc, 4);
+        uart_write((char *)&package_size, 4);
+        uart_write(pfw_buf, package_size);
 
-        printf("%d: len-->%d | checksum-->0x%08x\n", index, len, checksum);
-        uart_write((char *)&checksum, 4);
-        uart_write((char *)&len, 4);
-
-        uart_write(pbuf, len);
-
+        printf("%d: package size-->%u | crc-->0x%08x\n", index, package_size, crc);
+        ch = '\0';
         uart_read(&ch, 1);
         if (ch == 'O')
         {
             printf("%d: get O message\n", index);
-            all_len -= 1024*64;
+            pfw_buf = pfw_buf + package_size;
             index++;
         }
         else if (ch == 'E')
@@ -619,7 +519,25 @@ static int uart_ota_test_mini(char* dev)
         }
     }
 
-    printf("load from uart %lld\n", get_time_ms()-start_time);
+    printf("load from uart %lld ms\n", get_time_ms()-start_time);
+}
+
+static int uart_ota_test_leo(char* dev)
+{
+    read_flash("ota/boot/leo.boot", boot_buf, 1024*30);
+    // fw_len = read_flash("ota/firmware/GX8008_2M.bin", fw_buf, 1024*1024*8);
+    fw_len = read_flash("ota/firmware/GX8008_2M.lzo", fw_buf, 1024*1024*8);
+    uart_ota(dev);
+
+    return 0;
+}
+
+static int uart_ota_test_leo_mini(char* dev)
+{
+    read_flash("ota/boot/leo_mini.boot", boot_buf, 1024*30);
+    // fw_len = read_flash("ota/firmware/GX8008B_2M.bin", fw_buf, 1024*1024*8);
+    fw_len = read_flash("ota/firmware/GX8008B_2M.lzo", fw_buf, 1024*1024*8);
+    uart_ota(dev);
 
     return 0;
 }
@@ -633,7 +551,7 @@ static int uart_ota_test_mini(char* dev)
 #define UAC_CAPTURE_TIME_S 5
 #define UAC_CAPTURE_BUFFER_SIZE (UAC_CAPTURE_TIME_S * 16000 * 2) //Byte
 static char *device = "plughw:1,0";                              /* playback device */
-unsigned buffer[UAC_CAPTURE_BUFFER_SIZE] = {0};                  /* some random data */
+unsigned buffer[UAC_CAPTURE_BUFFER_SIZE] = {0};                  /* data buffer */
 unsigned int buffer_size = UAC_CAPTURE_BUFFER_SIZE;
 int uac_test_captrue_playback(void)
 {
@@ -642,28 +560,28 @@ int uac_test_captrue_playback(void)
     snd_pcm_t *handlec;
     snd_pcm_sframes_t frames;
 
-    if ((err = snd_pcm_open(&handlep, device, SND_PCM_STREAM_PLAYBACK, 0)) < 0)
+    /*if ((err = snd_pcm_open(&handlep, device, SND_PCM_STREAM_PLAYBACK, 0)) < 0)
     {
         printf("Playback open error: %s\n", snd_strerror(err));
         exit(EXIT_FAILURE);
-    }
+    }*/
     if ((err = snd_pcm_open(&handlec, device, SND_PCM_STREAM_CAPTURE, 0)) < 0)
     {
         printf("Capture open error: %s\n", snd_strerror(err));
         exit(EXIT_FAILURE);
     }
 
-    if ((err = snd_pcm_set_params(handlep,
+    /*if ((err = snd_pcm_set_params(handlep,
                                   SND_PCM_FORMAT_S16_LE,
                                   SND_PCM_ACCESS_RW_INTERLEAVED,
                                   1,
                                   16000,
                                   1,
                                   500000)) < 0)
-    { /* 0.5sec */
+    { // 0.5sec
         printf("Playback open error: %s\n", snd_strerror(err));
         exit(EXIT_FAILURE);
-    }
+    }*/
     if ((err = snd_pcm_set_params(handlec,
                                   SND_PCM_FORMAT_S16_LE,
                                   SND_PCM_ACCESS_RW_INTERLEAVED,
@@ -679,7 +597,7 @@ int uac_test_captrue_playback(void)
 
     printf("uac capture done!\n");
 
-    frames = snd_pcm_writei(handlep, buffer, buffer_size / 2);
+    /*frames = snd_pcm_writei(handlep, buffer, buffer_size / 2);
     sleep(1);
     if (frames < 0)
         frames = snd_pcm_recover(handlep, frames, 0);
@@ -688,16 +606,43 @@ int uac_test_captrue_playback(void)
         printf("snd_pcm_writei failed: %s\n", snd_strerror(frames));
     }
     if (frames > 0 && frames < (long)buffer_size / 2)
-        printf("Short write (expected %li, wrote %li)\n", (long)buffer_size / 2, frames);
+        printf("Short write (expected %li, wrote %li)\n", (long)buffer_size / 2, frames);*/
 
     output_file_path = _MakeStrName();
     output_file = _WriteWaveHeader(output_file_path, 1, 16000, buffer_size);
     fwrite(buffer, buffer_size, 1, output_file);
     fclose(output_file);
 
-    snd_pcm_close(handlep);
+    //snd_pcm_close(handlep);
     snd_pcm_close(handlec);
     return 0;
+}
+
+#define FILEPATH_MAX (256)
+int CreateDir(const char *sPathName)
+{
+      char DirName[256];
+      strcpy(DirName, sPathName);
+      int i,len = strlen(DirName);
+      for(i=1; i<len; i++)
+      {
+          if(DirName[i]=='/')
+          {
+              DirName[i] = 0;
+              if(access(DirName, 0)!=0)
+              {
+                  if(mkdir(DirName, 0755)==-1)
+                  {
+                      printf("mkdir   error\n");
+                      return -1;
+                  }
+              }
+              DirName[i] = '/';
+
+          }
+      }
+
+      return 0;
 }
 
 int main(int argc, char *argv[])
@@ -709,22 +654,26 @@ int main(int argc, char *argv[])
 
     if (argc == 3)
     {
-        if(memcmp("ota_leo", argv[2], 7) == 0)
+        if(memcmp("ota_leo_mini", argv[2], 12) == 0)
+        {
+            uart_ota_test_leo_mini(argv[1]);
+            return 0;
+        }
+        else if(memcmp("ota_leo", argv[2], 7) == 0)
         {
             uart_ota_test_leo(argv[1]);
             return 0;
         }
     }
 
-    if (argc == 3)
-    {
-        if(memcmp("ota_mini", argv[2], 8) == 0)
-        {
-            uart_ota_test_mini(argv[1]);
-            return 0;
-        }
-    }
-
+    char *file_path_getcwd;
+    file_path_getcwd=(char *)malloc(FILEPATH_MAX);
+    memset(file_path_getcwd, 0, FILEPATH_MAX);
+    getcwd(file_path_getcwd,FILEPATH_MAX);
+    memcpy(file_path_getcwd+strlen(file_path_getcwd), "/output/", sizeof("/output/"));
+    printf("%s\n",file_path_getcwd);
+    CreateDir(file_path_getcwd);
+    free(file_path_getcwd);
 
     uart_config(argv[1], 2000000, 8, 1, 'N');
     sys_init();
@@ -735,14 +684,14 @@ int main(int argc, char *argv[])
 
     while(1)
     {
-        printf("1: opus fmt, 2:pcm fmt, 3:get 8008 version, 4:uart pcm play, 5:usb pcm play, 6: usb record, 7: uart ota\n");
+        printf("1: opus fmt, 2:pcm fmt, 3:usb record, 4:uart pcm play, 5: uart ota\n");
 
         char input = 0;
 START:
         input = getchar();
         if(input == '\n')
             goto START;
-        
+
         switch(input)
         {
             case '1':
@@ -756,7 +705,7 @@ START:
                 send_msg.bodylen = 1;
                 MessageSend(&send_msg);
                 break;
-            } 
+            }
             case '2':
             {
                 unsigned char data = 0x00;
@@ -795,16 +744,8 @@ START:
             }
             case '5':
             {
-                break;
-            }
-            case '6':
-            {
-                break;
-            }
-            case '7':
-            {
                 printf("test 8008 ota please use cmd: ./main.elf /dev/ttyUSB0 ota_leo\n");
-                printf("test 8008B or 8008c ota please use cmd: ./main.elf /dev/ttyUSB0 ota_mini\n");
+                printf("test 8008B or 8008c ota please use cmd: ./main.elf /dev/ttyUSB0 ota_leo_mini\n");
                 break;
             }
             default:

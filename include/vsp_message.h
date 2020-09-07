@@ -317,6 +317,7 @@ typedef enum {
     VSP_PROCESS_CTC,
     VSP_PROCESS_MODEM,
     VSP_PROCESS_TALKING,
+    VSP_PROCESS_TEST,              // do OPUS encoding of 2-channel MIC audio, used to testing MIC performance from wireless devices(BLE etc.)
 } VSP_PROCESS_TYPE;
 
 //-------------------------------------------------------------------------------------------------

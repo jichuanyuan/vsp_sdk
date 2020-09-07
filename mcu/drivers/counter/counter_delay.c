@@ -45,8 +45,15 @@ unsigned int get_time_ms(void)
 
 void udelay(unsigned int usec)
 {
-    unsigned long long due = get_time_us() + usec;/* get current timestamp */
-    while (get_time_us() < due + 1);
+    volatile unsigned long long cur = get_time_us();
+    unsigned long long due = cur + usec;/* get current timestamp */
+    while (cur < due + 1) {
+        /*进入IDLE状态，增大查询间隔，减少总线占用*/
+        for (int i = 0; i < 50; i++)
+            __asm__ __volatile__ ("nop\n\t");
+
+        cur = get_time_us();
+    }
 }
 
 void mdelay(unsigned int msec)

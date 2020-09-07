@@ -22,9 +22,12 @@
 
 #define VSP_DEV_PATH "/dev/"VSP_DEVICE_NAME
 
+#define ENABLE_ALSA 0
+
 int option_mode = VSP_IOC_MODE_ACTIVE;
 static const char *option_string = "m:vh?";
 
+#if 0
 static void print_uac_info(VSP_IOC_UAC_INFO *info)
 {
     if (!info->uac_ctrl_info_valid)
@@ -57,6 +60,7 @@ static void print_uac_info(VSP_IOC_UAC_INFO *info)
 
     return ;
 }
+#endif
 
 int main(int argc, char **argv)
 {
@@ -169,23 +173,27 @@ int main(int argc, char **argv)
 
     while (1) {
         memset(command.cmd_data.addr, 0, command.cmd_data.size);
-        result = ioctl(fd, VSP_IOC_GET_MCU_COMMAND, &command);
-        if (result) {
-            printf("Failed to Get Command!\n");
+        do {
+            result = ioctl(fd, VSP_IOC_GET_MCU_COMMAND, &command);
+            if (result) {
+                printf("Failed to Get Command! %d\n", result);
+                usleep(10000);
+            }
+        }while (result);
+
+        if (command.cmd_id == VCI_I2C_DATA) { // just a demo to show how to get I2C data from muc
+            printf("command id      = %d\n", command.cmd_id);
+            printf("index           = %d\n", command.cmd_index);
+            if (info.cmd_data_size) {
+                for (int i = 0; i < 12; i++) {
+                    printf("0x%x,", *((unsigned char *)command.cmd_data.addr + i));
+                }
+                printf("\n");
+            }
             continue;
         }
-        if (0 && command.cmd_id) {
-            printf("command id      = %d\n", command.cmd_id);
-            if (info.cmd_data_size) {
-                printf("command data    = 0x%x\n", *((unsigned int*)(command.cmd_data.addr)));
-            }
-            printf("index = %d\n", command.cmd_index);
-            for (int i = 0; i < sizeof(VSP_IOC_UAC_INFO); i++) {
-                printf("0x%x,", *((unsigned char *)command.cmd_data.addr + i));
-                if (i == 15)
-                    printf("\n");
-            }
-        }
+
+#if 1
 
         if (command.cmd_id == VCI_UAC_INFO) { // just a demo ,save tmp_buffer data to test.wav
 
@@ -194,18 +202,10 @@ int main(int argc, char **argv)
 
             VSP_IOC_UAC_INFO *ttt = NULL;
             ttt  = (VSP_IOC_UAC_INFO *)(command.cmd_data.addr);
-            printf("\n1 <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<\n");
-            printf("total_size   : %d\n",   ttt->total_size);
-            printf("read_offset  : %d\n",   ttt->read_offset);
-            printf("read_size    : %d\n",   ttt->read_size);
-            printf("cycle_num    : %d\n",   ttt->cycle_num);
-            printf("write_offset : %d\n",   ttt->write_offset);
-            printf("data.addr    : %p\n",   ttt->data.addr);
-            printf("data.size    : %d\n",   ttt->data.size);
-            print_uac_info(ttt);
-
+//            print_uac_info(ttt);
             VSP_IOC_UAC_INFO tmp_buf_info;
             memcpy(&tmp_buf_info, ttt, sizeof(VSP_IOC_UAC_INFO));
+            static int32_t uacPlayFrameCnt = 0;
 
             if (read_cycle_num == tmp_buf_info.cycle_num){
                 tmp_buf_info.read_offset =  read_handle;
@@ -213,22 +213,35 @@ int main(int argc, char **argv)
 
                 tmp_buf_info.data.addr = malloc(tmp_buf_info.read_size);
                 if (tmp_buf_info.data.addr == NULL) {
-                    printf("malloc error\n");
+                    printf("#############################malloc error\n");
                     continue;
                 }
                 tmp_buf_info.data.size = tmp_buf_info.read_size;
 
+                {
+                    if (uacPlayFrameCnt%100 == 0)
+                        printf("uacPlayFrameCnt:%d len:%d\n", uacPlayFrameCnt, tmp_buf_info.read_size);
+                    uacPlayFrameCnt++;
+                }
+
+                ///printf("read:%d write:%d size:%d\n", tmp_buf_info.read_offset, tmp_buf_info.write_offset, tmp_buf_info.read_size);
+
                 result = ioctl(fd, VSP_IOC_READ_TMP_BUFFER, &tmp_buf_info);
                 if (result) {
-                    printf("Failed to READ TMP_BUFFER!\n");
+                    //printf("Failed to READ TMP_BUFFER!\n");
                     free(tmp_buf_info.data.addr);
                     continue;
                 }
-                fwrite(tmp_buf_info.data.addr, tmp_buf_info.data.size, 1, output_file);
-                free(tmp_buf_info.data.addr);
 
+#if ENABLE_ALSA
+                audoOut_putData(tmp_buf_info.data.addr, tmp_buf_info.data.size);
+#endif
                 read_handle = tmp_buf_info.write_offset;
                 read_cycle_num = tmp_buf_info.cycle_num;
+
+
+                fwrite(tmp_buf_info.data.addr, tmp_buf_info.data.size, 1, output_file);
+                free(tmp_buf_info.data.addr);
 
             } else if (read_cycle_num < tmp_buf_info.cycle_num) {
                 if (read_handle > tmp_buf_info.write_offset) {
@@ -237,69 +250,89 @@ int main(int argc, char **argv)
 
                     tmp_buf_info.data.addr = malloc(tmp_buf_info.read_size);
                     if (tmp_buf_info.data.addr == NULL) {
-                        printf("malloc error\n");
+                        printf("####################################malloc error\n");
                         continue;
                     }
                     tmp_buf_info.data.size = tmp_buf_info.read_size;
 
+                    //printf("###2###read:%d write:%d size:%d\n", tmp_buf_info.read_offset, tmp_buf_info.write_offset, tmp_buf_info.read_size);
+
                     result = ioctl(fd, VSP_IOC_READ_TMP_BUFFER, &tmp_buf_info);
                     if (result) {
-                        printf("Failed to READ TMP_BUFFER!\n");
+                        //printf("Failed to READ TMP_BUFFER!\n");
                         free(tmp_buf_info.data.addr);
                         continue;
                     }
+
+#if ENABLE_ALSA
+                    audoOut_putData(tmp_buf_info.data.addr, tmp_buf_info.data.size);
+#endif
+                    read_handle = 0;
+                    read_cycle_num = tmp_buf_info.cycle_num;
+
                     fwrite(tmp_buf_info.data.addr, tmp_buf_info.data.size, 1, output_file);
                     free(tmp_buf_info.data.addr);
-
 
                     tmp_buf_info.read_offset =  read_handle;
                     tmp_buf_info.read_size = tmp_buf_info.write_offset;
 
                     tmp_buf_info.data.addr = malloc(tmp_buf_info.read_size);
                     if (tmp_buf_info.data.addr == NULL) {
-                        printf("malloc error\n");
+                        printf("##################################malloc error\n");
                         continue;
                     }
                     tmp_buf_info.data.size = tmp_buf_info.read_size;
+                    //printf("###3###read:%d write:%d size:%d\n", tmp_buf_info.read_offset, tmp_buf_info.write_offset, tmp_buf_info.read_size);
                     result = ioctl(fd, VSP_IOC_READ_TMP_BUFFER, &tmp_buf_info);
                     if (result) {
-                        printf("Failed to READ TMP_BUFFER!\n");
+                        //printf("Failed to READ TMP_BUFFER!\n");
                         free(tmp_buf_info.data.addr);
                         continue;
                     }
-                    fwrite(tmp_buf_info.data.addr, tmp_buf_info.data.size, 1, output_file);
-                    free(tmp_buf_info.data.addr);
 
+#if ENABLE_ALSA
+                    audoOut_putData(tmp_buf_info.data.addr, tmp_buf_info.data.size);
+#endif
                     read_handle = tmp_buf_info.write_offset;
                     read_cycle_num = tmp_buf_info.cycle_num;
+
+                    fwrite(tmp_buf_info.data.addr, tmp_buf_info.data.size, 1, output_file);
+                    free(tmp_buf_info.data.addr);
 
                 } else if(read_handle <= tmp_buf_info.write_offset) {
-//                    printf("ccc\n");
 
                     tmp_buf_info.read_offset =  read_handle;
                     tmp_buf_info.read_size = tmp_buf_info.write_offset;
 
                     tmp_buf_info.data.addr = malloc(tmp_buf_info.read_size);
                     if (tmp_buf_info.data.addr == NULL) {
-                        printf("malloc error\n");
+                        printf("#####################################malloc error\n");
                         continue;
                     }
                     tmp_buf_info.data.size = tmp_buf_info.read_size;
+                    //printf("###4###read:%d write:%d size:%d\n", tmp_buf_info.read_offset, tmp_buf_info.write_offset, tmp_buf_info.read_size);
                     result = ioctl(fd, VSP_IOC_READ_TMP_BUFFER, &tmp_buf_info);
                     if (result) {
-                        printf("Failed to READ TMP_BUFFER!\n");
+                        //printf("Failed to READ TMP_BUFFER!\n");
                         free(tmp_buf_info.data.addr);
                         continue;
                     }
-                    fwrite(tmp_buf_info.data.addr, tmp_buf_info.data.size, 1, output_file);
-                    free(tmp_buf_info.data.addr);
 
+#if ENABLE_ALSA
+                    audoOut_putData(tmp_buf_info.data.addr, tmp_buf_info.data.size);
+#endif
                     read_handle = tmp_buf_info.write_offset;
                     read_cycle_num = tmp_buf_info.cycle_num;
+
+                    fwrite(tmp_buf_info.data.addr, tmp_buf_info.data.size, 1, output_file);
+                    free(tmp_buf_info.data.addr);
 
                 }
             }
         }
+
+#endif
+
     }
 
     return 0;

@@ -41,6 +41,9 @@ static BOOT_DEVICE _BootDevice(void)
 
 void BootMain(void)
 {
+    extern int _start_boot_switch_;
+    int tmp_value;
+
     // Init Board PLL and DTO
 #ifdef CONFIG_MCU_BOOT_ENABLE_INIT_BOARD
     BootBoardInit();
@@ -58,7 +61,9 @@ void BootMain(void)
 #endif
             break;
         case BOOT_DEVICE_SPINOR:
+            tmp_value = *(volatile unsigned int *)&_start_boot_switch_;
             BootLoadSpiNorImage();
+            *(volatile unsigned int *)&_start_boot_switch_ = tmp_value;
             break;
         case BOOT_DEVICE_UART:
             BootLoadUartImage();

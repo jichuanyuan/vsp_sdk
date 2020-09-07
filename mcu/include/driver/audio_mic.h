@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2020 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * audio_mic.h: MCU Audio MIC Driver HAL
@@ -117,6 +117,7 @@ typedef struct {
     AUDIO_IN_AGC_CB           agc_callback;
 } AUDIO_IN_AGC_CONFIG;
 
+int AudioInAgcGetEnable(void);
 int AudioInAgcConfig(const AUDIO_IN_AGC_CONFIG *config);
 
 int AudioInSetAgcEnergyThreshold(AUDIO_IN_AGC_ENERGY_THRESHOLD_TYPE type, unsigned int value);

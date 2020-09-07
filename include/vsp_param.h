@@ -33,8 +33,16 @@ typedef struct {
 } VSP_KWS_SOURCE;
 
 typedef struct {
+    unsigned char *lm;
+    unsigned int   lm_size;
+    unsigned char *lst;
+    unsigned int   lst_size;
+} LANGUAGE_MODEL_PARAM;
+
+typedef struct {
     VSP_KWS_SOURCE *kws_source;
     unsigned int    count;
+    LANGUAGE_MODEL_PARAM lm_param;
 } VSP_PARAM_OLAB;
 
 typedef struct {

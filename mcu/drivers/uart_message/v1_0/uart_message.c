@@ -112,6 +112,36 @@ char UartSendCommand(UART_COMMAND_ID cmd, UART_COMMAND_ACTION data)
     return 0;
 }
 
+char UartSendCommandWithData(UART_COMMAND_ID cmd, unsigned char *cmdData, unsigned char dataLen)
+{
+    UART_COMMAND_PACKET_TX tx_buff = {
+        .magic_number    = {0x42, 0x75, 0x78},
+        .total_length    = 0x08,
+        .ocf            = 0xff,
+        .ogf            = 0x08,
+        .start_byte      = 0x55,
+        .payload_length  = 0x03,
+        .type_id         = 0x02
+    };
+    tx_buff.command_id = cmd;
+    tx_buff.payload_length = dataLen + 2;
+    if (cmd == UCI_NOTIFY_TX_2MIC_OPUS_DATA) {
+        tx_buff.total_length = dataLen + 6;
+    }
+    else {
+        tx_buff.total_length = tx_buff.payload_length + 5;
+    }
+
+    char temp_checksum = _UartCalcCheckSum(&tx_buff.payload_length, 3);
+    temp_checksum += _UartCalcCheckSum((unsigned char *)cmdData, dataLen);
+    _UartSendMessage(&tx_buff, 10);
+    for (int i = 0; i < dataLen; i++)
+        UartSendByte(UART_PORT0, (int)cmdData[i]);
+    UartSendByte(UART_PORT0, (int) temp_checksum);
+
+    return 0;
+}
+
 char UartSendWavEnd(void)
 {
     UART_COMMAND_PACKET_TX tx_buff = {
@@ -130,7 +160,7 @@ char UartSendWavEnd(void)
     return 0;
 }
 
-static void _GetImageinfoVersion(unsigned char *image_info, unsigned char len)
+void UartGetImageinfoVersion(unsigned char *image_info, unsigned char len)
 {
     uint32_t version;
 
@@ -142,8 +172,8 @@ static void _GetImageinfoVersion(unsigned char *image_info, unsigned char len)
         image_info[2] = (version) & 0xFF;
     }
     else {
-        // Default version 1.0.0
-        image_info[0] = 1;
+        // Default version 0.0.0
+        image_info[0] = 0;
         image_info[1] = 0;
         image_info[2] = 0;
     }
@@ -167,7 +197,7 @@ char UartSendImageinfo(void)
     unsigned char image_info[3+OTP_CHIP_NAME_LENGTH] = {0};
     unsigned char temp_checksum = 0;
 
-    _GetImageinfoVersion(image_info, sizeof(image_info));
+    UartGetImageinfoVersion(image_info, sizeof(image_info));
     tx_buff.total_length = sizeof(image_info) + 6;
     tx_buff.payload_length = sizeof(image_info) + 2;
     temp_checksum = _UartCalcCheckSum(&tx_buff.payload_length, 3);

@@ -11,6 +11,14 @@
 
 #include <common.h>
 
+typedef struct {
+    unsigned int   magic:32;
+    unsigned int   imageinfo_version:32;
+    unsigned int   image_version:32;
+    unsigned int   image_crc32:32;
+    unsigned int   imageinfo_crc32:32;
+} IMAGE_INFO;
+
 #define IMAGEINFO_MAGIC       0x494D4948 // "IMIH"
 #define IMAGEINFO_CRC32_LEN   4
 #define IMAGEINFO_SN_LEN      8

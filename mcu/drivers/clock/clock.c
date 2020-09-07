@@ -93,13 +93,18 @@ WAKEUP_SOURCE ClockSleep(WAKEUP_SOURCE wakeup_source)
     clock_info.sel  = *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_SEL);
 
     ClockDisable(CLOCK_MODULES);
-    if (wakeup_source & WAKEUP_SOURCE_AVAD)
+    if (wakeup_source & WAKEUP_SOURCE_AVAD) {
         ClockEnable(CLOCK_AUDIO_IN);
+    }
+#ifdef CONFIG_GX8008B
+    else
+#endif
+    {
+        *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_SEL) = 0;
 
-    *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_SEL) = 0;
-
-    *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_PLL_AUDIO) |= (1 << 14);
-    *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_PLL_DTO)   |= (1 << 14);
+        *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_PLL_AUDIO) |= (1 << 14);
+        *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_PLL_DTO)   |= (1 << 14);
+    }
 
     gx_request_wake(wakeup_source, _ClockWakeupHandler, &clock_info);
 

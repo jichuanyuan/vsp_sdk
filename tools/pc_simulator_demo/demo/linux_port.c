@@ -159,7 +159,7 @@ static int StreamIsEmpty(void)
 {
     return 0;
 }
- 
+
 static int StreamRead(unsigned char *buf, int len)
 {
 	int real_len = 0;
@@ -170,9 +170,9 @@ static int StreamRead(unsigned char *buf, int len)
         printf("read error\n");
 
     return real_len;
-   
+
 }
-  
+
 static int StreamWrite(const unsigned char *buf, int len)
 {
    /*for (int i=0; i<len; i++)
@@ -193,7 +193,7 @@ int UartTest(void)
 {
 	unsigned char c;
 	while(1)
-	{	
+	{
 		static unsigned char c[1024] = {0};
 		//printf("real read ===== %d\n", StreamRead(c, 1024));
 		for (int i=0; i<1024; i++)
@@ -221,61 +221,20 @@ static int Read(void *buf, int size)
 	return read(fd, buf, size);
 }
 
-static int Write(const void *buf, int size) 
+static int Write(const void *buf, int size)
 {
 	return write(fd, buf, size);
 }
 
-void read_flash(unsigned char* address, char* buffer, int len)
+int read_flash(unsigned char* filename, char* buffer, int len)
 {
-    if(address == 0)
-    {
-        FILE *fp;
-        fp=fopen("mcu_nor.bin", "rb");
-        int ret = fread(buffer, 1, len, fp);
-        printf("mcu_nor len = %d\n", ret);
-        fclose(fp);
+	FILE *fp;
+	fp=fopen(filename, "rb");
+	int ret = fread(buffer, 1, len, fp);
+	printf("%s len = %d\n", filename, ret);
+	fclose(fp);
 
-        FILE *first;
-        first=fopen("state1.bin", "w");
-        fwrite(buffer, 1, 1024*2, first);
-        fclose(first);
-
-        FILE *second;
-        second=fopen("state2.bin", "w");
-        fwrite(buffer+1024*32, 1, ret-1024*32, second);
-        fclose(second);
-    }
-    else if(address == (unsigned char*)1)
-    {
-        FILE *fp;
-        fp=fopen("dsp.fw", "rb");
-        int ret = fread(buffer, 1, len, fp);
-        printf("dsp.fw len = %d\n", ret);
-        fclose(fp);
-    }
-    else if(address == (unsigned char*)2)
-    {
-        FILE *fp;
-        fp=fopen("dump.bin", "rb");
-        int ret = fread(buffer, 1, len, fp);
-        printf("GX8008_4M.bin len = %d\n", ret);
-        fclose(fp);
-    }
-    if(address == (unsigned char*)3)
-    {
-        FILE *fp;
-        fp=fopen("gx.boot", "rb");
-        int ret = fread(buffer, 1, len, fp);
-        printf("mcu_nor len = %d\n", ret);
-        fclose(fp);
-    } else if(address == (unsigned char*)4) {
-        FILE *fp;
-        fp=fopen("GX8008_2M.bin", "rb");
-        int ret = fread(buffer, 1, len, fp);
-        printf("GX8008_2M.bin len = %d\n", ret);
-        fclose(fp);
-    }
+	return ret;
 }
 
 void reboot_chip(void)

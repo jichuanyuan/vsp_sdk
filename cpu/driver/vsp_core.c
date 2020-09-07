@@ -695,7 +695,7 @@ static irqreturn_t _VspCoreISR(int irq, void *dev_t, struct pt_regs *regs)
                 unsigned int frame_index;
                 VSP_CONTEXT *context = (VSP_CONTEXT *)gx_phys_to_virt((unsigned long)response->process_done.context_addr);
                 VSP_CONTEXT_HEADER *context_header = (VSP_CONTEXT_HEADER *)s_vsp_core.ctx_header.virt_addr;
-                gx_dcache_inv_range((unsigned int)context, response->process_done.context_size);
+                gx_dcache_flush_range((unsigned int)context, response->process_done.context_size);
 
                 frame_index = context->frame_index % s_vsp_core.mcu_info.frame_num;
                 for (i = 0; i < s_vsp_core.mcu_info.mic_num; i++) {
@@ -1178,6 +1178,7 @@ int VspCorePutContext(VSP_HANDLE *handle, unsigned long arg)
         handle->vsp_core->mcu_info.frame_num / handle->vsp_core->mcu_info.frame_num_per_context;
 
     // Write data
+    if (context.out_buffer.addr == NULL || (handle->vsp_core->context_index != -1 && handle->vsp_core->context_index >= context_num))
     {
         unsigned int context_index = handle->context_write_index % handle->vsp_core->mcu_info.context_num;
         unsigned int frame_index = (handle->context_write_index * handle->vsp_core->mcu_info.frame_num_per_context) % handle->vsp_core->mcu_info.frame_num;
@@ -1195,13 +1196,11 @@ int VspCorePutContext(VSP_HANDLE *handle, unsigned long arg)
         current_context->ref_gain = context.ref_gain;
 
         // output buffer (out context)
-        buffer_size = input_frame_size;
-        for (out_index = 0; out_index < context_header->out_num; out_index++) {
-            if (context.out_buffer.addr && context.out_buffer.size >= context_header->out_buffer_size) {
-                short *out_buffer = gx_phys_to_virt((unsigned long)current_context->out_buffer);
-                gx_copy_from_user(out_buffer, context.out_buffer.addr, buffer_size);
-                gx_dcache_clean_range((unsigned int)out_buffer, buffer_size);
-            }
+        buffer_size = input_frame_size * context_header->out_num;
+        if (handle->vsp_core->output_size > 0 && context.out_buffer.addr && context.out_buffer.size >= buffer_size) {
+            short *out_buffer = gx_phys_to_virt((unsigned long)current_context->out_buffer);
+            gx_copy_from_user(out_buffer, context.out_buffer.addr, buffer_size);
+            gx_dcache_clean_range((unsigned int)out_buffer, buffer_size);
         }
 
         // mic buffer (out context)
@@ -1210,7 +1209,7 @@ int VspCorePutContext(VSP_HANDLE *handle, unsigned long arg)
             if (context.mic_buffer[mic_index].addr && context.mic_buffer[mic_index].size >= buffer_size) {
                 short *mic_buffer = handle->vsp_core->mic_buffer.virt_addr + mic_index * s_vsp_core.channel_size + frame_index * s_vsp_core.frame_size;
                 gx_copy_from_user(mic_buffer, context.mic_buffer[mic_index].addr, buffer_size);
-                gx_dcache_clean_range((unsigned int)handle->vsp_core->mic_buffer.virt_addr, handle->vsp_core->mic_buffer.size);
+                gx_dcache_flush_range((unsigned int)handle->vsp_core->mic_buffer.virt_addr, handle->vsp_core->mic_buffer.size);
             }
         }
 
@@ -1220,7 +1219,7 @@ int VspCorePutContext(VSP_HANDLE *handle, unsigned long arg)
             if (context.ref_buffer[ref_index].addr && context.ref_buffer[ref_index].size >= buffer_size) {
                 short *ref_buffer = handle->vsp_core->ref_buffer.virt_addr + ref_index * s_vsp_core.channel_size + frame_index * s_vsp_core.frame_size;
                 gx_copy_from_user(ref_buffer, context.ref_buffer[ref_index].addr, buffer_size);
-                gx_dcache_clean_range((unsigned int)handle->vsp_core->ref_buffer.virt_addr, handle->vsp_core->mic_buffer.size);
+                gx_dcache_flush_range((unsigned int)handle->vsp_core->ref_buffer.virt_addr, handle->vsp_core->mic_buffer.size);
             }
         }
 
@@ -1235,6 +1234,8 @@ int VspCorePutContext(VSP_HANDLE *handle, unsigned long arg)
         }
 
         handle->context_write_index ++;
+    } else {
+        result = -2;
     }
 
     mutex_unlock(&handle->mutex);
@@ -1478,10 +1479,9 @@ int VspCoreGetMcuCommand(VSP_HANDLE *handle, unsigned long arg)
     }
 
     // Check whether the user missed data
-    command_tail_index = (handle->vsp_core->command_index > (handle->vsp_core->mcu_info.cmd_num - CONFIG_VSP_COMMAND_GAP))
+    command_tail_index = handle->vsp_core->command_index > (handle->vsp_core->mcu_info.cmd_num - CONFIG_VSP_COMMAND_GAP)
         ? (handle->vsp_core->command_index - (handle->vsp_core->mcu_info.cmd_num - CONFIG_VSP_COMMAND_GAP)) : 0;
     if (handle->command_read_index < command_tail_index) {
-        LogFormat(ERROR, "You have missed %d commands of data!\n", command_tail_index - handle->command_read_index);
         handle->command_read_index = command_tail_index;
     }
 
@@ -1494,7 +1494,7 @@ int VspCoreGetMcuCommand(VSP_HANDLE *handle, unsigned long arg)
 
         unsigned int buffer_size = 0;
         unsigned int command_index = handle->command_read_index % handle->vsp_core->mcu_info.cmd_num;
-        VSP_COMMAND *current_command = (VSP_COMMAND *)(handle->vsp_core->cmd_buffer.virt_addr + command_index * sizeof(VSP_COMMAND));
+        VSP_COMMAND *current_command = (VSP_COMMAND *)((char *)handle->vsp_core->cmd_buffer.virt_addr + command_index * handle->vsp_core->mcu_info.cmd_size);
 //        VSP_COMMAND_HEADER *cmd_header = (VSP_COMMAND_HEADER *)handle->vsp_core->cmd_header.virt_addr;
 
         if ((unsigned int)current_command->cmd_header == handle->vsp_core->cmd_header.phys_addr &&

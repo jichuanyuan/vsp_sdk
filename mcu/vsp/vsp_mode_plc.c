@@ -304,7 +304,7 @@ static int _PlcDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
     }
 #endif
     if (request->header.type == VMT_DM_PROCESS_DONE) {
-        if (request->header.param == VSP_PROCESS_ACTIVE || request->header.param == VSP_PROCESS_TALKING) {
+        if (request->header.param == VSP_PROCESS_ACTIVE || request->header.param == VSP_PROCESS_TALKING || request->header.param == VSP_PROCESS_TEST) {
             VSP_CONTEXT *context = DEV_TO_MCU(request->process_done.context_addr);
             short *out_buffer = DEV_TO_MCU(context->out_buffer);
 
@@ -446,11 +446,6 @@ static int _PlcDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
 
 //=================================================================================================
 
-static int _UacConnectNotifyCallback(unsigned int state)
-{
-    return 0;
-}
-
 static const UAC2_DEVICE_DESCRIPTION _uac2_device_description = {
     .sound_card_name_in_windows = CONFIG_VSP_UAC_NAME_IN_WINDOWS,
     .manufacturer_name          = CONFIG_VSP_UAC_MANUFACTURER_NAME,
@@ -464,7 +459,7 @@ static UAC2_CALLBACKS s_uac2_callback = {
     .auto_gain_control_callback      = NULL,
     .bass_boost_callback             = NULL,
 
-    .notify_callback                 = _UacConnectNotifyCallback,
+    .notify_callback                 = NULL,
     .audio_out_get_sdc_addr_callback = NULL,
 };
 
@@ -488,8 +483,14 @@ static int _PlcAudioInRecordCallback(int frame_index, void *priv)
         ctx_addr->vad           = 0;
         ctx_addr->kws           = 0;
 #ifdef CONFIG_VSP_PLC_ENABLE_AGC
-        ctx_addr->mic_gain      = VspAgcGetMicGain();
-        ctx_addr->ref_gain      = VspAgcGetRefGain();
+        if (AudioInAgcGetEnable()) {
+            ctx_addr->mic_gain      = VspAgcGetMicGain();
+            ctx_addr->ref_gain      = VspAgcGetRefGain();
+        }
+        else {
+            ctx_addr->mic_gain      = AudioInGetMicGain();
+            ctx_addr->ref_gain      = AudioInGetRefGain();
+        }
 #else
         ctx_addr->mic_gain      = AudioInGetMicGain();
         ctx_addr->ref_gain      = AudioInGetRefGain();
@@ -506,6 +507,8 @@ static int _PlcAudioInRecordCallback(int frame_index, void *priv)
             message.header.param = VSP_PROCESS_TALKING;
         } else if (plc_status.vpa_mode == PLC_STATUS_VPA_ACTIVE) {
             message.header.param = VSP_PROCESS_ACTIVE;
+        } else if (plc_status.vpa_mode == PLC_STATUS_VPA_TEST) {
+            message.header.param = VSP_PROCESS_TEST;
         }
 
         message.header.magic = context_index;
@@ -516,7 +519,9 @@ static int _PlcAudioInRecordCallback(int frame_index, void *priv)
     }
 
 #ifdef CONFIG_VSP_PLC_ENABLE_AGC
-    VspAudioInAgcAdjustGain();
+    if (AudioInAgcGetEnable()) {
+        VspAudioInAgcAdjustGain();
+    }
 #endif
     return 0;
 }

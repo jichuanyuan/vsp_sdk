@@ -40,6 +40,16 @@ menu "VSP Customize Functions Settings"
             help
                 "Detail: Support old version for some vendors."
 
+        config VSP_CUSTOMIZE_FUNCTION_ARC_HB1688_V1_0
+            bool "V1.0 for arc hb1688"
+            select MCU_ENABLE_ARCLIB
+            help
+                "Detail:"
+
+        config VSP_CUSTOMIZE_FUNCTION_BK7251_8008C_V1_0
+            bool "v1.0 for bk7251+8008c demo"
+            help
+                "Detail:"
 
         source "mcu/vsp/hook/*/hook.name"
 
@@ -47,7 +57,7 @@ menu "VSP Customize Functions Settings"
 
     menu "Customize Functions Setting"
 
-        if VSP_CUSTOMIZE_FUNCTION_BLUETOOTH_V1_0 || VSP_CUSTOMIZE_FUNCTION_SIMULATOR_V2_0
+        if VSP_CUSTOMIZE_FUNCTION_BLUETOOTH_V1_0 || VSP_CUSTOMIZE_FUNCTION_SIMULATOR_V2_0 || VSP_CUSTOMIZE_FUNCTION_BK7251_8008C_V1_0
             config VSP_CF_BT_V1_0_ENABLE_UART_SEND_OUTPUT_DATA
                 bool "Enable Uart Send Output Data"
                 default y
@@ -86,7 +96,6 @@ menu "VSP Customize Functions Settings"
         endif
 
         if VSP_CUSTOMIZE_FUNCTION_COMPATIBLE_V1_0
-
 
             config COMPATIBLE_VSP_PLC_MODE_ENABLE_LED_RESPONSE
                 bool "Enable Led Response"
@@ -186,6 +195,13 @@ menu "VSP Customize Functions Settings"
                 default 1024
 
         endif
+
+        if VSP_CUSTOMIZE_FUNCTION_BLUETOOTH_V2_0
+            config VSP_CF_BT_V2_0_ENABLE_UART_SEND_OUTPUT_DATA
+                default y
+        endif
+
+
 
         source "mcu/vsp/hook/*/Kconfig"
 

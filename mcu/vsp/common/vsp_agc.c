@@ -5,6 +5,7 @@
  * vsp_agc.c:
  */
 
+#include <autoconf.h>
 #include <stdio.h>
 #include <string.h>
 #include <driver/audio_mic.h>
@@ -14,12 +15,12 @@
 
 #define LOG_TAG "[AGC]"
 
-#define MAX_GAIN 42
-#define MIN_GAIN 0
+#define MAX_GAIN    CONFIG_VSP_AGC_MAX_GAIN
+#define MIN_GAIN    CONFIG_VSP_AGC_MIN_GAIN
 
 #ifdef CONFIG_VSP_AGC_FUNCTION_ENABLE
 
-static VSP_AGC_HANDLE s_agc_handle = {0};
+static VSP_AGC_HANDLE s_agc_handle = {{0},{0},{0},0};
 
 int VspAudionInSetAgcSmoothParam(unsigned int threshold)
 {
@@ -68,9 +69,12 @@ int VspAudioInAgcAdjustGain(void)
             mic_gain += s_agc_handle.gain_width;
             ref_gain += s_agc_handle.gain_width;
 
+#ifdef CONFIG_VSP_ENABLE_ADJUST_REF_GAIN
             int max_gain = mic_gain>ref_gain ? mic_gain:ref_gain;
-            int min_gain = mic_gain>ref_gain ? ref_gain:mic_gain;
-            if( max_gain > MAX_GAIN || min_gain < MIN_GAIN ) {
+#else
+            int max_gain = mic_gain;
+#endif
+            if( max_gain > MAX_GAIN) {
                 // gain is out of bound
             } else {
                 s_agc_handle.curr_agc_ctrl.mic_gain = mic_gain;
@@ -91,7 +95,9 @@ int VspAudioInAgcAdjustGain(void)
     if (s_agc_handle.curr_agc_ctrl.mic_gain != AudioInGetMicGain()) {
         printf (LOG_TAG"mic_gain:%d\n", s_agc_handle.curr_agc_ctrl.mic_gain);
         AudioInSetMicGain(s_agc_handle.curr_agc_ctrl.mic_gain);
+#ifdef CONFIG_VSP_ENABLE_ADJUST_REF_GAIN
         AudioInSetRefGain(s_agc_handle.curr_agc_ctrl.ref_gain);
+#endif
     }
 
     return 0;
@@ -107,9 +113,12 @@ static int _AudioInAgcSoftCallback(AUDIO_IN_AGC_SOFT_STATE state, unsigned int a
         mic_gain -= s_agc_handle.gain_width;
         ref_gain -= s_agc_handle.gain_width;
 
-        int max_gain = mic_gain>ref_gain ? mic_gain:ref_gain;
+#ifdef CONFIG_VSP_ENABLE_ADJUST_REF_GAIN
         int min_gain = mic_gain>ref_gain ? ref_gain:mic_gain;
-        if( max_gain > MAX_GAIN || min_gain < MIN_GAIN ) {
+#else
+        int min_gain = mic_gain;
+#endif
+        if(min_gain < MIN_GAIN ) {
             // gain is out of bound
         } else {
             s_agc_handle.curr_agc_ctrl.mic_gain = mic_gain;

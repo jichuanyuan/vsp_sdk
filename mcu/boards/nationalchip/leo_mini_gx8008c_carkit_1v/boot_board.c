@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2019 NationalChip Co., Ltd
+ * Copyright (C) 2001-2020 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * boot_board.c: Boot Board Configurations for for GX8008C_CARKIT_V1.0_20190620 board
@@ -10,6 +10,7 @@
 #include <boot/boot_padmux.h>
 #include <boot/boot_gpio.h>
 #include <board_config.h>
+#include <common.h>
 
 #define   CONFIG_BASE              0xa030a000
 #define   CONFIG_DTO_BASE          0x28
@@ -110,7 +111,7 @@ static struct pll_dto {
 #error "set not supported value to CONFIG_FLASH_SPI_CLK_SRC!"
 #endif
     {11, 0x0aaaaaaa, 1 << 18} ,  // spi_master    200MHz
-    {12, 0x0192A737, 1 << 19} ,  // apb2_uart2    29.4912MHz
+    {12, 0x0A3D70A4, 1 << 19} ,  // apb2_uart2    192 MHz
     {13, 0x02aaaaab, 1 << 21} ,  // ref_clk_out1  50MHz
     {14, 0x02aaaaab, 1 << 20} ,  // ref_clk_out0  50MHz
     {15, 0x00a3d70a, 1 << 22} ,  // otp_clk       12MHz
@@ -170,9 +171,16 @@ void BootBoardInit(void)
 #ifdef CONFIG_BOARD_SUPPORT_MULTIBOOT
 int BootBoardGetImageInfo(unsigned int *image_addr, unsigned int *image_size)
 {
+    extern int _start_boot_switch_;
+
     BootPadMuxSetFunction(4, 2);
     BootGpioSetDirection(4, GPIO_DIRECTION_INPUT);
-    if (BootGpioGetLevel(4) == GPIO_LEVEL_LOW) {
+    if (BootGpioGetLevel(4) == GPIO_LEVEL_LOW) { // 从GPIO读取到低电平，则跳转
+        *image_addr = CONFIG_BOARD_GX8008C_CARKIT_1V0_SECOND_IMAGE_ADDR;
+        *image_size = CONFIG_BOARD_GX8008C_CARKIT_1V0_SECOND_IMAGE_SIZE_KB * 1024;
+    }
+    else if (*(volatile unsigned int *)&_start_boot_switch_ == 0x42555831) { // 从寄存器读取到"BUX1"，则跳转
+        *(volatile unsigned int *)&_start_boot_switch_ = 0;
         *image_addr = CONFIG_BOARD_GX8008C_CARKIT_1V0_SECOND_IMAGE_ADDR;
         *image_size = CONFIG_BOARD_GX8008C_CARKIT_1V0_SECOND_IMAGE_SIZE_KB * 1024;
     }

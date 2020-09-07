@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2019 NationalChip Co., Ltd
+ * Copyright (C) 2001-2020 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * vsp_hook_bluetooth_V2_0.c
@@ -19,6 +19,7 @@
 #include <driver/irr.h>
 
 #include "../vsp_buffer.h"
+#include "../common/vsp_plc_event.h"
 #include "vsp_hook.h"
 
 #include <board_config.h>
@@ -37,17 +38,29 @@
 #include <driver/irq.h>
 #include <driver/timer.h>
 #include <driver/watchdog.h>
+#include <driver/usb_gadget.h>
+
+#include "../common/vsp_agc.h"
 
 #define LOG_TAG "[HOOK]"
 
-
 //=================================================================================================
-static int s_connect_state = -1;                  //0: bluetooth connect;1: bt connected，ble unconnected;2:ble connected，bt unconnected; 3:bt,ble connected;
-static int s_wav_stream_state = 0;                //0:stop wav stream; 1:start pcm wav stream;2:start opus wav stream;
-static int s_music_state = -1;                    //0: pause; 1: play
-static int s_led_state = -1;                      //led state, default;
-static int s_mtc_flag = 0;                        //MTC;
-static int s_prepare_burn3266_flag = 0;            //0: not ready; 1: ready to burn bt;
+// 0:BT connect; 1:BT connected，BLE unconnected; 2:BLE connected，BT unconnected; 3:BT & BLE connected;
+// 0x11:Genie APP connected;
+static int s_connect_state = -1;
+// 0:stop wav stream; 1:start pcm wav stream; 2:start opus wav stream; 3:start 2-channel opus stream;
+// 0x10:BT phone ring started; 0x11:BT phone ring ended;
+static int s_wav_stream_state = 0;
+// 0: pause; 1: play
+static int s_music_state = -1;
+// 0: close; 1: open
+static int s_mic_state = -1;
+// led state, default;
+static int s_led_state = -1;
+// MTC;
+static int s_mtc_flag = 0;
+// 0: invalid; 
+static int s_plc_event_ctx_index = 0;
 //=================================================================================================
 
 #define USER_DATA_VALID_FLAG        0x5A
@@ -56,17 +69,18 @@ static int s_prepare_burn3266_flag = 0;            //0: not ready; 1: ready to b
 #define BURN3266_FIRMWARE_MAC_OFFSET  0xFD000 // Offset of the BT mac in firmware
 #define BURN3266_GENIE_OFFSET_TO_MAC 0xC00 // 三元组存储位置为0xFDC00
 
+static unsigned int s_prepare_burn3266_flag = 0;
 static unsigned int s_burn3266_unfinish_flag = 0;
 static unsigned int s_burn3266_firmware_address = 0; // BK3266 firmware address in spiflash
 static unsigned char s_burn3266_mac[6] = {0};
 static unsigned char s_burn3266_tlv[256] = {0};
 
-static int _UartTimeoutRecv(unsigned char *buf, unsigned int len, unsigned int timeout_ms)
+static int _UartTimeoutRecv(int port, unsigned char *buf, unsigned int len, unsigned int timeout_ms)
 {
     unsigned int delay_cnt = 0, index = 0;
 
     do {
-        if ((UartTryRecvByte(UART_PORT0, buf+index) == 0)) {
+        if ((UartTryRecvByte(port, buf+index) == 0)) {
             index++;
             if (index == len) {
                 return 1;
@@ -103,9 +117,9 @@ static void _EndBurn3266(void)
     // Write burn3266 state to flash
     UserDataRead(&user_data);
     // data valid flag
-    user_data.data[0] = USER_DATA_VALID_FLAG; 
+    user_data.data[0] = USER_DATA_VALID_FLAG;
     // burn3266 state
-    user_data.data[1] = 0x00; 
+    user_data.data[1] = 0x00;
     UserDataWrite(&user_data);
     s_prepare_burn3266_flag = 0;
 
@@ -174,7 +188,7 @@ static int _Burn3266VerifyFirmware(void)
     memcpy(tx_buf+5, &start_addr, sizeof(start_addr));
     memcpy(tx_buf+9, &end_addr, sizeof(end_addr));
     UartSyncSendBuffer(UART_PORT0, tx_buf, sizeof(tx_cmd));
-    if (!_UartTimeoutRecv(rx_buf, sizeof(rx_cmd), 6*1000)){
+    if (!_UartTimeoutRecv(UART_PORT0, rx_buf, sizeof(rx_cmd), 6*1000)){
         return 0;
     }
     if (memcmp(rx_cmd, rx_buf, 7) != 0) {
@@ -192,7 +206,7 @@ static int _Burn3266VerifyFirmware(void)
             }
             // 修改三元组
             if ((s_burn3266_tlv[0] == 0x01) && (s_burn3266_tlv[1] != 0)) {
-                memcpy(tx_buf+j+BURN3266_GENIE_OFFSET_TO_MAC, s_burn3266_tlv, s_burn3266_tlv[1]+2);
+                memcpy(tx_buf+BURN3266_GENIE_OFFSET_TO_MAC, s_burn3266_tlv+2, s_burn3266_tlv[1]);
             }
         }
         firmware_crc32 = _Burn3266Crc32(firmware_crc32, (const unsigned char *)tx_buf, sizeof(tx_buf));
@@ -226,15 +240,15 @@ static int _Burn3266WriteFirmware(void)
             }
             // 恢复三元组
             if ((s_burn3266_tlv[0] == 0x01) && (s_burn3266_tlv[1] != 0)) {
-                memcpy(tx_buf+12+BURN3266_GENIE_OFFSET_TO_MAC, s_burn3266_tlv, s_burn3266_tlv[1]+2);
+                memcpy(tx_buf+12+BURN3266_GENIE_OFFSET_TO_MAC, s_burn3266_tlv+2, s_burn3266_tlv[1]);
             }
         }
         UartSyncSendBuffer(UART_PORT0, tx_buf, 12+FLASH_SECTOR_SIZE);
 
-        if (!_UartTimeoutRecv(rx_buf, sizeof(rx_cmd), 3*1000)){
+        if (!_UartTimeoutRecv(UART_PORT0, rx_buf, sizeof(rx_cmd), 3*1000)){
             return 0;
         }
-        if ((memcmp(rx_cmd, rx_buf, sizeof(rx_cmd)-sizeof(write_addr)) != 0) 
+        if ((memcmp(rx_cmd, rx_buf, sizeof(rx_cmd)-sizeof(write_addr)) != 0)
          || (memcmp((unsigned char *)&write_addr, rx_buf+sizeof(rx_cmd)-sizeof(write_addr), sizeof(write_addr)) != 0)) {
             return 0;
         }
@@ -252,14 +266,14 @@ static int _Burn3266EraseallFlash(void)
     unsigned char rx_buf[64]={0};
 
     UartSyncSendBuffer(UART_PORT0, (unsigned char *)tx_cmd, sizeof(tx_cmd));
-    if (_UartTimeoutRecv(rx_buf, sizeof(rx_cmd), 20*1000)) {
+    if (_UartTimeoutRecv(UART_PORT0, rx_buf, sizeof(rx_cmd), 20*1000)) {
         if (memcmp(rx_cmd, rx_buf, 7) == 0) {
             if (rx_buf[10] == 0) {
                 return 1;
             }
         }
     }
-    
+
     return 0;
 }
 
@@ -268,14 +282,14 @@ static int _Burn3266UnlockFlash(void)
     const unsigned char tx_cmd[] = {0x01, 0xe0, 0xfc, 0xff, 0xf4, 0x03, 0x00, 0x0d, 0x01, 0x00};
     const unsigned char rx_cmd[] = {0x04, 0x0e, 0xff, 0x01, 0xe0, 0xfc, 0xf4, 0x04, 0x00, 0x0d, 0x00, 0x01, 0x00};
     unsigned char rx_buf[64] = {0};
-                                                            
+
     UartSyncSendBuffer(UART_PORT0, (unsigned char *)tx_cmd, sizeof(tx_cmd));
-    if (_UartTimeoutRecv(rx_buf, sizeof(rx_cmd), 2*1000)) {
+    if (_UartTimeoutRecv(UART_PORT0, rx_buf, sizeof(rx_cmd), 2*1000)) {
         if (memcmp(rx_cmd, rx_buf, sizeof(rx_cmd)) == 0) {
             return 1;
         }
     }
-    
+
     return 0;
 }
 
@@ -294,8 +308,8 @@ static int _Burn3266SetBaudrate(unsigned int baudrate)
     UartSyncSendBuffer(UART_PORT0, (unsigned char *)tx_buf, sizeof(tx_buf));
 
     UartSetBaudrate(UART_PORT0, baudrate);
-    if (_UartTimeoutRecv(rx_buf, sizeof(rx_cmd), 1000)) {
-        if ((memcmp(rx_cmd, rx_buf, 7) == 0) 
+    if (_UartTimeoutRecv(UART_PORT0, rx_buf, sizeof(rx_cmd), 1000)) {
+        if ((memcmp(rx_cmd, rx_buf, 7) == 0)
          && (memcmp(tx_buf+5, rx_buf+7, 4) == 0)){
             return 1;
         }
@@ -313,7 +327,7 @@ static int _Burn3266StayInRom(void)
 
     while (try_cnt < 2000) {
         UartSyncSendBuffer(UART_PORT0, (unsigned char *)tx_cmd, sizeof(tx_cmd));
-        if (_UartTimeoutRecv(rx_buf, sizeof(rx_cmd), 5)) {
+        if (_UartTimeoutRecv(UART_PORT0, rx_buf, sizeof(rx_cmd), 5)) {
             if (memcmp(rx_buf, rx_cmd, sizeof(rx_cmd)) == 0) {
                 return 1;
             }
@@ -366,7 +380,7 @@ static void _Burn3266(void)
     mdelay(500);
     UartFlushRecvFIFO(UART_PORT0);
 
-    // Eraseall flash 
+    // Eraseall flash
     printf(LOG_TAG"_Burn3266EraseallFlash ");
     if (!_Burn3266EraseallFlash()) {
         goto failure_exit;
@@ -397,7 +411,7 @@ static void _Burn3266(void)
     printf(LOG_TAG"_Burn3266 completed!\n");
     // Reboot
     //gx_disable_all_interrupt();
-    WatchdogInit(1, 0, NULL);
+    WatchdogInit(1, 1, NULL);
     while(1){}
 
 failure_exit:
@@ -439,6 +453,9 @@ static void _HaltDsp(void)
 }
 
 // Copy from vsp_mode_plc.c
+#ifndef CONFIG_VSP_PLC_CONTEXT_OFFSET_BETWEEN_MIC_AND_REF
+#define CONFIG_VSP_PLC_CONTEXT_OFFSET_BETWEEN_MIC_AND_REF 1
+#endif
 static int _PlcAudioInRecordCallback(int frame_index, void *priv)
 {
     if (frame_index > CONFIG_VSP_PLC_CONTEXT_OFFSET_BETWEEN_MIC_AND_REF) {
@@ -501,7 +518,7 @@ static void _ResumeDsp(void)
 }
 
 // Check if can burn 3266
-static void _PrepareBurn3266(void)
+static void _PrepareBurn3266(int cmd_id)
 {
     unsigned char *p_para = UartGetCommandData();
     unsigned char para_len = UartGetCommandDataLength();
@@ -526,11 +543,11 @@ static void _PrepareBurn3266(void)
         && (calc_crc32 == rx_crc32)) {
             // MAC check
             memcpy(s_burn3266_mac, p_para+8, sizeof(s_burn3266_mac));
-            if ((s_burn3266_mac[0] == 0xFF) 
-            && (s_burn3266_mac[1] == 0xFF) 
-            && (s_burn3266_mac[2] == 0xFF) 
-            && (s_burn3266_mac[3] == 0xFF) 
-            && (s_burn3266_mac[4] == 0xFF) 
+            if ((s_burn3266_mac[0] == 0xFF)
+            && (s_burn3266_mac[1] == 0xFF)
+            && (s_burn3266_mac[2] == 0xFF)
+            && (s_burn3266_mac[3] == 0xFF)
+            && (s_burn3266_mac[4] == 0xFF)
             && (s_burn3266_mac[5] == 0xFF)){
                 s_prepare_burn3266_flag = 0;
             }
@@ -543,8 +560,9 @@ static void _PrepareBurn3266(void)
         _ResumeDsp();
     }
 
-    // Send check result
-    UartSendPrepareBurnBtResult(s_prepare_burn3266_flag);
+    if(cmd_id == UCI_NOTIFY_TX_PREPARE_BURN_BT) {
+        UartSendPrepareBurnBtResult(s_prepare_burn3266_flag);
+    }
 }
 
 static void _TriggerBurn3266(void)
@@ -559,10 +577,10 @@ static void _TriggerBurn3266(void)
     UserDataRead(&user_data);
     user_data.data[0] = USER_DATA_VALID_FLAG; // data valid flag
     user_data.data[1] = 0x01; // burn3266 state
-    user_data.data[2] = (s_burn3266_firmware_address >> 24) & 0xFF; // 3266 firmware address 
-    user_data.data[3] = (s_burn3266_firmware_address >> 16) & 0xFF; 
-    user_data.data[4] = (s_burn3266_firmware_address >> 8) & 0xFF; 
-    user_data.data[5] = s_burn3266_firmware_address & 0xFF; 
+    user_data.data[2] = (s_burn3266_firmware_address >> 24) & 0xFF; // 3266 firmware address
+    user_data.data[3] = (s_burn3266_firmware_address >> 16) & 0xFF;
+    user_data.data[4] = (s_burn3266_firmware_address >> 8) & 0xFF;
+    user_data.data[5] = s_burn3266_firmware_address & 0xFF;
     memcpy(user_data.data+6, s_burn3266_mac, sizeof(s_burn3266_mac)); // MAC
     if ((s_burn3266_tlv[0] == 0x01) && (s_burn3266_tlv[1] != 0)) {
         memcpy(user_data.data+6+sizeof(s_burn3266_mac), s_burn3266_tlv, s_burn3266_tlv[1]+2); // 三元组
@@ -580,31 +598,100 @@ void _HookCheckBurn3266(void)
     // Read burn3266 state from flash
     UserDataRead(&user_data);
     if ((user_data.data[0] == USER_DATA_VALID_FLAG)
-    && (user_data.data[1] == 0x01)) {
+    && (user_data.data[1] == 0x01)) { // burn3266 state
         s_burn3266_firmware_address = PARSE_INT_BIG_ENDIAN(user_data.data+2);
         memcpy(s_burn3266_mac, user_data.data+6, sizeof(s_burn3266_mac)); // MAC
+        if ((user_data.data[6+sizeof(s_burn3266_mac)] == 0x01)
+        && (user_data.data[6+sizeof(s_burn3266_mac)+1] != 0)) {
+            memcpy(s_burn3266_tlv, &user_data.data[6+sizeof(s_burn3266_mac)], user_data.data[6+sizeof(s_burn3266_mac)+1]+2); // 三元组
+        }
         s_burn3266_unfinish_flag = 1;
     }
 }
 
+#define BT_CONNECT_TIMEOUT_MAX (4000/60) // 4 seconds
+static int s_bt_connect_timeout = 0;
 static char _UartGetState(void)
 {
     switch (UartGetCommandID()) {
         case UCI_NOTIFY_RX_CONNECT_STATE:
         {
             s_connect_state = UartGetCommandState();
+            if (s_connect_state == 0x11) { // Genie APP connected
+                s_bt_connect_timeout = BT_CONNECT_TIMEOUT_MAX;
+            }
             break;
         }
         case UCI_NOTIFY_RX_WAV_STREAM_STATE:
         {
-            s_wav_stream_state = UartGetCommandState();
-            PLC_STATUS plc_status = {.vpa_mode = s_wav_stream_state == 1 ? PLC_STATUS_VPA_TALKING : PLC_STATUS_VPA_ACTIVE};
+            int wav_state = UartGetCommandState();
+            PLC_STATUS plc_status = {.vpa_mode = PLC_STATUS_VPA_ACTIVE};
+            if (wav_state == 0x11) {// Phone ring start
+                s_plc_event_ctx_index = 0;
+                plc_status.vpa_mode = PLC_STATUS_VPA_TALKING;
+#ifdef CONFIG_VSP_PLC_ENABLE_AGC
+                // Disable AGC
+                AUDIO_IN_AGC_CONFIG config = {
+                    .mode         = AUDIO_IN_AGC_MODE_DISABLE,
+                };
+                VspAudioInInitAgcConfig(&config);
+                AudioInSetMicGain(30); // 恢复板级中设置的MIC和REF增益
+                AudioInSetRefGain(2);
+#endif
+            }
+            else if (wav_state == 0x01) { // Start pcm wave (BT sco connected)
+                s_plc_event_ctx_index = 0;
+                if (s_wav_stream_state == 0x11) {
+                    break; // Do not switch plc status
+                }
+                else {
+                    plc_status.vpa_mode = PLC_STATUS_VPA_TALKING;
+#ifdef CONFIG_VSP_PLC_ENABLE_AGC
+                // Disable AGC
+                AUDIO_IN_AGC_CONFIG config = {
+                    .mode         = AUDIO_IN_AGC_MODE_DISABLE,
+                };
+                VspAudioInInitAgcConfig(&config);
+                AudioInSetMicGain(30); // 恢复板级中设置的MIC和REF增益
+                AudioInSetRefGain(2);
+#endif
+                }
+            }
+            else if (wav_state == 0x00) { // Stop sending speech
+                s_plc_event_ctx_index = 0;
+#ifdef CONFIG_VSP_PLC_ENABLE_AGC
+                // Enable AGC
+                VspInitGainControl(NULL);
+                VspAudioInInitAgcConfig(NULL);
+                VspAudionInSetAgcSmoothParam(50);
+#endif
+            }
+            else if (wav_state == 0x03) { // Start 2mic opus
+                s_plc_event_ctx_index = 0;
+                plc_status.vpa_mode = PLC_STATUS_VPA_TEST;
+#ifdef CONFIG_VSP_PLC_ENABLE_AGC
+                // Disable AGC
+                AUDIO_IN_AGC_CONFIG config = {
+                    .mode         = AUDIO_IN_AGC_MODE_DISABLE,
+                };
+                VspAudioInInitAgcConfig(&config);
+                AudioInSetMicGain(30); // 恢复板级中设置的MIC和REF增益
+                AudioInSetRefGain(2);
+#endif
+            }
+
             VspSetPlcStatus(PST_SWITCH_VPA_MODE, &plc_status);
+            s_wav_stream_state = wav_state;
             break;
         }
         case UCI_NOTIFY_RX_MUSIC_STATE:
         {
             s_music_state = UartGetCommandState();
+            break;
+        }
+        case UCI_NOTIFY_RX_MIC_STATE:
+        {
+            s_mic_state = UartGetCommandState();
             break;
         }
         case UCI_NOTIFY_RX_LED_STATE:
@@ -626,7 +713,7 @@ static char _UartGetState(void)
         }
         case UCI_NOTIFY_RX_PREPARE_BURN_BT:
         {
-            _PrepareBurn3266();
+            _PrepareBurn3266(UCI_NOTIFY_RX_PREPARE_BURN_BT);
             break;
         }
         case UCI_NOTIFY_RX_TRIGGER_BURN_BT:
@@ -653,7 +740,12 @@ static int _HookProcessUartSendWavEnd(void)
 
 static int _HookProcessUartSendOpusData(char *data_addr, unsigned int data_length)
 {
-    return UartSendCompressedAudio(data_addr, data_length);
+    if (s_wav_stream_state == 0x03) {
+        return UartSendCommandWithData(UCI_NOTIFY_TX_2MIC_OPUS_DATA, (unsigned char *)data_addr, data_length);
+    }
+    else {
+        return UartSendCompressedAudio(data_addr, data_length);
+    }
 }
 
 //=================================================================================================
@@ -667,29 +759,13 @@ static int _PlcUartSendOutputData(int value)
 #ifdef CONFIG_VSP_CF_BT_V2_0_ENABLE_UART_SEND_OUTPUT_DATA
     VSP_CONTEXT *ctx_buffer;
     unsigned int ctx_size;
-    int current_context_index = 0;
-    int max_index_in_channel  = 0;
-    static int index = 0;
-    VspGetSRAMContext(current_context_index, &ctx_buffer, &ctx_size);
+    
+    VspGetSRAMContext(s_plc_event_ctx_index, &ctx_buffer, &ctx_size);
     VSP_CONTEXT_HEADER *context_header = (VSP_CONTEXT_HEADER *)DEV_TO_MCU(ctx_buffer->ctx_header);
-    int context_num_per_channel = context_header->frame_num_per_channel / context_header->frame_num_per_context;
     switch (value) {
         case UPR_SEND_WAV:
             {
-                if (index == 0) {
-                    for (int i = 0; i < context_num_per_channel; i++) {
-                        VspGetSRAMContext(i, &ctx_buffer, &ctx_size);
-                        if (ctx_buffer->ctx_index > max_index_in_channel) max_index_in_channel = ctx_buffer->ctx_index;
-                    }
-                    VspGetSRAMContext(max_index_in_channel, &ctx_buffer, &ctx_size);
-                    current_context_index = max_index_in_channel % context_num_per_channel;
-                    index = max_index_in_channel + 1;
-                } else {
-                    VspGetSRAMContext(index, &ctx_buffer, &ctx_size);
-                    current_context_index = index % context_num_per_channel;
-                    index ++;
-                }
-
+                if (s_plc_event_ctx_index == 0) break;
                 int frame_length       = context_header->frame_length * context_header->sample_rate / 1000;
                 int context_sample_num = frame_length * context_header->frame_num_per_context;
 #if defined CONFIG_VSP_CF_BT_V2_0_UART_SEND_OUTPUT_CHANNLE_DATA
@@ -717,35 +793,28 @@ static int _PlcUartSendOutputData(int value)
             }
         case UPR_SEND_OPUS_DATA:
             {
-                int frame_num_per_context = context_header->frame_num_per_context;
-                int frame_num_per_channel = context_header->frame_num_per_channel;
-                max_index_in_channel = 0;
-                if (index == 0) {
-                    for (int i = 0; i < context_num_per_channel; i++) {
-                        VspGetSRAMContext(i, &ctx_buffer, &ctx_size);
-                        if (ctx_buffer->ctx_index > max_index_in_channel) max_index_in_channel = ctx_buffer->ctx_index;
-                    }
-                    VspGetSRAMContext(max_index_in_channel, &ctx_buffer, &ctx_size);
-                    current_context_index = max_index_in_channel * frame_num_per_context % frame_num_per_channel;
-                    index = max_index_in_channel + 1;
-                } else {
-                    VspGetSRAMContext(index, &ctx_buffer, &ctx_size);
-                    current_context_index = index * frame_num_per_context % frame_num_per_channel;
-                    index ++;
-                }
-
+                if (s_plc_event_ctx_index == 0) break;
                 VSP_EXT_BUFFER *ext_buffer = DEV_TO_MCU((ctx_buffer->ext_buffer));
+                VSP_CODEC_DATA_HEADER *codec_header = &(ext_buffer->buffer.codec_data.codec_header);
                 unsigned int output_addr = (unsigned int) DEV_TO_MCU((ext_buffer->buffer.codec_data.data));
+                unsigned int frame_num = codec_header->frame_num;
                 unsigned int output_length = 0;
-                for (int i = 0; i < 3; i++) {
+                for (int i = 0; i < frame_num; i++) {
                     output_length += ext_buffer->buffer.codec_data.codec_size[i];
                 }
-                if (output_length)
+                if (output_length) {
+                    if (((s_wav_stream_state == 0x03) && (output_length != (frame_num*40*2)))
+                        || ((s_wav_stream_state == 0x02) && (output_length != (frame_num*40)))) {
+                        // Filter invalid packet length
+                        break;
+                    }
+                    printf(LOG_TAG"frame_num: %d, output_length: %d\n", frame_num, output_length);
                     _HookProcessUartSendOpusData((char *)output_addr, output_length);
+                }
                 break;
             }
         case UPR_SEND_WAV_END:
-            index = 0;
+            s_plc_event_ctx_index = 0;
             // _HookProcessUartSendWavEnd();
             break;
         default:
@@ -759,8 +828,15 @@ static int _PlcUartSendOutputData(int value)
 
 static int _HookProcessUart(unsigned int event_id)
 {
+    if(event_id > 99) printf(LOG_TAG"event_id = %d\n",event_id);
     int result = -1;
     static unsigned int send_wav_flag = 0;
+
+    if (s_mic_state == 0) {
+        send_wav_flag = 0;
+        return -1;
+    }
+
     switch(event_id) {
         case 105:
             UartSendCommand(UCI_NOTIFY_TX_MUSIC_STATE, UCA_VOLUME_UP);
@@ -788,15 +864,21 @@ static int _HookProcessUart(unsigned int event_id)
             break;
         case 101:
         case 100:
-            printf("wakeup\n");
-            UartSendCommand(UCI_NOTIFY_TX_WAKEUP_STATE, UCA_WAKE_UP);
+        {
+            if (s_bt_connect_timeout == 0) { // 天猫精灵APP连接4秒后才做唤醒处理
+                UartSendCommand(UCI_NOTIFY_TX_WAKEUP_STATE, UCA_WAKE_UP);
+            }
+        }
             //s_wav_stream_state = 1;
         case DSP_PROCESS_DONE_EVENT_ID: // event : DSP callback
             {
+                if (s_bt_connect_timeout > 0) {
+                    s_bt_connect_timeout--;
+                }
                 if (s_wav_stream_state == 1) {
                     send_wav_flag = 1;
                     result = UPR_SEND_WAV;
-                } else if (s_wav_stream_state == 2) {
+                } else if ((s_wav_stream_state == 2) || (s_wav_stream_state == 3)) {
                     send_wav_flag = 1;
                     result =  UPR_SEND_OPUS_DATA;
                 } else if (send_wav_flag) {
@@ -813,10 +895,21 @@ static int _HookProcessUart(unsigned int event_id)
     return result;
 }
 
+static void _RebootToFactoryFirmware(void)
+{
+    extern int _start_boot_switch_;
+    *(volatile unsigned int *)&_start_boot_switch_ = 0x42555831; // 写"BUX1"到寄存器
+
+    // Watchdog reset
+    WatchdogInit(1, 1, NULL);
+    while(1) {}
+}
+
 //=================================================================================================
 int HookEventResponse(PLC_EVENT plc_event)
 {
     _HookProcessUart(plc_event.event_id);
+    s_plc_event_ctx_index = plc_event.ctx_index;
     return 0;
 }
 

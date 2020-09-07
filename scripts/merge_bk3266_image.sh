@@ -67,8 +67,8 @@ rm -f $BK3266_IMAGE $BK3266_IMAGEINFO
 
 # Rename MERGE_IMAGE with versions
 command -v hexdump >/dev/null 2>&1 || { echo >&2 "I require hexdump to rename but it's not installed.  Ignoring."; exit -1; }
-VSP_VER=`hexdump -n 3 -e '3/1 "%02d" ""' -s $(($VSP_IMAGEINFO_OFFSET+8)) $MERGE_IMAGE`
-VSP_VER=`printf "v%01d.%01d.%01d" ${VSP_VER:4:2} ${VSP_VER:2:2} ${VSP_VER:0:2}`
+VSP_VER=`hexdump -n 3 -e '3/1 "%02x" ""' -s $(($VSP_IMAGEINFO_OFFSET+8)) $MERGE_IMAGE`
+VSP_VER=`printf "v%01d.%01d.%01d" "0x"${VSP_VER:4:2} "0x"${VSP_VER:2:2} "0x"${VSP_VER:0:2}`
 BK3266_VER=v"$1"
 echo vsp image version: $VSP_VER
 echo BK3266 image version: $BK3266_VER

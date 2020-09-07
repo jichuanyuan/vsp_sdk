@@ -671,7 +671,7 @@ int VspGetDDRNextCmd(VSP_COMMAND **command, unsigned int *size)
 {
     if(g_command_index == -1) return -1;
 
-    VSP_COMMAND_BUFFER *command_buffer  = (VSP_COMMAND_BUFFER *)((char *)s_ddr_cmd_buffer_info.cmd_buffer + ((g_command_index % cmd_buffer_spec.cmd_num) * sizeof(VSP_COMMAND)));
+    VSP_COMMAND_BUFFER *command_buffer  = &s_ddr_cmd_buffer_info.cmd_buffer[g_command_index % cmd_buffer_spec.cmd_num];
 
     command_buffer->command.cmd_header = MCU_TO_DEV(s_ddr_cmd_buffer_info.cmd_header);
     command_buffer->command.cmd_index  = g_command_index;

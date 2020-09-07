@@ -19,6 +19,7 @@ typedef struct {
 } VSP_COMMAND_HEADER;
 
 enum {
+    VCI_I2C_DATA = 0xfffffffd,           // used for get I2C data
     VCI_UAC_INFO = 0xfffffffe,           // used for get uac info
 } VSP_COMMAND_ID;
 

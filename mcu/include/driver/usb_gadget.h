@@ -9,6 +9,8 @@
 #ifndef __USB_GADGET_H__
 #define __USB_GADGET_H__
 
+#include <vsp_ioctl.h>
+
 //=================================================================================================
 
 typedef enum {
@@ -44,7 +46,14 @@ enum UAC2_CONTROL_DIRECTION {
     UAC2_CONTROL_UPSTREAM,
 };
 
-typedef int (*UAC2_NOTIFY_CALLBACK)(unsigned int/*UAC2_STATE*/ state);
+enum notify_status_type {
+    NOTIFY_STATUS_DEVICE,
+    NOTIFY_STATUS_FUNCTION_UAC_UPSTREAM,
+    NOTIFY_STATUS_FUNCTION_UAC_DOWNSTREAM,
+    NOTIFY_STATUS_FUNCTION_HID,
+};
+
+typedef int (*UAC2_NOTIFY_CALLBACK)(enum notify_status_type type, unsigned int state);
 typedef unsigned int (*UAC2_AOUTGETSDCADDR_CALLBACK)(void);
 
 typedef int (*UAC2_VOLUME_CALLBACK)(enum UAC2_CONTROL_DIRECTION dir, unsigned int volume);

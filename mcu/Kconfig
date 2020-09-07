@@ -195,6 +195,12 @@ config MCU_UDC_UAC2_ENABLE_CAPTURE
 config MCU_UDC_UAC2_CAPTURE_CHANNEL
     int
 
+config MCU_UDC_UAC2_CAPTURE_TERMINAL_TYPE
+    hex
+
+config MCU_UDC_UAC2_PLAYBACK_TERMINAL_TYPE
+    hex
+
 config MCU_UDC_ENABLE_HID
     select MCU_UDC_ENABLED
     bool
@@ -205,6 +211,10 @@ config MCU_UDC_HID_PROTOCOL_KEYBOARD
     default n
 
 config MCU_UDC_HID_PROTOCOL_NONE
+    bool
+    default n
+
+config MCU_UDC_HID_PROTOCOL_HUACHUANGSHIXUN
     bool
     default n
 
@@ -255,6 +265,12 @@ config MCU_UDC_ENABLE_LS_SEND_DATA_TO_UAC_CORE
 if MCU_UDC_ENABLE_UAC2 && MCU_UDC_ENABLE_HID && MCU_UDC_ENABLE_GS
     comment "[ERROR]More than the number of USB endpoints available"
 endif
+
+#------------------------------------#
+# ArcLib
+config MCU_ENABLE_ARCLIB
+    bool
+    default n
 
 #---------------------------------------------------------------------------------#
 

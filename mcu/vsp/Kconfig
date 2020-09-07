@@ -228,6 +228,10 @@ if VSP_HAS_UAC_MODE
             config VSP_UAC_MODE_HID_PROTOCOL_NONE
                 bool "No Protocol(naked data)"
                 select MCU_UDC_HID_PROTOCOL_NONE
+
+            config VSP_UAC_MODE_HID_PROTOCOL_HUACHUANGSHIXUN
+                bool "hua chaung shi xun"
+                select MCU_UDC_HID_PROTOCOL_HUACHUANGSHIXUN
         endchoice
 
         config VSP_UAC_MODE_ENABLE_HID_DOWNSTREAM
@@ -272,6 +276,33 @@ if VSP_HAS_UAC_MODE
         config MCU_UDC_UAC2_PLAYBACK_CHANNEL
             default VSP_UAC_MODE_PLAYBACK_CHANNEL_NUMBER
 
+        choice
+            prompt "Playback Terminal Type"
+            default MCU_UDC_UAC2_PLAYBACK_TERMINAL_TYPE_301
+
+            config MCU_UDC_UAC2_PLAYBACK_TERMINAL_TYPE_301
+               bool "Speaker"
+            config MCU_UDC_UAC2_PLAYBACK_TERMINAL_TYPE_302
+               bool "Headphones"
+            config MCU_UDC_UAC2_PLAYBACK_TERMINAL_TYPE_405
+               bool "Echo-canceling speakerphone"
+        endchoice
+
+        if MCU_UDC_UAC2_PLAYBACK_TERMINAL_TYPE_301
+            config MCU_UDC_UAC2_PLAYBACK_TERMINAL_TYPE
+                default 0x201
+        endif
+
+        if MCU_UDC_UAC2_PLAYBACK_TERMINAL_TYPE_302
+            config MCU_UDC_UAC2_PLAYBACK_TERMINAL_TYPE
+                default 0x205
+        endif
+
+        if MCU_UDC_UAC2_PLAYBACK_TERMINAL_TYPE_405
+            config MCU_UDC_UAC2_PLAYBACK_TERMINAL_TYPE
+                default 0x405
+        endif
+
         config VSP_UAC_MODE_PLAYBACK_BIT_WIDTH
             int "Playback Sample Bit Width"
             default 16
@@ -309,11 +340,53 @@ if VSP_HAS_UAC_MODE
         config MCU_UDC_UAC2_CAPTURE_CHANNEL
             default VSP_OUT_INTERLACED_NUM
 
+        choice
+            prompt "Capture Terminal Type"
+            default MCU_UDC_UAC2_CAPTURE_TERMINAL_TYPE_201
+
+            config MCU_UDC_UAC2_CAPTURE_TERMINAL_TYPE_201
+               bool "Microphone"
+            config MCU_UDC_UAC2_CAPTURE_TERMINAL_TYPE_205
+               bool "Microphone array"
+            config MCU_UDC_UAC2_CAPTURE_TERMINAL_TYPE_405
+               bool "Echo-canceling speakerphone"
+        endchoice
+
+        if MCU_UDC_UAC2_CAPTURE_TERMINAL_TYPE_201
+            config MCU_UDC_UAC2_CAPTURE_TERMINAL_TYPE
+                default 0x201
+        endif
+
+        if MCU_UDC_UAC2_CAPTURE_TERMINAL_TYPE_205
+            config MCU_UDC_UAC2_CAPTURE_TERMINAL_TYPE
+                default 0x205
+        endif
+
+        if MCU_UDC_UAC2_CAPTURE_TERMINAL_TYPE_405
+            config MCU_UDC_UAC2_CAPTURE_TERMINAL_TYPE
+                default 0x405
+        endif
+
         if VSP_UAC_WORKS_ON_LINUX
             config VSP_UAC_MODE_ENABLE_CAPTURE_FROM_CPU
                 bool "Enable Forward Uac Capture From CPU"
                 default n
         endif
+
+        config VSP_UAC_CAPTURE_ADVANCED_CONTROL
+            bool "UAC Advanced Control"
+            default false
+
+        if VSP_UAC_CAPTURE_ADVANCED_CONTROL
+            config VSP_UAC_CAPTURE_START_CONTEXT
+                int "UAC Upstream Start Context Number"
+                range 1 VSP_DDR_CONTEXT_NUM if VSP_UAC_WORKS_ON_DDR || VSP_UAC_WORKS_ON_LINUX
+                range 1 VSP_SRAM_CONTEXT_NUM if VSP_UAC_WORKS_ON_SRAM
+                default 1
+                help
+                  When the number of available contexts is greater than or equal to this value, uac starts to send data in the context
+        endif
+
     endif
 
     # hide
@@ -324,6 +397,18 @@ if VSP_HAS_UAC_MODE
             select MCU_UDC_ENABLE_LS
             select MCU_UDC_ENABLE_LS_SEND_DATA_TO_UAC_CORE
             default n
+    endif
+
+    if VSP_UAC_MODE_ENABLE_PLAYBACK_FORWARD_CPU
+        config VSP_UAC_MODE_PRODUCE_UAC_DOWNSTREAM_CONTROL_MSG
+            bool
+            default y
+    endif
+
+    if VSP_UAC_MODE_ENABLE_CAPTURE_FROM_CPU
+        config VSP_UAC_MODE_PRODUCE_UAC_UPSTREAM_CONTROL_MSG
+            bool
+            default y
     endif
 
     choice
@@ -555,6 +640,20 @@ if VSP_HAS_PLC_MODE
         if VSP_PLC_MODE_ENABLE_CAPTURE
             config MCU_UDC_UAC2_CAPTURE_CHANNEL
                 default VSP_OUT_INTERLACED_NUM
+
+            config VSP_UAC_CAPTURE_ADVANCED_CONTROL
+                bool "UAC Advanced Control"
+                default false
+
+            if VSP_UAC_CAPTURE_ADVANCED_CONTROL
+                config VSP_UAC_CAPTURE_START_CONTEXT
+                    int "UAC Upstream Start Context Number"
+                    range 1 VSP_DDR_CONTEXT_NUM if VSP_PLC_WORKS_ON_DDR
+                    range 1 VSP_SRAM_CONTEXT_NUM if VSP_PLC_WORKS_ON_SRAM
+                    default 1
+                    help
+                      When the number of available contexts is greater than or equal to this value, uac starts to send data in the context
+            endif
         endif
     endif
 

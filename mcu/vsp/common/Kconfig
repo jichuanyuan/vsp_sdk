@@ -148,9 +148,24 @@ menu "VSP Basic Functions settings"
 
     endmenu # "Vsp Plc Settings"
 
-    config VSP_AGC_FUNCTION_ENABLE
+    menuconfig VSP_AGC_FUNCTION_ENABLE
         bool "Enable AGC Function"
         default n
+
+        if VSP_AGC_FUNCTION_ENABLE
+
+            config VSP_AGC_MAX_GAIN
+                int "AGC Max Gain"
+                default 30
+
+            config VSP_AGC_MIN_GAIN
+                int "AGC Min Gain"
+                default 6
+
+            config  VSP_ENABLE_AUTO_ADJUST_REF_GAIN
+                bool "Enable Auto Adjust Ref Gain"
+                default y
+        endif
 
 endmenu # "VSP Basic Functions settings"
 

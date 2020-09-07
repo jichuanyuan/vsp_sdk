@@ -37,11 +37,19 @@ typedef enum {
     UCI_NOTIFY_TX_CARMOUNT_CONTROL,
     UCI_NOTIFY_TX_IMAGEINFO = 0x20,
     UCI_NOTIFY_TX_PREPARE_BURN_BT = 0x21,
+    UCI_NOTIFY_TX_SET_MAC = 0x23,
+    UCI_NOTIFY_TX_SET_FREQ = 0x24,
+    UCI_NOTIFY_TX_GET_BKMAC = 0x25,
+    UCI_NOTIFY_TX_GET_BKVER = 0x26,
+    UCI_NOTIFY_TX_SET_BURN_BT = 0x27,
+    UCI_NOTIFY_TX_GET_FREQ = 0x28,
+    UCI_NOTIFY_TX_2MIC_OPUS_DATA = 0X30,
 
     //command id rx
     UCI_NOTIFY_RX_CONNECT_STATE = 0,
     UCI_NOTIFY_RX_WAV_STREAM_STATE = 0x03,
     UCI_NOTIFY_RX_MUSIC_STATE = 0x06,
+    UCI_NOTIFY_RX_MIC_STATE = 0x07,
     UCI_NOTIFY_RX_LED_STATE = 0x0C,
     UCI_NOTIFY_RX_MTC_STATE = 0x0E,
     UCI_NOTIFY_RX_QUERY_IMAGEINFO = 0x20,
@@ -87,6 +95,10 @@ typedef enum {
 char UartGetPacket(void);
 
 char UartSendCommand(UART_COMMAND_ID cmd, UART_COMMAND_ACTION data);
+
+char UartSendCommandWithData(UART_COMMAND_ID cmd, unsigned char *cmdData, unsigned char dataLen);
+
+void UartGetImageinfoVersion(unsigned char *image_info, unsigned char len);
 
 char UartSendImageinfo(void);
 

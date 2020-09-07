@@ -1,7 +1,6 @@
 ._*
 *~
 *.o
-*.a
 *.d
 .libs
 .deps
@@ -54,7 +53,9 @@ GPATH
 GRTAGS
 GTAGS
 tags
-tools/oem/mkoem
-tools/oem/readoem
+tools/imageinfo/mkimageinfo
+tools/imageinfo/readimageinfo
 tools/ota/mkota
 tools/ota/unpackota
+.vscode/
+*.elf

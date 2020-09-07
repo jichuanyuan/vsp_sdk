@@ -1,0 +1,3 @@
+flash_nand.sh 针对leo 8008芯片nand flash烧录
+flash_nor.sh 针对leo 8008芯片nor flash烧录
+flash_nor_mini.sh 针对leo mini 8008B/C芯片nor flash烧录

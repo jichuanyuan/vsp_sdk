@@ -117,6 +117,76 @@ typedef struct {
     VSP_IOC_BUFFER  cmd_data;
 } VSP_IOC_COMMAND;
 
+enum usb_device_status {
+    USB_DEVICE_SUSPEND    = 0,  // not connect
+    USB_DEVICE_RESET      = 1,  // connected
+    USB_DEVICE_ADDRESSED  = 2,  // assigned address
+    USB_DEVICE_CONFIGURED = 3,  // ready work
+};
+
+enum usb_func_status {
+    USB_FUNC_STATUS_DISABLE,
+    USB_FUNC_STATUS_ENABLE,
+};
+
+struct usb_status {
+    int changed;
+
+    union {
+        enum usb_device_status status; // usb device enumeration status
+        enum usb_func_status enable;   // usb functions status : uac/hid/..
+    } st;
+};
+
+enum {
+    HID_MSG_RING_REPORT_ID    = 3,
+    HID_MSG_MUTE_REPORT_ID    = 4,
+    HID_MSG_OFFHOOK_REPORT_ID = 5,
+    HID_MSG_HOLD_REPORT_ID    = 6,
+    HID_MSG_PRIVATE_REPORT_ID = 8,
+};
+
+#define HID_MSG_MAX_PACKET_SIZE 64
+struct procotol_huachuangshixun {
+    enum {
+        // report id 3
+        HID_MSG_RING,
+
+        // report id 4
+        HID_MSG_MUTE,
+
+        // report id 5
+        HID_MSG_OFFHOOK,
+
+        // report id 6
+        HID_MSG_HOLD,
+
+        // report id 8
+        HID_MSG_PRIVATE,
+
+        // other
+        HID_MSG_OTHER,
+    } msg_type;
+
+    union {
+        int value; // for report id 3 - 6, value : 0 or 1
+
+         // for report id 8
+        struct {
+            unsigned char content[HID_MSG_MAX_PACKET_SIZE];
+            unsigned int  len;
+        };
+    };
+};
+
+struct hid_msg {
+    int valid; // 1: valid, 0 : invalid
+
+    union {
+        struct procotol_huachuangshixun ph;
+    };
+};
+
 // For VSP_IOC_GET_MCU_COMMAND
 typedef struct {
     enum {
@@ -131,6 +201,12 @@ typedef struct {
     unsigned int    read_size;
     unsigned int    cycle_num;
     unsigned int    write_offset;
+
+    // usb device status
+    struct usb_status usb_dev_status;
+    struct usb_status usb_uac_us_status; // uac upstream
+    struct usb_status usb_uac_ds_status; // uac downstream
+    struct usb_status usb_hid_status;
 
     // uac control info
     int uac_ctrl_info_valid;          /* 0 : invalid, 1 : valid  */
@@ -152,6 +228,9 @@ typedef struct {
         int enable;
     } uac_ctrl_value;
 
+    // hid control info
+    struct hid_msg hid_msg;
+
     // bluetooth info, to be added
 
     VSP_IOC_BUFFER  data;
@@ -171,6 +250,54 @@ typedef enum {
 
 //-------------------------------------------------------------------------------------------------
 // For VSP_IOC_SET_PARAM
+
+enum {
+    UAC_MODE_MSG_HID_VOLUME_UP_REPORT_ID = 1,
+    UAC_MODE_MSG_HID_VOLUME_DOWN_REPORT_ID = 1,
+
+    UAC_MODE_MSG_HID_HOOKSWITH_REPORT_ID = 2,
+    UAC_MODE_MSG_HID_PHONEMUTE_REPORT_ID = 2,
+
+    UAC_MODE_MSG_HID_PRIVATE_REPORT_ID   = 7,
+};
+
+typedef enum uac_mode_msg_type {
+    UAC_MODE_MSG_TYPE_NONE,
+    UAC_MODE_MSG_TYPE_HID,
+} uac_mode_msg_type_t;
+
+// UAC_MODE_MSG_TYPE_HID msg
+typedef enum {
+    // report id 1
+    UAC_MODE_MSG_HID_VOLUME_UP,
+    UAC_MODE_MSG_HID_VOLUME_DOWN,
+    // report id 2
+    UAC_MODE_MSG_HID_HOOKSWITH,
+    UAC_MODE_MSG_HID_PHONEMUTE,
+
+    // report id 7
+    UAC_MODE_MSG_HID_PRIVATE,
+} uac_mode_hid_msg_type_t;
+
+#define UAC_MODE_HID_MSG_MAX_CONTENT_LEN 200
+typedef struct {
+    uac_mode_hid_msg_type_t type;
+
+    union {
+        struct {
+            unsigned char content[UAC_MODE_HID_MSG_MAX_CONTENT_LEN];
+            unsigned int  len;
+        };
+    };
+} uac_mode_hid_msg_t;
+
+typedef struct uac_mode_msg {
+    uac_mode_msg_type_t type;
+
+    union {
+        uac_mode_hid_msg_t hid;
+    };
+} VSP_PARAM_UAC_MODE_MSG;
 
 typedef struct {
     void        *addr;

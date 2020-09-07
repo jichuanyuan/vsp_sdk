@@ -119,6 +119,10 @@ static sflash_info sflash_data[] = {
 	{"xm25qh16c",  0x00204015,   64*1024,   32,   0 },            // XM25QH16C 16Mbit devices.
 	{"xm25qh32b",  0x00204016,   64*1024,   64,   0 },            // XM25QH32B 32Mbit devices.
 
+	/*--- Zbit ---*/
+	{"zb25vq16a",  0x005e6015,   64*1024,   32,   0 },            // ZB25VQ16A 16Mbit devices.
+	{"zb25vq32b",  0x005e4016,   64*1024,   64,   0 },            // ZB25VQ32B 32Mbit devices.
+
 	{NULL,         0x00,         0x00,      0,    0 },            // end
 };
 

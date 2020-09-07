@@ -23,6 +23,7 @@ int VspProcessStandby(VSP_CONTEXT *contex);
 int VspProcessActive(VSP_CONTEXT *context);
 int VspProcessModem(VSP_CONTEXT *context);
 int VspProcessTalking(VSP_CONTEXT *context);
+int VspProcessTest(VSP_CONTEXT *context);
 
 int VspSnpuCallback(unsigned int module_id, unsigned int state, void *private_data);
 

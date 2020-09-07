@@ -13,6 +13,7 @@
 #include <base_addr.h>
 
 #include <vsp_param.h>
+#include <board_config.h>
 
 #include <driver/audio_mic.h>
 #include <driver/audio_ref.h>
@@ -26,6 +27,7 @@
 #include <driver/otp.h>
 #include <driver/oem.h>
 #include <driver/timer.h>
+#include <driver/gpio.h>
 
 #ifdef CONFIG_VSP_UART_MESSAGE_ENABLE_V1_0
 #include <driver/uart_message.h>
@@ -256,6 +258,7 @@ static void _TestMicAndRefInit(void)
 
 static void _TestMicAndRefFunction(void)
 {
+#define TEST_FREQ 1000
     printf (LOG_TAG"Test Mic and Ref Function\n");
     int i;
     int k = 1; // Need initialize 1
@@ -298,7 +301,7 @@ static void _TestMicAndRefFunction(void)
                     if (level_difference < threshold && level_difference > -threshold
                         && frequency_difference == 0
                         && mic_performance[i-1].amplitude > 0 && mic_performance[i].amplitude > 0
-                        && mic_performance[i-1].frequency == 1000 && mic_performance[i].frequency == 1000) {
+                        && mic_performance[i-1].frequency == TEST_FREQ && mic_performance[i].frequency == TEST_FREQ) {
                         // printf(LOG_TAG" Test M%d and M%d ---> Pass\n", i - 1, i);
                     } else {
                         printf (LOG_TAG"M%d: [L:%d dB, A:0.%06d, F:%d Hz, S:%d]\n"
@@ -327,7 +330,7 @@ static void _TestMicAndRefFunction(void)
                 // Check the reference channel
                 for (i = 1; i < CONFIG_VSP_REF_NUM; i++) {
                     if (ref_performance[i-1].amplitude > 0 && ref_performance[i].amplitude > 0
-                        && ref_performance[i-1].frequency == 1000 && ref_performance[i].frequency == 1000) {
+                        && ref_performance[i-1].frequency == TEST_FREQ && ref_performance[i].frequency == TEST_FREQ) {
                         // printf(LOG_TAG" Test R%d and R%d ---> Pass\n", i - 1, i);
                     } else {
                         printf (LOG_TAG"R%d: [L:%d dB, A:0.%06d, F:%d Hz]\n"
@@ -623,6 +626,157 @@ static void _TestHostFunction(void) {
 #endif
 }
 
+static char extended_test_data[1024] = {0};
+
+static void _ExtenedTestInit(void)
+{
+    printf(LOG_TAG"Extended test init.\n");
+}
+
+static void _ExtenedTestDone(void)
+{
+    memset(extended_test_data, 0, sizeof(extended_test_data));
+
+    printf(LOG_TAG"Extended test done.\n\n\n");
+}
+
+#ifdef CONFIG_VSP_UART_MESSAGE_ENABLE_V1_0
+
+static void _TestGetBkMac(void)
+{
+    printf(LOG_TAG"Extended Test: GET_BKMAC\n");
+    UartSendCommand(UCI_NOTIFY_TX_GET_BKMAC, 0);
+    int times = 1000*500;
+    int tmp_id = 0;
+    unsigned char bkMac[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
+    while (times--) {
+        if (UartGetPacket() == 0) {
+            tmp_id = UartGetCommandID();
+            if ((tmp_id == UCI_NOTIFY_TX_GET_BKMAC)) {
+                memcpy(bkMac, UartGetCommandData(), sizeof(bkMac));
+
+                printf("GET_BKMAC Test Result: Pass %02x:%02x:%02x:%02x:%02x:%02x\n", \
+                    bkMac[0],bkMac[1],bkMac[2],bkMac[3],bkMac[4],bkMac[5]);
+                return ;
+            }
+        }
+        else {
+            udelay(2);
+        }
+    }
+
+    printf("GET_BKMAC Test Result: GET_BKMAC Failed\n");
+}
+
+static void _TestSetMac(char *cmd_data)
+{
+    unsigned char i, mac[6] = {0};
+    char *s = NULL;
+
+    printf(LOG_TAG"Extended Test: MAC\n");
+    s = cmd_data;
+    // Set mac cmd format: MAC:AA:BB:CC:DD:EE:FF
+    for (i = 0; i < sizeof(mac); i++) {
+        s = strstr(s, ":");
+        if (s != NULL) {
+            s++;
+            mac[i] = (unsigned char)htoi(s);
+        }
+    }
+
+    UartSendCommandWithData(UCI_NOTIFY_TX_SET_MAC, mac, sizeof(mac));
+    int times = 1000*500;
+    int tmp_id = 0;
+    int tmp_state = 0;
+    while (times--) {
+        if (UartGetPacket() == 0) {
+            tmp_id = UartGetCommandID();
+            tmp_state = UartGetCommandState();
+            if ((tmp_id == UCI_NOTIFY_TX_SET_MAC) && (tmp_state == 1)) {
+                printf("MAC Test Result: Pass\n");
+                printf("MAC Test Result: Finish Pass\n");
+#ifdef CONFIG_BOARD_GPIO_RESET_BT
+                // Reset BT
+                mdelay(20);
+                GpioSetLevel(CONFIG_BOARD_GPIO_RESET_BT, GPIO_LEVEL_LOW);
+                mdelay(100);
+                GpioSetLevel(CONFIG_BOARD_GPIO_RESET_BT, GPIO_LEVEL_HIGH);
+                // 注意：有些板子bk3266软件在启动后会复位8008
+#endif
+                return;
+            }
+        }
+        else {
+            udelay(2);
+        }
+    }
+
+    printf("MAC Test Result: MAC Failed\n");
+}
+
+static void _TestSetFreq(char *cmd_data)
+{
+    unsigned char ff[2] = {0};
+    unsigned short freq = 0;
+    char *s = NULL;
+
+    printf(LOG_TAG"Extended Test: TX_FREQ\n");
+    // Set frequency cmd format: TX_FREQ:894
+    s = strstr(cmd_data, ":");
+    if (s != NULL) {
+        freq = (unsigned short)atoi(s+1);
+        ff[0] = (freq >> 8) & 0xFF;
+        ff[1] = freq & 0xFF;
+        UartSendCommandWithData(UCI_NOTIFY_TX_SET_FREQ, ff, sizeof(ff));
+        int times = 1000*500;
+        int tmp_id = 0;
+        int tmp_state = 0;
+        while (times--) {
+            if (UartGetPacket() == 0) {
+                tmp_id = UartGetCommandID();
+                tmp_state = UartGetCommandState();
+                if ((tmp_id == UCI_NOTIFY_TX_SET_FREQ) && (tmp_state == 1)) {
+                    printf("TX_FREQ Test Result: TX_FREQ Pass\n");
+                    return;
+                }
+            }
+            else {
+                udelay(2);
+            }
+        }
+    }
+    printf("TX_FREQ Test Result: TX_FREQ Failed\n");
+}
+#endif
+
+static void _ExtenedTestFunction(void)
+{
+    char *cmd = NULL;
+
+    printf(LOG_TAG"Extended test data: %s\n", extended_test_data);
+
+    cmd = strstr(extended_test_data, "TX_FREQ");
+    if (cmd != NULL) {
+#ifdef CONFIG_VSP_UART_MESSAGE_ENABLE_V1_0
+        _TestSetFreq(cmd);
+#endif
+    }
+
+    cmd = strstr(extended_test_data, "MAC");
+    if (cmd != NULL) {
+#ifdef CONFIG_VSP_UART_MESSAGE_ENABLE_V1_0
+        _TestSetMac(cmd);
+#endif
+    }
+
+    cmd = strstr(extended_test_data, "GET_BKMA");
+    if (cmd != NULL) {
+#ifdef CONFIG_VSP_UART_MESSAGE_ENABLE_V1_0
+        _TestGetBkMac();
+#endif
+    }
+}
+
 //-------------------------------------------------------------------------------------------------
 
 static VSP_FACTORY_TEST_SUITE g_factory_test_suite[] = {
@@ -639,6 +793,8 @@ static VSP_FACTORY_TEST_SUITE g_factory_test_suite[] = {
     {"Cmd Write OEM",   'b', _WriteOemInit,  _WriteOemDone,  _WriteOemFunction},
     {"Cmd Read User",   'c', _ReadUserInit,  _ReadUserDone,  _ReadUserFunction},
     {"Cmd Write User",  'd', _WriteUserInit, _WriteUserDone, _WriteUserFunction},
+
+    {"Extended test",   'x', _ExtenedTestInit, _ExtenedTestDone, _ExtenedTestFunction},
 };
 
 static int _FactoryMenu(void)
@@ -684,6 +840,10 @@ static void _FactoryUartRecvCmd(void)
     }
 #else
     if (0 != GsRead(&c,1)) {
+        if (c == 'x') {
+            // Extended test
+            GsRead(extended_test_data, sizeof(extended_test_data));
+        }
         printf (LOG_TAG" Get Input: %c\n", c);
         _FactoryFunction(c);
     }

@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2019 NationalChip Co., Ltd
+ * Copyright (C) 2001-2020 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * audio_in.c: MCU AudioIn Driver Common
@@ -308,7 +308,7 @@ int AudioInInit(const AUDIO_IN_CONFIG *config, int enable_avad)
     regs->avad_ctrl.bits.avad_bypass = (!enable_avad) ? 1 : 0;
 
     if (enable_avad) {
-        AudioInSetMicEnable(regs->avad_ctrl.bits.ch_avad_en << (8-CONFIG_MIC_ARRAY_MIC_NUM));
+        AudioInSetMicEnable(regs->avad_ctrl.bits.ch_avad_en);
         AudioInSetRefEnable(0);
 
 #ifdef CONFIG_BOARD_ANALOG_VAD
@@ -382,6 +382,13 @@ void AudioInDone(void)
 
 //=================================================================================================
 // Agc
+
+int AudioInAgcGetEnable(void)
+{
+    volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
+
+    return regs->agc_ctrl.bits.agc_sys_gate_enable;
+}
 
 int AudioInAgcConfig(const AUDIO_IN_AGC_CONFIG *config)
 {
@@ -500,8 +507,8 @@ int AudioInSetMicEnable(unsigned char mask)
     if (regs->source_ctrl.bits.source_sel == AUDIO_IN_INPUT_SOURCE_AMIC)
     {
         unsigned int channel_sel = regs->channel_sel.value;
-        unsigned char channel_work_en = mask & 0xff;
-        unsigned int adc_on = 0;
+        unsigned char channel_work_en = mask & (0xff >> (8 - CONFIG_MIC_ARRAY_MIC_NUM));
+        unsigned char adc_on = 0;
 
         for (int i = 0; i < 4; ++i) {
             // check each actived mic in channel_sel
@@ -516,7 +523,7 @@ int AudioInSetMicEnable(unsigned char mask)
         _AudioInUpdateADC();
     }
 
-    regs->source_ctrl.bits.channel_work_en = mask >> (8 - CONFIG_MIC_ARRAY_MIC_NUM);
+    regs->source_ctrl.bits.channel_work_en = mask & (0xff >> (8 - CONFIG_MIC_ARRAY_MIC_NUM));
 
     return 0;
 }

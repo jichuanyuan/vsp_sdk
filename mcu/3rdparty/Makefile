@@ -37,3 +37,11 @@ EASYFLASH_PRE  = 3rdparty/easyflash
 3rdparty_objs += $(EASYFLASH_PRE)/port/ef_port.o
 endif
 
+# ArcLib hb1688
+ifeq ($(CONFIG_MCU_ENABLE_ARCLIB), y)
+ARCLIB_PRE     = 3rdparty/ArcLib
+INCLUDE_DIR   += $(ARCLIB_PRE)
+LIBS          += -lArcLib -lgcc
+LIB_DIR       += $(ARCLIB_PRE)
+endif
+

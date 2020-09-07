@@ -91,6 +91,7 @@ static int _RtcISR(int irq, void *pdata)
     volatile RTC_REGS *regs = (volatile RTC_REGS *)MCU_REG_BASE_RTC;
     for (int i = 0; i < 4; i++) {
         if (regs->int_state.value & (1 << i)) {
+            regs->int_state.value &= ~(1 << i);
             if (s_rtc_state.callbacks[i].func) {
                 regs->int_state.value |= (1 << i);
                 s_rtc_state.callbacks[i].func(i, s_rtc_state.callbacks[i].priv);

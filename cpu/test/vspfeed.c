@@ -24,6 +24,8 @@
 
 #define VSP_DEV_PATH "/dev/"VSP_DEVICE_NAME
 
+#define JUST_FEED_OUTPUT 0
+
 typedef struct
 {
     unsigned int riff_id;
@@ -78,7 +80,11 @@ static FILE * _ReadWaveHeader(const char *path,
 //=================================================================================================
 
 // Default options
-char option_input_path[1024] = "input.wav";
+#if JUST_FEED_OUTPUT
+char option_input_path[1024] = "48KHz.wav";
+#else
+char option_input_path[1024] = "test.wav";
+#endif
 int option_return_on_error = 0;
 int option_silence = 0;
 int option_mode = VSP_IOC_MODE_ACTIVE;
@@ -118,8 +124,8 @@ int main(int argc, char **argv)
                 printf("vspfeed version: 1.0.0\n");
                 return 0;
             case 'h':   /* Help */
-                printf("vspfeed [-m <active|uac|bypass>] [-O] <output file>\n"
-                       "    -O                     : Disable dumping OUT channels\n");
+                printf("vspfeed [-m <active|uac|bypass|test>] <output file>\n"
+                       "    -O                     : Disable feed OUT channels\n");
                 return 0;
             case 'O':
                 out_channel_enable = 0;
@@ -154,7 +160,7 @@ int main(int argc, char **argv)
         return result;
     }
 
-    unsigned int channel_num = info.mic_num + info.ref_num + info.out_num;
+    unsigned int channel_num = info.mic_num + info.ref_num + (out_channel_enable ? info.out_num : 0);
     unsigned int frame_size = info.frame_length * info.sample_rate / 1000;
     unsigned int channel_size = frame_size * info.frame_num;
     unsigned int buffer_size = channel_num * channel_size * sizeof(short);
@@ -219,6 +225,7 @@ int main(int argc, char **argv)
     // Prepare Context
     VSP_IOC_CONTEXT context;
     memset(&context, 0, sizeof(context));
+#if JUST_FEED_OUTPUT
     for (int i = 0; i < info.mic_num; i++) {
         context.mic_buffer[i].addr = context_buffer + i * channel_size;
         context.mic_buffer[i].size = channel_size * sizeof(short);
@@ -227,15 +234,17 @@ int main(int argc, char **argv)
         context.ref_buffer[i].addr = context_buffer + (info.mic_num + i) * channel_size;
         context.ref_buffer[i].size = channel_size * sizeof(short);
     }
+#endif
 
-    context.out_buffer.addr = malloc(info.out_num * channel_size);
-    if (!context.out_buffer.addr) {
-        fprintf(stderr, "Failed to allocate %d bytes for context.out_buffer.addr!\n", info.out_num * channel_size);
-        return -1;
+    if (out_channel_enable) {
+        context.out_buffer.addr = malloc(info.out_num * channel_size);
+        if (!context.out_buffer.addr) {
+            fprintf(stderr, "Failed to allocate %d bytes for context.out_buffer.addr!\n", info.out_num * channel_size);
+            return -1;
+        }
+        context.out_buffer.size = info.out_num * channel_size * sizeof(short);
+        memset(context.out_buffer.addr, 0, context.out_buffer.size);
     }
-    context.out_buffer.size = info.out_num * channel_size * sizeof(short);
-    memset(context.out_buffer.addr, 0, context.out_buffer.size);
-
     // Start
     printf(" Start\n");
     struct timeval start_time;
@@ -258,10 +267,15 @@ int main(int argc, char **argv)
             // so read out data first!
             short samples[wave_header.wave_format.channels];
             if (fread(samples, sizeof(short), wave_header.wave_format.channels, input_file) != wave_header.wave_format.channels) {
+#if JUST_FEED_OUTPUT
+                fseek(input_file, 48, SEEK_SET);
+                break;
+#else
                 fprintf(stderr, "Failed to read data @ context %d, sample %d!\n", i, j);
                 close(vsp_fd);
                 fclose(input_file);
                 return -1;
+#endif
             }
 
             for (int k = 0; k < wave_header.wave_format.channels && k < channel_num; k++)
@@ -272,7 +286,7 @@ int main(int argc, char **argv)
         if (out_channel_enable) {
             for (int i = 0; i < info.out_num; i++) {
                 memcpy(context.out_buffer.addr + i * channel_size * sizeof(short),
-                       context_buffer + (info.mic_num + info.ref_num + i) * channel_size,
+                       context_buffer + (i) * channel_size,
                        channel_size * sizeof(short));
             }
         }

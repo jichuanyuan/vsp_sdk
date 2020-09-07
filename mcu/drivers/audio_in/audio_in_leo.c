@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2019 NationalChip Co., Ltd
+ * Copyright (C) 2001-2020 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * audio_in.c: MCU AudioIn Driver Common
@@ -327,6 +327,13 @@ void AudioInDone(void)
 
 //=================================================================================================
 // Agc
+
+int AudioInAgcGetEnable(void)
+{
+    volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
+
+    return regs->agc_ctrl.bits.agc_sys_gate_enable;
+}
 
 int AudioInAgcConfig(const AUDIO_IN_AGC_CONFIG *config)
 {

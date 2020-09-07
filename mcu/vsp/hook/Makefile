@@ -31,5 +31,12 @@ ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_COMPATIBLE_V1_0), y)
 hook_objs = vsp/hook/vsp_hook_compatible.o
 endif
 
+ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_ARC_HB1688_V1_0), y)
+hook_objs = vsp/hook/vsp_hook_arc_hb1688_v1_0.o
+endif
+
+ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_BK7251_8008C_V1_0), y)
+hook_objs = vsp/hook/vsp_hook_bk7251_8008c_v1_0.o
+endif
 -include vsp/hook/*/Makefile
 

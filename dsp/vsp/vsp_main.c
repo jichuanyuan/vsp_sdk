@@ -166,7 +166,7 @@ static void _VspMcuMessageHandler()
 }
 
 //=================================================================================================
-#ifdef CONFIG_DSP_ENABLE_PROCESS_CYCLE_STATISTIC
+#if defined(CONFIG_DSP_ENABLE_PROCESS_CYCLE_STATISTIC)||defined(CONFIG_DSP_ENABLE_CTC_CYCLE_STATISTIC)
 static struct {
     unsigned int ctx_cycles;            // cycles per context;
     unsigned int cur_cycles;            // cycles used by last context;
@@ -205,6 +205,7 @@ static int _VspProcess(VSP_PROCESS_TYPE type, VSP_CONTEXT *context, unsigned int
         printf(LOG_TAG"ctx_header is NULL\n");
         return -1;
     }
+
     xthal_dcache_region_invalidate(context->ctx_header, sizeof(VSP_CONTEXT_HEADER));
     int result = -1;
     switch (type)
@@ -218,6 +219,8 @@ static int _VspProcess(VSP_PROCESS_TYPE type, VSP_CONTEXT *context, unsigned int
         case VSP_PROCESS_TALKING:
             result = VspProcessTalking(context);
             break;
+        case VSP_PROCESS_TEST:
+            result = VspProcessTest(context);
 #ifdef CONFIG_VSP_ENABLE_MODEM
         case VSP_PROCESS_MODEM:
             result = VspProcessModem(context);
@@ -326,7 +329,7 @@ int main(int argc, char **argv)
                             response.header.param = 3;
                         else {
                             response.header.param = VspInitialize(context_header);
-#ifdef CONFIG_DSP_ENABLE_PROCESS_CYCLE_STATISTIC
+#if defined(CONFIG_DSP_ENABLE_PROCESS_CYCLE_STATISTIC)||defined(CONFIG_DSP_ENABLE_CTC_CYCLE_STATISTIC)
                             _VspDspCyclesInit(context_header->frame_length * context_header->frame_num_per_context);
 #endif
                         }
@@ -392,10 +395,36 @@ int main(int argc, char **argv)
                     unsigned int module_id;
                     unsigned int state;
                     unsigned int private_data;
+
                     if (0 == VspQueueGet(&s_task_queue, &module_id)) continue;
                     if (0 == VspQueueGet(&s_task_queue, &state)) continue;
                     if (0 == VspQueueGet(&s_task_queue, &private_data)) continue;
+#ifdef CONFIG_DSP_ENABLE_CTC_CYCLE_STATISTIC
+                    unsigned int ccount_begin;
+                    unsigned int ccount_end;
+                    int batch_index = module_id & 0xf;
+                    if (0 == batch_index) {
+                        ccount_begin = xthal_get_ccount();
+                    }
+#endif
                     VspSnpuCallback(module_id, state, (void *)private_data);
+#ifdef CONFIG_DSP_ENABLE_CTC_CYCLE_STATISTIC
+                    if (CONFIG_VSP_VPA_ARACH_BEAMFORMING_BATCH_NUM - 1 == batch_index) {
+                        ccount_end = xthal_get_ccount();
+                        s_dsp_cycles.cur_cycles = ccount_begin < ccount_end ? (ccount_end - ccount_begin) : (~0 - ccount_begin + ccount_end);
+                        if (s_dsp_cycles.cur_cycles > s_dsp_cycles.max_cycles)
+                            s_dsp_cycles.max_cycles = s_dsp_cycles.cur_cycles;
+                        if (s_dsp_cycles.cur_cycles < s_dsp_cycles.min_cycles)
+                            s_dsp_cycles.min_cycles = s_dsp_cycles.cur_cycles;
+
+                        if (s_dsp_cycles.ctx_cycles) {
+                            float max_load = 100.0f * s_dsp_cycles.max_cycles / s_dsp_cycles.ctx_cycles;
+                            float min_load = 100.0f * s_dsp_cycles.min_cycles / s_dsp_cycles.ctx_cycles;
+                            float cur_load = 100.0f * s_dsp_cycles.cur_cycles / s_dsp_cycles.ctx_cycles;
+                            printf("Ctc Load: %.2f%% < %.2f%% < %.2f%%\n", min_load, cur_load, max_load);
+                        }
+                    }
+#endif
                     break;
                 }
 #endif

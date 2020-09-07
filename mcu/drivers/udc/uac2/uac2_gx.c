@@ -140,21 +140,21 @@ static int c_srate  = UAC2_DEF_CSRATE;
 
 // Feature unit status
 
-#define PLAYBACK_VOLUME_MIN 18
-#define PLAYBACK_VOLUME_MAX 36
+#define PLAYBACK_VOLUME_MIN -18
+#define PLAYBACK_VOLUME_MAX 18
 #define PLAYBACK_VOLUME_RES 1
-#define PLAYBACK_VOLUME_DEFAULT 18
+#define PLAYBACK_VOLUME_DEFAULT 0
 
-#define CAPTURE_VOLUME_MIN 18
-#define CAPTURE_VOLUME_MAX 36
+#define CAPTURE_VOLUME_MIN -18
+#define CAPTURE_VOLUME_MAX 18
 #define CAPTURE_VOLUME_RES 1
-#define CAPTURE_VOLUME_DEFAULT 18
-static unsigned int cur_volume     = PLAYBACK_VOLUME_DEFAULT;
+#define CAPTURE_VOLUME_DEFAULT 0
+static short cur_volume     = PLAYBACK_VOLUME_DEFAULT;
 static int          cur_mute       = 0; // 0 or 1
 static int          cur_bass_boost = 0; // 0 or 1
 static int          cur_ag         = 0; // 0 or 1
 
-static unsigned int cur_volume_c     = CAPTURE_VOLUME_DEFAULT;
+static short cur_volume_c     = CAPTURE_VOLUME_DEFAULT;
 static int          cur_mute_c       = 0; // 0 or 1
 static int          cur_bass_boost_c = 0; // 0 or 1
 static int          cur_ag_c         = 0; // 0 or 1
@@ -319,7 +319,7 @@ static void agout_ep_complete(struct usb_ep *ep, struct usb_request *req)
 
                     if (our_callback_ops.callback_ops.volume_callback)
                         our_callback_ops.callback_ops.volume_callback(UAC2_CONTROL_DOWNSTREAM, cur_volume);
-                    DBG ("set volume : 0x%x\n", cur_volume);
+                    DBG ("set volume : %d\n", cur_volume);
                 }
                 break;
             case UAC_FU_MUTE:
@@ -669,7 +669,6 @@ static int agdev_sof_timer_callback(void)
 enum {
     STR_ASSOC,
     STR_IF_CTRL,
-#if 0
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_CAPTURE
     STR_CLKSRC_IN,
 #endif
@@ -700,14 +699,15 @@ enum {
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_CAPTURE
     //STR_FEATURE_UNIT_C,
 #endif
-#endif
 };
 
+#if 0
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_CAPTURE
 static char clksrc_in[8];
 #endif
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_PLAYBACK
 static char clksrc_out[8];
+#endif
 #endif
 
 #define DEFALUT_ASSOC_STR "Source/Sink"
@@ -715,16 +715,16 @@ static char clksrc_out[8];
 static struct usb_string strings_fn[] = {
     [STR_ASSOC].s        =  NULL,
     [STR_IF_CTRL].s      =  "Topology Control",
-#if 0
+
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_CAPTURE
-    [STR_CLKSRC_IN].s    =  clksrc_in,
+    [STR_CLKSRC_IN].s    =  "MIC",
 #endif
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_PLAYBACK
-    [STR_CLKSRC_OUT].s   =  clksrc_out,
-    [STR_USB_IT].s       =  "USBH Out",
+    [STR_CLKSRC_OUT].s   =  "PCM",
+    [STR_USB_IT].s       =  "PCM",
 #endif
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_CAPTURE
-    [STR_IO_IT].s        =  "USBD Out",
+    [STR_IO_IT].s        =  "MIC",
     [STR_USB_OT].s       =  "USBH In",
 #endif
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_PLAYBACK
@@ -745,7 +745,6 @@ static struct usb_string strings_fn[] = {
 
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_CAPTURE
     //[STR_FEATURE_UNIT_C].s = "Capture Feature Unit",
-#endif
 #endif
     { },
 };
@@ -847,7 +846,13 @@ static struct uac2_input_terminal_descriptor io_in_it_desc = {
 
     .bDescriptorSubtype =  UAC_INPUT_TERMINAL,
     .bTerminalID        =  IO_IN_IT_ID,
-    .wTerminalType      =  cpu_to_le16(UAC_INPUT_TERMINAL_UNDEFINED),
+
+#ifdef CONFIG_MCU_UDC_UAC2_CAPTURE_TERMINAL_TYPE
+    .wTerminalType      =  cpu_to_le16(CONFIG_MCU_UDC_UAC2_CAPTURE_TERMINAL_TYPE),
+#else
+    .wTerminalType      =  cpu_to_le16(UAC_INPUT_TERMINAL_MICROPHONE),
+#endif
+
     .bAssocTerminal     =  0,
     .bCSourceID         =  USB_IN_CLK_ID,
     .iChannelNames      =  0,
@@ -877,7 +882,13 @@ static struct uac2_output_terminal_descriptor io_out_ot_desc = {
 
     .bDescriptorSubtype =  UAC_OUTPUT_TERMINAL,
     .bTerminalID        =  IO_OUT_OT_ID,
-    .wTerminalType      =  cpu_to_le16(UAC_OUTPUT_TERMINAL_UNDEFINED),
+
+#ifdef CONFIG_MCU_UDC_UAC2_PLAYBACK_TERMINAL_TYPE
+    .wTerminalType      =  cpu_to_le16(CONFIG_MCU_UDC_UAC2_PLAYBACK_TERMINAL_TYPE),
+#else
+    .wTerminalType      =  cpu_to_le16(UAC_OUTPUT_TERMINAL_SPEAKER),
+#endif
+
     .bAssocTerminal     =  0,
     .bSourceID          =  FEATURE_UNIT_ID,
     .bCSourceID         =  USB_OUT_CLK_ID,
@@ -1369,6 +1380,15 @@ static int afunc_bind(struct usb_configuration *cfg, struct usb_function *fn)
     struct usb_string *us;
     int ret;
 
+#if 0
+#ifdef CONFIG_MCU_UDC_UAC2_ENABLE_CAPTURE
+    snprintf(clksrc_in, sizeof(clksrc_in), "%uHz", uac2_opts->p_srate);
+#endif
+#ifdef CONFIG_MCU_UDC_UAC2_ENABLE_PLAYBACK
+    snprintf(clksrc_out, sizeof(clksrc_out), "%uHz", uac2_opts->c_srate);
+#endif
+#endif
+
     us = usb_gstrings_attach(cdev, fn_strings, ARRAY_SIZE(strings_fn));
     if (!us)
         return -ENOMEM;
@@ -1383,7 +1403,6 @@ static int afunc_bind(struct usb_configuration *cfg, struct usb_function *fn)
 
     std_ac_if_desc.iInterface = us[STR_IF_CTRL].id;
 
-#if 0
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_CAPTURE
     in_clk_src_desc.iClockSource = us[STR_CLKSRC_IN].id;
 #endif
@@ -1407,10 +1426,10 @@ static int afunc_bind(struct usb_configuration *cfg, struct usb_function *fn)
     std_as_out_if0_desc.iInterface = us[STR_AS_OUT_ALT0].id;
     std_as_out_if1_desc.iInterface = us[STR_AS_OUT_ALT1].id;
 #endif
+
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_CAPTURE
     std_as_in_if0_desc.iInterface = us[STR_AS_IN_ALT0].id;
     std_as_in_if1_desc.iInterface = us[STR_AS_IN_ALT1].id;
-#endif
 #endif
 
     /* Initialize the configurable parameters */
@@ -1437,13 +1456,6 @@ static int afunc_bind(struct usb_configuration *cfg, struct usb_function *fn)
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_CAPTURE
     as_in_fmt1_desc.bSubslotSize = uac2_opts->p_ssize;
     as_in_fmt1_desc.bBitResolution = uac2_opts->p_ssize * 8;
-#endif
-
-#ifdef CONFIG_MCU_UDC_UAC2_ENABLE_CAPTURE
-    snprintf(clksrc_in, sizeof(clksrc_in), "%uHz", uac2_opts->p_srate);
-#endif
-#ifdef CONFIG_MCU_UDC_UAC2_ENABLE_PLAYBACK
-    snprintf(clksrc_out, sizeof(clksrc_out), "%uHz", uac2_opts->c_srate);
 #endif
 
     ret = usb_interface_id(cfg, fn);
@@ -1653,8 +1665,6 @@ static int afunc_set_alt(struct usb_function *fn, unsigned intf, unsigned alt)
         else if (0 == alt)
             our_callback_ops.state &= ~(1<<UAC2_PLAYBACK_STATE_BIT);
     }
-    if (our_callback_ops.callback_ops.notify_callback)
-        our_callback_ops.callback_ops.notify_callback(our_callback_ops.state);
 
     if (intf == agdev->as_out_intf) {
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_PLAYBACK
@@ -1719,11 +1729,17 @@ static int afunc_set_alt(struct usb_function *fn, unsigned intf, unsigned alt)
         if (intf == agdev->as_out_intf) {
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_PLAYBACK
             uac_core_playback_stop_callback();
+
+            if (our_callback_ops.callback_ops.notify_callback)
+                our_callback_ops.callback_ops.notify_callback(NOTIFY_STATUS_FUNCTION_UAC_DOWNSTREAM, USB_FUNC_STATUS_DISABLE);
 #endif
         } else if (intf == agdev->as_in_intf) {
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_CAPTURE
             uac_core_capture_stop_callback();
             AudioBuffConsumeStop(our_callback_ops.callback_ops.ain_buff_handle);
+
+            if (our_callback_ops.callback_ops.notify_callback)
+                our_callback_ops.callback_ops.notify_callback(NOTIFY_STATUS_FUNCTION_UAC_UPSTREAM, USB_FUNC_STATUS_DISABLE);
 #endif
         }
 
@@ -1734,6 +1750,8 @@ static int afunc_set_alt(struct usb_function *fn, unsigned intf, unsigned alt)
     if (intf == agdev->as_out_intf) {
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_PLAYBACK
         uac_core_playback_start_callback();
+        if (our_callback_ops.callback_ops.notify_callback)
+            our_callback_ops.callback_ops.notify_callback(NOTIFY_STATUS_FUNCTION_UAC_DOWNSTREAM, USB_FUNC_STATUS_ENABLE);
 #endif
     } else if (intf == agdev->as_in_intf) {
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_CAPTURE
@@ -1742,6 +1760,8 @@ static int afunc_set_alt(struct usb_function *fn, unsigned intf, unsigned alt)
         last_xfer_size  = 0;
         first_xfer      = 1;
         AudioBuffConsumeStart(our_callback_ops.callback_ops.ain_buff_handle);
+        if (our_callback_ops.callback_ops.notify_callback)
+            our_callback_ops.callback_ops.notify_callback(NOTIFY_STATUS_FUNCTION_UAC_UPSTREAM, USB_FUNC_STATUS_ENABLE);
 #endif
     }
 
