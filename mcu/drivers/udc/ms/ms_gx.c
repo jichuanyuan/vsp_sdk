@@ -425,7 +425,6 @@ static void start_transfer(struct fsg_dev *fsg, struct usb_ep *ep,
     *pbusy = 1;
     *state = BUF_STATE_BUSY;
 
-
     rc = usb_ep_queue(ep, req);
     if (rc == 0)
         return;  /* All good, we're done */
@@ -449,6 +448,9 @@ static bool start_in_transfer(struct fsg_common *common, struct fsg_buffhd *bh)
         DBG("%s, empty buffer point\n", __func__);
         return false;
     }
+
+    if (bh->inreq->length == 0)
+        return true;
 
     start_transfer(common->fsg, common->fsg->bulk_in,
             bh->inreq, &bh->inreq_busy, &bh->state);
@@ -1181,12 +1183,14 @@ static int do_mode_sense(struct fsg_common *common, struct fsg_buffhd *bh)
 
     if ((common->cmnd[1] & ~0x08) != 0) {    /* Mask away DBD */
         //curlun->sense_data = SS_INVALID_FIELD_IN_CDB;
+        printf ("%s %d : %x\n", __func__, __LINE__, common->cmnd[1]);
         return -EINVAL;
     }
     pc = common->cmnd[2] >> 6;
     page_code = common->cmnd[2] & 0x3f;
     if (pc == 3) {
         //curlun->sense_data = SS_SAVING_PARAMETERS_NOT_SUPPORTED;
+        printf ("%s %d : %x\n", __func__, __LINE__, common->cmnd[2]);
         return -EINVAL;
     }
     changeable_values = (pc == 1);
@@ -1236,6 +1240,18 @@ static int do_mode_sense(struct fsg_common *common, struct fsg_buffhd *bh)
             /* Maximum prefetch ceiling */
         }
         buf += 12;
+    } else if (page_code == 0x1c) {
+        // for windows
+        memset(buf, 0, common->cmnd[4]);
+        buf[0] = common->cmnd[4] - 1; // mode data length
+        buf[1] = 0; //medium
+        buf[2] = 0;
+        buf[3] = 0;
+
+        //  Informational Exceptions Control mode page (1C h)
+        buf[4] = 0x1c;
+        buf[5] = 0xa;
+        return common->cmnd[4];
     }
 
     /*
@@ -1245,6 +1261,7 @@ static int do_mode_sense(struct fsg_common *common, struct fsg_buffhd *bh)
     len = buf - buf0;
     if (!valid_page || len > limit) {
         //curlun->sense_data = SS_INVALID_FIELD_IN_CDB;
+        printf ("%s %d : %d-%d-%d\n", __func__, __LINE__, valid_page, len, limit);
         return -EINVAL;
     }
 
@@ -1624,7 +1641,6 @@ static int do_scsi_command(struct fsg_common *common)
         reply = check_command(common, 6, DATA_DIR_TO_HOST,
                 (1<<4), 0,
                 "INQUIRY");
-        //printf("check command finish\n");
         if (reply == 0)
             reply = do_inquiry(common, bh);
         break;
