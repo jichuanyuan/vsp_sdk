@@ -88,7 +88,7 @@ SECTIONS
     {
         _stage2_xip_start_text_ = .;
     #if defined(CONFIG_MCU_DEFAULT_TEXT_IN_FLASH)
-        STAGE2_TEXT
+        *(EXCLUDE_FILE (arch/mcu/csky/ck802/main.o) .text*)
         STAGE2_XIP_TEXT
         STAGE2_RODATA
         STAGE2_XIP_RODATA

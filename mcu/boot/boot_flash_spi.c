@@ -318,14 +318,21 @@ static int wait_till_ready(void)
 	return 1;
 }
 
-static int sflash_readid(int * jedec)
+static int sflash_readid(int* jedec)
 {
 	int              tmp;
+	unsigned char    id[3];
 
-	tmp = sflash_read_reg(GX_CMD_READID, jedec, 3);
+	tmp = sflash_read_reg(GX_CMD_READID, id, 3);
 	if (tmp !=0) {
 		return -2;
 	}
+
+	*jedec = id[0];
+	*jedec = *jedec << 8;
+	*jedec |= id[1];
+	*jedec = *jedec << 8;
+	*jedec |= id[2];
 
 	return 0;
 }
@@ -375,26 +382,90 @@ static uint8_t read_sr2(void)
 	return status;
 }
 
+static uint8_t read_sr3(void)
+{
+	uint8_t status;
+
+	sflash_read_reg(GX_CMD_RDSR3, &status, sizeof(status));
+
+	return status;
+}
+
 /* 将status2 寄存器QE位置1 */
-static int sflash_enable_quad(void)
+static int sflash_enable_quad_0(void)
 {
 	uint8_t status = read_sr2();
 	if (status & 0x02)
 		return 0;
 	status |= 0x02;
 	write_sr(&status, 1, 2);
+	wait_till_ready();
 
 	return 0;
 }
+
+static int sflash_enable_quad_1(void)
+{
+	uint8_t status[2];
+	status[0] = read_sr1();
+	status[1] = read_sr2();
+	if (status[1] & 0x02)
+		return 0;
+	status[1] |= 0x02;
+	write_sr(status, 2, 1);
+	wait_till_ready();
+
+	return 0;
+}
+
+static int sflash_enable_hfm(void)
+{
+	uint8_t status = read_sr3();
+	if (status & 0x10)
+		return 0;
+	status |= 0x10;
+	write_sr(&status, 1, 3);
+	wait_till_ready();
+
+	return 0;
+}
+/* 将status2 寄存器QE位置1 */
+static int sflash_enable_quad(int id)
+{
+	switch(id) {
+	case 0x00854012: /* P25Q21L */
+	case 0x00856013: /* P25Q40L */
+	case 0x00c84215: /* GD25VE16C */
+	case 0x000b4015: /* XT25F16B */
+		sflash_enable_quad_1();
+		break;
+	case 0x001c3812: /* en25s20a */
+	case 0x001c3813: /* en25s40a */
+	case 0x001c7017: /* en25qh64a */
+		break;
+	default:
+		sflash_enable_quad_0();
+		break;
+	}
+
+	/* XM25QH32B 四倍数开启HFM*/
+	if (id == 0x00204016)
+		sflash_enable_hfm();
+
+	return 0;
+}
+
 #endif
 
 static int sflash_init(void)
 {
-	int  jedec    = 0;
+	int  jedec = 0;
 
 	writel(0x0, 0xa030a164);
 	writel(0x0, SPIM_ENR);
-	writel(CONFIG_SF_DEFAULT_CLKDIV, SPIM_BAUDR);
+
+	/* 读取Flash ID时，配置为较低频率 */
+	writel(CONFIG_SF_DEFAULT_CLKDIV * 2, SPIM_BAUDR);
 	writel(CONFIG_SF_SAMPLE_DELAY, SPIM_SAMPLE_DLY);
 	writel(0x0, SPIM_IMR);
 	writel(0x1f, SPIM_RXFTLR);
@@ -402,8 +473,11 @@ static int sflash_init(void)
 	if (sflash_readid(&jedec) != 0)
 		return -1;
 
+	writel(0x0, SPIM_ENR);
+	writel(CONFIG_SF_DEFAULT_CLKDIV, SPIM_BAUDR);
+
 #ifdef CONFIG_MCU_FLASH_SPI_QUAD
-	sflash_enable_quad();
+	sflash_enable_quad(jedec);
 	spl_xip_init(0xeb, 8, 1,
 			24, 4,
 			0x00, 1,

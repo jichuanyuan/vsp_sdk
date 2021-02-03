@@ -134,7 +134,7 @@ static int _BootModeInit(VSP_MODE_TYPE prev_mode)
 
     VspLedPlay(&s_boot_led_task);
 
-#ifdef CONFIG_VSP_BOOT_LOAD_BOOT_MUSIC_FROM_FLASH
+#if defined (CONFIG_VSP_BOOT_LOAD_BOOT_MUSIC_FROM_FLASH) || defined (CONFIG_VSP_BOOT_LOAD_BOOT_MUSIC_FROM_NOR_FLASH)
     const unsigned char *music_buffer = (unsigned char *)CONFIG_DSP_SRAM_BASE;
 #else
     const unsigned char *music_buffer = (unsigned char *)MUSIC_BUFFER;

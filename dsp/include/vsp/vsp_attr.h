@@ -9,6 +9,9 @@
 #ifndef __VSP_ATTR_H__
 #define __VSP_ATTR_H__
 
+#include <stdint.h>
+#define ALIGNED(addr, align)   (void *)(((uintptr_t) (addr) + ((uintptr_t) align - 1)) & ~((uintptr_t) align - 1))
+
 #define ALIGNED_ATTR(x)    __attribute__((aligned(x)))
 
 #define IRAM0_TEXT_ATTR    __attribute__((section(".iram0.text")))

@@ -140,7 +140,7 @@ void gx_disable_all_interrupt(void)
 
 //=================================================================================================
 
-void gx_mask_irq(unsigned int irq)
+SECTION_SRAM_TEXT void gx_mask_irq(unsigned int irq)
 {
 	unsigned int reg = 0;
 	unsigned int channel = irq_num[irq];
@@ -155,7 +155,7 @@ void gx_mask_irq(unsigned int irq)
 	}
 }
 
-void gx_unmask_irq(unsigned int irq)
+SECTION_SRAM_TEXT void gx_unmask_irq(unsigned int irq)
 {
 	unsigned int reg = 0;
 	unsigned int channel = irq_num[irq];
@@ -170,7 +170,7 @@ void gx_unmask_irq(unsigned int irq)
 	}
 }
 
-void gx_mask_fiq(unsigned int fiq)
+SECTION_SRAM_TEXT void gx_mask_fiq(unsigned int fiq)
 {
 	unsigned int reg = 0;
 	unsigned int channel = fiq_num[fiq];
@@ -185,7 +185,7 @@ void gx_mask_fiq(unsigned int fiq)
 	}
 }
 
-void gx_unmask_fiq(unsigned int fiq)
+SECTION_SRAM_TEXT void gx_unmask_fiq(unsigned int fiq)
 {
 	unsigned int reg = 0;
 	unsigned int channel = fiq_num[fiq];
@@ -363,22 +363,24 @@ SECTION_SRAM_TEXT void gx_wake_handler(void)
 
 //=================================================================================================
 
-void HandleUndef(void)
+
+SECTION_SRAM_TEXT void HandleUndef(void)
 {
 	while (1);
 }
 
-void HandleSWI(void)
+SECTION_SRAM_TEXT void HandleSWI(void)
 {
 	while (1);
 }
 
-void HandlePabort(void)
+SECTION_SRAM_TEXT void HandlePabort(void)
 {
 	while (1);
 }
 
-void HandleDabort(void)
+
+SECTION_SRAM_TEXT void HandleDabort(void)
 {
 	while (1);
 }

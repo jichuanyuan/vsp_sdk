@@ -142,6 +142,7 @@
 #define GX_CMD_WRDI           0x04      // write disable
 #define GX_CMD_RDSR1          0x05      // read status1 register
 #define GX_CMD_RDSR2          0x35      // read status2/configure register
+#define GX_CMD_RDSR3          0x15      // read status3/configure register
 #define GX_CMD_WRSR1          0x01      // write status/configure register
 #define GX_CMD_WRSR2          0X31      // write status/configure register
 #define GX_CMD_WRSR3          0X11      // write status/configure register

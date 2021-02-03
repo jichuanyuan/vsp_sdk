@@ -4,6 +4,7 @@
   Proprietary and Confidential
  *****************************************/
 
+#include <autoconf.h>
 #include <stdio.h>
 #include <string.h>
 #include <errno.h>
@@ -21,6 +22,18 @@
 #define SFLASH_DBG(...)
 #endif
 
+#ifndef FLASH_BLOCK_SIZE
+#define FLASH_BLOCK_SIZE 0x10000
+#endif
+#define FLASH_SECTOR_SIZE 0x1000
+#define FLASH_PAGE_SIZE 0x100
+
+#ifdef CONFIG_MCU_ENABLE_SPI_NOR_USE_4K_SECTORS
+#define FLASH_ERASE_SIZE FLASH_SECTOR_SIZE
+#else
+#define FLASH_ERASE_SIZE FLASH_BLOCK_SIZE
+#endif
+
 #define CMD_SIZE        6
 typedef struct sflash_otp_info{
 	unsigned int    start_addr;
@@ -34,96 +47,102 @@ struct spi_flash
 {
 	int             index;
 	unsigned int    size;
+	unsigned int    addr_width;
 	sflash_info     *info;
 	sflash_otp_info otp;
 	unsigned char   command[CMD_SIZE];
 	struct spi_device* spi_device;
 };
-static struct spi_flash g_flash_info = { -1,0,NULL};
+static struct spi_flash g_flash_info = { -1,0,0,NULL};
 
 static sflash_info sflash_data[] = {
 	//en25qxx spi flash, eon silicon solution
-	{"en25f16",    0x001c3115,   64*1024,   32,   0 },            // en25f16-100HIP 16 MBit devices.
-	{"en25q16",    0x001c3015,   64*1024,   32,   0 },            // en25q16 16 MBit devices.
-	{"en25qh16",   0x001c7015,   64*1024,   32,   DUAL_READ },    // en25qh16-104HIP 16 MBit devices.
-	{"en25f32",    0x001c3116,   64*1024,   64,   0 },            // en25f32 32 MBit devices.
-	{"en25q32",    0x001c3016,   64*1024,   64,   DUAL_READ },    // en25q32b-104HIP 32 MBit devices.
-	{"en25qh32b",  0x001c7016,   64*1024,   64,   DUAL_READ | QUAD_READ }, // en25qh32b-104HIP 32 MBit devices.
-	{"en25q64",    0x001c3017,   64*1024,   128,  DUAL_READ },    // en25q64-104HIP 64 MBit devices.
-	{"en25q128",   0x001c3018,   64*1024,   256,  0 },            // en25q128_d 128 MBit devices.
-	{"en25qh128",  0x001c7018,   64*1024,   256,  DUAL_READ  },   // en25qh128_d 128 MBit devices.
+	{"en25f16",    0x001c3115,   0x200000,   0 },            // en25f16-100HIP 16 MBit devices.
+	{"en25q16",    0x001c3015,   0x200000,   0 },            // en25q16 16 MBit devices.
+	{"en25qh16",   0x001c7015,   0x200000,   DUAL_READ },    // en25qh16-104HIP 16 MBit devices.
+	{"en25f32",    0x001c3116,   0x400000,   0 },            // en25f32 32 MBit devices.
+	{"en25q32",    0x001c3016,   0x400000,   DUAL_READ },    // en25q32b-104HIP 32 MBit devices.
+	{"en25qh32b",  0x001c7016,   0x400000,   DUAL_READ | QUAD_READ }, // en25qh32b-104HIP 32 MBit devices.
+	{"en25q64",    0x001c3017,   0x800000,   DUAL_READ },    // en25q64-104HIP 64 MBit devices.
+	{"en25q128",   0x001c3018,   0x1000000,  0 },            // en25q128_d 128 MBit devices.
+	{"en25qh128",  0x001c7018,   0x1000000,  DUAL_READ  },   // en25qh128_d 128 MBit devices.
 
 	//f25lxx spi flash, elite semiconductor
-	{"f25l016",    0x008c2115,   64*1024,   32,   0 },            // f25l16pa  16 MBit devices.
-	{"f25l032",    0x008c2116,   64*1024,   64,   DUAL_READ  },   // f25l032qa 32 MBit devices.
+	{"f25l016",    0x008c2115,   0x200000,   0 },            // f25l16pa  16 MBit devices.
+	{"f25l032",    0x008c2116,   0x400000,   DUAL_READ  },   // f25l032qa 32 MBit devices.
 
 	//gd25xx spi flash, elite semiconductor
-	{"gd25q16",    0x00c84015,   64*1024,   32,   DUAL_READ  },   // gd25q16 16 MBit devices.
-	{"gd25q32",    0x00c84016,   64*1024,   64,   DUAL_READ  },   // gd25q32 32 MBit devices.
-	{"gd25q64",    0x00c84017,   64*1024,   128,  DUAL_READ  },   // gd25q64 64 MBit devices.
-	{"gd25q128",   0x00c84018,   64*1024,   256,  0 },            // gd25q128 128 MBit devices.
+	{"gd25q16",    0x00c84015,   0x200000,   DUAL_READ  },   // gd25q16 16 MBit devices.
+	{"gd25ve16c",  0x00c84215,   0x200000,   DUAL_READ | QUAD_READ },
+	{"gd25q32",    0x00c84016,   0x400000,   DUAL_READ  },   // gd25q32 32 MBit devices.
+	{"gd25q64",    0x00c84017,   0x800000,   DUAL_READ  },   // gd25q64 64 MBit devices.
+	{"gd25q128",   0x00c84018,   0x1000000,  0 },            // gd25q128 128 MBit devices.
 
 	//m25pxx spi flash, micron(numonyx)
-	{"m25p016",    0x00202015,   64*1024,   32,   0 },            // flash m25p16 16MBit devices.
-	{"n25q032",    0x0020ba16,   64*1024,   64,   DUAL_READ  },   // flash n25q032pa 32MBit devices.
-	{"n25q064",    0x0020ba17,   64*1024,   128,  DUAL_READ  },   // flash n25q064 64MBit devices.
-	{"m25p128",    0x00202018,   64*1024,   256,  0 },            // flash m25p128 128MBit devices.
-	{"n25q128",    0x0020ba18,   64*1024,   256,  DUAL_READ },    // flash n25q128 128MBit devices.
+#ifndef CONFIG_MCU_ENABLE_SPI_NOR_USE_4K_SECTORS
+	{"m25p016",    0x00202015,   0x200000,   0 },            // flash m25p16 16MBit devices.
+	{"m25p128",    0x00202018,   0x1000000,  0 },            // flash m25p128 128MBit devices.
+#endif
+	{"n25q032",    0x0020ba16,   0x400000,   DUAL_READ  },   // flash n25q032pa 32MBit devices.
+	{"n25q064",    0x0020ba17,   0x800000,   DUAL_READ  },   // flash n25q064 64MBit devices.
+	{"n25q128",    0x0020ba18,   0x1000000,  DUAL_READ },    // flash n25q128 128MBit devices.
 
 	//mx25lxx spi flash,MXIC
-	{"mx25l16",    0x00c22015,   64*1024,   32,   0 },            // mx25l1606E 16 MBit devices.
-	{"mx25l32",    0x00c22016,   64*1024,   64,   DUAL_READ  },   // mx25l3206E 32 MBit devices.
-	{"mx25l64",    0x00c22017,   64*1024,   128,  DUAL_READ  },   // mx25l6406E 64 MBit devices.
-	{"mx25l128",   0x00c22018,   64*1024,   256,  DUAL_READ  },   // mx25l12835E 128 MBit devices.
-	{"mx25l256",   0x00c22019,   64*1024,   512,  DUAL_READ  },   // mx25l25635F 256 MBit devices.
+	{"mx25l16",    0x00c22015,   0x200000,   0 },            // mx25l1606E 16 MBit devices.
+	{"mx25l32",    0x00c22016,   0x400000,   DUAL_READ  },   // mx25l3206E 32 MBit devices.
+	{"mx25l64",    0x00c22017,   0x800000,   DUAL_READ  },   // mx25l6406E 64 MBit devices.
+	{"mx25l128",   0x00c22018,   0x1000000,  DUAL_READ  },   // mx25l12835E 128 MBit devices.
+	{"mx25l256",   0x00c22019,   0x2000000,  DUAL_READ  },   // mx25l25635F 256 MBit devices.
 
 	//w25qxx spi flash, winbond
-	{"w25q16",     0x00ef4015,   64*1024,   32,   DUAL_READ  },   // w25q16bv /W25Q16 16 MBit devices.
-	{"w25q32",     0x00ef4016,   64*1024,   64,   DUAL_READ  },   // w25q32bv /W25Q32 32 MBit devices.
-	{"w25q32dw",   0x00ef6016,   64*1024,   64,   DUAL_READ  },   // w25q32dw 32 MBit devices.
-	{"w25q64",     0x00ef4017,   64*1024,   128,  DUAL_READ  },   // w25q64bv /W25Q64 64 MBit devices.
-	{"w25q128",    0x00ef4018,   64*1024,   256,  DUAL_READ  },   // w25q128bv /W25Q128 128 MBit devices.
-	{"w25q256",    0x00ef4019,   64*1024,   512,  DUAL_READ  },   // w25q256bv /W25Q256 256 MBit devices.
+	{"w25q16",     0x00ef4015,   0x200000,   DUAL_READ  },   // w25q16bv /W25Q16 16 MBit devices.
+	{"w25q32",     0x00ef4016,   0x400000,   DUAL_READ  },   // w25q32bv /W25Q32 32 MBit devices.
+	{"w25q32dw",   0x00ef6016,   0x400000,   DUAL_READ  },   // w25q32dw 32 MBit devices.
+	{"w25q64",     0x00ef4017,   0x800000,   DUAL_READ  },   // w25q64bv /W25Q64 64 MBit devices.
+	{"w25q128",    0x00ef4018,   0x1000000,  DUAL_READ  },   // w25q128bv /W25Q128 128 MBit devices.
+	{"w25q256",    0x00ef4019,   0x2000000,  DUAL_READ  },   // w25q256bv /W25Q256 256 MBit devices.
 
 	//s25flxx spi flash, spansion
-	{"s25fl032",   0x00010215,   64*1024,   64,   0 },            // s25fl032p 32 MBit devices.
-	{"s25fl064",   0x00010216,   64*1024,   128,  0 },            // s25fl064p 64 MBit devices.
-	{"s25fl128",   0x00012018,   64*1024,   256,  0 },            // s25fl128p 128 MBit devices.
-	{"s25fl256",   0x00010219,   64*1024,   512,  0 },            // s25fl256p 128 MBit devices.
+#ifndef CONFIG_MCU_ENABLE_SPI_NOR_USE_4K_SECTORS
+	{"s25fl032p",   0x00010215,   0x400000,   0 },            // s25fl032p 32 MBit devices.
+	{"s25fl064p",   0x00010216,   0x800000,   0 },            // s25fl064p 64 MBit devices.
+	{"s25fl128p",   0x00012018,   0x1000000,  0 },            // s25fl128p 128 MBit devices.
+	{"s25fl256s",   0x00010219,   0x2000000,  0 },            // s25fl256s 128 MBit devices.
+#endif
 
 	//pm25lqxx spi flash, pmc
-	{"pm25lq032",  0x007f9d46,   64*1024,   64,   DUAL_READ  },   // pm25lq032  32 MBit devices.
+	{"pm25lq032",  0x007f9d46,   0x400000,   DUAL_READ  },   // pm25lq032  32 MBit devices.
 
 	/* paragon */
-	{"pn25f32",    0x00e04016,   64*1024,   64,   DUAL_READ  },   // pm25f32  32 MBit devices.
+	{"pn25f32",    0x00e04016,   0x400000,   DUAL_READ  },   // pm25f32  32 MBit devices.
 
 	/* issi */
-	{"ic25lp064",  0x009d6017,   64*1024,   128,  DUAL_READ  },   // ic25lp064  64 MBit devices.
+	{"ic25lp064",  0x009d6017,   0x800000,   DUAL_READ  },   // ic25lp064  64 MBit devices.
 
 	/* 芯天下 */
-	{"xt25f04b",   0x000b4013,   64*1024,   8,    0 },            // xt25f04b  4 MBit devices.
-	{"xt25f08b",   0x000b4014,   64*1024,   16,   0 },            // xt25f08b  8 MBit devices.
-	{"xt25f16b",   0x000b4015,   64*1024,   32,   0 },            // xt25f16b  16 MBit devices.
-	{"xt25f32b",   0x000b4016,   64*1024,   64,   0 },            // xt25f32b  32 MBit devices.
-	{"xt25f64b",   0x000b4017,   64*1024,   128,  0 },            // xt25f64b  64 MBit devices.
+	{"xt25f04b",   0x000b4013,   0x80000,    0 },            // xt25f04b  4 MBit devices.
+	{"xt25f08b",   0x000b4014,   0x100000,   0 },            // xt25f08b  8 MBit devices.
+	{"xt25f16b",   0x000b4015,   0x200000,   0 },            // xt25f16b  16 MBit devices.
+	{"xt25f32b",   0x000b4016,   0x400000,   0 },            // xt25f32b  32 MBit devices.
+	{"xt25f64b",   0x000b4017,   0x800000,   0 },            // xt25f64b  64 MBit devices.
 
 	/* Boya Microelectronics */
-	{"by25q32bs",  0x00684016,   64*1024,   64,   0 },            // by25q32bs 32 Mbit devices.
-	{"by25q64as",  0x00684017,   64*1024,   128,  0 },            // by25q64as 64 Mbit devices.
+	{"by25q32bs",  0x00684016,   0x400000,   0 },            // by25q32bs 32 Mbit devices.
+	{"by25q64as",  0x00684017,   0x800000,   0 },            // by25q64as 64 Mbit devices.
 
 	/* yichu technology */
-	{"YC25Q16W",   0x005e4015,   64*1024,   32,   0 },            // YC25Q16W  16 Mbit devices.
-	{"YC25Q16P",   0x00856015,   64*1024,   32,   0 },            // YC25Q16P  16 Mbit devices.
+	{"YC25Q16W",   0x005e4015,   0x200000,   0 },            // YC25Q16W  16 Mbit devices.
+	{"YC25Q16P",   0x00856015,   0x200000,   0 },            // YC25Q16P  16 Mbit devices.
 
 	/* Wuhan Xinxin */
-	{"xm25qh16c",  0x00204015,   64*1024,   32,   0 },            // XM25QH16C 16Mbit devices.
-	{"xm25qh32b",  0x00204016,   64*1024,   64,   0 },            // XM25QH32B 32Mbit devices.
+	{"xm25qh16c",  0x00204015,   0x200000,   0 },            // XM25QH16C 16Mbit devices.
+	{"xm25qh32b",  0x00204016,   0x400000,   0 },            // XM25QH32B 32Mbit devices.
 
 	/*--- Zbit ---*/
-	{"zb25vq16a",  0x005e6015,   64*1024,   32,   0 },            // ZB25VQ16A 16Mbit devices.
-	{"zb25vq32b",  0x005e4016,   64*1024,   64,   0 },            // ZB25VQ32B 32Mbit devices.
+	{"zb25vq16a",  0x005e6015,   0x200000,   0 },            // ZB25VQ16A 16Mbit devices.
+	{"zb25vq32b",  0x005e4016,   0x400000,   0 },            // ZB25VQ32B 32Mbit devices.
 
-	{NULL,         0x00,         0x00,      0,    0 },            // end
+	{NULL,         0x00,         0x00,       0 },            // end
 };
 
 static int xfer_cmd(xfer_cmd_t *xfer)
@@ -339,15 +358,15 @@ void sflash_exit_4byte(void)
 static void sflash_addr2cmd(struct spi_flash *flash, unsigned int addr, unsigned char *cmd)
 {
 	/* opcode is in cmd[0] */
-	cmd[1] = addr >> (flash->info->addr_width * 8 -  8);
-	cmd[2] = addr >> (flash->info->addr_width * 8 - 16);
-	cmd[3] = addr >> (flash->info->addr_width * 8 - 24);
-	cmd[4] = addr >> (flash->info->addr_width * 8 - 32);
+	cmd[1] = addr >> (flash->addr_width * 8 -  8);
+	cmd[2] = addr >> (flash->addr_width * 8 - 16);
+	cmd[3] = addr >> (flash->addr_width * 8 - 24);
+	cmd[4] = addr >> (flash->addr_width * 8 - 32);
 }
 
 static inline int sflash_cmdsz(struct spi_flash *flash)
 {
-	return 1 + flash->info->addr_width;
+	return 1 + flash->addr_width;
 }
 
 static int sflash_detect(struct spi_flash *flash)
@@ -363,10 +382,9 @@ static int sflash_detect(struct spi_flash *flash)
 	for(i = 0; sflash_data[i].jedec_id; i++){
 		if(jedec == sflash_data[i].jedec_id){
 			flash->index = i;
-			flash->size  = sflash_data[i].block_size * sflash_data[i].n_blocks;
 			flash->info  = &sflash_data[i];
-			sflash_data[i].addr_width = (flash->size > 0x1000000) ?\
-						    (set_4byte(flash, 1), 4) : 3;
+			flash->size  = sflash_data[i].size;
+			flash->addr_width = (flash->size > 0x1000000) ? (set_4byte(flash, 1), 4) : 3;
 			break;
 		}
 	}
@@ -376,9 +394,9 @@ static int sflash_detect(struct spi_flash *flash)
 			//if the spi flash not supported/exit, we assume it is SFLASH_MX_25L3205 to test
 			if(0x00c22016 == sflash_data[i].jedec_id){
 				flash->index = i;
-				flash->size = sflash_data[i].block_size * sflash_data[i].n_blocks;
+				flash->size = sflash_data[i].size;
 				flash->info= &sflash_data[i];
-				sflash_data[i].addr_width=3;
+				flash->addr_width = 3;
 				break;
 			}
 		}
@@ -410,7 +428,19 @@ static int sflash_chiperase(void)
 	return 0;
 }
 
-static void sflash_blockerase(struct spi_flash *flash, unsigned int addr)
+#ifdef CONFIG_MCU_ENABLE_SPI_NOR_USE_4K_SECTORS
+static void sflash_sector_erase(struct spi_flash *flash, unsigned int addr)
+{
+	wait_till_ready();
+	write_enable();
+
+	flash->command[0]=GX_CMD_SE;
+	sflash_addr2cmd(flash,addr,flash->command);
+	xfer_data(flash->command, sflash_cmdsz(flash));
+}
+#endif
+
+static void sflash_block_erase(struct spi_flash *flash, unsigned int addr)
 {
 	wait_till_ready();
 	write_enable();
@@ -515,7 +545,7 @@ static int sflash_fread(uint32_t from, uint8_t *buf, uint32_t len)
 	if (from + len > flash->size)
 		return -EINVAL;
 
-	if (flash->info->addr_width == 3) {
+	if (flash->addr_width == 3) {
 		xfer.cmd_len = 5,
 		xfer.cmd[0]  = GX_CMD_FAST_READ;
 		xfer.cmd[1]  = 0xff & (from >> 16);
@@ -544,10 +574,7 @@ static int sflash_fread(uint32_t from, uint8_t *buf, uint32_t len)
 
 static int sflash_readdata( unsigned int addr,unsigned char *to, unsigned int len)
 {
-	struct spi_flash *flash;
-	flash = &g_flash_info;
 	sflash_fread(addr, to, len);
-
 	return 0;
 }
 
@@ -560,27 +587,26 @@ static char * sflash_gettype(void)
 static int sflash_getsize(enum spi_flash_info flash_info)
 {
 	switch(flash_info){
-		case SPI_FLASH_SIZE_CHIP:
-			return g_flash_info.size;
+	case SPI_FLASH_SIZE_CHIP:
+		return g_flash_info.size;
 
-		case SPI_FLASH_SIZE_BLOCK:
-		case SPI_FLASH_SIZE_SECTOR:
-			return g_flash_info.info->block_size;
+	case SPI_FLASH_SIZE_BLOCK:
+	case SPI_FLASH_SIZE_SECTOR:
+		return FLASH_ERASE_SIZE;
 
-		case SPI_FLASH_SIZE_PAGE:
-			return 256;
+	case SPI_FLASH_SIZE_PAGE:
+		return FLASH_PAGE_SIZE;
 
-		case SPI_FLASH_NUM_BLOCK:
-		case SPI_FLASH_NUM_SECTOR:
-			return g_flash_info.info->n_blocks;
+	case SPI_FLASH_NUM_BLOCK:
+	case SPI_FLASH_NUM_SECTOR:
+		return g_flash_info.size/FLASH_ERASE_SIZE;
 
-		default: break;
+	default: break;
 	}
-
 	return -1;
 }
 
-int sflash_calcblock(unsigned int addr, unsigned int *pstart, unsigned int *pend)
+static int sflash_calcblock(unsigned int addr, unsigned int *pstart, unsigned int *pend)
 {
 	int i;
 	unsigned int start = 0, end = 0;
@@ -591,14 +617,14 @@ int sflash_calcblock(unsigned int addr, unsigned int *pstart, unsigned int *pend
 	*pstart = 0;
 
 	if (flash->index >= 0) {
-		for (i = 0; i < flash->info->n_blocks; ++i) {
-			end += flash->info->block_size;
+		for (i = 0; i < flash->size/FLASH_ERASE_SIZE; ++i) {
+			end += FLASH_ERASE_SIZE;
 			if (addr >= start && addr < end) {
 				*pstart = start;
 				*pend = end;
 				return 0;
 			}
-			start += flash->info->block_size;
+			start += FLASH_ERASE_SIZE;
 		}
 	}
 
@@ -607,7 +633,7 @@ int sflash_calcblock(unsigned int addr, unsigned int *pstart, unsigned int *pend
 
 static int sflash_erasedata(unsigned int addr, unsigned int len)
 {
-	unsigned int block_start, erase_count, block_end;
+	unsigned int erase_start, erase_count, erase_end;
 	struct spi_flash *flash;
 
 	flash = &g_flash_info;
@@ -615,22 +641,33 @@ static int sflash_erasedata(unsigned int addr, unsigned int len)
 	if(addr >= flash->size)
 		return -EINVAL;
 
-	block_end = addr + len;
-	if(block_end > flash->size)
-		block_end = flash->size;
+	erase_end = addr + len;
+	if(erase_end > flash->size)
+		erase_end = flash->size;
 
-	block_start = (addr / flash->info->block_size) * flash->info->block_size;
-	erase_count = block_end - block_start;
+	erase_start = (addr / FLASH_ERASE_SIZE) * FLASH_ERASE_SIZE;
+	erase_count = erase_end - erase_start;
 
 	while(erase_count > 0) {
-		if (erase_count < flash->info->block_size)
-			erase_count = flash->info->block_size;
-
-		sflash_blockerase(flash, block_start);
-		block_start += flash->info->block_size;
-		erase_count -= flash->info->block_size;
+		if (erase_count < FLASH_ERASE_SIZE)
+			erase_count = FLASH_ERASE_SIZE;
+#ifdef CONFIG_MCU_ENABLE_SPI_NOR_USE_4K_SECTORS
+		if (((erase_start % FLASH_BLOCK_SIZE)==0) && (erase_count >= FLASH_BLOCK_SIZE)) { // block 对齐
+			sflash_block_erase(flash, erase_start);
+			erase_start += FLASH_BLOCK_SIZE;
+			erase_count -= FLASH_BLOCK_SIZE;
+		}
+		else {
+			sflash_sector_erase(flash, erase_start);
+			erase_start += FLASH_SECTOR_SIZE;
+			erase_count -= FLASH_SECTOR_SIZE;
+		}
+#else
+		sflash_block_erase(flash, erase_start);
+		erase_start += FLASH_BLOCK_SIZE;
+		erase_count -= FLASH_BLOCK_SIZE;
+#endif
 	}
-
 	return 0;
 }
 

@@ -10,6 +10,7 @@
 //#include "asm/string.h"
 #include "string.h"
 //#include "config.h"
+#include "common.h"
 
 #ifdef CONFIG_ARCH_CKMMU
 /*#define __HAVE_ARCH_STRRCHR
@@ -448,6 +449,7 @@ void *memset(void *m, int c, size_t n)
 #endif
 
 #ifndef __HAVE_ARCH_MEMCPY
+SECTION_SRAM_TEXT
 void *memcpy(void *dst0, const void *src0, size_t len0)
 {
 	char *dst = dst0;

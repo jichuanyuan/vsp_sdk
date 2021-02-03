@@ -53,7 +53,10 @@ if VSP_BOOT_MODE_PLAY_MUSIC
         prompt "Load Boot Music From:"
         default VSP_BOOT_LOAD_BOOT_MUSIC_FROM_SRAM
         config VSP_BOOT_LOAD_BOOT_MUSIC_FROM_FLASH
-               bool "FLASH"
+               bool "NANDFLASH"
+
+        config VSP_BOOT_LOAD_BOOT_MUSIC_FROM_NOR_FLASH
+               bool "NORDFLASH"
 
         config VSP_BOOT_LOAD_BOOT_MUSIC_FROM_SRAM
                bool "SRAM"
@@ -61,7 +64,13 @@ if VSP_BOOT_MODE_PLAY_MUSIC
 
     if VSP_BOOT_LOAD_BOOT_MUSIC_FROM_FLASH
         config VSP_BOOT_LOAD_BOOT_MUSIC_FROM
-            hex "Boot Music Position on Flash"
+            hex "Boot Music Position on nand Flash"
+            default 0x200000
+    endif
+
+    if VSP_BOOT_LOAD_BOOT_MUSIC_FROM_NOR_FLASH
+        config VSP_BOOT_LOAD_BOOT_MUSIC_FROM
+            hex "Boot Music Position on nor Flash"
             default 0x200000
     endif
 endif
@@ -211,6 +220,18 @@ if VSP_HAS_UAC_MODE
         help
           Serial Number
 
+    choice VSP_UAC_VERSION
+        prompt "UAC Version"
+        default VSP_UAC_VERSION_2
+
+        config VSP_UAC_VERSION_1
+            bool "UAC 1.0"
+
+        config VSP_UAC_VERSION_2
+            bool "UAC 2.0"
+    endchoice
+
+
     config VSP_UAC_MODE_ENABLE_SEND_HID
         bool "Enable Send Hid"
         default n
@@ -242,7 +263,8 @@ if VSP_HAS_UAC_MODE
 
     config VSP_UAC_MODE_ENABLE_PLAYBACK
         bool "Enable UAC Playback"
-        select  MCU_UDC_UAC2_ENABLE_PLAYBACK
+        select  MCU_UDC_UAC2_ENABLE_PLAYBACK if VSP_UAC_VERSION_2
+        select  MCU_UDC_UAC1_ENABLE_PLAYBACK if VSP_UAC_VERSION_1
         default y
 
     if VSP_UAC_MODE_ENABLE_PLAYBACK && VSP_UAC_WORKS_ON_LINUX
@@ -310,7 +332,8 @@ if VSP_HAS_UAC_MODE
 
     config VSP_UAC_MODE_ENABLE_CAPTURE
         bool "Enable UAC Capture"
-        select  MCU_UDC_UAC2_ENABLE_CAPTURE
+        select  MCU_UDC_UAC2_ENABLE_CAPTURE if VSP_UAC_VERSION_2
+        select  MCU_UDC_UAC1_ENABLE_CAPTURE if VSP_UAC_VERSION_1
         default y
 
     if VSP_UAC_MODE_ENABLE_CAPTURE

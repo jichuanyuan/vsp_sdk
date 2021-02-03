@@ -77,7 +77,7 @@ static const VSP_BUFFER_SPEC sc_sram_buffer_spec = {
 #endif
 
 #ifdef CONFIG_VSP_VPA_EXT_BUFFER_SIZE
-    .ext_buffer_size = CONFIG_VSP_VPA_EXT_BUFFER_SIZE,
+    .ext_buffer_size = CONFIG_VSP_VPA_EXT_BUFFER_SIZE * 1024,
 #else
     .ext_buffer_size = 0,
 #endif
@@ -156,6 +156,12 @@ int VspInitSRAMBuffer(void)
     s_context_header.ctx_buffer = NULL;
     s_context_header.ctx_size = 0;
     s_context_header.ctx_num = 0;
+#endif
+
+#ifdef CONFIG_VSP_VPA_EXT_BUFFER_SIZE
+    s_context_header.ext_buffer_size = CONFIG_VSP_VPA_EXT_BUFFER_SIZE * 1024;
+#else
+    s_context_header.ext_buffer_size = 0;
 #endif
 
     return 0;
@@ -282,7 +288,7 @@ static const VSP_BUFFER_SPEC sc_ddr_buffer_spec = {
     .context_num = CONFIG_VSP_DDR_CONTEXT_NUM,
     .tmp_buffer_size = CONFIG_VSP_DDR_TEMP_BUFFER_SIZE * 4 * 1024,
 #ifdef CONFIG_VSP_VPA_EXT_BUFFER_SIZE
-    .ext_buffer_size = CONFIG_VSP_VPA_EXT_BUFFER_SIZE,
+    .ext_buffer_size = CONFIG_VSP_VPA_EXT_BUFFER_SIZE * 1024,
 #else
     .ext_buffer_size = 0,
 #endif

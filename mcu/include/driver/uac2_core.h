@@ -2,7 +2,7 @@
  * Copyright (C) 2001-2018 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
- * uac2_core.h: vsp uac2 core
+ * uac_core.h: vsp uac core
  *
  */
 
@@ -82,5 +82,16 @@ void uac_core_put_data          (unsigned int data_size); // like uac_core_playb
  */
 
 int uac_core_get_downstream_fifo_info(struct downstream_fifo_info *info);
+
+// 通知 uac core 状态变化
+void uac_core_playback_start_callback(void);
+void uac_core_playback_stop_callback(void);
+void uac_core_capture_start_callback(void);
+void uac_core_capture_stop_callback(void);
+
+// uac upstream lost packet detect
+extern unsigned int       uac_up_left_pkt_num;
+extern unsigned int       uac_up_lost_pkt, uac_up_lost_pkt_num, uac_up_lost_pkt_total;
+extern unsigned long long uac_up_lost_pkt_time;
 
 #endif

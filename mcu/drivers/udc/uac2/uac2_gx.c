@@ -1759,6 +1759,7 @@ static int afunc_set_alt(struct usb_function *fn, unsigned intf, unsigned alt)
         uac_up_left_pkt_num = 0;
         last_xfer_size  = 0;
         first_xfer      = 1;
+
         AudioBuffConsumeStart(our_callback_ops.callback_ops.ain_buff_handle);
         if (our_callback_ops.callback_ops.notify_callback)
             our_callback_ops.callback_ops.notify_callback(NOTIFY_STATUS_FUNCTION_UAC_UPSTREAM, USB_FUNC_STATUS_ENABLE);

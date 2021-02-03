@@ -231,10 +231,8 @@
 typedef struct {
 	char               *name;
 	int                jedec_id;
-	unsigned int       block_size; // size of  sector.
-	unsigned int       n_blocks;   // Number of sectors on device.  int size;
+	unsigned int       size;
 	unsigned int       flag;
-	unsigned int       addr_width;
 } sflash_info;
 
 int xip_init(unsigned int cmd,  unsigned int cmd_len,  unsigned int cmd_mode,

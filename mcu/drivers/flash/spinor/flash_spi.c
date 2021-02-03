@@ -20,6 +20,18 @@
 #include <driver/irq.h>
 #include <board_config.h>
 
+#ifndef FLASH_BLOCK_SIZE
+#define FLASH_BLOCK_SIZE 0x10000
+#endif
+#define FLASH_SECTOR_SIZE 0x1000
+#define FLASH_PAGE_SIZE 0x100
+
+#ifdef CONFIG_MCU_ENABLE_SPI_NOR_USE_4K_SECTORS
+#define FLASH_ERASE_SIZE FLASH_SECTOR_SIZE
+#else
+#define FLASH_ERASE_SIZE FLASH_BLOCK_SIZE
+#endif
+
 #define CMD_SIZE        6
 
 #define SPI_CS_HIGH()  do {writel(0x03, FLASH_SPI_CS_REG);} while(0);
@@ -30,148 +42,158 @@ struct spi_flash
 {
 	int  index;
 	unsigned int  size;
+	unsigned int  addr_width;
 	sflash_info   *info;
 	unsigned char command[CMD_SIZE];
 	int (*program_page)(unsigned int addr, const void *buf, unsigned int len);
 	int (*read_data)(unsigned int from, unsigned char *buf,unsigned int len);
 };
-static struct spi_flash g_flash_info = { -1, 0, NULL};
+static struct spi_flash g_flash_info = { -1, 0, 0, NULL};
 struct flash_dev flash_spi_dev;
 
+SECTION_SRAM_RODATA
 static sflash_info sflash_data[] = {
 	/*--- en25qxx spi flash, eon silicon solution ---*/
 	/* en25f16-100HIP 16 MBit devices. */
-	{"en25f16",    0x001c3115,   64*1024,   32,   DUAL_READ },
+	{"en25f16",    0x001c3115,   0x200000,   DUAL_READ },
 	/* en25q16 16 MBit devices. */
-	{"en25q16",    0x001c3015,   64*1024,   32,   DUAL_READ },
+	{"en25q16",    0x001c3015,   0x200000,   DUAL_READ },
 	/* en25qh16-104HIP 16 MBit devices. */
-	{"en25qh16",   0x001c7015,   64*1024,   32,   DUAL_READ },
-	 /* en25f32 32 MBit devices. */
-	{"en25f32",    0x001c3116,   64*1024,   64,   DUAL_READ },
+	{"en25qh16",   0x001c7015,   0x200000,   DUAL_READ },
+	/* en25f32 32 MBit devices. */
+	{"en25f32",    0x001c3116,   0x400000,   DUAL_READ },
 	/* en25q32b-104HIP 32 MBit devices. */
-	{"en25q32",    0x001c3016,   64*1024,   64,   DUAL_READ },
+	{"en25q32",    0x001c3016,   0x400000,   DUAL_READ },
 	/* en25qh32b-104HIP 32 MBit devices. */
-	{"en25qh32b",  0x001c7016,   64*1024,   64,   DUAL_READ | QUAD_READ },
+	{"en25qh32b",  0x001c7016,   0x400000,   DUAL_READ | QUAD_READ },
+	/* en25qh64a-104HIP 64 MBit devices. */
+	{"en25qh64a",  0x001c7017,   0x800000,   DUAL_READ | QUAD_READ },
 	/* en25q64-104HIP 64 MBit devices. */
-	{"en25q64",    0x001c3017,   64*1024,   128,  DUAL_READ },
+	{"en25q64",    0x001c3017,   0x800000,  DUAL_READ },
 	/* en25q128_d 128 MBit devices.*/
-	{"en25q128",   0x001c3018,   64*1024,   256,  DUAL_READ },
+	{"en25q128",   0x001c3018,   0x1000000,  DUAL_READ },
 	/* en25qh128_d 128 MBit devices. */
-	{"en25qh128",  0x001c7018,   64*1024,   256,  DUAL_READ },
+	{"en25qh128",  0x001c7018,   0x1000000,  DUAL_READ },
 
 	/*--- f25lxx spi flash, elite semiconductor ---*/
 	/* f25l16pa  16 MBit devices. */
-	{"f25l016",    0x008c2115,   64*1024,   32,   DUAL_READ  },
+	{"f25l016",    0x008c2115,   0x200000,   DUAL_READ  },
 	/* f25l032qa 32 MBit devices.*/
-	{"f25l032",    0x008c2116,   64*1024,   64,   DUAL_READ  },
+	{"f25l032",    0x008c2116,   0x400000,   DUAL_READ  },
 
 	/*--- gd25xx spi flash, GigaDevice ---*/
 	/* gd25q16 16 MBit devices. */
-	{"gd25q16",    0x00c84015,   64*1024,   32,   DUAL_READ | QUAD_READ },
+	{"gd25q16",    0x00c84015,   0x200000,   DUAL_READ | QUAD_READ },
+	{"gd25ve16c",  0x00c84215,   0x200000,   DUAL_READ | QUAD_READ },
 	/* gd25q32 32 MBit devices.*/
-	{"gd25q32",    0x00c84016,   64*1024,   64,   DUAL_READ | QUAD_READ },
+	{"gd25q32",    0x00c84016,   0x400000,   DUAL_READ | QUAD_READ },
 	/* gd25q64 64 MBit devices. */
-	{"gd25q64",    0x00c84017,   64*1024,   128,  DUAL_READ | QUAD_READ },
+	{"gd25q64",    0x00c84017,   0x800000,  DUAL_READ | QUAD_READ },
 	/* gd25q128 128 MBit devices.*/
-	{"gd25q128",   0x00c84018,   64*1024,   256,  DUAL_READ | QUAD_READ },
+	{"gd25q128",   0x00c84018,   0x1000000,  DUAL_READ | QUAD_READ },
 
 	/*--- m25pxx spi flash, micron(numonyx) ---*/
+#ifndef CONFIG_MCU_ENABLE_SPI_NOR_USE_4K_SECTORS
 	/* flash m25p16 16MBit devices.*/
-	{"m25p016",    0x00202015,   64*1024,   32,   DUAL_READ },
-	/* flash n25q032pa 32MBit devices.*/
-	{"n25q032",    0x0020ba16,   64*1024,   64,   DUAL_READ },
-	/* flash n25q064 64MBit devices.*/
-	{"n25q064",    0x0020ba17,   64*1024,   128,  DUAL_READ },
+	{"m25p016",    0x00202015,   0x200000,   DUAL_READ },
 	/* flash m25p128 128MBit devices.*/
-	{"m25p128",    0x00202018,   64*1024,   256,  DUAL_READ },
+	{"m25p128",    0x00202018,   0x1000000,  DUAL_READ },
+#endif
+	/* flash n25q032pa 32MBit devices.*/
+	{"n25q032",    0x0020ba16,   0x400000,   DUAL_READ },
+	/* flash n25q064 64MBit devices.*/
+	{"n25q064",    0x0020ba17,   0x800000,  DUAL_READ },
 	/* flash n25q128 128MBit devices.*/
-	{"n25q128",    0x0020ba18,   64*1024,   256,  DUAL_READ },
+	{"n25q128",    0x0020ba18,   0x1000000,  DUAL_READ },
 
 	/*--- MXIC ---*/
 	/* mx25l1606E 16 MBit devices.*/
-	{"mx25l16",    0x00c22015,   64*1024,   32,   DUAL_READ  },
+	{"mx25l16",    0x00c22015,   0x200000,   DUAL_READ  },
 	/* mx25l3206E 32 MBit devices.*/
-	{"mx25l32",    0x00c22016,   64*1024,   64,   DUAL_READ  },
+	{"mx25l32",    0x00c22016,   0x400000,   DUAL_READ  },
 	/* mx25l6406E 64 MBit devices.*/
-	{"mx25l64",    0x00c22017,   64*1024,   128,  DUAL_READ  },
+	{"mx25l64",    0x00c22017,   0x800000,  DUAL_READ  },
 	/* mx25l12835E 128 MBit devices.*/
-	{"mx25l128",   0x00c22018,   64*1024,   256,  DUAL_READ  },
+	{"mx25l128",   0x00c22018,   0x1000000,  DUAL_READ  },
 	/* mx25l25635F 256 MBit devices.*/
-	{"mx25l256",   0x00c22019,   64*1024,   512,  DUAL_READ  },
+	{"mx25l256",   0x00c22019,   0x2000000,  DUAL_READ  },
 
 	/*--- winbond ---*/
 	/* w25q16bv /W25Q16 16 MBit devices. */
-	{"w25q16",     0x00ef4015,   64*1024,   32,   DUAL_READ | QUAD_READ },
+	{"w25q16",     0x00ef4015,   0x200000,   DUAL_READ | QUAD_READ },
 	/* w25q32bv /W25Q32 32 MBit devices. */
-	{"w25q32",     0x00ef4016,   64*1024,   64,   DUAL_READ | QUAD_READ },
+	{"w25q32",     0x00ef4016,   0x400000,   DUAL_READ | QUAD_READ },
 	/* w25q32dw 32 MBit devices. */
-	{"w25q32dw",   0x00ef6016,   64*1024,   64,   DUAL_READ | QUAD_READ },
+	{"w25q32dw",   0x00ef6016,   0x400000,   DUAL_READ | QUAD_READ },
 	/* w25q64bv /W25Q64 64 MBit devices. */
-	{"w25q64",     0x00ef4017,   64*1024,   128,  DUAL_READ | QUAD_READ },
+	{"w25q64",     0x00ef4017,   0x800000,  DUAL_READ | QUAD_READ },
 	/* w25q128bv /W25Q128 128 MBit devices. */
-	{"w25q128",    0x00ef4018,   64*1024,   256,  DUAL_READ | QUAD_READ },
+	{"w25q128",    0x00ef4018,   0x1000000,  DUAL_READ | QUAD_READ },
 	/* w25q256bv /W25Q256 256 MBit devices. */
-	{"w25q256",    0x00ef4019,   64*1024,   512,  DUAL_READ | QUAD_READ },
+	{"w25q256",    0x00ef4019,   0x2000000,  DUAL_READ | QUAD_READ },
 
+#ifndef CONFIG_MCU_ENABLE_SPI_NOR_USE_4K_SECTORS
 	/*--- spansion ---*/
 	/* s25fl032p 32 MBit devices.*/
-	{"s25fl032",   0x00010215,   64*1024,   64,   DUAL_READ },
+	{"s25fl032p",   0x00010215,   0x400000,   DUAL_READ },
 	/* s25fl064p 64 MBit devices.*/
-	{"s25fl064",   0x00010216,   64*1024,   128,  DUAL_READ },
+	{"s25fl064p",   0x00010216,   0x800000,   DUAL_READ },
 	/* s25fl128p 128 MBit devices.*/
-	{"s25fl128",   0x00012018,   64*1024,   256,  DUAL_READ },
-	/* s25fl256p 128 MBit devices.*/
-	{"s25fl256",   0x00010219,   64*1024,   512,  DUAL_READ },
+	{"s25fl128p",   0x00012018,   0x1000000,  DUAL_READ },
+	/* s25fl256s 128 MBit devices.*/
+	{"s25fl256s",   0x00010219,   0x2000000,  DUAL_READ },
+#endif
 
 	/*--- spi flash, pmc ---*/
 	/* pm25lq032  32 MBit devices.*/
-	{"pm25lq032",  0x007f9d46,   64*1024,   64,   DUAL_READ },
+	{"pm25lq032",  0x007f9d46,   0x400000,   DUAL_READ },
 
 	/*--- paragon ---*/
 	/*pm25f32  32 MBit devices.*/
-	{"pn25f32",    0x00e04016,   64*1024,   64,   DUAL_READ },
+	{"pn25f32",    0x00e04016,   0x400000,   DUAL_READ },
 
 	/*--- issi ---*/
 	/*ic25lp064  64 MBit devices.*/
-	{"ic25lp064",  0x009d6017,   64*1024,   128,  DUAL_READ },
+	{"ic25lp064",  0x009d6017,   0x800000,  DUAL_READ },
 
 	/*--- 芯天下 ---*/
 	/*xt25f04b  4 MBit devices.*/
-	{"xt25f04b",   0x000b4013,   64*1024,   8 ,   DUAL_READ | QUAD_READ },
+	{"xt25f04b",   0x000b4013,   0x80000,   DUAL_READ | QUAD_READ },
 	/*xt25f08b  8 MBit devices.*/
-	{"xt25f08b",   0x000b4014,   64*1024,   16,   DUAL_READ | QUAD_READ },
+	{"xt25f08b",   0x000b4014,   0x100000,   DUAL_READ | QUAD_READ },
 	/*xt25f16b  16 MBit devices.*/
-	{"xt25f16b",   0x000b4015,   64*1024,   32,   DUAL_READ | QUAD_READ },
+	{"xt25f16b",   0x000b4015,   0x200000,   DUAL_READ | QUAD_READ },
 	/*xt25f32b  32 MBit devices.*/
-	{"xt25f32b",   0x000b4016,   64*1024,   64,   DUAL_READ | QUAD_READ },
+	{"xt25f32b",   0x000b4016,   0x400000,   DUAL_READ | QUAD_READ },
 
 	/*--- Boya Microelectronics ---*/
 	/*by25q32bs 32 Mbit devices.*/
-	{"by25q32bs",  0x00684016,   64*1024,   64,   DUAL_READ },
+	{"by25q32bs",  0x00684016,   0x400000,   DUAL_READ },
 	/*by25q64as 64 Mbit devices.*/
-	{"by25q64as",  0x00684017,   64*1024,   128,  DUAL_READ },
+	{"by25q64as",  0x00684017,   0x800000,  DUAL_READ },
 
 	/*--- yichu technology ---*/
 	/*YC25Q16W  16 Mbit devices.*/
-	{"YC25Q16W",   0x005e4015,   64*1024,   32,   DUAL_READ },
+	{"YC25Q16W",   0x005e4015,   0x200000,   DUAL_READ },
 	/*YC25Q16P  16 Mbit devices.*/
-	{"YC25Q16P",   0x00856015,   64*1024,   32,   DUAL_READ },
+	{"YC25Q16P",   0x00856015,   0x200000,   DUAL_READ },
 
 	/*--- Wuhan Xinxin---*/
 	/* XM25QH16C 16Mbit devices.*/
-	{"xm25qh16c",  0x00204015,   64*1024,   32,   DUAL_READ | QUAD_READ },
+	{"xm25qh16c",  0x00204015,   0x200000,   DUAL_READ | QUAD_READ },
 	/* XM25QH32B 32Mbit devices.*/
-	{"xm25qh32b",  0x00204016,   64*1024,   64,   DUAL_READ | QUAD_READ },
+	{"xm25qh32b",  0x00204016,   0x400000,   DUAL_READ | QUAD_READ },
 
 	/*--- Zbit ---*/
 	/* ZB25VQ32B 16Mbit devices.*/
-	{"zb25vq16a",  0x005e6015,   64*1024,   32,   DUAL_READ | QUAD_READ },
+	{"zb25vq16a",  0x005e6015,   0x200000,   DUAL_READ | QUAD_READ },
 	/* ZB25VQ32B 32Mbit devices.*/
-	{"zb25vq32b",  0x005e4016,   64*1024,   64,   DUAL_READ | QUAD_READ },
+	{"zb25vq32b",  0x005e4016,   0x400000,   DUAL_READ | QUAD_READ },
 
-	{NULL,         0x00,         0x00,      0,    0 },            //end
+	{NULL,         0x00,         0x00,       0 },            //end
 };
 
+SECTION_SRAM_TEXT
 static inline int wait_bus_ready(void)
 {
 	uint32_t val;
@@ -183,6 +205,7 @@ static inline int wait_bus_ready(void)
 	return 0;
 }
 
+SECTION_SRAM_TEXT
 static inline int wait_rx_done(void)
 {
 	uint32_t val;
@@ -196,6 +219,7 @@ static inline int wait_rx_done(void)
 	return 0;
 }
 
+SECTION_SRAM_TEXT
 static inline int wait_tx_done(void)
 {
 	uint32_t val;
@@ -209,6 +233,7 @@ static inline int wait_tx_done(void)
 	return 0;
 }
 
+SECTION_SRAM_TEXT
 static inline int reset_spi(void)
 {
 	/* SPI FIFOs are reset when SSIC_EN=0 */
@@ -220,6 +245,7 @@ static inline int reset_spi(void)
 	return 0;
 }
 
+SECTION_SRAM_TEXT
 static int sflash_read_reg(uint8_t cmd, void* reg_val, uint32_t len)
 {
 	uint32_t i, val;
@@ -250,6 +276,7 @@ static int sflash_read_reg(uint8_t cmd, void* reg_val, uint32_t len)
 	return 0;
 }
 
+SECTION_SRAM_TEXT
 static int sflash_write_reg(uint8_t cmd, const void* reg_val, uint32_t len)
 {
 	uint32_t i, val;
@@ -285,6 +312,7 @@ static int sflash_write_reg(uint8_t cmd, const void* reg_val, uint32_t len)
  * Return the status register value.
  * Returns negative if error occurred.
  */
+SECTION_SRAM_TEXT
 static uint8_t read_sr1(void)
 {
 	uint8_t status;
@@ -298,6 +326,7 @@ static uint8_t read_sr1(void)
  * Set write enable latch with Write Enable command.
  * Returns negative if error occurred.
  */
+SECTION_SRAM_TEXT
 static inline int write_enable(void)
 {
 	sflash_write_reg(GX_CMD_WREN, NULL, 0);
@@ -309,6 +338,7 @@ static inline int write_enable(void)
  * Service routine to read status register until ready, or timeout occurs.
  * Returns **** if error.
  */
+SECTION_SRAM_TEXT
 static int wait_till_ready(void)
 {
 	uint8_t sr;
@@ -321,6 +351,7 @@ static int wait_till_ready(void)
 }
 
 // Write 8bit or 16bit status register
+SECTION_SRAM_TEXT
 static int write_sr(uint8_t *buf, uint32_t len, uint32_t reg_order)
 {
 	uint8_t cmd;
@@ -350,6 +381,7 @@ static int write_sr(uint8_t *buf, uint32_t len, uint32_t reg_order)
 	return 0;
 }
 
+SECTION_SRAM_TEXT
 static int sflash_readid(int * jedec)
 {
 	int              tmp;
@@ -375,6 +407,7 @@ static int sflash_readid(int * jedec)
  * Return the status register value.
  * Returns negative if error occurred.
  */
+SECTION_SRAM_TEXT
 static uint8_t read_sr2(void)
 {
 	uint8_t status;
@@ -384,6 +417,7 @@ static uint8_t read_sr2(void)
 	return status;
 }
 
+SECTION_SRAM_TEXT
 static uint8_t read_sr3(void)
 {
 	uint8_t status;
@@ -394,7 +428,8 @@ static uint8_t read_sr3(void)
 }
 
 /* 将status2 寄存器QE位置1 */
-static int sflash_enable_quad(void)
+SECTION_SRAM_TEXT
+static int sflash_enable_quad_0(void)
 {
 	uint8_t status = read_sr2();
 	if (status & 0x02)
@@ -406,6 +441,22 @@ static int sflash_enable_quad(void)
 	return 0;
 }
 
+SECTION_SRAM_TEXT
+static int sflash_enable_quad_1(void)
+{
+	uint8_t status[2];
+	status[0] = read_sr1();
+	status[1] = read_sr2();
+	if (status[1] & 0x02)
+		return 0;
+	status[1] |= 0x02;
+	write_sr(status, 2, 1);
+	wait_till_ready();
+
+	return 0;
+}
+
+SECTION_SRAM_TEXT
 static int sflash_enable_hfm(void)
 {
 	uint8_t status = read_sr3();
@@ -418,22 +469,51 @@ static int sflash_enable_hfm(void)
 	return 0;
 }
 
+SECTION_SRAM_TEXT
+static int sflash_enable_quad(int id)
+{
+	switch(id) {
+	case 0x00854012: /* P25Q21L */
+	case 0x00856013: /* P25Q40L */
+	case 0x00c84215: /* GD25VE16C */
+	case 0x000b4015: /* XT25F16B */
+		sflash_enable_quad_1();
+		break;
+	case 0x001c3812: /* en25s20a */
+	case 0x001c3813: /* en25s40a */
+	case 0x001c7017: /* en25qh64a */
+		break;
+	default:
+		sflash_enable_quad_0();
+		break;
+	}
+
+	/* XM25QH32B 四倍数开启HFM*/
+	if (id == 0x00204016)
+		sflash_enable_hfm();
+
+	return 0;
+}
+
 #endif
 
+SECTION_SRAM_TEXT
 static void sflash_addr2cmd(struct spi_flash *flash, unsigned int addr, unsigned char *cmd)
 {
 	/* opcode is in cmd[0] */
-	cmd[1] = addr >> (flash->info->addr_width * 8 -  8);
-	cmd[2] = addr >> (flash->info->addr_width * 8 - 16);
-	cmd[3] = addr >> (flash->info->addr_width * 8 - 24);
-	cmd[4] = addr >> (flash->info->addr_width * 8 - 32);
+	cmd[1] = addr >> (flash->addr_width * 8 -  8);
+	cmd[2] = addr >> (flash->addr_width * 8 - 16);
+	cmd[3] = addr >> (flash->addr_width * 8 - 24);
+	cmd[4] = addr >> (flash->addr_width * 8 - 32);
 }
 
+SECTION_SRAM_TEXT
 static inline int sflash_cmdsz(struct spi_flash *flash)
 {
-	return 1 + flash->info->addr_width;
+	return 1 + flash->addr_width;
 }
 
+SECTION_SRAM_TEXT
 static int sflash_detect(struct spi_flash *flash)
 {
 	int  i        = 0;
@@ -447,9 +527,9 @@ static int sflash_detect(struct spi_flash *flash)
 	for(i = 0; sflash_data[i].jedec_id; i++){
 		if (jedec == sflash_data[i].jedec_id) {
 			flash->index = i;
-			flash->size  = sflash_data[i].block_size * sflash_data[i].n_blocks;
+			flash->size  = sflash_data[i].size;
+			flash->addr_width = 3;
 			flash->info  = &sflash_data[i];
-			sflash_data[i].addr_width = 3;
 			printf(", model = %s.\n", sflash_data[i].name);
 			break;
 		}
@@ -460,10 +540,9 @@ static int sflash_detect(struct spi_flash *flash)
 			//if the spi flash not supported/exit, we assume it is SFLASH_MX_25L3205 to test
 			if(0x00c22016 == sflash_data[i].jedec_id){
 				flash->index = i;
-				flash->size = sflash_data[i].block_size * sflash_data[i].n_blocks;
+				flash->size  = sflash_data[i].size;
+				flash->addr_width = 3;
 				flash->info= &sflash_data[i];
-
-				sflash_data[i].addr_width = 3;
 				break;
 			}
 		}
@@ -478,6 +557,7 @@ static int sflash_detect(struct spi_flash *flash)
 }
 
 
+SECTION_SRAM_TEXT
 static int sflash_chiperase(void)
 {
 	wait_till_ready();
@@ -489,7 +569,21 @@ static int sflash_chiperase(void)
 	return 0;
 }
 
-static void sflash_blockerase(struct spi_flash *flash, unsigned int addr)
+#ifdef CONFIG_MCU_ENABLE_SPI_NOR_USE_4K_SECTORS
+SECTION_SRAM_TEXT
+static void sflash_sector_erase(struct spi_flash *flash, unsigned int addr)
+{
+	wait_till_ready();
+	write_enable();
+
+	sflash_addr2cmd(flash,addr,flash->command);
+	sflash_write_reg(GX_CMD_SE, &(flash->command[1]), 3);
+	wait_till_ready();
+}
+#endif
+
+SECTION_SRAM_TEXT
+static void sflash_block_erase(struct spi_flash *flash, unsigned int addr)
 {
 	wait_till_ready();
 	write_enable();
@@ -501,6 +595,7 @@ static void sflash_blockerase(struct spi_flash *flash, unsigned int addr)
 
 #if defined(CONFIG_MCU_FLASH_SPI_STANDARD) || defined(CONFIG_MCU_FLASH_SPI_DUAL) || defined(CONFIG_MCU_FLASH_SPI_AUTO)
 #ifdef CONFIG_MCU_ENABLE_SPI_DMA_FOR_FLASH
+SECTION_SRAM_TEXT
 static int sflash_standard_1pageprogram(unsigned int addr, const void *buf, unsigned int len)
 {
 	int dma_channel;
@@ -572,6 +667,7 @@ static int sflash_standard_1pageprogram(unsigned int addr, const void *buf, unsi
 
 #else /* CONFIG_MCU_ENABLE_SPI_DMA_FOR_FLASH */
 
+SECTION_SRAM_TEXT
 static int sflash_standard_1pageprogram(unsigned int addr, const void *buf, unsigned int len)
 {
 	uint32_t i;
@@ -618,6 +714,7 @@ static int sflash_standard_1pageprogram(unsigned int addr, const void *buf, unsi
 #endif /* defined(CONFIG_MCU_FLASH_SPI_STANDARD) || defined(CONFIG_MCU_FLASH_SPI_DUAL) || defined(CONFIG_MCU_FLASH_SPI_AUTO) */
 
 #if defined(CONFIG_MCU_FLASH_SPI_QUAD) || defined(CONFIG_MCU_FLASH_SPI_AUTO)
+SECTION_SRAM_TEXT
 static int sflash_quad_1pageprogram_raw(unsigned int addr, const void *buf, unsigned int len, int is_32bit)
 {
 	wait_bus_ready();
@@ -719,6 +816,7 @@ static int sflash_quad_1pageprogram_raw(unsigned int addr, const void *buf, unsi
 	return 0;
 }
 
+SECTION_SRAM_TEXT
 static int sflash_quad_1pageprogram(unsigned int addr, const void *buf, unsigned int len)
 {
 	uint32_t buf_addr = (uint32_t)buf;
@@ -735,6 +833,7 @@ static int sflash_quad_1pageprogram(unsigned int addr, const void *buf, unsigned
  * GX_PAGESIZE chunks.  The address range may be any size provided
  * it is within the physical boundaries.
  */
+SECTION_SRAM_TEXT
 static int sflash_pageprogram(unsigned int to,unsigned char *buf,unsigned int len)
 {
 	unsigned int page_offset, page_size;
@@ -787,6 +886,7 @@ static int sflash_pageprogram(unsigned int to,unsigned char *buf,unsigned int le
 #if defined(CONFIG_MCU_FLASH_SPI_STANDARD) || defined(CONFIG_MCU_FLASH_SPI_AUTO)
 #if 0
 /* 单倍速读flash */
+SECTION_SRAM_TEXT
 static int sflash_standard_read(unsigned int from, unsigned char *buf,unsigned int len)
 {
 	struct spi_flash *flash;
@@ -871,6 +971,7 @@ static int sflash_standard_read(unsigned int from, unsigned char *buf,unsigned i
 #endif
 
 /* 单倍速读flash，软件cs */
+SECTION_SRAM_TEXT
 static int sflash_standard_sw_read_raw(unsigned int from, unsigned char *buf, unsigned int len, int is_32bit)
 {
 	struct spi_flash *flash;
@@ -996,6 +1097,7 @@ static int sflash_standard_sw_read_raw(unsigned int from, unsigned char *buf, un
 	return 0;
 }
 
+SECTION_SRAM_TEXT
 static int sflash_standard_sw_read(unsigned int from, unsigned char *buf,unsigned int len)
 {
 	uint32_t buf_addr = (uint32_t)buf;
@@ -1010,6 +1112,7 @@ static int sflash_standard_sw_read(unsigned int from, unsigned char *buf,unsigne
 
 #if defined(CONFIG_MCU_FLASH_SPI_DUAL) || defined(CONFIG_MCU_FLASH_SPI_AUTO)
 /* 双倍速读flash  */
+SECTION_SRAM_TEXT
 static int sflash_dual_read_raw(unsigned int from, unsigned char *buf, unsigned int len, int is_32bit)
 {
 	struct spi_flash *flash;
@@ -1118,6 +1221,7 @@ static int sflash_dual_read_raw(unsigned int from, unsigned char *buf, unsigned 
 	return 0;
 }
 
+SECTION_SRAM_TEXT
 static int sflash_dual_read(unsigned int from, unsigned char *buf,unsigned int len)
 {
 	uint32_t buf_addr = (uint32_t)buf;
@@ -1132,6 +1236,7 @@ static int sflash_dual_read(unsigned int from, unsigned char *buf,unsigned int l
 
 #if defined(CONFIG_MCU_FLASH_SPI_QUAD) || defined(CONFIG_MCU_FLASH_SPI_AUTO)
 /* 四倍速读flash */
+SECTION_SRAM_TEXT
 static int sflash_quad_read_raw(unsigned int from, unsigned char *buf, unsigned int len, int is_32bit)
 {
 	struct spi_flash *flash;
@@ -1240,6 +1345,7 @@ static int sflash_quad_read_raw(unsigned int from, unsigned char *buf, unsigned 
 	return 0;
 }
 
+SECTION_SRAM_TEXT
 static int sflash_quad_read(unsigned int from, unsigned char *buf,unsigned int len)
 {
 	uint32_t buf_addr = (uint32_t)buf;
@@ -1251,6 +1357,7 @@ static int sflash_quad_read(unsigned int from, unsigned char *buf,unsigned int l
 }
 #endif /* defined(CONFIG_MCU_FLASH_SPI_QUAD) || defined(CONFIG_MCU_FLASH_SPI_AUTO) */
 
+SECTION_SRAM_TEXT
 static int sflash_readdata(unsigned int addr, unsigned char *to, unsigned int len)
 {
 	unsigned int size;
@@ -1269,6 +1376,7 @@ static int sflash_readdata(unsigned int addr, unsigned char *to, unsigned int le
 }
 
 
+SECTION_SRAM_TEXT
 static char* sflash_gettype(void)
 {
 	return g_flash_info.info->name;
@@ -1277,26 +1385,27 @@ static char* sflash_gettype(void)
 static int sflash_getsize(enum spi_flash_info flash_info)
 {
 	switch(flash_info){
-		case SPI_FLASH_SIZE_CHIP:
-			return g_flash_info.size;
+	case SPI_FLASH_SIZE_CHIP:
+		return g_flash_info.size;
 
-		case SPI_FLASH_SIZE_BLOCK:
-		case SPI_FLASH_SIZE_SECTOR:
-			return g_flash_info.info->block_size;
+	case SPI_FLASH_SIZE_BLOCK:
+	case SPI_FLASH_SIZE_SECTOR:
+		return FLASH_ERASE_SIZE;
 
-		case SPI_FLASH_SIZE_PAGE:
-			return 256;
+	case SPI_FLASH_SIZE_PAGE:
+		return FLASH_PAGE_SIZE;
 
-		case SPI_FLASH_NUM_BLOCK:
-		case SPI_FLASH_NUM_SECTOR:
-			return g_flash_info.info->n_blocks;
+	case SPI_FLASH_NUM_BLOCK:
+	case SPI_FLASH_NUM_SECTOR:
+		return g_flash_info.size/FLASH_ERASE_SIZE;
 
-		default: break;
+	default: break;
 	}
 
 	return -1;
 }
 
+SECTION_SRAM_TEXT
 static int sflash_calcblock(unsigned int addr, unsigned int *pstart, unsigned int *pend)
 {
 	int i;
@@ -1308,23 +1417,24 @@ static int sflash_calcblock(unsigned int addr, unsigned int *pstart, unsigned in
 	*pstart = 0;
 
 	if (flash->index >= 0) {
-		for (i = 0; i < flash->info->n_blocks; ++i) {
-			end += flash->info->block_size;
+		for (i = 0; i < flash->size/FLASH_ERASE_SIZE; ++i) {
+			end += FLASH_ERASE_SIZE;
 			if (addr >= start && addr < end) {
 				*pstart = start;
 				*pend = end;
 				return 0;
 			}
-			start += flash->info->block_size;
+			start += FLASH_ERASE_SIZE;
 		}
 	}
 
 	return -1;
 }
 
+SECTION_SRAM_TEXT
 static int sflash_erasedata(unsigned int addr, unsigned int len)
 {
-	unsigned int block_start, erase_count, block_end;
+	unsigned int erase_start, erase_count, erase_end;
 	struct spi_flash *flash;
 
 	flash = &g_flash_info;
@@ -1332,20 +1442,32 @@ static int sflash_erasedata(unsigned int addr, unsigned int len)
 	if(addr >= flash->size)
 		return -EINVAL;
 
-	block_end = addr + len;
-	if(block_end > flash->size)
-		block_end = flash->size;
+	erase_end = addr + len;
+	if(erase_end > flash->size)
+		erase_end = flash->size;
 
-	block_start = (addr / flash->info->block_size) * flash->info->block_size;
-	erase_count = block_end - block_start;
+	erase_start = (addr / FLASH_ERASE_SIZE) * FLASH_ERASE_SIZE;
+	erase_count = erase_end - erase_start;
 
 	while(erase_count > 0) {
-		if (erase_count < flash->info->block_size)
-			erase_count = flash->info->block_size;
-
-		sflash_blockerase(flash, block_start);
-		block_start += flash->info->block_size;
-		erase_count -= flash->info->block_size;
+		if (erase_count < FLASH_ERASE_SIZE)
+			erase_count = FLASH_ERASE_SIZE;
+#ifdef CONFIG_MCU_ENABLE_SPI_NOR_USE_4K_SECTORS
+		if (((erase_start % FLASH_BLOCK_SIZE)==0) && (erase_count >= FLASH_BLOCK_SIZE)) { // block 对齐
+			sflash_block_erase(flash, erase_start);
+			erase_start += FLASH_BLOCK_SIZE;
+			erase_count -= FLASH_BLOCK_SIZE;
+		}
+		else {
+			sflash_sector_erase(flash, erase_start);
+			erase_start += FLASH_SECTOR_SIZE;
+			erase_count -= FLASH_SECTOR_SIZE;
+		}
+#else
+		sflash_block_erase(flash, erase_start);
+		erase_start += FLASH_BLOCK_SIZE;
+		erase_count -= FLASH_BLOCK_SIZE;
+#endif
 	}
 
 	return 0;
@@ -1353,6 +1475,7 @@ static int sflash_erasedata(unsigned int addr, unsigned int len)
 
 
 // lock the flash start from address of 0 to protect_addr.
+SECTION_SRAM_TEXT
 static int sflash_write_protect_lock(unsigned int protect_addr)
 {
 	unsigned char dev_status, tb = 0, bp3 = 0, bp2_bp0 = 0x0;
@@ -1379,11 +1502,13 @@ static int sflash_write_protect_lock(unsigned int protect_addr)
 }
 
 // unlock the flash start from address of 0 to flashsize-1.
+SECTION_SRAM_TEXT
 static int sflash_write_protect_unlock(void)
 {
 	return sflash_write_protect_lock(0);
 }
 
+SECTION_SRAM_TEXT
 static void sflash_calcblockrange(unsigned int addr, unsigned int len, unsigned int *pstart, unsigned int *pend)
 {
 	unsigned int dummy;
@@ -1393,11 +1518,13 @@ static void sflash_calcblockrange(unsigned int addr, unsigned int len, unsigned 
 			return ;
 }
 
+SECTION_SRAM_TEXT
 static void sflash_sync(void)
 {
 	wait_till_ready();
 }
 
+SECTION_SRAM_TEXT
 static int flash_spi_irq_handler(int irq, void *pdata)
 {
 	uint32_t int_status = readl(SPIM_ISR);
@@ -1423,6 +1550,7 @@ static int flash_spi_irq_handler(int irq, void *pdata)
 	return 0;
 }
 
+SECTION_SRAM_TEXT
 static struct flash_dev * sflash_init(struct spi_device *spi_device)
 {
 	uint32_t div = CONFIG_FLASH_SPI_CLK_SRC / spi_device->freq;
@@ -1438,7 +1566,9 @@ static struct flash_dev * sflash_init(struct spi_device *spi_device)
 	writel(0x0, SPIM_ENR);
 	writel(SPI_INT_TXOI | SPI_INT_RXOI | SPI_INT_RXUI | SPI_INT_XRXOI, SPIM_IMR);
 	writel(spi_device->sample_dly, SPIM_SAMPLE_DLY);
-	writel(spi_device->priv.baudr, SPIM_BAUDR);
+
+	/* 读取Flash ID时，配置为较低频率 */
+	writel(spi_device->priv.baudr * 2, SPIM_BAUDR);
 	writel(0x1f, SPIM_RXFTLR);
 	writel(0x1, SPIM_ENR);
 
@@ -1446,6 +1576,9 @@ static struct flash_dev * sflash_init(struct spi_device *spi_device)
 
 	if (sflash_detect(&g_flash_info) != 0)
 		return NULL;
+
+	writel(0x0, SPIM_ENR);
+	writel(spi_device->priv.baudr, SPIM_BAUDR);
 
 #if defined(CONFIG_MCU_FLASH_SPI_STANDARD)
 	g_flash_info.program_page = sflash_standard_1pageprogram;
@@ -1458,11 +1591,7 @@ static struct flash_dev * sflash_init(struct spi_device *spi_device)
 			0x00, 1,
 			0, 2);
 #elif defined(CONFIG_MCU_FLASH_SPI_QUAD)
-	sflash_enable_quad();
-
-	/* XM25QH32B 四倍数开启HFM*/
-	if (g_flash_info.info->jedec_id == 0x00204016)
-		sflash_enable_hfm();
+	sflash_enable_quad(g_flash_info.info->jedec_id);
 
 	g_flash_info.program_page = sflash_quad_1pageprogram;
 	g_flash_info.read_data = sflash_quad_read;
@@ -1472,11 +1601,7 @@ static struct flash_dev * sflash_init(struct spi_device *spi_device)
 			4, 4);
 #else
 	if (g_flash_info.info->flag & QUAD_READ) {
-		sflash_enable_quad();
-
-		/* XM25QH32B 四倍数开启HFM*/
-		if (g_flash_info.info->jedec_id == 0x00204016)
-			sflash_enable_hfm();
+		sflash_enable_quad(g_flash_info.info->jedec_id);
 
 		g_flash_info.program_page = sflash_quad_1pageprogram;
 		g_flash_info.read_data = sflash_quad_read;
@@ -1503,6 +1628,7 @@ static struct flash_dev * sflash_init(struct spi_device *spi_device)
 }
 
 //=======================================================================================
+SECTION_SRAM_TEXT
 int xip_init(unsigned int cmd,  unsigned int cmd_len,  unsigned int cmd_mode,
 			unsigned int addr_len, unsigned int addr_mode,
 			unsigned int mode_code, unsigned int mode_code_enable,
@@ -1572,6 +1698,7 @@ int xip_init(unsigned int cmd,  unsigned int cmd_len,  unsigned int cmd_mode,
 	return 0;
 }
 
+SECTION_SRAM_RODATA
 struct flash_dev flash_spi_dev = {
 	.init                = sflash_init,
 	.readdata            = sflash_readdata,

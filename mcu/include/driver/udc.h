@@ -8,7 +8,12 @@
 #ifndef __UDC_H__
 #define __UDC_H__
 
-int UdcInit(void);
+enum udc_speed {
+    UDC_SPEED_HIGH,
+    UDC_SPEED_FULL,
+};
+
+int UdcInit(enum udc_speed speed);
 int UdcDone(void);
 
 // Minimize udc power consumption when UDC is not used

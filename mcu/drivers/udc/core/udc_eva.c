@@ -2707,6 +2707,7 @@ static int evaudc_start_dma(struct evausb_ep *ep, dma_addr_t addr,u32 length,boo
     DBG ("%s, ep name : %s, len : %d\n", __func__, ep->name, length);
 
     if (ep->is_in) {
+
         ctrl_value = REG_DMACTRL_HSIZE_32;
         /*If send0len=1, the device sends the short packet.*/
         if ( length < ep->ep_usb.maxpacket)
@@ -4578,7 +4579,6 @@ static void evaudc_nonctrl_ep_dma_handler(struct evausb_udc *udc, u8 epnum,bool 
             is_short = 1;
     }
 
-    DBG ("%s, epname : %s, act len : %d\n", __func__, ep->name, act_len);
     req->usb_req.actual += act_len;
     //evaudc_handle_unaligned_buf_complete(ep->udc,ep,req);
 
@@ -4654,6 +4654,32 @@ unsigned long long sof_diff_time;
 #endif
 #endif
 
+#ifdef CONFIG_MCU_UDC_WORK_IN_FULL_SPEED
+static struct udc_timer_info {
+    struct evausb_ep *eva_ep;
+    struct evausb_req *req;
+} uti;
+
+static int job_count = -1;
+
+static int send_data_job(void *priv)
+{
+    struct udc_timer_info *info = priv;
+
+    if (job_count > 0) {
+        job_count--;
+        if (job_count == 0) {
+            if (info->eva_ep && info->req)
+                evaudc_write_fifo(info->eva_ep, info->req);
+            job_count = -1;
+        }
+    }
+
+    return 0;
+}
+#else
+static unsigned int prev_buff_addr;
+#endif
 /**
  * evaudc_irq - The main interrupt handler.
  * @irq: The interrupt number.
@@ -4667,8 +4693,6 @@ unsigned long long sof_diff_time;
  *    register
  * Return: IRQ_HANDLED after the interrupt is handled.
  */
-static unsigned int prev_buff_addr;
-
 int evaudc_irq(int irq, void *_udc)
 {
     struct evausb_udc *udc = _udc;
@@ -4684,7 +4708,7 @@ int evaudc_irq(int irq, void *_udc)
 
     /* Read the ping&usb  Interrupt Request Register.*/
     intrstatus = udc->read_fn((u32)udc->addr + PING_USB_IRQ_REG_ADDR);
-    //DBG("intrstatus(0x%x)!!!\n",intrstatus);
+    DBG("intrstatus(0x%x)!!!\n",intrstatus);
     if (intrstatus & (EVAUSB_STATUS_URESIEIRQ_MASK | EVAUSB_STATUS_SUSPIEIRQ_MASK)) {
         evaudc_startup_handler(udc, intrstatus);
     }
@@ -4720,7 +4744,7 @@ int evaudc_irq(int irq, void *_udc)
     usb_intr = udc->read_fn((u32)udc->addr + UDC_EP_INIRQ_REG_ADDR);
     dma_intrstatus = udc->read_fn((u32)udc->addr + UDC_DMA_INIRQ_REG_ADDR);
     //crtlreg = udc->read_fn((u32)udc->addr + UDC_USB_CTRL_REG_ADDR);
-    //DBG("ep : usb_intr 0x%x dma_intrstatus 0x%x dma&usb ivec:0x%x\n", usb_intr, dma_intrstatus,crtlreg&0xff);
+    DBG ("ep : usb_intr 0x%x dma_intrstatus 0x%x dma&usb ivec:0x%x\n", usb_intr, dma_intrstatus,crtlreg&0xff);
     if ((dma_intrstatus & 0xffffffff)) {
         for (index = 1; index < EVAUSB_MAX_ENDPOINTS; index++) {
             epx_dmairq_out = (dma_intrstatus &(EVAUSB_STATUS_EP1_OUT_IRQ_MASK <<(index - 1)));
@@ -4809,6 +4833,8 @@ int evaudc_irq(int irq, void *_udc)
                 if (!list_empty(&eva_ep->queue)){
                     req = list_first_entry(&eva_ep->queue, struct evausb_req, queue);
 
+#ifndef CONFIG_MCU_UDC_WORK_IN_FULL_SPEED
+                    // high speed
                     if ((u32)req->usb_req.buf == prev_buff_addr) {
 #define TIMEOUT 20
                         unsigned long long start_time;
@@ -4826,8 +4852,13 @@ int evaudc_irq(int irq, void *_udc)
                         } while (1);
                     }
                     prev_buff_addr = (u32)req->usb_req.buf;
-
                     evaudc_write_fifo(eva_ep, req);
+#else
+                    // full speed
+                    uti.eva_ep = eva_ep;
+                    uti.req    = req;
+                    job_count = 6;
+#endif
                 }
             }
         }
@@ -4898,6 +4929,10 @@ int evaudc_hw_init(void)
         goto fail;
 
     udc->dev = &udc->gadget.dev;
+
+#ifdef CONFIG_MCU_UDC_WORK_IN_FULL_SPEED
+    TimerRegisterCallback_us(send_data_job, &uti, 100);
+#endif
 
     return 0;
 fail:
@@ -5018,11 +5053,6 @@ static void recover_freq(void)
     return ;
 }
 
-enum udc_speed {
-    UDC_SPEED_HIGH,
-    UDC_SPEED_FULL,
-};
-
 static void udc_speed_set(enum udc_speed speed)
 {
 #ifdef CONFIG_GX8010NRE
@@ -5051,11 +5081,11 @@ static void udc_speed_set(enum udc_speed speed)
  * 2. 为了能让 usb slave 启动时能收到 suspend 中断，需要每次都配置 usb_pll_en bit，这就是增加
  *    usb_pll_en_clear 接口和 usb_pll_en_set 接口调用的原因
  */
-int UdcInit(void)
+int UdcInit(enum udc_speed speed)
 {
     init_mempool();
 
-    udc_speed_set(UDC_SPEED_HIGH);
+    udc_speed_set(speed);
 
     clock_init();
     ClockEnable(CLOCK_UDC);
@@ -5071,6 +5101,10 @@ int UdcInit(void)
 
 int UdcDone(void)
 {
+#ifdef CONFIG_MCU_UDC_WORK_IN_FULL_SPEED
+	TimerUnregisterCallback(send_data_job);
+#endif
+
     usb_del_gadget_udc(&g_eva_udc.gadget);
     gx_free_irq(IRQ_USB_SLAVE_WU);
     gx_free_irq(IRQ_USB_SLAVE_USB);

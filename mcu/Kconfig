@@ -73,6 +73,12 @@ config MCU_ENABLE_SPI_DMA_FOR_FLASH
     help
       speed up FLASH read or write operations
 
+   config MCU_ENABLE_SPI_NOR_USE_4K_SECTORS
+       bool "Use small 4096 B erase for SPI Flash Driver"
+       default n
+       help
+         Use small 4096 B erase for SPI Flash Driver
+
 if GX8008B
 choice
     prompt "Flash SPI Frame Format"
@@ -169,6 +175,10 @@ config MCU_UDC_ENABLED
     bool
     default n
 
+config MCU_UDC_WORK_IN_FULL_SPEED
+    bool
+    default n
+
 config MCU_UDC_ENABLE_CLOCK_SYNC_BY_SOF
     select MCU_UDC_ENABLED
     bool
@@ -200,6 +210,22 @@ config MCU_UDC_UAC2_CAPTURE_TERMINAL_TYPE
 
 config MCU_UDC_UAC2_PLAYBACK_TERMINAL_TYPE
     hex
+
+config MCU_UDC_ENABLE_UAC1
+    select MCU_UDC_ENABLED
+    select MCU_UDC_WORK_IN_FULL_SPEED
+    bool
+    default n
+
+config MCU_UDC_UAC1_ENABLE_PLAYBACK
+    select MCU_UDC_ENABLE_UAC1
+    bool
+    default n
+
+config MCU_UDC_UAC1_ENABLE_CAPTURE
+    select MCU_UDC_ENABLE_UAC1
+    bool
+    default n
 
 config MCU_UDC_ENABLE_HID
     select MCU_UDC_ENABLED

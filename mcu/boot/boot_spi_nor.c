@@ -122,5 +122,62 @@ int BootLoadSpiNorImage(void)
 #ifdef CONFIG_MCU_ENABLE_BOOT_LOAD_UBOOT_STAGE1
     s_flash_read((char *)CONFIG_UBOOT_STAGE1_RAM_BASE, CONFIG_MCU_ENABLE_BOOT_LOAD_UBOOT_FROM, CONFIG_UBOOT_STAGE1_SIZE);
 #endif
+
+#ifdef CONFIG_VSP_BOOT_LOAD_BOOT_MUSIC_FROM_NOR_FLASH
+    /* load boot music */
+    extern int snor_load_boot_music(void);
+    snor_load_boot_music();
+#endif
     return 0;
 }
+
+//=================================================================================================
+#ifdef CONFIG_VSP_BOOT_LOAD_BOOT_MUSIC_FROM_NOR_FLASH
+typedef struct
+{
+    unsigned int riff_id;
+    unsigned int riff_size;
+    unsigned int riff_format;
+} RIFF_HEADER;
+
+typedef struct
+{
+    unsigned int    format_id;
+    unsigned int    format_size;
+    unsigned short  format_tag;
+    unsigned short  channels;
+    unsigned int    sample_rate;
+    unsigned int    bytes_rate;
+    unsigned short  block_align;
+    unsigned short  bits;
+} WAVE_FORMAT;
+
+typedef struct
+{
+    unsigned int data_tag;
+    unsigned int data_size;
+} WAVE_DATA_INFO;
+
+typedef struct
+{
+    RIFF_HEADER riff_header;
+    WAVE_FORMAT wave_format;
+    WAVE_DATA_INFO data_info;
+} WAVE_HEADER;
+
+int snor_load_boot_music(void)
+{
+    WAVE_HEADER wave_header;
+    s_flash_read((char*)&wave_header,CONFIG_VSP_BOOT_LOAD_BOOT_MUSIC_FROM, sizeof(WAVE_HEADER));
+
+    if (wave_header.riff_header.riff_id != 0x46464952) return -1; // RIFF
+    if (wave_header.wave_format.bits    != 0x10)       return -1; // 16bit
+    if (wave_header.data_info.data_tag  != 0x61746164) return -1; // data
+    if (wave_header.data_info.data_size  > 524288)     return -1; // size > 512K
+
+    s_flash_read(( char *)CONFIG_DSP_SRAM_BASE,CONFIG_VSP_BOOT_LOAD_BOOT_MUSIC_FROM, wave_header.data_info.data_size + sizeof(WAVE_HEADER));
+
+    return 0;
+}
+
+#endif

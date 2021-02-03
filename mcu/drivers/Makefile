@@ -116,20 +116,25 @@ dev_objs += drivers/console/console.o
 # UART MESSAGE
 include drivers/uart_message/*/Makefile
 
-# UDC/UAC2
+# UDC
 dev_objs += drivers/udc/core/udc_eva.o
-
+## udc uac2.0
 -include drivers/udc/uac2/core/Makefile
 dev_objs += drivers/udc/uac2/uac2_gx.o
-
+## udc hid
 dev_objs += drivers/udc/hid/hid_gx.o
+## udc acm device
 dev_objs += drivers/udc/acm/f_acm.o
+## udc mass storage
 dev_objs += drivers/udc/ms/ms_gx.o
 dev_objs += drivers/udc/naked/pseudo_msg.o
 dev_objs += drivers/udc/naked/crc32.o
-
+## udc like serial
 dev_objs += drivers/udc/ls/ls.o
-
+## udc uac1.0
+dev_objs += drivers/udc/uac1/f_uac1.o
+dev_objs += drivers/udc/uac1/u_uac1.o
+## udc 
 dev_objs += drivers/udc/udc_comdev_config.o
 
 # CODEC

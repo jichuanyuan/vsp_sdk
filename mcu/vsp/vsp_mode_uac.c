@@ -987,7 +987,7 @@ static void parse_uac_mode_hid_msg_in_huachaungshixun_protocol(void)
 
     while (1) {
         ret = HidRead(s_uac_state.hid_handle, hid_buf, 1);
-        if (!ret)
+        if (ret <= 0)
             break;
 
         report_id = hid_buf[0];
@@ -997,7 +997,7 @@ static void parse_uac_mode_hid_msg_in_huachaungshixun_protocol(void)
             case HID_MSG_RING_REPORT_ID:
 
                 ret = HidRead(s_uac_state.hid_handle, hid_buf, 1);
-                if (!ret)
+                if (ret <= 0)
                     break;
                 value = hid_buf[0];
 
@@ -1013,7 +1013,7 @@ static void parse_uac_mode_hid_msg_in_huachaungshixun_protocol(void)
             case HID_MSG_MUTE_REPORT_ID:
 
                 ret = HidRead(s_uac_state.hid_handle, hid_buf, 1);
-                if (!ret)
+                if (ret <= 0)
                     break;
                 value = hid_buf[0];
 
@@ -1029,7 +1029,7 @@ static void parse_uac_mode_hid_msg_in_huachaungshixun_protocol(void)
             case HID_MSG_OFFHOOK_REPORT_ID:
 
                 ret = HidRead(s_uac_state.hid_handle, hid_buf, 1);
-                if (!ret)
+                if (ret <= 0)
                     break;
                 value = hid_buf[0];
 
@@ -1045,7 +1045,7 @@ static void parse_uac_mode_hid_msg_in_huachaungshixun_protocol(void)
             case HID_MSG_HOLD_REPORT_ID:
 
                 ret = HidRead(s_uac_state.hid_handle, hid_buf, 1);
-                if (!ret)
+                if (ret <= 0)
                     break;
                 value = hid_buf[0];
 
@@ -1061,7 +1061,7 @@ static void parse_uac_mode_hid_msg_in_huachaungshixun_protocol(void)
             case HID_MSG_PRIVATE_REPORT_ID:
 
                 ret = HidRead(s_uac_state.hid_handle, hid_buf, 1);
-                if (!ret)
+                if (ret <= 0)
                     break;
                 pkt_size = hid_buf[0];
 
@@ -1163,13 +1163,15 @@ static int _UacHandleCaptureCallback(void)
 {
     static int count;
 
-    if (count == trigger_time) {
+    if (trigger_time > 0) {
+        if (count == trigger_time) {
         AudioBuffProduceNotify(s_uac_state.audio_in_handle, 1);
-        count = 0;
-    } else
+            count = 0;
+        } else
         AudioBuffProduceNotify(s_uac_state.audio_in_handle, 0);
 
-    count++;
+        count++;
+    }
 
     return 0;
 }

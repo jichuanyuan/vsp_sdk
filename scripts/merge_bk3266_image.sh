@@ -73,3 +73,6 @@ BK3266_VER=v"$1"
 echo vsp image version: $VSP_VER
 echo BK3266 image version: $BK3266_VER
 mv $MERGE_IMAGE vsp_"$VSP_VER"_bk3266_"$BK3266_VER".bin
+
+# Lzo compress
+../tools/pc_simulator_demo/lzo/compress vsp_"$VSP_VER"_bk3266_"$BK3266_VER".bin vsp_"$VSP_VER"_bk3266_"$BK3266_VER".lzo 16 | grep -v -e "compressed" -e "into"

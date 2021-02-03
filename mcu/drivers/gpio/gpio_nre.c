@@ -196,7 +196,7 @@ static int _GpioTriggerISR(int irq, void *pdata)
             trigger_group->regs->INTC_MASK |= 1 << i;
             trigger_group->irq_info[i].callback(trigger_group->irq_info[i].port,
                                                 trigger_group->irq_info[i].pdata);
-            trigger_group->regs->INTC_STA  |= 1 << i;
+            trigger_group->regs->INTC_STA  = 1 << i;
             trigger_group->regs->INTC_MASK &= ~(1 << i);
             result = 0;
         }

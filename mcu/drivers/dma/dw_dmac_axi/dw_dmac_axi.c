@@ -19,6 +19,38 @@ static void *dw_dma_callback_param[DW_DMAC_MAX_CH];
 
 static int is_debug = 0;
 
+typedef union {
+	unsigned long long ll;
+	struct {
+		uint32_t low;
+		uint32_t high;
+	};
+} DWunion;
+
+SECTION_SRAM_TEXT
+static inline unsigned long long lshift(unsigned long long u, int b)
+{
+	const DWunion uu = {.ll = u};
+	const int bm = 32 - b;
+	DWunion w;
+
+	if (b == 0)
+		return u;
+
+	if (bm <= 0) {
+		w.low = 0;
+		w.high = (uint32_t) uu.low << -bm;
+	} else {
+		uint32_t carries = (uint32_t) uu.low >> bm;
+
+		w.low = (uint32_t) uu.low << b;
+		w.high = ((uint32_t) uu.high << b) | carries;
+	}
+
+	return w.ll;
+}
+
+SECTION_SRAM_TEXT
 static inline unsigned long long dma_read_reg(unsigned int reg)
 {
 	unsigned long long value;
@@ -26,23 +58,25 @@ static inline unsigned long long dma_read_reg(unsigned int reg)
 	return value;
 }
 
+SECTION_SRAM_TEXT
 static inline void dma_write_reg(unsigned int reg, unsigned long long value)
 {
 	*((volatile unsigned long long *)(reg)) = value;
 	return ;
 }
 
+SECTION_SRAM_TEXT
 static inline int dma_set_bit_value(unsigned long long *reg_value, int bit_start,
 	unsigned long long mask,unsigned long set_value)
 {
 	unsigned long long temp=0;
 	unsigned long long value = (unsigned long long)set_value;
 	*reg_value &= ~mask;
-	if((value<<bit_start) > mask) {
+	if(lshift(value, bit_start) > mask) {
 		printf("error value\n");
 		return -1;
 	}
-	temp = (value<<bit_start) & mask;
+	temp = lshift(value, bit_start) & mask;
 	*reg_value |= temp;
 	return 0;
 }
@@ -65,6 +99,7 @@ static void display_interrupt(int dma_channel)
 }
 #endif
 
+SECTION_SRAM_TEXT
 static void dma_reset(void)
 {
 	unsigned long long temp;
@@ -76,6 +111,7 @@ static void dma_reset(void)
 	}
 }
 
+SECTION_SRAM_TEXT
 static void display_regs(int dma_channel)
 {
 	printf("DMA_CHENREG is %llx\n", dma_read_reg(DMA_CHENREG));
@@ -87,6 +123,7 @@ static void display_regs(int dma_channel)
 	printf("DMA_CHXDAR is %llx\n",dma_read_reg(DMA_CHXDAR(dma_channel)));
 }
 
+SECTION_SRAM_TEXT
 static void dw_dma_enable(void)
 {
 	unsigned long long val;
@@ -107,37 +144,40 @@ static void dw_dma_disable(void)
 }
 #endif
 
+SECTION_SRAM_TEXT
 static void dw_dma_channel_enable(int dma_channel)
 {
 	unsigned long long reg_value;
 
 	reg_value = dma_read_reg(DMA_CHENREG);
-	reg_value |= ((1<<DMAC_CHAN_EN_SHIFT) |(1<<DMAC_CHAN_EN_WE_SHIFT)) << dma_channel;
+	reg_value |= lshift(((1<<DMAC_CHAN_EN_SHIFT) |(1<<DMAC_CHAN_EN_WE_SHIFT)), dma_channel);
 	dma_write_reg(DMA_CHENREG, reg_value);
 }
 
+SECTION_SRAM_TEXT
 static void dw_dma_channel_suspend(int dma_channel)
 {
 	unsigned long long reg_value;
 
 	reg_value = dma_read_reg(DMA_CHENREG);
-	reg_value |= ((1<<DMAC_CHAN_SUSP_SHIFT) |(1<<DMAC_CHAN_SUSP_WE_SHIFT)) << dma_channel;
+	reg_value |= lshift(((1<<DMAC_CHAN_SUSP_SHIFT) |(1<<DMAC_CHAN_SUSP_WE_SHIFT)), dma_channel);
 	dma_write_reg(DMA_CHENREG, reg_value);
 
 }
 
+SECTION_SRAM_TEXT
 static void dw_dma_channel_disable(int dma_channel)
 {
 	unsigned long long reg_value;
 	reg_value = dma_read_reg(DMA_CHENREG);
-	reg_value &= ~((1<<DMAC_CHAN_EN_SHIFT) << dma_channel);
-	reg_value |= ((1<<DMAC_CHAN_EN_WE_SHIFT) << dma_channel);
+	reg_value &= ~lshift((1<<DMAC_CHAN_EN_SHIFT), dma_channel);
+	reg_value |= lshift((1<<DMAC_CHAN_EN_WE_SHIFT), dma_channel);
 
 	dma_write_reg(DMA_CHENREG, reg_value);
 
 }
 
-
+SECTION_SRAM_TEXT
 static void dw_dma_enable_int(int dma_channel)
 {
 	unsigned long long reg_value;
@@ -147,6 +187,7 @@ static void dw_dma_enable_int(int dma_channel)
 	dma_write_reg(DMA_CHXINTSIGNALEN(dma_channel),reg_value);
 }
 
+SECTION_SRAM_TEXT
 static void dw_dma_disable_int(int dma_channel)
 {
 	unsigned long long reg_value;
@@ -156,6 +197,7 @@ static void dw_dma_disable_int(int dma_channel)
 	dma_write_reg(DMA_CHXINTSIGNALEN(dma_channel),reg_value);
 }
 
+SECTION_SRAM_TEXT
 static void dw_dma_enable_status(int dma_channel)
 {
 	unsigned long long reg_value;
@@ -165,6 +207,7 @@ static void dw_dma_enable_status(int dma_channel)
 	dma_write_reg(DMA_CHXINTSTATUSEN(dma_channel),reg_value);
 }
 
+SECTION_SRAM_TEXT
 static void dw_dma_clear_int(int dma_channel)
 {
 	unsigned long long reg_value;
@@ -174,6 +217,7 @@ static void dw_dma_clear_int(int dma_channel)
 	dma_write_reg(DMA_CHXINTCLEAR(dma_channel),reg_value);
 }
 
+SECTION_SRAM_TEXT
 static int dw_dma_complete(int irq, void *pdata)
 {
 	int channel;
@@ -192,13 +236,14 @@ static int dw_dma_complete(int irq, void *pdata)
 	return 0;
 }
 
+SECTION_SRAM_TEXT
 int dw_dma_select_channel()
 {
 	int i = 0;
 	unsigned long long  ch_enable=0;
 
 	for(i=0;i<DW_DMAC_MAX_CH;i++) {
-		ch_enable = (dma_read_reg(DMA_CHENREG)) & (DMAC_EN_MASK << i);
+		ch_enable = (dma_read_reg(DMA_CHENREG)) & lshift(DMAC_EN_MASK, i);
 		if(0 == ch_enable)
 			return i;
 	}
@@ -206,6 +251,7 @@ int dw_dma_select_channel()
 	return -1;
 }
 
+SECTION_SRAM_TEXT
 void dw_dma_register_complete_callback(int channel, void *func, void *param)
 {
 	dw_dma_callback[channel] = func;
@@ -213,6 +259,7 @@ void dw_dma_register_complete_callback(int channel, void *func, void *param)
 	return;
 }
 
+SECTION_SRAM_TEXT
 int dw_dma_channel_config(int dma_channel, DW_DMAC_CH_CONFIG config)
 {
 	unsigned long long reg_value;
@@ -296,6 +343,7 @@ int dw_dma_channel_config(int dma_channel, DW_DMAC_CH_CONFIG config)
 	return ret;
 }
 
+SECTION_SRAM_TEXT
 int dw_dma_xfer(void *dst, void *src, int len, int dma_channel)
 {
 	unsigned long long reg_value;
@@ -325,6 +373,7 @@ int dw_dma_xfer(void *dst, void *src, int len, int dma_channel)
 
 // the procedure(channel disable prior to transfer completion without suspend)
 // follows the guide in the page 90 of the user manual
+SECTION_SRAM_TEXT
 static int dw_dmac_channel_abort(int dma_channel)
 {
 	unsigned long long reg_value;
@@ -352,6 +401,7 @@ static int dw_dmac_channel_abort(int dma_channel)
 	return 0;
 }
 
+SECTION_SRAM_TEXT
 int dw_dma_wait_complete_timeout(int dma_channel, unsigned int timeout_ms)
 {
 	unsigned long long reg_value;
@@ -371,7 +421,7 @@ int dw_dma_wait_complete_timeout(int dma_channel, unsigned int timeout_ms)
 	return -1;
 }
 
-
+SECTION_SRAM_TEXT
 int dw_dma_wait_complete(int dma_channel)
 {
 	unsigned long long reg_value;
@@ -389,7 +439,7 @@ int dw_dma_wait_complete(int dma_channel)
 	return 0;
 }
 
-
+SECTION_SRAM_TEXT
 int dw_dma_xfer_poll(void *dst, void *src, int len, int dma_channel)
 {
 	dw_dma_xfer(dst,src,len,dma_channel);
@@ -398,6 +448,7 @@ int dw_dma_xfer_poll(void *dst, void *src, int len, int dma_channel)
 	return 0;
 }
 
+SECTION_SRAM_TEXT
 int dw_dma_xfer_int(void *dst, void *src, int len, int dma_channel)
 {
 	unsigned long long reg_value;
@@ -428,6 +479,7 @@ int dw_dma_xfer_int(void *dst, void *src, int len, int dma_channel)
 	return 0;
 }
 
+SECTION_SRAM_TEXT
 void dw_dmac_init(void)
 {
 	dma_reset();

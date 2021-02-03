@@ -10,9 +10,10 @@
 
 typedef int (*TIMER_CALLBACK)(void *private_data);
 
-int TimerInit(unsigned int period_ms);
+int TimerInit(unsigned long long period_us);
 void TimerDone(void);
 
+int TimerRegisterCallback_us(TIMER_CALLBACK callback, void *private_data, unsigned long long interval_us);
 int TimerRegisterCallback(TIMER_CALLBACK callback, void *private_data, unsigned int interval_ms);
 int TimerUnregisterCallback(TIMER_CALLBACK callback);
 

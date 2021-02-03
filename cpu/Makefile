@@ -1,6 +1,6 @@
 #
 # Voice Signal Preprocess
-# Copyright (C) 2001-2019 NationalChip Co., Ltd
+# Copyright (C) 2001-2020 NationalChip Co., Ltd
 # ALL RIGHTS RESERVED!
 #
 # Makefile: CPU Top Makefile
@@ -73,6 +73,15 @@ INCLUDE_DIR    += include
 #    INCLUDE_DIR    += ../output
 #endif
 
+LIB_DIR        += lib
+LIBS           += -lolab_vma
+LIBS           += -lm
+ifeq ($(CONFIG_CPU_TOOLCHAIN_OTHER), y)
+LIBS           += -lgx_logfbank_android.a
+else
+LIBS           += -lgx_logfbank
+endif
+
 # The directories in which header files reside.
 # If not specified, only the current directory will be serached.
 INCLUDE_FLAGS   = $(addprefix -I , $(INCLUDE_DIR))
@@ -89,11 +98,13 @@ LDFLAGS        += $(LIB_FLAGS) $(LIBS)
 
 -include test/Makefile
 -include driver/Makefile
+-include test/olab_vma/Makefile
 
 lib_objs        = $(vsp_objs)
 
 all_objs        = $(lib_objs) $(test_objs)
 all_deps        = $(subst .o,.d,$(all_objs))
+vma_deps        = $(subst .o,.d,$(vma_objs))
 
 drv_c           = $(subst .o,.c,$(vsp-objs))
 drv_deps        = $(addprefix driver/,$(drv_c))
@@ -110,6 +121,7 @@ inc_deps       += ../include/autoconf.h
 all: build
 
 build: prepare output/vsp.ko $(test_bin) export
+olab_vma: prepare lib/libolab_vma.a $(gx_api_test_bin)
 
 prepare:
 	@echo [Preparing vsp/cpu ...]
@@ -122,9 +134,12 @@ output/vsp.ko: $(drv_deps) ../output/dsp.elf $(inc_deps)
 	@$(MAKE) ARCH=$(ARCH) CROSS_COMPILE=$(CROSS_COMPILE) -C $(CONFIG_CPU_KERNEL_PATH) SUBDIRS=`pwd`/driver
 	@cp driver/vsp.ko output/vsp.ko
 
+lib/libolab_vma.a: $(vma_deps) $(vma_objs)
+	@echo [$(AR) archiving $@]
+	@$(AR) $(ARFLAGS) $@ $^
 #output/libvsp.a: $(lib_objs)
-#	@echo [$(AR) archiving $@]
-#	@$(AR) $(ARFLAGS) $@ $^
+#    @echo [$(AR) archiving $@]
+#    @$(AR) $(ARFLAGS) $@ $^
 
 checkbin:
 	@echo
@@ -164,12 +179,16 @@ $(test_bin):%:test/%.c
 	@echo [$(CC) compiling $@]
 	@$(CC) $(CCFLAGS) $< -o output/$@
 
+$(gx_api_test_bin):%:test/olab_vma/%.c
+	@echo [$(CC) compiling $@]
+	@$(CC) $(CCFLAGS) $< -L $(LIB_DIR) $(LIBS) -o output/$@
+
 %.o:%.S
 	@echo [$(CC) assembling $@]
 	@$(CC) $(ASFLAGS) -c $< -o $@
 
 clean:
-	@rm -f $(all_objs) $(all_deps)
+	@rm -f $(all_objs) $(all_deps) $(vma_deps) $(vma_objs)
 	@$(MAKE) ARCH=$(ARCH) CROSS_COMPILE=$(CROSS_COMPILE) -C $(CONFIG_CPU_KERNEL_PATH) SUBDIRS=`pwd`/driver clean
 	@rm -rf output
 	@echo [Clean all]

@@ -82,9 +82,9 @@ typedef enum {
 #define CH_CFG_L_DST_PER_MASK            (GENMASK(15,11))
 
 
-#define DMA_BIT(n)                  (1ULL << n)
+#define DMA_BIT(n)                  (lshift(1ULL, n))
 
-#define GENMASK(h, l)       ((((1ULL) << ((h) - (l) + 1)) - 1) << (l))
+#define GENMASK(h, l)       (lshift((lshift(1, ((h) - (l) + 1)) - 1), (l)))
 
 
 typedef enum {

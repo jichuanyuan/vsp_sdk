@@ -6,10 +6,6 @@
  *
  */
 
-#include "include/uac2.h"
-#include "include/hid.h"
-#include "include/gs.h"
-#include "include/ms.h"
 #include "include/ch9.h"
 #include "include/gadget.h"
 #include "include/usb.h"
@@ -19,10 +15,16 @@
 #include "include/audio-v2.h"
 
 #include <driver/usb_gadget.h>
-#include "include/u_uac2.h"
-#include "include/naked.h"
 #include <driver/udc.h>
+
+#include "include/u_uac2.h"
+#include "include/uac2.h"
+#include "include/naked.h"
+#include "include/hid.h"
+#include "include/gs.h"
+#include "include/ms.h"
 #include "include/usbls.h"
+#include "include/uac1.h"
 
 #define UDC_TAG "[UDC] "
 #define ERR(fmt, ...) printf (UDC_TAG "ERR : " fmt, ##__VA_ARGS__)
@@ -32,8 +34,14 @@
 #define DRIVER_VERSION        "AUG 28, 2017"
 
 #define AUDIO_VENDOR_NUM       0x1d6b     /* Linux Foundation */
-#define AUDIO_PRODUCT_NUM      0x0101     /* Linux-USB Audio Gadget */
-#define GS_PRODUCT_ID          0xa4a6     /* Linux-USB Serial Gadget */
+
+#ifdef CONFIG_MCU_UDC_ENABLE_UAC2
+#define AUDIO_PRODUCT_NUM      0xa4a6     /* Linux-USB Audio Gadget */
+#elif defined(CONFIG_MCU_UDC_ENABLE_UAC1)
+#define AUDIO_PRODUCT_NUM      0xa4a7     /* Linux-USB Audio Gadget */
+#else
+#define AUDIO_PRODUCT_NUM      0xa4a6     /* Linux-USB Audio Gadget */
+#endif
 
 static struct usb_device_descriptor device_desc = {
     .bLength            =  sizeof device_desc,
@@ -42,8 +50,8 @@ static struct usb_device_descriptor device_desc = {
     .bDeviceClass       =  USB_CLASS_MISC,
     .bDeviceSubClass    =  0x02,
     .bDeviceProtocol    =  0x01,
-    .idVendor           =  cpu_to_le16(0x20B1),
-    .idProduct          =  cpu_to_le16(0x3079),
+    .idVendor           =  cpu_to_le16(AUDIO_VENDOR_NUM),
+    .idProduct          =  cpu_to_le16(AUDIO_PRODUCT_NUM),
     .bNumConfigurations =  1,
 };
 
@@ -73,10 +81,17 @@ static int comdev_do_config(struct usb_configuration *c)
 #ifdef CONFIG_MCU_UDC_ENABLE_UAC2
     status = Uac2DoConfig(c);
     if (status < 0) {
-        ERR ("%s, uac config failed\n", __func__);
+        ERR ("%s, uac 2.0 config failed\n", __func__);
+        return status;
+    }
+#elif defined (CONFIG_MCU_UDC_ENABLE_UAC1)
+    status = Uac1DoConfig(c);
+    if (status < 0) {
+        ERR ("%s, uac 1.0 config failed\n", __func__);
         return status;
     }
 #endif
+
 #ifdef CONFIG_MCU_UDC_ENABLE_HID
     status = HidDoConfig(c);
     if (status < 0) {
@@ -126,7 +141,7 @@ static struct usb_configuration comdev_main_config = {
     .bMaxPower            =  50,
 };
 
-int udc_comdev_bind(struct usb_composite_dev *cdev)
+static int udc_comdev_bind(struct usb_composite_dev *cdev)
 {
     int status = 0;
 
@@ -143,7 +158,13 @@ int udc_comdev_bind(struct usb_composite_dev *cdev)
 #ifdef CONFIG_MCU_UDC_ENABLE_UAC2
     status = Uac2Bind(cdev);
     if (status < 0) {
-        ERR ("%s, audio bind failed\n", __func__);
+        ERR ("%s, uac 2.0 bind failed\n", __func__);
+        goto audio_fail;
+    }
+#elif defined CONFIG_MCU_UDC_ENABLE_UAC1
+    status = Uac1Bind(cdev);
+    if (status < 0) {
+        ERR ("%s, uac 1.0 bind failed\n", __func__);
         goto audio_fail;
     }
 #endif
@@ -224,16 +245,22 @@ hid_fail:
 #ifdef CONFIG_MCU_UDC_ENABLE_UAC2
     Uac2Unbind(cdev);
 audio_fail:
+#elif defined (CONFIG_MCU_UDC_ENABLE_UAC1)
+    Uac1Unbind(cdev);
+audio_fail:
 #endif
 
     return status;
 }
 
-int udc_comdev_unbind(struct usb_composite_dev *cdev)
+static int udc_comdev_unbind(struct usb_composite_dev *cdev)
 {
 #ifdef CONFIG_MCU_UDC_ENABLE_UAC2
     Uac2Unbind(cdev);
+#elif defined (CONFIG_MCU_UDC_ENABLE_UAC1)
+    Uac1Unbind(cdev);
 #endif
+
 #ifdef CONFIG_MCU_UDC_ENABLE_HID
     HidUnbind(cdev);
 #endif
@@ -261,12 +288,12 @@ static struct usb_composite_driver comdev_driver = {
     .unbind  =  udc_comdev_unbind,
 };
 
-int  udc_comdev_init(void)
+static int udc_comdev_init(void)
 {
     return usb_composite_register(&comdev_driver);
 }
 
-void udc_comdev_cleanup(void)
+static void udc_comdev_cleanup(void)
 {
     usb_composite_unregister(&comdev_driver);
 
@@ -288,7 +315,11 @@ int UsbCompositeInit(const UAC2_CHANNEL_CONFIG *audio_in_config,
 #endif
 
 #ifdef CONFIG_MCU_UDC_ENABLED
-    ret = UdcInit();
+ #ifdef CONFIG_MCU_UDC_WORK_IN_FULL_SPEED
+    ret = UdcInit(UDC_SPEED_FULL);
+ #else
+    ret = UdcInit(UDC_SPEED_HIGH);
+ #endif
     if (ret != 0) {
         ERR ("%s, udc init failed\n", __func__);
         return ret;
@@ -298,6 +329,7 @@ int UsbCompositeInit(const UAC2_CHANNEL_CONFIG *audio_in_config,
     strings_dev[USB_GADGET_MANUFACTURER_IDX].s = device_description->manufacturer_name;
     strings_dev[USB_GADGET_PRODUCT_IDX].s = device_description->product_name;
     strings_dev[USB_GADGET_SERIAL_IDX].s = device_description->serial_number;
+
 #ifdef CONFIG_MCU_UDC_ENABLE_UAC2
     ret = Uac2Init(audio_in_config,
             audio_out_config,
@@ -305,7 +337,17 @@ int UsbCompositeInit(const UAC2_CHANNEL_CONFIG *audio_in_config,
             callbacks,
             private_data);
     if (ret < 0) {
-        ERR ("%s, uac init failed\n", __func__);
+        ERR ("%s, uac 2.0 init failed\n", __func__);
+        goto uac_fail;
+    }
+#elif defined (CONFIG_MCU_UDC_ENABLE_UAC1)
+    ret = Uac1Init(audio_in_config,
+            audio_out_config,
+            device_description,
+            callbacks,
+            private_data);
+    if (ret < 0) {
+        ERR ("%s, uac 1.0 init failed\n", __func__);
         goto uac_fail;
     }
 #endif
@@ -388,6 +430,9 @@ hid_fail:
 #ifdef CONFIG_MCU_UDC_ENABLE_UAC2
     Uac2Done();
 uac_fail:
+#elif defined (CONFIG_MCU_UDC_ENABLE_UAC1)
+    Uac1Done();
+uac_fail:
 #endif
 
 #ifdef CONFIG_MCU_UDC_ENABLED
@@ -406,6 +451,8 @@ int UsbCompositeDone(void)
     udc_comdev_cleanup();
 #ifdef CONFIG_MCU_UDC_ENABLE_UAC2
     Uac2Done();
+#elif defined (CONFIG_MCU_UDC_ENABLE_UAC1)
+    Uac1Done();
 #endif
 #ifdef CONFIG_MCU_UDC_ENABLE_HID
     HidDone();
@@ -574,7 +621,11 @@ int UsbslaveDownloaderInit(void)
 #endif
 
 #ifdef CONFIG_MCU_UDC_ENABLED
-    ret = UdcInit();
+ #ifdef CONFIG_MCU_UDC_WORK_IN_FULL_SPEED
+    ret = UdcInit(UDC_SPEED_FULL);
+ #else
+    ret = UdcInit(UDC_SPEED_HIGH);
+ #endif
     if (ret != 0) {
         ERR ("%s, udc init failed\n", __func__);
         return ret;
