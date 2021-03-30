@@ -40,7 +40,7 @@
 
 // data structure
 
-#ifdef CONFIG_MCU_UDC_ENABLE_UAC2
+#if defined(CONFIG_MCU_UDC_ENABLE_UAC2) || defined(CONFIG_MCU_UDC_ENABLE_UAC1)
 extern struct uac_internal_callbacks our_callback_ops;
 #endif
 
@@ -1869,7 +1869,7 @@ static int composite_setup(struct usb_gadget *gadget, const struct usb_ctrlreque
             }
 
             value = set_config(cdev, ctrl, w_value);
-#ifdef CONFIG_MCU_UDC_ENABLE_UAC2
+#if defined(CONFIG_MCU_UDC_ENABLE_UAC2) || defined(CONFIG_MCU_UDC_ENABLE_UAC1)
             if (our_callback_ops.callback_ops.notify_callback)
                 our_callback_ops.callback_ops.notify_callback(NOTIFY_STATUS_DEVICE, USB_DEVICE_CONFIGURED);
 #endif
@@ -3931,7 +3931,7 @@ static void evaudc_startup_handler(struct evausb_udc *udc, u32 intrstatus)
             lower_freq();
         }
 
-#ifdef CONFIG_MCU_UDC_ENABLE_UAC2
+#if defined(CONFIG_MCU_UDC_ENABLE_UAC2) || defined(CONFIG_MCU_UDC_ENABLE_UAC1)
         our_callback_ops.state |= (1<<UAC2_CONNECT_STATE_BIT);
         if (our_callback_ops.callback_ops.notify_callback)
             our_callback_ops.callback_ops.notify_callback(NOTIFY_STATUS_DEVICE, USB_DEVICE_RESET);
@@ -3961,7 +3961,7 @@ static void evaudc_startup_handler(struct evausb_udc *udc, u32 intrstatus)
     if (intrstatus & EVAUSB_STATUS_SUSPIEIRQ_MASK) {
 
         printf("Suspend\n");
-#ifdef CONFIG_MCU_UDC_ENABLE_UAC2
+#if defined(CONFIG_MCU_UDC_ENABLE_UAC2) || defined(CONFIG_MCU_UDC_ENABLE_UAC1)
         our_callback_ops.state &= ~(1<<UAC2_CONNECT_STATE_BIT);
         if (our_callback_ops.callback_ops.notify_callback)
             our_callback_ops.callback_ops.notify_callback(NOTIFY_STATUS_DEVICE, USB_DEVICE_SUSPEND);
@@ -4316,7 +4316,7 @@ static void evaudc_handle_setup(struct evausb_udc *udc)
         udc->write_fn(udc->addr, UDC_FN_CTRL_REG_ADDR, dcfg);
 #endif
             evaudc_setaddress(udc);
-#ifdef CONFIG_MCU_UDC_ENABLE_UAC2
+#if defined(CONFIG_MCU_UDC_ENABLE_UAC2) || defined(CONFIG_MCU_UDC_ENABLE_UAC1)
             if (our_callback_ops.callback_ops.notify_callback)
                 our_callback_ops.callback_ops.notify_callback(NOTIFY_STATUS_DEVICE, USB_DEVICE_ADDRESSED);
 #endif

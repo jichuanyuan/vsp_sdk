@@ -8,6 +8,8 @@
 #ifndef __VSP_PARAM_H__
 #define __VSP_PARAM_H__
 
+#include <autoconf.h>
+
 #define VSP_PARAM_VERSION 0x20180428
 
 typedef enum {
@@ -25,9 +27,16 @@ typedef enum {
 typedef struct {
     char kws_words[40];          // Key words
     char labels[14];             // The label of key words
+#ifdef CONFIG_VPA_OLAB_OP
+#else
     char syllable_blank_flag[14];//
+#endif
     int  label_length;           // The length of key label
+#ifdef CONFIG_VPA_OLAB_OP
+    int threshold;
+#else
     char threshold[8];           // The threshold of kws
+#endif
     int  kws_value;              // The event id for mcu
     int  major;                  // 1 -->> Major Kws, 0 -->> Shor instruction
 } VSP_KWS_SOURCE;

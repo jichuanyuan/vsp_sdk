@@ -95,6 +95,24 @@ menu "VSP Customize Functions Settings"
             endif
         endif
 
+        if VSP_CUSTOMIZE_FUNCTION_BLUETOOTH_V1_0 || VSP_CUSTOMIZE_FUNCTION_BLUETOOTH_V2_0
+            config VSP_CF_BT_ENABLE_UART_SEND_OUTPUT_DATA_THROUGH_USB
+                bool "Enable Uart Send Output Data Through USB ACM"
+                default n
+                depends on MCU_ENABLE_TTYACM_THROUGH_USB && (VSP_CF_BT_V1_0_ENABLE_UART_SEND_OUTPUT_DATA || VSP_CF_BT_V2_0_ENABLE_UART_SEND_OUTPUT_DATA)
+
+            config VSP_CF_BT_ENABLE_VOICE_PRE_ROLL
+                bool "Enable voice pre-roll to cloud-based wake word verification"
+                default n
+                depends on VSP_CF_BT_V1_0_ENABLE_UART_SEND_OUTPUT_DATA || VSP_CF_BT_V2_0_ENABLE_UART_SEND_OUTPUT_DATA
+            
+            config VSP_CF_BT_VOICE_PRE_ROLL_TIME
+                int "Pre-roll buffer duration (ms)"
+                default 1000
+                range 500, 3000
+                depends on VSP_CF_BT_ENABLE_VOICE_PRE_ROLL
+        endif
+
         if VSP_CUSTOMIZE_FUNCTION_COMPATIBLE_V1_0
 
             config COMPATIBLE_VSP_PLC_MODE_ENABLE_LED_RESPONSE

@@ -198,9 +198,21 @@ menuconfig VSP_HAS_UAC_MODE
 
 if VSP_HAS_UAC_MODE
 
+    choice VSP_UAC_VERSION
+        prompt "UAC Version"
+        default VSP_UAC_VERSION_2
+
+        config VSP_UAC_VERSION_1
+            bool "UAC 1.0"
+
+        config VSP_UAC_VERSION_2
+            bool "UAC 2.0"
+    endchoice
+
     config VSP_UAC_NAME_IN_WINDOWS
         string "Sound card name seen in Windows"
-        default "Source/Sink"
+        default "NationalChip UAC1.0" if VSP_UAC_VERSION_1
+        default "NationalChip UAC2.0" if VSP_UAC_VERSION_2
 
     config VSP_UAC_MANUFACTURER_NAME
         string "Manufacturer Name"
@@ -219,18 +231,6 @@ if VSP_HAS_UAC_MODE
         default "88156088"
         help
           Serial Number
-
-    choice VSP_UAC_VERSION
-        prompt "UAC Version"
-        default VSP_UAC_VERSION_2
-
-        config VSP_UAC_VERSION_1
-            bool "UAC 1.0"
-
-        config VSP_UAC_VERSION_2
-            bool "UAC 2.0"
-    endchoice
-
 
     config VSP_UAC_MODE_ENABLE_SEND_HID
         bool "Enable Send Hid"

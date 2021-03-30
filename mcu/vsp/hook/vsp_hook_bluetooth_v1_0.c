@@ -39,6 +39,7 @@
 #include <driver/timer.h>
 #include <driver/watchdog.h>
 #include <driver/usb_gadget.h>
+#include <driver/sw_fifo.h>
 
 #include "../common/vsp_agc.h"
 
@@ -61,6 +62,9 @@ static int s_led_state = -1;
 static int s_mtc_flag = 0;
 // 0: invalid; 
 static int s_plc_event_ctx_index = 0;
+#ifdef CONFIG_VSP_CF_BT_ENABLE_VOICE_PRE_ROLL
+static SW_FIFO s_pre_roll_fifo;
+#endif
 //=================================================================================================
 
 #define BT_CONNECT_TIMEOUT_MAX (4000/60) // 4 seconds
@@ -132,6 +136,9 @@ static char _UartGetState(void)
                 AudioInSetMicGain(30); // 恢复板级中设置的MIC和REF增益
                 AudioInSetRefGain(2);
 #endif
+            }
+            else if (wav_state == 0x02) {
+                s_plc_event_ctx_index = 0;
             }
 
             VspSetPlcStatus(PST_SWITCH_VPA_MODE, &plc_status);
@@ -238,6 +245,13 @@ static int _PlcUartSendOutputData(int value)
         case UPR_SEND_OPUS_DATA:
             {
                 if (s_plc_event_ctx_index == 0) break;
+#ifdef CONFIG_VSP_CF_BT_ENABLE_VOICE_PRE_ROLL
+                unsigned char buf[2*60*2], get_len;
+                get_len = (SwFifoLen(&s_pre_roll_fifo) >= sizeof(buf))? sizeof(buf): sizeof(buf)/2;
+                SwFifoUserGet(&s_pre_roll_fifo, buf, get_len);
+                _HookProcessUartSendOpusData((char *)buf, get_len);
+                break;
+#else
                 VSP_EXT_BUFFER *ext_buffer = DEV_TO_MCU((ctx_buffer->ext_buffer));
                 VSP_CODEC_DATA_HEADER *codec_header = &(ext_buffer->buffer.codec_data.codec_header);
                 unsigned int output_addr = (unsigned int) DEV_TO_MCU((ext_buffer->buffer.codec_data.data));
@@ -256,6 +270,7 @@ static int _PlcUartSendOutputData(int value)
                     _HookProcessUartSendOpusData((char *)output_addr, output_length);
                 }
                 break;
+#endif
             }
         case UPR_SEND_WAV_END:
             s_plc_event_ctx_index = 0;
@@ -269,6 +284,75 @@ static int _PlcUartSendOutputData(int value)
 
     return 0;
 }
+
+#ifdef CONFIG_VSP_CF_BT_ENABLE_VOICE_PRE_ROLL
+
+static unsigned int s_wakeWordIndexOffset = 0, s_wakeWordIndexCount = 0;
+
+static void _HookWakeWordIndexSet(void)
+{
+    long long beginSampleIndex = 0, endSampleIndex = 0;
+
+    // Get WWE sample index at the end of ext_buffer
+    VSP_CONTEXT *ctx_buffer;
+    unsigned int ctx_size;
+    VspGetSRAMContext(s_plc_event_ctx_index, &ctx_buffer, &ctx_size);
+    if (s_plc_event_ctx_index == 0) return;
+    VSP_EXT_BUFFER *ext_buffer = DEV_TO_MCU((ctx_buffer->ext_buffer));
+    VSP_CONTEXT_HEADER *context_header = (VSP_CONTEXT_HEADER *)DEV_TO_MCU(ctx_buffer->ctx_header);
+    unsigned char* output_addr = (unsigned char *) DEV_TO_MCU((ext_buffer->buffer.codec_data.data));
+    beginSampleIndex = *(long long *)(output_addr + context_header->ext_buffer_size/2);
+    endSampleIndex = *(long long *)(output_addr + context_header->ext_buffer_size/2 + sizeof(beginSampleIndex));
+    printf(LOG_TAG"beginSampleIndex=%lld, endSampleIndex=%lld\n", beginSampleIndex, endSampleIndex);
+
+    // Update local sample index and discard the extra data except 500ms pre-roll before the wake word is detected
+    #define SAMPLES_PER_MS (16)
+    #define PRE_ROLL_MS (500)
+    #define BYTES_PER_SAMPLE (2)
+    #define OPUS_FRAME_MS (20)
+    #define PRE_ROLL_SAMPLES (SAMPLES_PER_MS*PRE_ROLL_MS)
+    #define OPUS_FRAME_SAMPLES (SAMPLES_PER_MS*OPUS_FRAME_MS)
+    if (beginSampleIndex && endSampleIndex) {
+        s_wakeWordIndexCount = (unsigned int)(endSampleIndex&0xFFFFFFFF) - (unsigned int)(beginSampleIndex&0xFFFFFFFF);
+        unsigned int fifoIndexCount = SwFifoLen(&s_pre_roll_fifo) / BYTES_PER_SAMPLE * SAMPLES_PER_MS;
+        if (fifoIndexCount > (s_wakeWordIndexCount + PRE_ROLL_SAMPLES)) {
+            unsigned int consume_index = (fifoIndexCount - s_wakeWordIndexCount - PRE_ROLL_SAMPLES) / OPUS_FRAME_SAMPLES; // Aligned to 20ms(OPUS frame length).
+            s_wakeWordIndexOffset = (fifoIndexCount - s_wakeWordIndexCount) % OPUS_FRAME_SAMPLES; // Total pre-roll sampleIndex in fifo
+            s_wakeWordIndexOffset = (s_wakeWordIndexOffset != 0)? (OPUS_FRAME_SAMPLES - s_wakeWordIndexOffset + PRE_ROLL_SAMPLES) : PRE_ROLL_SAMPLES;
+            SwFifoConsume(&s_pre_roll_fifo, consume_index * 40); // Discard extra data except 500ms pre-roll, 40bytes data per 20ms opus frame.
+        }
+        else {
+            s_wakeWordIndexOffset = fifoIndexCount - s_wakeWordIndexCount;
+        }
+    }
+    printf(LOG_TAG"s_wakeWordIndexOffset=%d, s_wakeWordIndexCount=%d\n", s_wakeWordIndexOffset, s_wakeWordIndexCount);
+}
+
+static void _HookPrerollPut(void)
+{
+    if (s_plc_event_ctx_index == 0) return;
+    
+    // Put data to the end of fifo.
+    VSP_CONTEXT *ctx_buffer;
+    unsigned int ctx_size;
+    VspGetSRAMContext(s_plc_event_ctx_index, &ctx_buffer, &ctx_size);
+    VSP_EXT_BUFFER *ext_buffer = DEV_TO_MCU((ctx_buffer->ext_buffer));
+    VSP_CODEC_DATA_HEADER *codec_header = &(ext_buffer->buffer.codec_data.codec_header);
+    unsigned int output_addr = (unsigned int) DEV_TO_MCU((ext_buffer->buffer.codec_data.data));
+    unsigned int frame_num = codec_header->frame_num;
+    unsigned int output_length = 0;
+    for (int i = 0; i < frame_num; i++) {
+        output_length += ext_buffer->buffer.codec_data.codec_size[i];
+    }
+    if (output_length) {
+        SwFifoUserPut(&s_pre_roll_fifo, (unsigned char *)output_addr, output_length);
+        // Discard the front data of fifo when the free size is not enough.
+        if (SwFifoFreeLen(&s_pre_roll_fifo) < (2*60)) {
+            SwFifoConsume(&s_pre_roll_fifo, 2*60);
+        }
+    }
+}
+#endif
 
 static int _HookProcessUart(unsigned int event_id)
 {
@@ -309,13 +393,28 @@ static int _HookProcessUart(unsigned int event_id)
         case 101:
         case 100:
         {
+#ifdef CONFIG_VSP_CF_BT_ENABLE_VOICE_PRE_ROLL
+            _HookWakeWordIndexSet();
+            if (s_bt_connect_timeout == 0) { // 天猫精灵APP连接4秒后才做唤醒处理
+                unsigned char cmdData[9] = {0};
+                cmdData[0] = UCA_WAKE_UP;
+                memcpy(cmdData + 1, (unsigned char *)&s_wakeWordIndexOffset, 4);
+                memcpy(cmdData + 5, (unsigned char *)&s_wakeWordIndexCount, 4);
+                UartSendCommandWithData(UCI_NOTIFY_TX_WAKEUP_STATE, cmdData, sizeof(cmdData));
+            }
+            break;
+#else
             if (s_bt_connect_timeout == 0) { // 天猫精灵APP连接4秒后才做唤醒处理
                 UartSendCommand(UCI_NOTIFY_TX_WAKEUP_STATE, UCA_WAKE_UP);
             }
+#endif
         }
             //s_wav_stream_state = 1;
         case DSP_PROCESS_DONE_EVENT_ID: // event : DSP callback
             {
+#ifdef CONFIG_VSP_CF_BT_ENABLE_VOICE_PRE_ROLL
+                _HookPrerollPut();
+#endif
                 if (s_bt_connect_timeout > 0) {
                     s_bt_connect_timeout--;
                 }
@@ -357,8 +456,16 @@ int HookEventResponse(PLC_EVENT plc_event)
     return 0;
 }
 
+#ifdef CONFIG_VSP_CF_BT_ENABLE_VOICE_PRE_ROLL
+// Buffer for 16kHz/16bit opus encoded voice pre-roll
+static unsigned int s_pre_roll_buffer[2*CONFIG_VSP_CF_BT_VOICE_PRE_ROLL_TIME/4];
+#endif
+
 int HookProcessInit(void)
 {
+#ifdef CONFIG_VSP_CF_BT_ENABLE_VOICE_PRE_ROLL
+    SwFifoInit(&s_pre_roll_fifo, s_pre_roll_buffer, sizeof(s_pre_roll_buffer));
+#endif
     return 0;
 }
 

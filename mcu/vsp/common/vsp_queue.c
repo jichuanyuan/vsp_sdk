@@ -52,7 +52,7 @@ int VspQueueIsEmpty(VSP_QUEUE *queue)
 
 int VspQueueIsFull(VSP_QUEUE *queue)
 {
-    return (((queue->tail + 1) % queue->size) == queue->head);
+    return (((queue->tail + queue->member_size) % queue->size) == queue->head);
 }
 
 #ifdef __VSP_QUEUE_SUPPORT_BUFFER__

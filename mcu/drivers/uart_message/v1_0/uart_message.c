@@ -11,7 +11,7 @@
 #include <errno.h>
 #include <misc_regs.h>
 
-
+#include <driver/usb_gadget.h>
 #include <driver/misc.h>
 #include <driver/uart.h>
 #include <driver/gpio.h>
@@ -55,31 +55,54 @@ static unsigned char _UartCalcCheckSum(unsigned char *buff, int length)
     unsigned char sum = 0;
     for (int i = 0; i < length; i++)
         sum = sum + buff[i];
-
     return (0x100-sum) & 0xFF;
 }
 
 static char _UartSendMessage(UART_COMMAND_PACKET_TX *ptx, unsigned char len)
 {
+#ifdef CONFIG_VSP_CF_BT_ENABLE_UART_SEND_OUTPUT_DATA_THROUGH_USB
+        GsWrite((const char *)ptx, len);
+#else
     for (int i = 0; i < len; i++)
         UartSendByte(UART_PORT0, (int)*(((char *)ptx) + i));
+#endif
 
     return 0;
 }
 
 char UartGetPacket(void)
 {
-    unsigned char *buff = (unsigned char *)&s_command_packet;
-    unsigned char ch = 0;
+    char *buff = (char *)&s_command_packet;
+    char ch = 0;
+#ifdef CONFIG_VSP_CF_BT_ENABLE_UART_SEND_OUTPUT_DATA_THROUGH_USB
+    while (GsRead(&ch,1) > 0) {
+#else
     while (UartTryRecvByte(UART_PORT0, &ch) == 0) {
+#endif
         if (ch == 0x04) {
             buff[0] = ch;
+#ifdef CONFIG_VSP_CF_BT_ENABLE_UART_SEND_OUTPUT_DATA_THROUGH_USB
+            GsRead(&ch,1);
+#else
             ch = UartRecvByte(UART_PORT0);
+#endif
             if (ch == 0xff) {
                 buff[1] = ch;
+#ifdef CONFIG_VSP_CF_BT_ENABLE_UART_SEND_OUTPUT_DATA_THROUGH_USB
+                buff[2] = 0;
+                GsRead(&buff[2],1);
+#else
                 buff[2] = UartRecvByte(UART_PORT0);
-                if (buff[2] <= (sizeof(s_command_packet.command_data)+6))
+#endif
+                if (buff[2] <= (sizeof(s_command_packet.command_data)+6)) {
+#ifdef CONFIG_VSP_CF_BT_ENABLE_UART_SEND_OUTPUT_DATA_THROUGH_USB
+                    for (int i = 0; i < buff[2]; i++) {
+                        GsRead(&buff[i + 3], 1);
+                    }
+#else
                     for (int i = 0; i < buff[2]; i++) buff[i + 3] = UartRecvByte(UART_PORT0);
+#endif
+                }
                 else
                     return -1;
 
@@ -135,10 +158,14 @@ char UartSendCommandWithData(UART_COMMAND_ID cmd, unsigned char *cmdData, unsign
     char temp_checksum = _UartCalcCheckSum(&tx_buff.payload_length, 3);
     temp_checksum += _UartCalcCheckSum((unsigned char *)cmdData, dataLen);
     _UartSendMessage(&tx_buff, 10);
+#ifdef CONFIG_VSP_CF_BT_ENABLE_UART_SEND_OUTPUT_DATA_THROUGH_USB
+    GsWrite((const char *)cmdData, dataLen);
+    GsWrite((const char *)&temp_checksum, 1);
+#else
     for (int i = 0; i < dataLen; i++)
         UartSendByte(UART_PORT0, (int)cmdData[i]);
     UartSendByte(UART_PORT0, (int) temp_checksum);
-
+#endif
     return 0;
 }
 
@@ -204,10 +231,14 @@ char UartSendImageinfo(void)
     temp_checksum += _UartCalcCheckSum(image_info, sizeof(image_info));
 
     _UartSendMessage(&tx_buff, 10);
+#ifdef CONFIG_VSP_CF_BT_ENABLE_UART_SEND_OUTPUT_DATA_THROUGH_USB
+    GsWrite((const char *)image_info, sizeof(image_info));
+    GsWrite((const char *)&temp_checksum, 1);
+#else
     for (int i = 0; i < sizeof(image_info); i++)
         UartSendByte(UART_PORT0, (int)image_info[i]);
     UartSendByte(UART_PORT0, (int) temp_checksum);
-
+#endif
     return 0;
 }
 
@@ -231,9 +262,13 @@ char UartSendPrepareBurnBtResult(unsigned char res)
     temp_checksum += _UartCalcCheckSum(&res, sizeof(res));
 
     _UartSendMessage(&tx_buff, 10);
+#ifdef CONFIG_VSP_CF_BT_ENABLE_UART_SEND_OUTPUT_DATA_THROUGH_USB
+    GsWrite((const char*)&res, 1);
+    GsWrite((const char*)&temp_checksum, 1);
+#else
     UartSendByte(UART_PORT0, (int)res);
     UartSendByte(UART_PORT0, (int) temp_checksum);
-
+#endif
     return 0;
 }
 
@@ -250,9 +285,12 @@ char UartSendWav(char *outbuff, unsigned int outbuff_length)
         .command_id      = 0x04
     };
     _UartSendMessage(&tx_buff, 10);
+#ifdef CONFIG_VSP_CF_BT_ENABLE_UART_SEND_OUTPUT_DATA_THROUGH_USB
+    GsWrite((const char*)outbuff, outbuff_length);
+#else
     for (int i = 0; i < outbuff_length; i++)
         UartSendByte(UART_PORT0, (int)outbuff[i]);
-
+#endif
     return 0;
 }
 
@@ -293,9 +331,13 @@ char UartSendCompressedAudio(char *outbuff, char length)
     char temp_checksum = _UartCalcCheckSum(&tx_buff.payload_length, 3);
     temp_checksum += _UartCalcCheckSum((unsigned char *)outbuff, length);
     _UartSendMessage(&tx_buff, 10);
+#ifdef CONFIG_VSP_CF_BT_ENABLE_UART_SEND_OUTPUT_DATA_THROUGH_USB
+    GsWrite((const char*)outbuff, length);
+    GsWrite((const char*)&temp_checksum, 1);
+#else
     for (int i = 0; i < length; i++)
         UartSendByte(UART_PORT0, (int)outbuff[i]);
     UartSendByte(UART_PORT0, (int) temp_checksum);
-
+#endif
     return 0;
 }

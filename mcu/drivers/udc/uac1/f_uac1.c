@@ -34,10 +34,102 @@
  * configuration descriptors are built on demand.
  */
 
-#ifdef CONFIG_MCU_UDC_UAC1_ENABLE_PLAYBACK
+#if defined (CONFIG_MCU_UDC_UAC1_ENABLE_CAPTURE) || defined (CONFIG_MCU_UDC_UAC1_ENABLE_PLAYBACK)
 static int generic_set_cmd(struct usb_audio_control *con, u8 cmd, int value);
 static int generic_get_cmd(struct usb_audio_control *con, u8 cmd);
 #endif
+
+extern void uac_core_playback_callback(unsigned int data_size);
+extern struct uac_internal_callbacks our_callback_ops;
+
+// --------------- volume config --------------------
+#define PLAYBACK_VOLUME_MIN -18
+#define PLAYBACK_VOLUME_MAX 18
+#define PLAYBACK_VOLUME_RES 1
+#define PLAYBACK_VOLUME_DEFAULT 0
+
+#define CAPTURE_VOLUME_MIN 0
+#define CAPTURE_VOLUME_MAX 100
+#define CAPTURE_VOLUME_RES 1
+#define CAPTURE_VOLUME_DEFAULT 0
+
+#define UAC1_FU_MUTE               (1 << 0)
+#define UAC1_FU_VOLUME             (1 << 1)
+#define UAC1_FU_BASS               (1 << 2)
+#define UAC1_FU_MID                (1 << 3)
+#define UAC1_FU_TREBLE             (1 << 4)
+#define UAC1_FU_GRAPHIC_EQUALIZER  (1 << 5)
+#define UAC1_FU_AUTOMATIC_GAIN     (1 << 6)
+
+#define FU_CONTROL_UNDEFINED      0x00
+#define MUTE_CONTROL              0x01
+#define VOLUME_CONTROL            0x02
+#define BASS_CONTROL              0x03
+#define MID_CONTROL               0x04
+#define TREBLE_CONTROL            0x05
+#define GRAPHIC_EQUALIZER_CONTROL 0x06
+#define AUTOMATIC_GAIN_CONTROL    0x07
+
+DECLARE_UAC_FEATURE_UNIT_DESCRIPTOR(0);
+
+typedef enum uac_info_type {
+	UAC_STREAM_DOWN = 0,
+	UAC_STREAM_UP,
+} uac_info_type_t;
+
+struct uac_info {
+	uac_info_type_t     type;
+	unsigned int        psize;
+	unsigned int        max_psize;
+	struct usb_request *req[UAC1_REQ_COUNT];
+};
+
+struct f_audio {
+	struct gaudio			card;
+
+	/* endpoints handle full and/or high speeds */
+	struct usb_ep			*out_ep;
+	struct usb_ep			*in_ep;
+
+	struct uac_info         downstream;
+	struct uac_info         upstream;
+
+	//spinlock_t			lock;
+	struct f_audio_buf *copy_buf;
+	//struct work_struct playback_work;
+	struct list_head play_queue;
+
+	/* Control Set command */
+	struct list_head cs;
+	u8 set_cmd;
+	struct usb_audio_control *set_con;
+	int cs_id;
+};
+
+// Will be rewritten during initialization
+static int ds_channel_num = 2;
+static int ds_sample_rate = 48000;
+static int ds_bit_width   = 2;
+static int us_channel_num = 1;
+static int us_sample_rate = 16000;
+static int us_bit_width   = 2;
+
+#define DS_REQ_BUF_SIZE (48 * 2 * 4) // 48k 16bit 4 channel
+#define US_REQ_BUF_SIZE (16 * 2 * 8) // 16k 16bit 8 channel
+#define MAX_PACKET_ONLY (1 << 7)
+#define TRIGGER_GATE 1950
+#define FACTOR 1000
+#define UAC1_NAME "UAC 1.0"
+
+static unsigned int first_xfer = 0;
+static unsigned int last_xfer_addr, last_xfer_size;
+
+static struct usb_function_instance *fi_uac1;
+static struct usb_function *f_uac1;
+static struct f_audio f_audio_;
+
+static unsigned char ds_req_buff[UAC1_REQ_COUNT][DS_REQ_BUF_SIZE]; // downstream req buff
+static unsigned char us_req_buff[UAC1_REQ_COUNT][US_REQ_BUF_SIZE];  // upstream req buff
 
 /*
  * We have two interfaces- AudioControl and AudioStreaming
@@ -83,7 +175,7 @@ DECLARE_UAC_AC_HEADER_DESCRIPTOR(1);
 /* 1 input terminal, 1 output terminal and 1 feature unit */
 
 #if defined (CONFIG_MCU_UDC_UAC1_ENABLE_CAPTURE) && defined (CONFIG_MCU_UDC_UAC1_ENABLE_PLAYBACK)
-#define UAC_DT_TOTAL_LENGTH (UAC_DT_AC_HEADER_LENGTH + UAC_DT_INPUT_TERMINAL_SIZE + UAC_DT_OUTPUT_TERMINAL_SIZE + UAC_DT_FEATURE_UNIT_SIZE(0) +  UAC_DT_INPUT_TERMINAL_SIZE + UAC_DT_OUTPUT_TERMINAL_SIZE)
+#define UAC_DT_TOTAL_LENGTH (UAC_DT_AC_HEADER_LENGTH + UAC_DT_INPUT_TERMINAL_SIZE + UAC_DT_OUTPUT_TERMINAL_SIZE + UAC_DT_FEATURE_UNIT_SIZE(0) +  UAC_DT_INPUT_TERMINAL_SIZE + UAC_DT_OUTPUT_TERMINAL_SIZE + UAC_DT_FEATURE_UNIT_SIZE(0))
 #elif defined (CONFIG_MCU_UDC_UAC1_ENABLE_CAPTURE)
 #define UAC_DT_TOTAL_LENGTH (UAC_DT_AC_HEADER_LENGTH + UAC_DT_INPUT_TERMINAL_SIZE + UAC_DT_OUTPUT_TERMINAL_SIZE)
 #elif defined (CONFIG_MCU_UDC_UAC1_ENABLE_PLAYBACK)
@@ -121,7 +213,10 @@ static struct uac1_ac_header_descriptor_1 ac_header_desc = {
 };
 
 #ifdef CONFIG_MCU_UDC_UAC1_ENABLE_PLAYBACK
-#define INPUT_TERMINAL_ID	1
+#define INPUT_TERMINAL_ID         1
+#define FEATURE_UNIT_ID_PLAYBACK  2
+#define OUTPUT_TERMINAL_ID        3
+
 static struct uac_input_terminal_descriptor input_terminal_desc = {
 	.bLength =		UAC_DT_INPUT_TERMINAL_SIZE,
 	.bDescriptorType =	USB_DT_CS_INTERFACE,
@@ -132,70 +227,87 @@ static struct uac_input_terminal_descriptor input_terminal_desc = {
 	.wChannelConfig =	0x3,
 };
 
-DECLARE_UAC_FEATURE_UNIT_DESCRIPTOR(0);
-
-#define FEATURE_UNIT_ID		2
-static struct uac_feature_unit_descriptor_0 feature_unit_desc = {
+static struct uac_feature_unit_descriptor_0 feature_unit_desc_playback = {
 	.bLength		= UAC_DT_FEATURE_UNIT_SIZE(0),
 	.bDescriptorType	= USB_DT_CS_INTERFACE,
 	.bDescriptorSubtype	= UAC_FEATURE_UNIT,
-	.bUnitID		= FEATURE_UNIT_ID,
+	.bUnitID		= FEATURE_UNIT_ID_PLAYBACK,
 	.bSourceID		= INPUT_TERMINAL_ID,
-	.bControlSize		= 2,
-	.bmaControls[0]		= (UAC_FU_MUTE | UAC_FU_VOLUME),
+	.bControlSize		= 1,
+	.bmaControls[0]		= (UAC1_FU_MUTE | UAC1_FU_VOLUME),
 };
 
-static struct usb_audio_control mute_control = {
-	.list = LIST_HEAD_INIT(mute_control.list),
-	.name = "Mute Control",
-	.type = UAC_FU_MUTE,
-	/* Todo: add real Mute control code */
-	.set = generic_set_cmd,
-	.get = generic_get_cmd,
-};
 
-static struct usb_audio_control volume_control = {
-	.list = LIST_HEAD_INIT(volume_control.list),
-	.name = "Volume Control",
-	.type = UAC_FU_VOLUME,
-	/* Todo: add real Volume control code */
-	.set = generic_set_cmd,
-	.get = generic_get_cmd,
-};
-
-static struct usb_audio_control_selector feature_unit = {
-	.list = LIST_HEAD_INIT(feature_unit.list),
-	.id = FEATURE_UNIT_ID,
-	.name = "Mute & Volume Control",
-	.type = UAC_FEATURE_UNIT,
-	.desc = (struct usb_descriptor_header *)&feature_unit_desc,
-};
-
-#define OUTPUT_TERMINAL_ID	3
 static struct uac1_output_terminal_descriptor output_terminal_desc = {
 	.bLength		= UAC_DT_OUTPUT_TERMINAL_SIZE,
 	.bDescriptorType	= USB_DT_CS_INTERFACE,
 	.bDescriptorSubtype	= UAC_OUTPUT_TERMINAL,
 	.bTerminalID		= OUTPUT_TERMINAL_ID,
-	.wTerminalType		= UAC_OUTPUT_TERMINAL_SPEAKER,
-	.bAssocTerminal		= FEATURE_UNIT_ID,
-	.bSourceID		= FEATURE_UNIT_ID,
+#ifdef CONFIG_MCU_UDC_UAC2_PLAYBACK_TERMINAL_TYPE
+	.wTerminalType      =  cpu_to_le16(CONFIG_MCU_UDC_UAC2_PLAYBACK_TERMINAL_TYPE),
+#else
+	.wTerminalType      =  cpu_to_le16(UAC_OUTPUT_TERMINAL_SPEAKER),
+#endif
+	.bAssocTerminal		= 0,
+	.bSourceID		= FEATURE_UNIT_ID_PLAYBACK,
+};
+
+static struct usb_audio_control mute_control_playback = {
+	.list = LIST_HEAD_INIT(mute_control_playback.list),
+	.name = "Mute Control",
+	.type = MUTE_CONTROL,
+	/* Todo: add real Mute control code */
+	.set = generic_set_cmd,
+	.get = generic_get_cmd,
+};
+
+static struct usb_audio_control volume_control_playback = {
+	.list = LIST_HEAD_INIT(volume_control_playback.list),
+	.name = "Volume Control",
+	.type = VOLUME_CONTROL,
+	/* Todo: add real Volume control code */
+	.set = generic_set_cmd,
+	.get = generic_get_cmd,
+};
+
+static struct usb_audio_control_selector feature_unit_playback = {
+	.list = LIST_HEAD_INIT(feature_unit_playback.list),
+	.id = FEATURE_UNIT_ID_PLAYBACK,
+	.name = "Mute & Volume",
+	.type = UAC_FEATURE_UNIT,
+	.desc = (struct usb_descriptor_header *)&feature_unit_desc_playback,
 };
 #endif
 
 #ifdef CONFIG_MCU_UDC_UAC1_ENABLE_CAPTURE
 #define AIN_INPUT_TERMINAL_ID	10
+#define USB_OUTPUT_TERMINAL_ID	11
+#define FEATURE_UNIT_ID_CAPTURE 12
+
 static struct uac_input_terminal_descriptor ain_input_terminal_desc = {
 	.bLength =		UAC_DT_INPUT_TERMINAL_SIZE,
 	.bDescriptorType =	USB_DT_CS_INTERFACE,
 	.bDescriptorSubtype =	UAC_INPUT_TERMINAL,
 	.bTerminalID =		AIN_INPUT_TERMINAL_ID,
-	.wTerminalType =	UAC_INPUT_TERMINAL_MICROPHONE,
+#ifdef CONFIG_MCU_UDC_UAC2_CAPTURE_TERMINAL_TYPE
+	.wTerminalType      =  cpu_to_le16(CONFIG_MCU_UDC_UAC2_CAPTURE_TERMINAL_TYPE),
+#else
+	.wTerminalType      =  cpu_to_le16(UAC_INPUT_TERMINAL_MICROPHONE),
+#endif
 	.bAssocTerminal =	0,
 	.wChannelConfig =	0x1,
 };
 
-#define USB_OUTPUT_TERMINAL_ID	11
+static struct uac_feature_unit_descriptor_0 feature_unit_desc_capture = {
+	.bLength		= UAC_DT_FEATURE_UNIT_SIZE(0),
+	.bDescriptorType	= USB_DT_CS_INTERFACE,
+	.bDescriptorSubtype	= UAC_FEATURE_UNIT,
+	.bUnitID		= FEATURE_UNIT_ID_CAPTURE,
+	.bSourceID		= AIN_INPUT_TERMINAL_ID,
+	.bControlSize		= 1,
+	.bmaControls[0]		= (UAC1_FU_MUTE | UAC1_FU_VOLUME | UAC1_FU_AUTOMATIC_GAIN),
+};
+
 static struct uac1_output_terminal_descriptor usb_output_terminal_desc = {
 	.bLength		= UAC_DT_OUTPUT_TERMINAL_SIZE,
 	.bDescriptorType	= USB_DT_CS_INTERFACE,
@@ -203,7 +315,42 @@ static struct uac1_output_terminal_descriptor usb_output_terminal_desc = {
 	.bTerminalID		= USB_OUTPUT_TERMINAL_ID,
 	.wTerminalType		= UAC_TERMINAL_STREAMING,
 	.bAssocTerminal		= 0,
-	.bSourceID		= AIN_INPUT_TERMINAL_ID,
+	.bSourceID		= FEATURE_UNIT_ID_CAPTURE,
+};
+
+static struct usb_audio_control mute_control_capture = {
+	.list = LIST_HEAD_INIT(mute_control_capture.list),
+	.name = "Mute Control",
+	.type = MUTE_CONTROL,
+	/* Todo: add real Mute control code */
+	.set = generic_set_cmd,
+	.get = generic_get_cmd,
+};
+
+static struct usb_audio_control volume_control_capture = {
+	.list = LIST_HEAD_INIT(volume_control_capture.list),
+	.name = "Volume Control",
+	.type = VOLUME_CONTROL,
+	/* Todo: add real Volume control code */
+	.set = generic_set_cmd,
+	.get = generic_get_cmd,
+};
+
+static struct usb_audio_control agc_control_capture = {
+	.list = LIST_HEAD_INIT(agc_control_capture.list),
+	.name = "AGC Control",
+	.type = AUTOMATIC_GAIN_CONTROL,
+	/* Todo: add real Volume control code */
+	.set = generic_set_cmd,
+	.get = generic_get_cmd,
+};
+
+static struct usb_audio_control_selector feature_unit_capture = {
+	.list = LIST_HEAD_INIT(feature_unit_capture.list),
+	.id = FEATURE_UNIT_ID_CAPTURE,
+	.name = "Mute & Volume & AGC Control",
+	.type = UAC_FEATURE_UNIT,
+	.desc = (struct usb_descriptor_header *)&feature_unit_desc_capture,
 };
 #endif
 
@@ -324,7 +471,6 @@ static struct usb_endpoint_descriptor as_in_ep_desc  = {
 };
 
 /* Class-specific AS ISO IN Endpoint Descriptor */
-#define MAX_PACKET_ONLY (1 << 7)
 static struct uac_iso_endpoint_descriptor as_iso_in_desc = {
 	.bLength =		UAC_ISO_ENDPOINT_DESC_SIZE,
 	.bDescriptorType =	USB_DT_CS_ENDPOINT,
@@ -342,12 +488,13 @@ static struct usb_descriptor_header *f_audio_desc[] = {
 #ifdef CONFIG_MCU_UDC_UAC1_ENABLE_PLAYBACK
 	(struct usb_descriptor_header *)&input_terminal_desc,
 	(struct usb_descriptor_header *)&output_terminal_desc,
-	(struct usb_descriptor_header *)&feature_unit_desc,
+	(struct usb_descriptor_header *)&feature_unit_desc_playback,
 #endif
 
 #ifdef CONFIG_MCU_UDC_UAC1_ENABLE_CAPTURE
 	(struct usb_descriptor_header *)&ain_input_terminal_desc,
 	(struct usb_descriptor_header *)&usb_output_terminal_desc,
+	(struct usb_descriptor_header *)&feature_unit_desc_capture,
 #endif
 
 #ifdef CONFIG_MCU_UDC_UAC1_ENABLE_PLAYBACK
@@ -374,6 +521,8 @@ static struct usb_descriptor_header *f_audio_desc[] = {
 
 enum {
 	STR_AC_IF,
+
+#if 0
 #ifdef CONFIG_MCU_UDC_UAC1_ENABLE_PLAYBACK
 	STR_INPUT_TERMINAL,
 	STR_INPUT_TERMINAL_CH_NAMES,
@@ -382,10 +531,17 @@ enum {
 	STR_AS_IF_ALT0,
 	STR_AS_IF_ALT1,
 #endif
+#endif
 };
 
 static struct usb_string strings_uac1[] = {
+#ifdef CONFIG_VSP_UAC_NAME_IN_WINDOWS
+	[STR_AC_IF].s = CONFIG_VSP_UAC_NAME_IN_WINDOWS, //"AC Interface",
+#else
 	[STR_AC_IF].s = "USB Audio Device", //"AC Interface",
+#endif
+
+#if 0
 #ifdef CONFIG_MCU_UDC_UAC1_ENABLE_PLAYBACK
 	[STR_INPUT_TERMINAL].s = "Input terminal",
 	[STR_INPUT_TERMINAL_CH_NAMES].s = "Channels",
@@ -393,6 +549,7 @@ static struct usb_string strings_uac1[] = {
 	[STR_OUTPUT_TERMINAL].s = "Output terminal",
 	[STR_AS_IF_ALT0].s = "AS Interface",
 	[STR_AS_IF_ALT1].s = "AS Interface",
+#endif
 #endif
 	{ },
 };
@@ -407,87 +564,7 @@ static struct usb_gadget_strings *uac1_strings[] = {
 	NULL,
 };
 
-static int ds_channel_num = 2;
-static int ds_sample_rate = 48000;
-static int ds_bit_width   = 2;
-static int us_channel_num = 1;
-static int us_sample_rate = 16000;
-static int us_bit_width   = 2;
-
-static struct usb_function_instance *fi_uac1;
-static struct usb_function *f_uac1;
-static int req_count = UAC1_REQ_COUNT;
-
-/*
- * This function is an ALSA sound card following USB Audio Class Spec 1.0.
- */
-
 /*-------------------------------------------------------------------------*/
-#if 0
-struct f_audio_buf {
-	u8 *buf;
-	int actual;
-	struct list_head list;
-};
-
-static struct f_audio_buf *f_audio_buffer_alloc(int buf_size)
-{
-	struct f_audio_buf *copy_buf = NULL;
-
-	copy_buf = kzalloc(sizeof *copy_buf, GFP_ATOMIC);
-	if (!copy_buf)
-		return ERR_PTR(-ENOMEM);
-
-	copy_buf->buf = kzalloc(buf_size, GFP_ATOMIC);
-	if (!copy_buf->buf) {
-		kfree(copy_buf);
-		return ERR_PTR(-ENOMEM);
-	}
-
-	return copy_buf;
-}
-
-static void f_audio_buffer_free(struct f_audio_buf *audio_buf)
-{
-	kfree(audio_buf->buf);
-	kfree(audio_buf);
-}
-#endif
-
-/*-------------------------------------------------------------------------*/
-
-typedef enum uac_info_type {
-	UAC_STREAM_DOWN = 0,
-	UAC_STREAM_UP,
-} uac_info_type_t;
-
-struct uac_info {
-	uac_info_type_t     type;
-	unsigned int        psize;
-	unsigned int        max_psize;
-	struct usb_request *req[UAC1_REQ_COUNT];
-};
-
-struct f_audio {
-	struct gaudio			card;
-
-	/* endpoints handle full and/or high speeds */
-	struct usb_ep			*out_ep;
-	struct usb_ep			*in_ep;
-
-	struct uac_info         downstream;
-	struct uac_info         upstream;
-
-	//spinlock_t			lock;
-	struct f_audio_buf *copy_buf;
-	//struct work_struct playback_work;
-	struct list_head play_queue;
-
-	/* Control Set command */
-	struct list_head cs;
-	u8 set_cmd;
-	struct usb_audio_control *set_con;
-};
 
 static inline struct f_audio *func_to_audio(struct usb_function *f)
 {
@@ -505,60 +582,6 @@ static inline uint num_channels(uint chanmask)
 
     return num;
 }
-
-/*-------------------------------------------------------------------------*/
-
-#if 0
-static void f_audio_playback_work(struct work_struct *data)
-{
-	struct f_audio *audio = container_of(data, struct f_audio,
-					playback_work);
-	struct f_audio_buf *play_buf;
-
-	//spin_lock_irq(&audio->lock);
-	if (list_empty(&audio->play_queue)) {
-		//spin_unlock_irq(&audio->lock);
-		return;
-	}
-	play_buf = list_first_entry(&audio->play_queue,
-			struct f_audio_buf, list);
-	list_del(&play_buf->list);
-	//spin_unlock_irq(&audio->lock);
-
-	u_audio_playback(&audio->card, play_buf->buf, play_buf->actual);
-	f_audio_buffer_free(play_buf);
-}
-#endif
-
-extern struct uac_internal_callbacks our_callback_ops;
-
-unsigned long long before_time, diff_time, care_time;
-unsigned int print_care_time;
-
-unsigned int rcv_size, rcv_size_diff, new_size;
-
-extern void uac_core_playback_callback(unsigned int data_size);
-static int f_audio_out_ep_complete(struct usb_ep *ep, struct usb_request *req)
-{
-	int err;
-
-	DBG ("%s %s %d\n", __func__, ep->name, req->actual);
-
-	uac_core_playback_callback(req->actual);
-	req->buf = (void *)get_next_buff();
-
-	err = usb_ep_queue(ep, req);
-	if (err)
-		ERROR("%s queue req: %d\n", ep->name, err);
-
-	return 0;
-}
-
-#define TRIGGER_GATE 1950
-static unsigned int first_xfer = 0;
-static unsigned int last_xfer_addr, last_xfer_size;
-
-unsigned int ain_handle;
 
 static int cal_lost_packet_num(unsigned long long time)
 {
@@ -578,6 +601,24 @@ static int cal_lost_packet_num(unsigned long long time)
     }
 
     return lost_num;
+}
+
+/*-------------------------------------------------------------------------*/
+
+static int f_audio_out_ep_complete(struct usb_ep *ep, struct usb_request *req)
+{
+	int err;
+
+	DBG ("%s %s %d\n", __func__, ep->name, req->actual);
+
+	uac_core_playback_callback(req->actual);
+	req->buf = (void *)get_next_buff();
+
+	err = usb_ep_queue(ep, req);
+	if (err)
+		ERROR("%s queue req: %d\n", ep->name, err);
+
+	return 0;
 }
 
 static int f_audio_in_ep_complete(struct usb_ep *ep, struct usb_request *req)
@@ -658,6 +699,7 @@ static void f_audio_complete(struct usb_ep *ep, struct usb_request *req)
 	u32 data = 0;
 	struct usb_ep *out_ep = audio->out_ep;
 	struct usb_ep *in_ep = audio->in_ep;
+	short volume = 0;
 
 	switch (status) {
 
@@ -668,10 +710,50 @@ static void f_audio_complete(struct usb_ep *ep, struct usb_request *req)
 			f_audio_in_ep_complete(ep, req);
 		else if (audio->set_con) {
 			memcpy(&data, req->buf, req->length);
-			DBG ("get data : 0x%x\n", data);
-			audio->set_con->set(audio->set_con, audio->set_cmd,
-					le16_to_cpu(data));
+			audio->set_con->set(audio->set_con, audio->set_cmd, le32_to_cpu(data));
+
+#ifdef CONFIG_MCU_UDC_UAC1_ENABLE_PLAYBACK
+			if (audio->cs_id == FEATURE_UNIT_ID_PLAYBACK) {
+				switch (audio->set_con->type) {
+					case MUTE_CONTROL:
+						DBG ("playback mute : %d\n", le32_to_cpu(data));
+						our_callback_ops.callback_ops.mute_callback(UAC2_CONTROL_DOWNSTREAM, le32_to_cpu(data));
+						break;
+					case VOLUME_CONTROL:
+						volume = (signed short)le32_to_cpu(data);
+						DBG ("playback volume : %d\n", volume);
+						our_callback_ops.callback_ops.volume_callback(UAC2_CONTROL_DOWNSTREAM, volume);
+						break;
+					default:
+						break;
+				}
+			}
+#endif
+
+#ifdef CONFIG_MCU_UDC_UAC1_ENABLE_CAPTURE
+			if (audio->cs_id == FEATURE_UNIT_ID_CAPTURE) {
+				switch (audio->set_con->type) {
+					case MUTE_CONTROL:
+						DBG ("capture mute : %d\n", le32_to_cpu(data));
+						our_callback_ops.callback_ops.mute_callback(UAC2_CONTROL_UPSTREAM, le32_to_cpu(data));
+						break;
+					case VOLUME_CONTROL:
+						volume = (signed short)le32_to_cpu(data);
+						DBG ("capture volume : %d\n", volume);
+						our_callback_ops.callback_ops.volume_callback(UAC2_CONTROL_UPSTREAM, volume);
+						break;
+					case AUTOMATIC_GAIN_CONTROL:
+						DBG ("capture agc : %d\n", le32_to_cpu(data));
+						our_callback_ops.callback_ops.auto_gain_control_callback(UAC2_CONTROL_UPSTREAM, le32_to_cpu(data));
+						break;
+					default:
+						break;
+				}
+			}
+#endif
+
 			audio->set_con = NULL;
+			audio->cs_id   = 0;
 		}
 		break;
 	default:
@@ -693,12 +775,13 @@ static int audio_set_intf_req(struct usb_function *f,
 	struct usb_audio_control_selector *cs;
 	struct usb_audio_control *con;
 
-	DBG("bRequest 0x%x, w_value 0x%04x, len %d, entity %d\n",
+	DBG ("bRequest 0x%x, w_value 0x%04x, len %d, entity %d\n",
 			ctrl->bRequest, w_value, len, id);
 
 	list_for_each_entry(cs, &audio->cs, list) {
 		if (cs->id == id) {
 			list_for_each_entry(con, &cs->control, list) {
+				DBG ("contype : %x con : %x\n", con->type, con_sel);
 				if (con->type == con_sel) {
 					audio->set_con = con;
 					break;
@@ -708,6 +791,7 @@ static int audio_set_intf_req(struct usb_function *f,
 		}
 	}
 
+	audio->cs_id = id;
 	audio->set_cmd = cmd;
 	req->context = audio;
 	req->complete = f_audio_complete;
@@ -730,7 +814,7 @@ static int audio_get_intf_req(struct usb_function *f,
 	struct usb_audio_control_selector *cs;
 	struct usb_audio_control *con;
 
-	DBG("bRequest 0x%x, w_value 0x%04x, len %d, entity %d\n",
+	DBG ("bRequest 0x%x, w_value 0x%04x, len %d, entity %d\n",
 			ctrl->bRequest, w_value, len, id);
 
 	list_for_each_entry(cs, &audio->cs, list) {
@@ -738,7 +822,7 @@ static int audio_get_intf_req(struct usb_function *f,
 			list_for_each_entry(con, &cs->control, list) {
 				if (con->type == con_sel && con->get) {
 					value = con->get(con, cmd);
-					DBG ("value : %d\n", value);
+					DBG ("send value : %x\n", value);
 					break;
 				}
 			}
@@ -763,26 +847,21 @@ static int audio_set_endpoint_req(struct usb_function *f,
 	u16			len = le16_to_cpu(ctrl->wLength);
 	//u16			w_value = le16_to_cpu(ctrl->wValue);
 
-	DBG("bRequest 0x%x, w_value 0x%04x, len %d, endpoint %d\n",
+	DBG ("bRequest 0x%x, w_value 0x%04x, len %d, endpoint %d\n",
 			ctrl->bRequest, w_value, len, ep);
 
 	switch (ctrl->bRequest) {
 	case UAC_SET_CUR:
 		value = len;
 		break;
-
 	case UAC_SET_MIN:
 		break;
-
 	case UAC_SET_MAX:
 		break;
-
 	case UAC_SET_RES:
 		break;
-
 	case UAC_SET_MEM:
 		break;
-
 	default:
 		break;
 	}
@@ -799,7 +878,7 @@ static int audio_get_endpoint_req(struct usb_function *f,
 	u16 len = le16_to_cpu(ctrl->wLength);
 	//u16 w_value = le16_to_cpu(ctrl->wValue);
 
-	DBG("bRequest 0x%x, w_value 0x%04x, len %d, endpoint %d\n",
+	DBG ("bRequest 0x%x, w_value 0x%04x, len %d, endpoint %d\n",
 			ctrl->bRequest, w_value, len, ep);
 
 	switch (ctrl->bRequest) {
@@ -818,8 +897,7 @@ static int audio_get_endpoint_req(struct usb_function *f,
 	return value;
 }
 
-static int
-f_audio_setup(struct usb_function *f, const struct usb_ctrlrequest *ctrl)
+static int f_audio_setup(struct usb_function *f, const struct usb_ctrlrequest *ctrl)
 {
 	struct usb_composite_dev *cdev = f->config->cdev;
 	struct usb_request	*req = cdev->req;
@@ -828,7 +906,7 @@ f_audio_setup(struct usb_function *f, const struct usb_ctrlrequest *ctrl)
 	u16			w_value = le16_to_cpu(ctrl->wValue);
 	u16			w_length = le16_to_cpu(ctrl->wLength);
 
-	DBG ("%s request type : %x req : %x index : %x value : %x length : %x\n", __func__,
+	DBG  ("%s request type : %x req : %x index : %x value : %x length : %x\n", __func__,
 		ctrl->bRequestType, ctrl->bRequest, w_index, w_value, w_length);
 
 	/* composite driver infrastructure handles everything; interface
@@ -894,11 +972,6 @@ static inline void free_ep(struct uac_info *info, struct usb_ep *ep)
     return ;
 }
 
-#define DS_REQ_BUF_SIZE (48 * 2 * 2) // 48k 16bit 2 channel
-#define US_REQ_BUF_SIZE (16 * 2 * 8) // 16k 16bit 8 channel
-static unsigned char ds_req_buff[UAC1_REQ_COUNT][DS_REQ_BUF_SIZE]; // downstream req buff
-static unsigned char us_req_buff[UAC1_REQ_COUNT][US_REQ_BUF_SIZE];  // upstream req buff
-
 static int f_audio_set_alt(struct usb_function *f, unsigned intf, unsigned alt)
 {
 	int err = 0;
@@ -958,9 +1031,15 @@ static int f_audio_set_alt(struct usb_function *f, unsigned intf, unsigned alt)
 						ERROR("%s ep alloc req failed\n", __func__);
 					}
 				}
+
+				if (our_callback_ops.callback_ops.notify_callback)
+					our_callback_ops.callback_ops.notify_callback(NOTIFY_STATUS_FUNCTION_UAC_DOWNSTREAM, USB_FUNC_STATUS_ENABLE);
 			} else {
 				uac_core_playback_stop_callback();
 				free_ep(info, out_ep);
+
+				if (our_callback_ops.callback_ops.notify_callback)
+					our_callback_ops.callback_ops.notify_callback(NOTIFY_STATUS_FUNCTION_UAC_DOWNSTREAM, USB_FUNC_STATUS_DISABLE);
 			}
 			break;
 #endif
@@ -1006,10 +1085,16 @@ static int f_audio_set_alt(struct usb_function *f, unsigned intf, unsigned alt)
 						ERROR ("%s ep alloc req failed\n", __func__);
 					}
 				}
+
+				if (our_callback_ops.callback_ops.notify_callback)
+					our_callback_ops.callback_ops.notify_callback(NOTIFY_STATUS_FUNCTION_UAC_UPSTREAM, USB_FUNC_STATUS_ENABLE);
 			} else{
 				uac_core_capture_stop_callback();
 				AudioBuffConsumeStop(our_callback_ops.callback_ops.ain_buff_handle);
 				free_ep(info, in_ep);
+
+				if (our_callback_ops.callback_ops.notify_callback)
+					our_callback_ops.callback_ops.notify_callback(NOTIFY_STATUS_FUNCTION_UAC_UPSTREAM, USB_FUNC_STATUS_DISABLE);
 			}
 			break;
 #endif
@@ -1062,7 +1147,6 @@ static void f_audio_build_desc(struct f_audio *audio)
 	return;
 }
 
-#define FACTOR 1000
 #if defined (CONFIG_MCU_UDC_UAC1_ENABLE_CAPTURE) || defined (CONFIG_MCU_UDC_UAC1_ENABLE_PLAYBACK)
 static void set_ep_max_packet_size(struct usb_endpoint_descriptor *ep_desc,
         bool is_downstream)
@@ -1131,13 +1215,15 @@ static int f_audio_bind(struct usb_configuration *c, struct usb_function *f)
 
 	ac_interface_desc.iInterface = us[STR_AC_IF].id;
 
+#if 0
 #ifdef CONFIG_MCU_UDC_UAC1_ENABLE_PLAYBACK
 	input_terminal_desc.iTerminal = us[STR_INPUT_TERMINAL].id;
 	input_terminal_desc.iChannelNames = us[STR_INPUT_TERMINAL_CH_NAMES].id;
-	feature_unit_desc.iFeature = us[STR_FEAT_DESC_0].id;
+	feature_unit_desc_playback.iFeature = us[STR_FEAT_DESC_0].id;
 	output_terminal_desc.iTerminal = us[STR_OUTPUT_TERMINAL].id;
 	as_interface_alt_0_desc.iInterface = us[STR_AS_IF_ALT0].id;
 	as_interface_alt_1_desc.iInterface = us[STR_AS_IF_ALT1].id;
+#endif
 #endif
 
 	f_audio_build_desc(audio);
@@ -1213,7 +1299,7 @@ fail:
 
 /*-------------------------------------------------------------------------*/
 
-#ifdef CONFIG_MCU_UDC_UAC1_ENABLE_PLAYBACK
+#if defined (CONFIG_MCU_UDC_UAC1_ENABLE_CAPTURE) || defined (CONFIG_MCU_UDC_UAC1_ENABLE_PLAYBACK)
 static int generic_set_cmd(struct usb_audio_control *con, u8 cmd, int value)
 {
 	con->data[cmd] = value;
@@ -1233,23 +1319,30 @@ static int control_selector_init(struct f_audio *audio)
 	INIT_LIST_HEAD(&audio->cs);
 
 #ifdef CONFIG_MCU_UDC_UAC1_ENABLE_PLAYBACK
-	list_add(&feature_unit.list, &audio->cs);
+	list_add(&feature_unit_playback.list, &audio->cs);
 
-	INIT_LIST_HEAD(&feature_unit.control);
-	list_add(&mute_control.list, &feature_unit.control);
-	list_add(&volume_control.list, &feature_unit.control);
+	INIT_LIST_HEAD(&feature_unit_playback.control);
+	list_add(&mute_control_playback.list, &feature_unit_playback.control);
+	list_add(&volume_control_playback.list, &feature_unit_playback.control);
 
-#if 0
-	volume_control.data[UAC__CUR] = 0xffc0;
-	volume_control.data[UAC__MIN] = 0xe3a0;
-	volume_control.data[UAC__MAX] = 0xfff0;
-	volume_control.data[UAC__RES] = 0x0030;
-#else
-	volume_control.data[UAC__CUR] = 100;
-	volume_control.data[UAC__MIN] = 0;
-	volume_control.data[UAC__MAX] = 100;
-	volume_control.data[UAC__RES] = 1;
+	volume_control_playback.data[UAC__CUR] = PLAYBACK_VOLUME_DEFAULT;
+	volume_control_playback.data[UAC__MIN] = PLAYBACK_VOLUME_MIN;
+	volume_control_playback.data[UAC__MAX] = PLAYBACK_VOLUME_MAX;
+	volume_control_playback.data[UAC__RES] = PLAYBACK_VOLUME_RES;
 #endif
+
+#ifdef CONFIG_MCU_UDC_UAC1_ENABLE_CAPTURE
+	list_add(&feature_unit_capture.list, &audio->cs);
+
+	INIT_LIST_HEAD(&feature_unit_capture.control);
+	list_add(&mute_control_capture.list, &feature_unit_capture.control);
+	list_add(&volume_control_capture.list, &feature_unit_capture.control);
+	list_add(&agc_control_capture.list, &feature_unit_capture.control);
+
+	volume_control_capture.data[UAC__CUR] = CAPTURE_VOLUME_DEFAULT;
+	volume_control_capture.data[UAC__MIN] = CAPTURE_VOLUME_MIN;
+	volume_control_capture.data[UAC__MAX] = CAPTURE_VOLUME_MAX;
+	volume_control_capture.data[UAC__RES] = CAPTURE_VOLUME_RES;
 #endif
 
 	return 0;
@@ -1294,8 +1387,6 @@ static void f_audio_unbind(struct usb_configuration *c, struct usb_function *f)
 	usb_free_all_descriptors(f);
 }
 
-static struct f_audio f_audio_;
-
 static struct usb_function *f_audio_alloc(struct usb_function_instance *fi)
 {
 	struct f_audio *audio;
@@ -1321,8 +1412,6 @@ static struct usb_function *f_audio_alloc(struct usb_function_instance *fi)
 
 	return &audio->card.func;
 }
-
-#define UAC1_NAME "UAC 1.0"
 
 static struct usb_function_driver uac1_usb_func = {
 	.name = UAC1_NAME,
@@ -1364,7 +1453,7 @@ int audio_bind(struct usb_composite_dev *cdev)
 
 	uac1_opts = container_of(fi_uac1, struct f_uac1_opts, func_inst);
 
-	uac1_opts->req_count = req_count;
+	uac1_opts->req_count = UAC1_REQ_COUNT;
 
 #if 0
 	uac1_opts->ds_channel_num = ds_channel_num;
@@ -1418,12 +1507,12 @@ int Uac1Init(const UAC2_CHANNEL_CONFIG *audio_in_config,
         void *private_data)
 {
     if (!audio_in_config || !audio_out_config) {
-        printf ("%s, invalid uac config\n", __func__);
+        ERROR ("%s, invalid uac config\n", __func__);
         return -1;
     }
 
     if (!device_description) {
-        printf ("%s, invalid uac device description\n", __func__);
+        ERROR ("%s, invalid uac device description\n", __func__);
         return -1;
     }
 
@@ -1444,9 +1533,3 @@ int Uac1Done(void)
     usb_function_unregister(&uac1_usb_func);
     return 0;
 }
-
-
-
-//DECLARE_USB_FUNCTION_INIT(uac1, f_audio_alloc_inst, f_audio_alloc);
-//MODULE_LICENSE("GPL");
-//MODULE_AUTHOR("Bryan Wu");

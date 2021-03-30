@@ -67,6 +67,20 @@ struct downstream_fifo_info {
     unsigned int position;
 };
 
+
+typedef int (*playback_cbk_t)(unsigned int w_ptr);
+
+struct uac_core_data_update_info {
+    unsigned int version;
+
+    unsigned int playback_buff_addr;
+    unsigned int playback_buff_len;
+};
+
+struct uac_core_data_update_cbk {
+    playback_cbk_t playback;
+};
+
 /*
  * uac_core_init - Init basic uac core data structure
  */
@@ -88,6 +102,18 @@ void uac_core_playback_start_callback(void);
 void uac_core_playback_stop_callback(void);
 void uac_core_capture_start_callback(void);
 void uac_core_capture_stop_callback(void);
+
+// ----------- 订阅 uac 上下行时读写指针的变化，通过回调 -----------
+
+/*
+ * uac_core_data_update_get_info：获取 uac 上下行 buff 的信息（地址和长度）
+ */
+int uac_core_data_update_get_info(struct uac_core_data_update_info *info);
+
+/*
+ * uac_core_data_update_callback_register：注册回调函数，用于获取 uac 上下行的读写指针，建议回调中增加圈数的统计
+ */
+int uac_core_data_update_callback_register(struct uac_core_data_update_cbk *cbk);
 
 // uac upstream lost packet detect
 extern unsigned int       uac_up_left_pkt_num;

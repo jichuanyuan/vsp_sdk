@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2021 NationalChip Co., Ltd
  * All Rights Reserved!
  *
  * audio_board.c: Audio Driver for GX8008_QFN88_NRE_UAC_V1.1_20180108 board
@@ -100,10 +100,10 @@ int AudioInBoardInit()
     regs->channel_sel.value = _channel_sel.value;
     regs->avad_ctrl.value = _avad_ctrl.value;
 
-    regs->adc_ldo_pd.value      = 0x00000000;
+    regs->adc_ldo_pd.value = 0x00000000;
     regs->adc_ldo_set.bits.ldo_voltage = 0x4;
 
-    regs->adc_clk_inv.value     = 0x00000000;
+    regs->adc_clk_inv.value = 0x00000000;
 
     regs->i2s_adcinfo.bits.second_sdata_en = 0;
 
@@ -113,31 +113,36 @@ int AudioInBoardInit()
     AudioInSetDigitalVadParamUsing(AUDIO_IN_READ_ITPARAM_ITL, 0x15000);
     AudioInSetDigitalVadParamUsing(AUDIO_IN_READ_ITPARAM_ITU, 0x15000);
 #endif
+
     AudioInSetMicDcEnable(AUDIO_IN_MIC_PRE_DC_FILTER_ENABLE | AUDIO_IN_MIC_POST_DC_FILTER_ENABLE);
     AudioInSetRefDcEnable(AUDIO_IN_REF_PRE_DC_FILTER_ENABLE | AUDIO_IN_REF_POST_DC_FILTER_ENABLE);
     AudioInSetMicEnable(0xff);
     AudioInSetMicGain(30);
 
+#if 0
     // Set Audio REF (Internal Loop)
     AudioInSetRefSource(AUDIO_IN_REF_SOURCE_INTERNAL_LOOP, 0, 1);
+#else
+    AudioInSetRefSource(AUDIO_IN_REF_SOURCE_AMIC, 3, 4);
+#endif
+
     AudioInSetRefEnable(0xff);
-    AudioInSetRefGain(0);
+    AudioInSetRefGain(15);
 
     return 0;
 }
 
 //=================================================================================================
-#if defined (CONFIG_BOARD_GX8008_NRE_UAC_1V4) || defined (CONFIG_BOARD_GX8008_NRE_UAC_1V5)
+#if defined(CONFIG_BOARD_GX8008_NRE_UAC_1V4) || defined(CONFIG_BOARD_GX8008_NRE_UAC_1V5)
 int AudioOutBoardInit()
 {
     GpioSetDirection(32, GPIO_DIRECTION_INPUT);
     mdelay(20); // Turn on the mute circuit to prevent popping
 
     AudioOutSetupDAC();
-
     GpioSetDirection(32, GPIO_DIRECTION_OUTPUT);
     GpioSetLevel(32, GPIO_LEVEL_HIGH);
-    mdelay(100);// Turn off the mute circuit
+    mdelay(100); // Turn off the mute circuit
 
     return 0;
 }
@@ -153,16 +158,16 @@ int AudioOutBoardInit()
 
     GpioSetDirection(31, GPIO_DIRECTION_OUTPUT);
     GpioSetLevel(31, GPIO_LEVEL_LOW);
-    mdelay(100);// Turn off the mute circuit
+    mdelay(100); // Turn off the mute circuit
 
     return 0;
 }
 #endif
 
-#if defined (CONFIG_BOARD_GX8008_NRE_UAC_1V0) || defined (CONFIG_BOARD_GX8008_NRE_UAC_1V2)
+#if defined(CONFIG_BOARD_GX8008_NRE_UAC_1V0) || defined(CONFIG_BOARD_GX8008_NRE_UAC_1V2)
 int AudioOutBoardInit()
 {
-     //No Audio Out
+    //No Audio Out
     return -1;
 }
 #endif

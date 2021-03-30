@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2021 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * misc_board.c: Misc settings for GX8008_QFN88_NRE_UAC_V1.1_20180108 board
@@ -49,20 +49,20 @@ static const PADMUX_PAD_CONFIG _pad_configs[] = {
   //{ 1, 1},  // POWERDOWN  |*PD1PORT01 |
     { 2, 0},  //*UART0RX    | PD1PORT02 |
     { 3, 0},  //*UART0TX    | PD1PORT03 |
-  //{ 4, 1},  //*OTPAVDDEN  | PD1PORT04 |
-  //{ 5, 3},  // SDBGTDI    | DDBGTDI   | SNDBGTDI    |*PD1PORT05
-  //{ 6, 3},  // SDBGTDO    | DDBGTDO   | SNDBGTDO    |*PD1PORT06
-  //{ 7, 4},  // SDBGTMS    | DDBGTMS   | SNDBGTMS    | PCM1INBCLK |*PD1PORT07
-  //{ 8, 4},  //*SDBGTCK    | DDBGTCK   | SNDBGTCK    | PCM1INLRCK | PD1PORT08
-  //{ 9, 4},  //*SDBGTRST   | DDBGTRST  | SNBGTRST    | PCM1INDAT0 | PD1PORT09
-    {14, 1},  //*PCMOUTMCLK | DUARTTX   | SNUARTTX    | PD1PORT14
-  //{15, 2},  //*PCMOUTDAT0 | SPDIF     | PD1PORT15
-  //{16, 1},  //*PCMOUTLRCK | PD1PORT16
-  //{17, 1},  //*PCMOUTBCLK | PD1PORT17
+    { 4, 1},  //*OTPAVDDEN  | PD1PORT04 |
+    { 5, 3},  // SDBGTDI    | DDBGTDI   | SNDBGTDI    |*PD1PORT05
+    { 6, 3},  // SDBGTDO    | DDBGTDO   | SNDBGTDO    |*PD1PORT06
+    { 7, 4},  // SDBGTMS    | DDBGTMS   | SNDBGTMS    | PCM1INBCLK |*PD1PORT07
+    { 8, 4},  //*SDBGTCK    | DDBGTCK   | SNDBGTCK    | PCM1INLRCK | PD1PORT08
+    { 9, 4},  //*SDBGTRST   | DDBGTRST  | SNBGTRST    | PCM1INDAT0 | PD1PORT09
+    {14, 3},  //*PCMOUTMCLK | DUARTTX   | SNUARTTX    | PD1PORT14
+    {15, 2},  //*PCMOUTDAT0 | SPDIF     | PD1PORT15
+    {16, 1},  //*PCMOUTLRCK | PD1PORT16
+    {17, 1},  //*PCMOUTBCLK | PD1PORT17
     {28, 0},  // SDA1       |*PD1PORT28
     {29, 0},  // SCL1       |*PD1PORT29
   //{31, 2},  // PCM0INDAT0 | PDMDAT2   |*PD1PORT31
-  //{32, 2},  // PCM0INMCLK | PDMDAT1   |*PD1PORT32
+    {32, 2},  // PCM0INMCLK | PDMDAT1   |*PD1PORT32
   //{33, 3},  // PCM0INLRCK | PDMDAT0   | PCM0OUTLRCK |*PD1PORT33
   //{34, 3},  // PCM0INBCLK | PDMCLK    | PCM0OUTBCLK |*PD1PORT34
 };

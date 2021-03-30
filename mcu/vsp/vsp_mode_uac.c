@@ -1144,8 +1144,10 @@ static int _UacPrepare(void)
 
 #define AUDIO_IN_PCM_ALIGN_SIZE 64
     pcm_value = (pcm_value + (AUDIO_IN_PCM_ALIGN_SIZE - 1)) / AUDIO_IN_PCM_ALIGN_SIZE * AUDIO_IN_PCM_ALIGN_SIZE;
-    if (pcm_value % (VSP_SAMPLE_RATE / 1000))
-        printf ("%s, <Warn> audio in interrupt time interval is not accurate\n", __func__);
+    if (pcm_value % (VSP_SAMPLE_RATE / 1000)) {
+        printf ("%s, <Warning> audio in interrupt time interval is not accurate\n", __func__);
+	return -1;
+    }
 
     audioin_intr_interval          = pcm_value / (VSP_SAMPLE_RATE / 1000);
     audioin_stable_intr_times      = _UacCalculateAudioinStableIntrTimes();
@@ -1598,7 +1600,16 @@ static int _UacModeInit(VSP_MODE_TYPE prev_mode)
     AudioInAgcConfig(AUDIO_IN_AGC_CONFIG_STATE_ENABLE, NULL);
 #endif
 
+#if defined(CONFIG_VSP_UAC_MODE_ENABLE_CAPTURE) && !defined(CONFIG_VSP_UAC_MODE_ENABLE_PLAYBACK)
+    // In recorded-only scenes
+    if (_UacPrepare()) {
+        printf ("UAC Mode Init Failed, Please Change Your Config In Menuconfig To Ensure That The Following Equation Holds \n");
+        printf ("((((\"Frame Number in a Context\" * \"Frame Length selects\"  * \"Sample Rate selects\" * 2 / 1000) / 128 * 32) + (64 - 1)) / 64 * 64) %% (\"Sample Rate selects\" / 1000) == 0\n");
+        return -1;
+    }
+#else
     _UacPrepare();
+#endif
 
     s_uac_state.uac_state = 1;
 
