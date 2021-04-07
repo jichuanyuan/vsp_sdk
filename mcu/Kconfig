@@ -244,6 +244,10 @@ config MCU_UDC_HID_PROTOCOL_HUACHUANGSHIXUN
     bool
     default n
 
+config MCU_UDC_HID_PROTOCOL_GENERIC_VOLUME_CONTROL
+    bool
+    default n
+
 config MCU_UDC_HID_ENABLE_DOWNSTREAM
     bool
     default n

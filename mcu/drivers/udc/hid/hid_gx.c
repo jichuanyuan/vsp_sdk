@@ -245,6 +245,30 @@ static struct hidg_func_descriptor our_hid_data = {
         0xC0,
     }
 };
+#elif defined CONFIG_MCU_UDC_HID_PROTOCOL_GENERIC_VOLUME_CONTROL
+static struct hidg_func_descriptor our_hid_data = {
+    .subclass            = 0, /* No subclass */
+    .protocol            = 0, /* Keyboard */
+    //.protocol        = 0, /* NULL */
+    .report_length        = REPORT_LENGTH,
+    .report_desc_length  = 27,
+	.report_desc         = {
+		0x05, 0x0C, //Usage Page (Consumer Devices)
+		0x09, 0x01, //Usage (Consumer Control)
+		0xA1, 0x01, //Collection (Application)
+			0x85, 0x01, //Report ID (1)
+			0x75, 0x01, //Report Size (1)
+			0x15, 0x00, //Logical Minimum (0)
+			0x25, 0x01, //Logical Maximum (1)
+			0x09, 0xE9, //Usage (Volume Increment)
+			0x09, 0xEA, //Usage (Volume Decrement)
+			0x95, 0x02, //Report Count (2)
+			0x81, 0x06, //Input (Data,Var,Rel,NWrp,Lin,Pref,NNul,Bit)
+			0x95, 0x06, //Report Count (6)
+			0x81, 0x01, //Input (Cnst,Ary,Abs)
+		0xC0, //End Collection
+	}
+};
 #elif defined (CONFIG_MCU_UDC_HID_PROTOCOL_HUACHUANGSHIXUN)
 static struct hidg_func_descriptor our_hid_data = {
     .subclass            = 0, /* No subclass */

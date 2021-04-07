@@ -246,6 +246,10 @@ if VSP_HAS_UAC_MODE
                 bool "Keyboard"
                 select MCU_UDC_HID_PROTOCOL_KEYBOARD
 
+            config VSP_UAC_MODE_HID_PROTOCOL_GENERIC_VOLUME_CONTROL
+                bool "Generic Volume Control"
+                select MCU_UDC_HID_PROTOCOL_GENERIC_VOLUME_CONTROL
+
             config VSP_UAC_MODE_HID_PROTOCOL_NONE
                 bool "No Protocol(naked data)"
                 select MCU_UDC_HID_PROTOCOL_NONE
