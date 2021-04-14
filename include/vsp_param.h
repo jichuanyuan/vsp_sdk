@@ -12,6 +12,12 @@
 
 #define VSP_PARAM_VERSION 0x20180428
 
+enum {
+    KWS_TYPE_MAJOR = 1,
+    KWS_TYPE_DEALY2DECODE = 0x40,   // 该唤醒词延迟唤醒
+    KWS_TYPE_REF_KWS = 0x10,        // 该唤醒词只有ref通道去做唤醒
+};
+
 typedef enum {
     // TODO: Put your param type here
     VSP_PARAM_TYPE_KWS,
@@ -38,7 +44,7 @@ typedef struct {
     char threshold[8];           // The threshold of kws
 #endif
     int  kws_value;              // The event id for mcu
-    int  major;                  // 1 -->> Major Kws, 0 -->> Shor instruction
+    int  major;                  // bit 0-->major kws, bit 1,2,3-->reverse; bit 4-->>ref_kws; bit 5-->> delay2decode; 
 } VSP_KWS_SOURCE;
 
 typedef struct {

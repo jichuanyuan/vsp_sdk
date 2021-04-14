@@ -356,8 +356,13 @@ int AudioOutPlay(const AUDIO_OUT_ROUTE route, const short *frame, const unsigned
     else if (route == AUDIO_OUT_ROUTE_BUFFER) {
         regs->audio_play_route[1].new_frame_start_addr.value = (unsigned int)frame;
         regs->audio_play_route[1].new_frame_end_addr.value = (unsigned int)frame + size - 1;
-        regs->audio_play_route[1].new_frame_pcm_len.value = size / sizeof(short) /    \
-                                                            (regs->audio_play_route[1].indata.bits.channel_sel == AUDIO_OUT_CHANNEL_MONO ? 1 : 2);
+
+        int frame_pcm_len = size / sizeof(short);
+        if (regs->audio_play_route[1].indata.bits.pcm_store_mode == 1)
+            frame_pcm_len /= (regs->audio_play_route[1].indata.bits.channel_sel == AUDIO_OUT_CHANNEL_MONO ? 1 : 2);
+
+        regs->audio_play_route[1].new_frame_pcm_len.value = frame_pcm_len;
+
         regs->audio_play_route[1].set_newframe_ctrl.value = 2;
     }
 
@@ -402,6 +407,15 @@ int AudioOutStop(const AUDIO_OUT_ROUTE route)
     regs->audio_play_int.value = (1 << 21); // cpu reopen audio play
     regs->audio_play_ctrl.bits.work_soft_rstn = 0;
     regs->audio_play_ctrl.bits.i2s_data_stop  = 0;
+
+    return 0;
+}
+
+int AudioOutSetStoreMode(const AUDIO_OUT_STORE_MODE mode)
+{
+    volatile AUDIO_OUT_REGS *regs = (volatile AUDIO_OUT_REGS *)(MCU_REG_BASE_AOUT);
+
+    regs->audio_play_route[1].indata.bits.pcm_store_mode = mode;
 
     return 0;
 }

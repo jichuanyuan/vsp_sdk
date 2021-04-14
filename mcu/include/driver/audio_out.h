@@ -79,6 +79,13 @@ typedef enum {
 
 int AudioOutSetTrack(const AUDIO_OUT_TRACK track);
 
+typedef enum {
+    AUDIO_OUT_STORE_UNINTERLACED = 0,
+    AUDIO_OUT_STORE_INTERLACED,
+} AUDIO_OUT_STORE_MODE;
+
+int AudioOutSetStoreMode(const AUDIO_OUT_STORE_MODE mode);
+
 //-------------------------------------------------------------------------------------------------
 // For UAC sync (Route Buffer Only)
 

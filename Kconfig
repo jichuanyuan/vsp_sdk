@@ -71,6 +71,11 @@ if VSP_OUT_INTERLACED
         range 1 VSP_OUT_NUM
         default VSP_OUT_NUM
 endif
+if !VSP_OUT_INTERLACED
+    config VSP_OUT_INTERLACED_NUM
+        int
+        default 0
+endif
 
 comment ""
 comment "Frame settings:"

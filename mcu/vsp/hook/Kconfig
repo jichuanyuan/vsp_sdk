@@ -51,13 +51,23 @@ menu "VSP Customize Functions Settings"
             help
                 "Detail:"
 
+        config VSP_CUSTOMIZE_FUNCTION_8008C_BK3266_CONFERENCE_V1_0
+            bool "v1.0 for 8008c+bk3266 conference demo"
+            help
+                "Detail:"
+
+        config VSP_CUSTOMIZE_FUNCTION_CODEC_V1_0
+            bool "v1.0 for codec demo"
+            help
+                "Detail:"
+
         source "mcu/vsp/hook/*/hook.name"
 
     endchoice
 
     menu "Customize Functions Setting"
 
-        if VSP_CUSTOMIZE_FUNCTION_BLUETOOTH_V1_0 || VSP_CUSTOMIZE_FUNCTION_SIMULATOR_V2_0 || VSP_CUSTOMIZE_FUNCTION_BK7251_8008C_V1_0
+        if VSP_CUSTOMIZE_FUNCTION_BLUETOOTH_V1_0 || VSP_CUSTOMIZE_FUNCTION_SIMULATOR_V2_0 || VSP_CUSTOMIZE_FUNCTION_BK7251_8008C_V1_0 || VSP_CUSTOMIZE_FUNCTION_8008C_BK3266_CONFERENCE_V1_0
             config VSP_CF_BT_V1_0_ENABLE_UART_SEND_OUTPUT_DATA
                 bool "Enable Uart Send Output Data"
                 default y
@@ -219,6 +229,9 @@ menu "VSP Customize Functions Settings"
                 default y
         endif
 
+        if VSP_CUSTOMIZE_FUNCTION_CODEC_V1_0
+
+        endif
 
 
         source "mcu/vsp/hook/*/Kconfig"

@@ -83,6 +83,22 @@ int UsbCompositeDone(void);
 
 // ------------------------------ gadget uac --------------------------------------
 
+// ds : downstream(playback) us : upstream(capture)
+struct uac_control_info {
+    short volume_ds_cur;
+    short volume_ds_min;
+    short volume_ds_max;
+
+    short volume_us_cur;
+    short volume_us_min;
+    short volume_us_max;
+
+    // 1 : mute , 0 : not mute
+    char mute_ds;
+    char mute_us;
+};
+
+int UacGetControlInfo(struct uac_control_info *info);
 unsigned int Uac2GetState(void);
 unsigned int/*UAC2_STATE*/ Uac2HidGetState(void);
 

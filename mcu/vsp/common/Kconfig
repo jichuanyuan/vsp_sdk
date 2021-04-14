@@ -146,6 +146,10 @@ menu "VSP Basic Functions settings"
             depends on VSP_VOICE_PLAYER_ENABLE
             depends on VSP_PLC_LOAD_EVENT_BEHAVIOR_CONFIG_ENABLE
 
+        config VSP_PLC_ENABLE_SYS_EVENT
+            bool "Enable system event"
+            default y
+
     endmenu # "Vsp Plc Settings"
 
     menuconfig VSP_AGC_FUNCTION_ENABLE

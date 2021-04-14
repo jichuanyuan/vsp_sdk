@@ -131,7 +131,11 @@ typedef struct {
 //=================================================================================================
 
 #ifdef CONFIG_VSP_UAC_MODE_ENABLE_PLAYBACK
-#define AUDIO_BUFF_STORE_TIME_MS 50 //ms
+# ifdef CONFIG_VSP_UAC_MODE_PLAYBACK_AUDIO_BUFF_STORE_TIME_MS
+# define AUDIO_BUFF_STORE_TIME_MS CONFIG_VSP_UAC_MODE_PLAYBACK_AUDIO_BUFF_STORE_TIME_MS //ms
+# else
+# define AUDIO_BUFF_STORE_TIME_MS 50 //ms
+# endif
 #define AUDIO_OUT_BUFFER_SIZE (VSP_UAC_MODE_PLAYBACK_SAMPLE_RATE / 1000 * CONFIG_VSP_UAC_MODE_PLAYBACK_CHANNEL_NUMBER * (CONFIG_VSP_UAC_MODE_PLAYBACK_BIT_WIDTH / 8) * AUDIO_BUFF_STORE_TIME_MS)
 #else
 #define AUDIO_OUT_BUFFER_SIZE (8192)
@@ -254,6 +258,13 @@ static int _UacDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
             VSP_CONTEXT *context = DEV_TO_MCU(request->process_done.context_addr);
             short *out_buffer = DEV_TO_MCU(context->out_buffer);
 
+#ifdef CONFIG_VSP_PLC_ENABLE_SYS_EVENT
+            PLC_EVENT plc_event;
+            plc_event.event_id = DSP_PROCESS_DONE_EVENT_ID;
+            plc_event.ctx_index = context->ctx_index;
+            VspTriggerPlcEvent(plc_event); // Notify to send wav to bluetooth
+#endif
+
             if (!s_uac_state.mute_enable) {
 #ifdef CONFIG_VSP_UAC_WORKS_ON_SRAM
                 AudioBuffProduce(s_uac_state.audio_in_handle, out_buffer, VspGetSRAMMicBufferLength());
@@ -305,7 +316,9 @@ static int _UacDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
 
 static int _UacUsbAudioPlayCallback(unsigned int read_addr, unsigned int size)
 {
+#ifdef CONFIG_VSP_UAC_MODE_PLAYBACK_THROUGH_AUDIOOUT
     AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, (short *)read_addr, size);
+#endif
     return 0;
 }
 
@@ -1439,7 +1452,11 @@ static void _UacConfig(uac_core_config_t *config, UAC2_CHANNEL_CONFIG *playback,
     config->policy = UAC_CLOCK_SYNC_THROUGH_CAPTURE;
 #else
     if (config->playback_enable) {
+#ifdef CONFIG_VSP_UAC_MODE_PLAYBACK_THROUGH_AUDIOOUT
         config->policy = UAC_CLOCK_SYNC_THROUGH_PLAYBACK;
+#else
+        config->policy = UAC_CLOCK_SYNC_THROUGH_CAPTURE;
+#endif
     } else if (config->capture_enable) {
         config->policy = UAC_CLOCK_SYNC_THROUGH_CAPTURE;
     }
@@ -1516,9 +1533,11 @@ static int _UacModeInit(VSP_MODE_TYPE prev_mode)
     s_uac2_callback.aout_buff_handle = s_uac_state.audio_out_handle;
 
 #ifdef CONFIG_VSP_UAC_MODE_ENABLE_PLAYBACK
+# ifdef CONFIG_VSP_UAC_MODE_PLAYBACK_THROUGH_AUDIOOUT
     AUDIO_OUT_BUFFER_CONFIG buffer_config;
     _UacAudioBuffInit(&buffer_config);
     AudioOutInit(NULL, &buffer_config);
+# endif
 #endif
 
     // Audio Out -> UAC Input
@@ -1803,6 +1822,29 @@ static void _UacModeTick(void)
 
     uac_core_task();
     AudioBuffPrintStatus(0);
+
+#ifdef CONFIG_VSP_PLC_ENABLE_SYS_EVENT
+    if (usb_dev_status.changed == 1) {
+        usb_dev_status.changed = 0;
+        if (usb_dev_status.st.status == 3) {
+
+        } else if (usb_dev_status.st.status == 0) {
+            PLC_EVENT plc_event = {.event_id = 80, .ctx_index = 0};
+            VspTriggerPlcEvent(plc_event);
+        }
+    }
+    if (usb_uac_ds_status.changed == 1) {
+        usb_uac_ds_status.changed = 0;
+        if (usb_uac_ds_status.st.enable == 1) {
+            PLC_EVENT plc_event = {.event_id = 81, .ctx_index = 0};
+            VspTriggerPlcEvent(plc_event);
+        } else {
+            PLC_EVENT plc_event = {.event_id = 80, .ctx_index = 0};
+            VspTriggerPlcEvent(plc_event);
+        }
+    }
+
+#endif
 
     _UacModeTask();
 }

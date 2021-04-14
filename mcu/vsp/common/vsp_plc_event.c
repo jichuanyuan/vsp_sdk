@@ -144,6 +144,12 @@ int VspTriggerPlcEvent(PLC_EVENT plc_event)
 //    if (plc_event.event_id > 99)
 //        printf(LOG_TAG"event_id = %d\n", plc_event.event_id);
 
+#ifndef CONFIG_VSP_PLC_ENABLE_SYS_EVENT
+    if (plc_event.event_id < 100) {
+        return -1;
+    }
+#endif
+
 #ifdef CONFIG_VSP_PLC_LOAD_EVENT_BEHAVIOR_CONFIG_ENABLE
     for (int i = 0; i < CONFIG_VSP_PLC_EVENT_REGIST_NUM; i++) {
         if (s_plc_event_behavior[i].event_id == plc_event.event_id) {

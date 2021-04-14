@@ -35,14 +35,21 @@ static const PADMUX_PAD_CONFIG _pad_configs[] = {
 //  { 7, 4},  // SDBGTMS     | DDBGTMS     | SDA1        | PCM1INBCLK | PD1PORT07
     { 8, 2},  // SDBGTCK     | DDBGTCK     | SDA1        | PCM1INLRCK | PD1PORT08
     { 9, 2},  // SDBGTRST    | DDBGTRST    | SCL1        | PCM1INDAT0 | PD1PORT09
+#ifdef CONFIG_DSP_ENABLE_PRINTF
     {10, 1},  // PCM0OUTMCLK | DUARTTX     | SDA0        | SPI1SCK    | PD1PORT14
 //  {11, 3},  // PCM0OUTAT0  | SPI1MOSI    | SCL0        | PD1PORT15
 //  {12, 2},  // PCM0OUTLRCK | SPI1CSn     | PD1PORT16
 //  {13, 2},  // PCM0OUTBCLK | SPI1MISO    | PD1PORT17
+#else
+    {10, 0},  // PCM0OUTMCLK | DUARTTX     | SDA0        | SPI1SCK    | PD1PORT14
+    {11, 0},  // PCM0OUTAT0  | SPI1MOSI    | SCL0        | PD1PORT15
+    {12, 0},  // PCM0OUTLRCK | SPI1CSn     | PD1PORT16
+    {13, 0},  // PCM0OUTBCLK | SPI1MISO    | PD1PORT17
+#endif
     {14, 0},  // SPI0WP      | SDA1        | PD1PORT28
     {15, 0},  // SPI0HOLD    | SCL1        | PD1PORT29
 //  {16, 2},  // PCM0INDAT0  | IR          | PD1PORT31
-//  {17, 2},  // PCM0INMCLK  | PDMDAT1     | PD1PORT32
+  {17, 2},  // PCM0INMCLK  | PDMDAT1     | PD1PORT32
 //  {18, 3},  // PCM0INLRCK  | PDMDAT0     | PCM0OUTLRCK | PD1PORT33
 //  {19, 3},  // PCM0INBCLK  | PDMCLK      | PCM0OUTBCLK | PD1PORT34
 };

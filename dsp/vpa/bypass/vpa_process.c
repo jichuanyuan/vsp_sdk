@@ -120,6 +120,7 @@ int VspProcessStandby(VSP_CONTEXT *context)
 
 int VspProcessTalking(VSP_CONTEXT *context)
 {
+    _DoBypassCopy(context);
     return 0;
 }
 

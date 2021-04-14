@@ -13,10 +13,13 @@ typedef struct {
 } PLC_EVENT;
 
 // Private Event ID [1~99] for PLC
-#define VSP_WAKE_UP_EVENT_ID          (90)
-#define ESR_GOODBYE_EVENT_ID          (99)  // It defined in the plc_json
-#define DSP_PROCESS_DONE_EVENT_ID     (98)  // Used to notify board to send wav to bluetooth
-#define AUDIO_IN_RECORD_DONE_EVENT_ID (97)
+#define VSP_WAKE_UP_EVENT_ID            (90)
+#define ESR_GOODBYE_EVENT_ID            (99)  // It defined in the plc_json
+#define DSP_PROCESS_DONE_EVENT_ID       (98)  // Used to notify board to send wav to bluetooth
+#define AUDIO_IN_RECORD_DONE_EVENT_ID   (97)
+
+#define UAC_DOWN_STREAM_ON              (81)
+#define UAC_DOWN_STREAM_OFF             (80)
 
 //=============================================================================//
 typedef enum {
