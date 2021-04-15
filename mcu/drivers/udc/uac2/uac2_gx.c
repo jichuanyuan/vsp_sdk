@@ -2382,6 +2382,30 @@ static int uac2_mod_uninit(void)
     return 0;
 }
 
+#ifdef CONFIG_VSP_UAC_VERSION_2
+int UacGetControlInfo(struct uac_control_info *info)
+{
+    if (!info)
+        return -1;
+
+#ifdef CONFIG_MCU_UDC_UAC2_ENABLE_PLAYBACK
+    info->volume_ds_cur = cur_volume;
+    info->volume_ds_min = PLAYBACK_VOLUME_MIN;
+    info->volume_ds_max = PLAYBACK_VOLUME_MAX;
+    info->mute_ds       = cur_mute;
+#endif
+
+#ifdef CONFIG_MCU_UDC_UAC2_ENABLE_CAPTURE
+    info->volume_us_cur = cur_volume_c;
+    info->volume_us_min = CAPTURE_VOLUME_MIN;
+    info->volume_us_max = CAPTURE_VOLUME_MAX;
+    info->mute_us       = cur_mute_c;
+#endif
+
+    return 0;
+}
+#endif
+
 int Uac2DoConfig(struct usb_configuration *c)
 {
     int status;

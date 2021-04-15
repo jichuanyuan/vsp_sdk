@@ -209,8 +209,8 @@ struct uac1_output_terminal_descriptor {
 #define UAC_OUTPUT_TERMINAL_COMMUNICATION_SPEAKER    0x306
 #define UAC_OUTPUT_TERMINAL_LOW_FREQ_EFFECTS_SPEAKER    0x307
 
-/* Set bControlSize = 2 as default setting */
-#define UAC_DT_FEATURE_UNIT_SIZE(ch)        (7 + ((ch) + 1) * 2)
+/* Set bControlSize = 1 as default setting */
+#define UAC_DT_FEATURE_UNIT_SIZE(ch)        (7 + ((ch) + 1) * 1)
 
 /* As above, but more useful for defining your own descriptors: */
 #define DECLARE_UAC_FEATURE_UNIT_DESCRIPTOR(ch)            \
@@ -221,7 +221,7 @@ struct uac1_output_terminal_descriptor {
         __u8  bUnitID;                        \
         __u8  bSourceID;                    \
         __u8  bControlSize;                    \
-        __le16 bmaControls[ch + 1];                \
+        __u8 bmaControls[ch + 1];                \
         __u8  iFeature;                        \
     } __attribute__ ((packed))
 

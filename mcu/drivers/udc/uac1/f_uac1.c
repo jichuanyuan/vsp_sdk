@@ -712,6 +712,8 @@ static void f_audio_complete(struct usb_ep *ep, struct usb_request *req)
 			memcpy(&data, req->buf, req->length);
 			audio->set_con->set(audio->set_con, audio->set_cmd, le32_to_cpu(data));
 
+			DBG ("cmd : %d\n", audio->set_cmd);
+
 #ifdef CONFIG_MCU_UDC_UAC1_ENABLE_PLAYBACK
 			if (audio->cs_id == FEATURE_UNIT_ID_PLAYBACK) {
 				switch (audio->set_con->type) {
@@ -1325,6 +1327,7 @@ static int control_selector_init(struct f_audio *audio)
 	list_add(&mute_control_playback.list, &feature_unit_playback.control);
 	list_add(&volume_control_playback.list, &feature_unit_playback.control);
 
+	mute_control_playback.data[1] = 0;
 	volume_control_playback.data[UAC__CUR] = PLAYBACK_VOLUME_DEFAULT;
 	volume_control_playback.data[UAC__MIN] = PLAYBACK_VOLUME_MIN;
 	volume_control_playback.data[UAC__MAX] = PLAYBACK_VOLUME_MAX;
@@ -1339,6 +1342,7 @@ static int control_selector_init(struct f_audio *audio)
 	list_add(&volume_control_capture.list, &feature_unit_capture.control);
 	list_add(&agc_control_capture.list, &feature_unit_capture.control);
 
+	mute_control_capture.data[1] = 0;
 	volume_control_capture.data[UAC__CUR] = CAPTURE_VOLUME_DEFAULT;
 	volume_control_capture.data[UAC__MIN] = CAPTURE_VOLUME_MIN;
 	volume_control_capture.data[UAC__MAX] = CAPTURE_VOLUME_MAX;
@@ -1478,6 +1482,30 @@ int audio_unbind(struct usb_composite_dev *cdev)
 }
 
 //------------------------------ API ------------------------------------------
+
+#ifdef CONFIG_VSP_UAC_VERSION_1
+int UacGetControlInfo(struct uac_control_info *info)
+{
+	if (!info)
+		return -1;
+
+#ifdef CONFIG_MCU_UDC_UAC1_ENABLE_PLAYBACK
+	info->volume_ds_cur = volume_control_playback.data[UAC__CUR];
+	info->volume_ds_min = volume_control_playback.data[UAC__MIN];
+	info->volume_ds_max = volume_control_playback.data[UAC__MAX];
+	info->mute_ds       = mute_control_playback.data[1];
+#endif
+
+#ifdef CONFIG_MCU_UDC_UAC1_ENABLE_CAPTURE
+	info->volume_us_cur = volume_control_capture.data[UAC__CUR];
+	info->volume_us_min = volume_control_capture.data[UAC__MIN];
+	info->volume_us_max = volume_control_capture.data[UAC__MAX];
+	info->mute_us       = mute_control_capture.data[1];
+#endif
+
+	return 0;
+}
+#endif
 
 int Uac1DoConfig(struct usb_configuration *c)
 {
