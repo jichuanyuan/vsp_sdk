@@ -89,6 +89,27 @@ typedef enum {
 
     UCA_CANCEL = 0,
 
+
+    UCA_VOLUME_NUTE = 99,
+    UCA_VOLUME_0 = 99,
+    UCA_VOLUME_1,
+    UCA_VOLUME_2,
+    UCA_VOLUME_3,
+    UCA_VOLUME_4,
+    UCA_VOLUME_5,
+    UCA_VOLUME_6,
+    UCA_VOLUME_7,
+    UCA_VOLUME_8,
+    UCA_VOLUME_9,
+    UCA_VOLUME_10,
+    UCA_VOLUME_11,
+    UCA_VOLUME_12,
+    UCA_VOLUME_13,
+    UCA_VOLUME_14,
+    UCA_VOLUME_15,
+    UCA_VOLUME_16,
+    UCA_VOLUME_17,
+
 } UART_COMMAND_ACTION;
 
 //=================================================================================================

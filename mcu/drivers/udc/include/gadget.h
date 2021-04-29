@@ -2,7 +2,7 @@
 #define __LINUX_USB_GADGET_H
 
 #include <errno.h>
-#include "list.h"
+#include <list.h>
 
 struct usb_ep;
 

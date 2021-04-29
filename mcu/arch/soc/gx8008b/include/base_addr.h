@@ -26,6 +26,7 @@
 // AHB->APB1 (APB1 Clock)
 #define MCU_BUS_BASE_APB1        0xa0300000
 #define     MCU_REG_BASE_SPI1        0xa0303000
+#define     MCU_REG_BASE_SPI1_CS     0xa030a168
 #define     MCU_REG_BASE_GPIO1       0xa0305000
 #define     MCU_REG_BASE_GPIO2       0xa0306000
 #define     MCU_REG_BASE_GPIO3       0xa0307000
@@ -134,6 +135,7 @@
 #define MCU_IRQ_COUNTER1        11
 #define MCU_IRQ_COUNTER2        12
 #define MCU_IRQ_COUNTER3        13
+#define MCU_IRQ_GENERAL_SPI     14
 
 #define MCU_IRQ_GPIO0           16
 #define MCU_IRQ_GPIO1           17
@@ -157,7 +159,7 @@
 // Address Offset
 
 #define MCU_TO_DEV(x) ((unsigned int)x >= 0x40000000 ?\
-		(void *)((unsigned int)x - 0x40000000) : (void *)((unsigned int)x - 0x20000000))
+        (void *)((unsigned int)x - 0x40000000) : (void *)((unsigned int)x - 0x20000000))
 #define DEV_TO_MCU(x) ((void *)((unsigned int)x + 0x40000000))
 
 #endif

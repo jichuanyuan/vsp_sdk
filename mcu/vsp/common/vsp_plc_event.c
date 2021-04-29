@@ -36,7 +36,7 @@
 //=================================================================================================
 
 
-#define VSP_PLC_MISC_QUEUE_LEN 8
+#define VSP_PLC_MISC_QUEUE_LEN 16
 static unsigned char s_plc_misc_event_queue_buffer[VSP_PLC_MISC_QUEUE_LEN * sizeof(PLC_EVENT)] = {0};
 VSP_QUEUE s_plc_misc_event_queue;
 
@@ -153,13 +153,13 @@ int VspTriggerPlcEvent(PLC_EVENT plc_event)
 #ifdef CONFIG_VSP_PLC_LOAD_EVENT_BEHAVIOR_CONFIG_ENABLE
     for (int i = 0; i < CONFIG_VSP_PLC_EVENT_REGIST_NUM; i++) {
         if (s_plc_event_behavior[i].event_id == plc_event.event_id) {
-#ifdef CONFIG_VSP_PLC_VOICE_PROCESS_ENABLE
+# ifdef CONFIG_VSP_PLC_VOICE_PROCESS_ENABLE
             if (s_plc_event_behavior[i].behavior_type & PBT_VOICE_PLAY) {
                 VspQueuePut(&s_plc_voice_player_event_queue, (const unsigned char *)&plc_event);
                 PLC_STATUS plc_status_result = {.new_voice_play_task = 1};
                 VspSetPlcStatus(PST_NEW_VOICE_PLAY_TASK, &plc_status_result);
             }
-#endif
+# endif
 
             if (s_plc_event_behavior[i].behavior_type & PBT_OTHER)
                 VspQueuePut(&s_plc_misc_event_queue, (const unsigned char *)&plc_event);

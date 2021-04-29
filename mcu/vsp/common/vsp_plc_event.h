@@ -9,7 +9,10 @@
 
 typedef struct {
     unsigned int event_id;
-    unsigned int ctx_index;
+    union {
+        unsigned int ctx_index;
+        unsigned int uac_volume;
+    };
 } PLC_EVENT;
 
 // Private Event ID [1~99] for PLC
@@ -18,8 +21,9 @@ typedef struct {
 #define DSP_PROCESS_DONE_EVENT_ID       (98)  // Used to notify board to send wav to bluetooth
 #define AUDIO_IN_RECORD_DONE_EVENT_ID   (97)
 
-#define UAC_DOWN_STREAM_ON              (81)
 #define UAC_DOWN_STREAM_OFF             (80)
+#define UAC_DOWN_STREAM_ON              (81)
+#define UAC_DOWN_SET_VOLUME             (82)
 
 //=============================================================================//
 typedef enum {

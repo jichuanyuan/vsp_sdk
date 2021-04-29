@@ -2,7 +2,7 @@
 #define __UDC_COMMON_H
 
 #include <common.h>
-#include "list.h"
+#include <list.h>
 
 
 static inline u16 __get_unaligned_be16(const u8 *p)

@@ -98,6 +98,8 @@ dev_objs += drivers/flash/flash.o
 dev_objs += drivers/flash/spi_flash.o
 ifeq ($(CONFIG_GX8008B), y)
     dev_objs += drivers/flash/spinor/flash_spi.o
+    dev_objs += drivers/spi/device.o
+    dev_objs += drivers/spi/spi_master_v3.o
 else
     dev_objs += drivers/spi/dw_spi.o
     dev_objs += drivers/flash/spinor/spi_nor.o

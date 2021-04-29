@@ -45,7 +45,7 @@
 #include "vsp_buffer.h"
 
 #include <common.h>
-#include "include/list.h"
+#include <list.h>
 
 #define LOG_TAG "[UAC]"
 
@@ -537,7 +537,11 @@ static int _UacVolumeCtrlCallback(enum UAC2_CONTROL_DIRECTION dir, unsigned int 
                 uci_produce(UAC_CTRL_DIR_DOWNSTREAM, UAC_CTRL_VOLUME, value);
             }
 #else
-            AudioOutSetVolume(AUDIO_OUT_ROUTE_BUFFER, volume);
+            {
+                PLC_EVENT plc_event = {.event_id = UAC_DOWN_SET_VOLUME, .uac_volume = volume};
+                VspTriggerPlcEvent(plc_event);
+                AudioOutSetVolume(AUDIO_OUT_ROUTE_BUFFER, volume);
+            }
 #endif
             break;
 
@@ -1829,17 +1833,17 @@ static void _UacModeTick(void)
         if (usb_dev_status.st.status == 3) {
 
         } else if (usb_dev_status.st.status == 0) {
-            PLC_EVENT plc_event = {.event_id = 80, .ctx_index = 0};
+            PLC_EVENT plc_event = {.event_id = UAC_DOWN_STREAM_OFF, .ctx_index = 0};
             VspTriggerPlcEvent(plc_event);
         }
     }
     if (usb_uac_ds_status.changed == 1) {
         usb_uac_ds_status.changed = 0;
         if (usb_uac_ds_status.st.enable == 1) {
-            PLC_EVENT plc_event = {.event_id = 81, .ctx_index = 0};
+            PLC_EVENT plc_event = {.event_id = UAC_DOWN_STREAM_ON, .ctx_index = 0};
             VspTriggerPlcEvent(plc_event);
         } else {
-            PLC_EVENT plc_event = {.event_id = 80, .ctx_index = 0};
+            PLC_EVENT plc_event = {.event_id = UAC_DOWN_STREAM_OFF, .ctx_index = 0};
             VspTriggerPlcEvent(plc_event);
         }
     }

@@ -167,7 +167,6 @@ static void DwUartDmaTransferCallback(void *priv)
 {
     DW_UART *dev = priv;
 
-    DwUartTxFlush(dev);
     ((UART_SEND_DONE_CALLBACK)(dev->send_done_callback))(dev->port, dev->send_done_priv);
 }
 

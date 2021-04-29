@@ -34,6 +34,10 @@
 #define CONFIG_SF_DEFAULT_CS            0
 #define CONFIG_SF_DEFAULT_MODE          0
 
+/*GENERAL_SPI*/
+#define CONFIG_GENERAL_SPI_CLK_SRC      200000000
+#define CONFIG_GENERAL_SPI_BUS_SN       0
+
 /* GPIO Settings */
 #define CONFIG_BOARD_GPIO_MUTE_BTN  0
 

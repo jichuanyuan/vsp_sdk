@@ -1,0 +1,3 @@
+config BOARD_GX8008C_BK3266_CONFERENCE_1V
+    bool "GX8008C+BK3266 conference system Board V1.0"
+    depends on GX8008B && BOARD_VENDOR_NATIONALCHIP
