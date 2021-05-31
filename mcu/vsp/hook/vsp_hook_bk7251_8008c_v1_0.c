@@ -44,6 +44,8 @@ static int s_led_state = -1;                      //led state, default;
 static int s_mtc_flag = 0;                        //MTC;
 //=================================================================================================
 
+#define UCI_NOTIFY_TX_VAD  9
+#define UCI_NOTIFY_TX_OTHER 0xaa
 static char _UartGetState(void)
 {
     switch (UartGetCommandID()) {
@@ -96,13 +98,18 @@ static int _HookProcessUartSendOpusData(char *data_addr, unsigned int data_lengt
     return UartSendCompressedAudio(data_addr, data_length);
 }
 
+static int _HookProcessUartSendVad(char vad)
+{
+    return UartSendCommand(UCI_NOTIFY_TX_VAD, vad);
+}
+
 //=================================================================================================
 // Hook Event Process
 #if defined (CONFIG_VSP_OUT_INTERLACED) && (defined CONFIG_VSP_CF_BT_V1_0_UART_SEND_OUTPUT_CHANNLE_DATA)
 #define DEINTERLACE_BUFF_LEN  1024
 static short s_deinterlace_buff[DEINTERLACE_BUFF_LEN];
 # endif
-static int _PlcUartSendOutputData(int value)
+static int _PlcUartSendOutputData(int value, unsigned int ctx_index)
 {
 #ifdef CONFIG_VSP_CF_BT_V1_0_ENABLE_UART_SEND_OUTPUT_DATA
     VSP_CONTEXT *ctx_buffer;
@@ -110,25 +117,12 @@ static int _PlcUartSendOutputData(int value)
     int current_context_index = 0;
     int max_index_in_channel  = 0;
     static int index = 0;
-    VspGetSRAMContext(current_context_index, &ctx_buffer, &ctx_size);
+    VspGetSRAMContext(ctx_index, &ctx_buffer, &ctx_size);
     VSP_CONTEXT_HEADER *context_header = (VSP_CONTEXT_HEADER *)DEV_TO_MCU(ctx_buffer->ctx_header);
     int context_num_per_channel = context_header->frame_num_per_channel / context_header->frame_num_per_context;
     switch (value) {
         case UPR_SEND_WAV:
             {
-                if (index == 0) {
-                    for (int i = 0; i < context_num_per_channel; i++) {
-                        VspGetSRAMContext(i, &ctx_buffer, &ctx_size);
-                        if (ctx_buffer->ctx_index > max_index_in_channel) max_index_in_channel = ctx_buffer->ctx_index;
-                    }
-                    VspGetSRAMContext(max_index_in_channel, &ctx_buffer, &ctx_size);
-                    current_context_index = max_index_in_channel % context_num_per_channel;
-                    index = max_index_in_channel + 1;
-                } else {
-                    VspGetSRAMContext(index, &ctx_buffer, &ctx_size);
-                    current_context_index = index % context_num_per_channel;
-                    index ++;
-                }
 
                 int frame_length       = context_header->frame_length * context_header->sample_rate / 1000;
                 int context_sample_num = frame_length * context_header->frame_num_per_context;
@@ -144,6 +138,7 @@ static int _PlcUartSendOutputData(int value)
                     return -1;
                 }
 
+                _HookProcessUartSendVad(ctx_buffer->vad);
                 //Deinterlace
                 int out_num = context_header->out_num;
                 for(int i = 0; i < context_sample_num; i++) {
@@ -151,6 +146,7 @@ static int _PlcUartSendOutputData(int value)
                 }
                 _HookProcessUartSendWav((char *)s_deinterlace_buff, context_sample_num * sizeof(short));
 #else
+                _HookProcessUartSendVad(ctx_buffer->vad);
                 _HookProcessUartSendWav((char *)send_addr, context_sample_num * sizeof(short));
 #endif
                 break;
@@ -160,6 +156,7 @@ static int _PlcUartSendOutputData(int value)
                 int frame_num_per_context = context_header->frame_num_per_context;
                 int frame_num_per_channel = context_header->frame_num_per_channel;
                 max_index_in_channel = 0;
+#if 0
                 if (index == 0) {
                     for (int i = 0; i < context_num_per_channel; i++) {
                         VspGetSRAMContext(i, &ctx_buffer, &ctx_size);
@@ -173,6 +170,7 @@ static int _PlcUartSendOutputData(int value)
                     current_context_index = index * frame_num_per_context % frame_num_per_channel;
                     index ++;
                 }
+#endif
 
                 VSP_EXT_BUFFER *ext_buffer = DEV_TO_MCU((ctx_buffer->ext_buffer));
                 VSP_CODEC_DATA_HEADER *codec_header = &(ext_buffer->buffer.codec_data.codec_header);
@@ -183,7 +181,10 @@ static int _PlcUartSendOutputData(int value)
                     output_length += ext_buffer->buffer.codec_data.codec_size[i];
                 }
                 if (output_length)
+                {
+                    _HookProcessUartSendVad(ctx_buffer->vad);
                     _HookProcessUartSendOpusData((char *)output_addr, output_length);
+                }
                 break;
             }
         case UPR_SEND_WAV_END:
@@ -199,39 +200,15 @@ static int _PlcUartSendOutputData(int value)
     return 0;
 }
 
-static int _HookProcessUart(unsigned int event_id)
+static int _HookProcessUart(unsigned int event_id, unsigned int ctx_index)
 {
     if(event_id > 99 )printf("event_id =%d\n", event_id);
     int result = -1;
     static unsigned int send_wav_flag = 0;
     switch(event_id) {
-        case 105:
-            UartSendCommand(UCI_NOTIFY_TX_MUSIC_STATE, UCA_VOLUME_UP);
-            break;
-        case 106:
-            UartSendCommand(UCI_NOTIFY_TX_MUSIC_STATE, UCA_VOLUME_DOWN);
-            break;
-        case 103:
-            UartSendCommand(UCI_NOTIFY_TX_MUSIC_STATE, UCA_MUSIC_PAUSE);
-            break;
-        case 104:
-            UartSendCommand(UCI_NOTIFY_TX_MUSIC_STATE, UCA_MUSIC_PLAY);
-            break;
-        case 113:
-            UartSendCommand(UCI_NOTIFY_TX_MUSIC_STATE, UCA_MUSIC_NEXT);
-            break;
-        case 112:
-            UartSendCommand(UCI_NOTIFY_TX_MUSIC_STATE, UCA_MUSIC_PREV);
-            break;
-        case 114:
-            UartSendCommand(UCI_NOTIFY_TX_CALLING_STATE, UCA_PHONE_ANSWER);
-            break;
-        case 115:
-            UartSendCommand(UCI_NOTIFY_TX_CALLING_STATE, UCA_PHONE_REJECT);
-            break;
-        case 101:
         case 100:
             UartSendCommand(UCI_NOTIFY_TX_WAKEUP_STATE, UCA_WAKE_UP);
+            break;
             //s_wav_stream_state = 1;
         case DSP_PROCESS_DONE_EVENT_ID: // event : DSP callback
             {
@@ -248,17 +225,18 @@ static int _HookProcessUart(unsigned int event_id)
                 break;
             }
         default:
+            UartSendCommand(UCI_NOTIFY_TX_OTHER, event_id);
             break;
     }
 
-    _PlcUartSendOutputData(result);
+    _PlcUartSendOutputData(result, ctx_index);
     return result;
 }
 
 //=================================================================================================
 int HookEventResponse(PLC_EVENT plc_event)
 {
-    _HookProcessUart(plc_event.event_id);
+    _HookProcessUart(plc_event.event_id, plc_event.ctx_index);
     return 0;
 }
 

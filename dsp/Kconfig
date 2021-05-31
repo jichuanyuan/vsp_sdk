@@ -179,6 +179,7 @@ comment ""
 config DSP_ENABLE_XIP
     bool "Enable XIP"
     depends on GX8008B
+    select MCU_ENABLE_XIP
     default n
     help
       DSP Run in XIP mode (on NOR Flash directly).

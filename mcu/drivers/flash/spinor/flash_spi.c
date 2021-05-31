@@ -483,6 +483,10 @@ static int sflash_enable_quad(int id)
 	case 0x001c3813: /* en25s40a */
 	case 0x001c7017: /* en25qh64a */
 		break;
+	case 0x00c84015: /* gd25q16 */
+		sflash_enable_quad_0();
+		sflash_enable_quad_1();
+		break;
 	default:
 		sflash_enable_quad_0();
 		break;

@@ -136,7 +136,7 @@ dev_objs += drivers/udc/ls/ls.o
 ## udc uac1.0
 dev_objs += drivers/udc/uac1/f_uac1.o
 dev_objs += drivers/udc/uac1/u_uac1.o
-## udc 
+## udc
 dev_objs += drivers/udc/udc_comdev_config.o
 
 # CODEC

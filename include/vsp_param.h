@@ -40,6 +40,9 @@ typedef struct {
     int  label_length;           // The length of key label
 #ifdef CONFIG_VPA_OLAB_OP
     int threshold;
+# ifdef CONFIG_VSP_VPA_OLAB_OP_ENABLE_ICA
+    int ica_threshold;
+# endif
 #else
     char threshold[8];           // The threshold of kws
 #endif
