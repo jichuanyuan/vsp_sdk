@@ -47,6 +47,8 @@ static struct param{
 } param_table[] = {
     {1200000000, 0, 0, 0, 49 }, // 1.2GHz     DTO
     { 761856000, 0, 1, 0, 30 }, // 761.856MHz AUDIO PLL
+    { 408000000, 0, 0, 0, 16 }, // 408MHz   DTO
+    { 300000000, 0, 2, 0, 49 }, // 300MHz   DTO
 };
 
 // fvco = freq_xtal * clkm / clkn,其中freq_xtal是晶振频率12000000
@@ -78,10 +80,17 @@ void PLL_Config(unsigned int pll, unsigned int freq)
 void gx_setup_pll_mini_controller(void)
 {
     *(volatile unsigned int*)(CONFIG_BASE + CONFIG_SOURCE_SEL) = 0;
+#if defined(CONFIG_DSP_FREQUENCE_400M) || defined(CONFIG_DSP_FREQUENCE_512M)
     //PLL DTO
     PLL_Config(CONFIG_BASE + PLL_DTO_CONFIG_BASE,   1200000000);// DTO:     1200M
     // PLL Audio
     PLL_Config(CONFIG_BASE + PLL_AUDIO_CONFIG_BASE, 761856000); // AUDIO:   761.856M
+#else
+    *(volatile unsigned int*)(CONFIG_BASE + PLL_AUDIO_CONFIG_BASE) |= (1<<14);
+
+    //PLL DTO
+    PLL_Config(CONFIG_BASE + PLL_DTO_CONFIG_BASE,  408000000);// DTO:     408M
+#endif
 }
 
 static struct pll_dto {
@@ -89,30 +98,62 @@ static struct pll_dto {
     unsigned int div;
     unsigned int value;
 } dto_table[] = {
+#if defined(CONFIG_DSP_FREQUENCE_400M) || defined(CONFIG_DSP_FREQUENCE_512M)
     {1, 0x07FFFFFF,  1      },  // MCU            150 MHz
     /*{2  , 0x02E147AE , 1 <<  1} ,  // APB2_0       54MHz*/
     {3 , 0x0A3D70A4, 1 <<  2} ,  // APB2_uart     192MHz
-#if defined(CONFIG_DSP_FREQUENCE_400M)
+# if defined(CONFIG_DSP_FREQUENCE_400M)
     {5, 0x15555555, 1 << 16},  // DSP           400 MHz
-#else
+# else
     {5, 0x1B851EB8, 1 << 16},  // DSP           516 MHz
-#endif
+# endif
     {6 , 0x07FFFFFF, 1 <<  5} ,  // Secure        150MHZ
     {7 , 0x00A7C5AC, 1 <<  9} ,  // Audio srl     12.288MHz
     {8 , 0x014F8B59, 1 << 29} ,  // Audio in      24.576MHz
     {9 , 0x10000000, 1 << 10} ,  // sram          300MHZ
-#if CONFIG_FLASH_SPI_CLK_SRC==200000000
+# if CONFIG_FLASH_SPI_CLK_SRC==200000000
     {10 , 0x0aaaaaaa , 1 << 17} ,  // spi_flash     200MHz
-#elif CONFIG_FLASH_SPI_CLK_SRC==150000000
+# elif CONFIG_FLASH_SPI_CLK_SRC==150000000
     {10 , 0x07FFFFFF , 1 << 17} ,  // spi_flash     150MHz
-#else
-#error "set not supported value to CONFIG_FLASH_SPI_CLK_SRC!"
-#endif
+# else
+#  error "set not supported value to CONFIG_FLASH_SPI_CLK_SRC!"
+# endif
     {11, 0x0aaaaaaa, 1 << 18} ,  // spi_master    200MHz
     {12, 0x0A3D70A4, 1 << 19} ,  // apb2_uart2    192MHz
     {13, 0x02aaaaab, 1 << 21} ,  // ref_clk_out1  50MHz
     {14, 0x02aaaaab, 1 << 20} ,  // ref_clk_out0  50MHz
     {15, 0x00a3d70a, 1 << 22} ,  // otp_clk       12MHz
+#else
+    {1, 0x7d7d7d8,  1      },  // MCU            50 MHz
+    /*{2  , 0x02E147AE , 1 <<  1} ,  // APB2_0       54MHz*/
+    //{3 , 0x0192A737, 1 <<  2} ,  // APB2_uart     29.4912MHz
+    {3 , 0x1e1e1e1e, 1 <<  2} ,  // APB2_uart     29.4912MHz
+# if defined(CONFIG_DSP_FREQUENCE_100M)
+    {5, 0x0fafafb0, 1 << 16},  // DSP             100 MHz
+# elif defined(CONFIG_DSP_FREQUENCE_150M)
+    {5, 0x17878788, 1 << 16},  // DSP             150 MHz
+# elif defined(CONFIG_DSP_FREQUENCE_200M)
+    {5, 0x1f5f5f5f, 1 << 16},  // DSP             200 MHz
+# else
+#  error "Dsp Frequence please select the 100M or 150M or 200M"
+# endif
+    {6 , 0x14dcdcdd, 1 <<  5} ,  // Secure        133MHZ
+    {7 , 0x01ed7291, 1 <<  9} ,  // Audio srl     12.288MHz
+    {8 , 0x07b5ca45, 1 << 29} ,  // Audio in      49.152MHz
+    //{9 , 0x1f5f5f5f, 1 << 10} ,  // sram        200MHZ
+    //{9 , 0x17878788, 1 << 10} ,  // sram        150MHZ
+    {9 , 0x7d7d7d8, 1 << 10} ,  // sram           50MHZ
+# if (CONFIG_FLASH_SPI_CLK_SRC==150000000)
+    {10 , 0x17878788, 1 << 17} ,  // spi_flash     150MHz
+# else
+# error "set not supported value to CONFIG_FLASH_SPI_CLK_SRC!"
+# endif
+    {11, 0x0fafafb0, 1 << 18} ,  // spi_master    100MHz
+    {12, 0x1e1e1e1e, 1 << 19} ,  // apb2_uart2    29.4912MHz
+    {13, 0x7d7d7d8, 1 << 21} ,  // ref_clk_out1  50MHz
+    {14, 0x7d7d7d8, 1 << 20} ,  // ref_clk_out0  50MHz
+    {15, 0x01e1e1e2, 1 << 22} ,  // otp_clk       12MHz
+#endif
 };
 
 void gx_setup_pll_full_controller(void)
@@ -126,13 +167,20 @@ void gx_setup_pll_full_controller(void)
 
     //clock audio in select MUX
     *(volatile unsigned int*)(CONFIG_BASE+CONFIG_SOURCE_SEL) |=  (1<<31);
+#if defined(CONFIG_DSP_FREQUENCE_400M) || defined(CONFIG_DSP_FREQUENCE_512M)
     *(volatile unsigned int*)(CONFIG_BASE+CONFIG_SOURCE_SEL) |=  (1<<26);  //选择时钟来自audio PLL
-
+#else
+    *(volatile unsigned int*)(CONFIG_BASE+CONFIG_SOURCE_SEL) &=  ~(1<<26);  //选择时钟来自audio PLL
+#endif
     //clock audio In DIV
     *(volatile unsigned int*)(CONFIG_BASE+CONFIG_CLOCK_DIV_CONFIG) &= ~(1<<23);
     *(volatile unsigned int*)(CONFIG_BASE+CONFIG_CLOCK_DIV_CONFIG) |=  (1<<23); //rst
     *(volatile unsigned int*)(CONFIG_BASE+CONFIG_CLOCK_DIV_CONFIG) &= ~(0x3f<<16);
+#if defined(CONFIG_DSP_FREQUENCE_400M) || defined(CONFIG_DSP_FREQUENCE_512M)
     *(volatile unsigned int*)(CONFIG_BASE+CONFIG_CLOCK_DIV_CONFIG) |= (30<<16); //761.856MHz / 31 分频 = 24.5714MHz
+#else
+    *(volatile unsigned int*)(CONFIG_BASE+CONFIG_CLOCK_DIV_CONFIG) |= (1<<16); //761.856MHz / 2 分频 = 24.5714MHz
+#endif
     *(volatile unsigned int*)(CONFIG_BASE+CONFIG_CLOCK_DIV_CONFIG) &= ~(1<<22);
     *(volatile unsigned int*)(CONFIG_BASE+CONFIG_CLOCK_DIV_CONFIG) |= (1<<22); //load end
 
