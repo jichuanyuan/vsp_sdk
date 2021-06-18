@@ -1,9 +1,4 @@
-////////////////////////////////////////////
-// BIT ASSEMBLY CODE TABLE
-//    generated with <output/dsp_dtcm.h.txt>
-//    generated at 20181210-174523
-////////////////////////////////////////////
-const long long  dsp_dtcm [] = {
+const long long dsp_dtcm[] = {
 0x0000000000000000,
 0x0000000000000000,
 0x0000000000000000,
