@@ -1,0 +1,13 @@
+if VSP_VPA_BYPASS_BIN_20210618_V1
+# For Binary, you must tell us how many SRAM Kbytes do your library need.
+config VSP_VPA_SRAM_SIZE_KB
+    default 100
+
+config VSP_VPA_KWS_VALUE
+    default 100
+
+config VSP_VPA_BYPASS_BIN_PATH
+    string
+    default "20210618/v1"
+
+endif

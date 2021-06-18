@@ -1,0 +1,2 @@
+config VSP_VPA_BYPASS_BIN
+    bool "Bypass [Binary]"
