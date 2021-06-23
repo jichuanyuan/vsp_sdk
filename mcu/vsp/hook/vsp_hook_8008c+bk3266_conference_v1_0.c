@@ -248,7 +248,7 @@ static char _UartSendWav(char *outbuff, unsigned int outbuff_length)
         s_uart_sum += ((unsigned char*)outbuff)[i];
     }
 
-    UartAsyncSendBuffer(UART_PORT0, outbuff, outbuff_length, uart_cb_2, NULL);
+    UartAsyncSendBuffer(UART_PORT0, (unsigned char*)outbuff, outbuff_length, uart_cb_2, NULL);
 
 # endif
 #endif
@@ -260,11 +260,12 @@ static int _HookProcessUartSendWav(char *wav_addr, unsigned int wav_length)
     return _UartSendWav(wav_addr, wav_length);
 }
 
+/*
 static int _HookProcessUartSendWavEnd(void)
 {
     return UartSendWavEnd();
 }
-
+*/
 static int _HookProcessUartSendOpusData(char *data_addr, unsigned int data_length)
 {
     if (s_wav_stream_state == 0x03) {
@@ -277,7 +278,8 @@ static int _HookProcessUartSendOpusData(char *data_addr, unsigned int data_lengt
 
 //=================================================================================================
 // Hook Event Process
-#define DEINTERLACE_BUFF_LEN  1920
+//#define DEINTERLACE_BUFF_LEN  1920
+#define DEINTERLACE_BUFF_LEN  1024
 #if defined (CONFIG_VSP_OUT_INTERLACED) && (defined CONFIG_VSP_CF_BT_V1_0_UART_SEND_OUTPUT_CHANNLE_DATA)
 static short s_deinterlace_buff[DEINTERLACE_BUFF_LEN];
 #endif
@@ -465,6 +467,7 @@ static unsigned char test_buf[1920] = {
 static unsigned int s_pcm_counter = 0;
 static int s_set_volume_flag = 0;
 static unsigned int volume_map;
+static unsigned int s_mic_mute = 0;
 
 static int _PlcUartSendOutputData(int value)
 {
@@ -497,15 +500,19 @@ static int _PlcUartSendOutputData(int value)
                     for(int i = 0; i < context_sample_num; i++) {
                         s_deinterlace_buff[i] = send_addr[out_num*i];
                     }
-                    _HookProcessUartSendWav((char *)s_deinterlace_buff, context_sample_num * sizeof(short));
+                    if (!s_mic_mute) {
+                        _HookProcessUartSendWav((char *)s_deinterlace_buff, context_sample_num * sizeof(short));
+                    }
 # else
-                    _HookProcessUartSendWav((char *)send_addr, context_sample_num * sizeof(short));
+                    if (!s_mic_mute) {
+                        _HookProcessUartSendWav((char *)send_addr, context_sample_num * sizeof(short));
+                    }
 # endif
                 } else {
 
                     static unsigned char *tmp_addr  = NULL;
 
-                    unsigned int pos_w = uac_data_playback_pos_w;
+//                    unsigned int pos_w = uac_data_playback_pos_w;
                     unsigned char *buff = (unsigned char *)uac_data_info.playback_buff_addr;
 
                     if (tmp_addr == uac_data_buffer) {
@@ -520,12 +527,13 @@ static int _PlcUartSendOutputData(int value)
 
 //printf("t %x %d %d\n", tmp_addr, uac_data_playback_pos_w, s_pcm_counter);
 
-                    AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, (unsigned int)uac_data_buffer - (unsigned int)buff, DEINTERLACE_BUFF_LEN);
+                    AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, (const short *)((unsigned int)uac_data_buffer - (unsigned int)buff), DEINTERLACE_BUFF_LEN);
                     if (s_set_volume_flag) {
 //                       printf("VVVV\n");
                         UartSendCommand(UCI_NOTIFY_TX_MUSIC_STATE, UCA_VOLUME_0 + volume_map);
                         s_set_volume_flag = 0;
                     }
+
                     _HookProcessUartSendWav((char *)uac_data_buffer, context_sample_num * sizeof(short));
                     //_HookProcessUartSendWav((char *)test_buf, context_sample_num * sizeof(short));
                     s_pcm_counter++;
@@ -584,17 +592,26 @@ static int _HookProcessUart(PLC_EVENT plc_event)
     }
 
     switch(event_id) {
+        case UAC_UP_STREAM_OFF:
+            {
+                break;
+            }
         case UAC_DOWN_SET_VOLUME:
             {
+#if 1
                 volume_map = (plc_event.uac_volume + 18) >> 1;
-                volume_map = (volume_map > 2) ? (volume_map - 2) : 0;
+//                volume_map = (volume_map > 2) ? (volume_map - 2) : 0;
+                printf("volume_map %d\n", volume_map);
                 s_set_volume_flag = 1;
 
                 break;
+#endif
             }
+        case 235:
         case 105:
             UartSendCommand(UCI_NOTIFY_TX_MUSIC_STATE, UCA_VOLUME_UP);
             break;
+        case 236:
         case 106:
             UartSendCommand(UCI_NOTIFY_TX_MUSIC_STATE, UCA_VOLUME_DOWN);
             break;
@@ -665,6 +682,7 @@ static int _HookProcessUart(PLC_EVENT plc_event)
     return s_send_state;
 }
 
+/*
 static void _RebootToFactoryFirmware(void)
 {
     extern int _start_boot_switch_;
@@ -674,6 +692,7 @@ static void _RebootToFactoryFirmware(void)
     WatchdogInit(1, 1, NULL);
     while(1) {}
 }
+*/
 
 //=================================================================================================
 int HookEventResponse(PLC_EVENT plc_event)
@@ -683,23 +702,123 @@ int HookEventResponse(PLC_EVENT plc_event)
     return 0;
 }
 
-static int _ButtonCallback(unsigned int port, void *pdata)
+
+#define BUTTON_VOLUME_UP_GPIO   32
+#define BUTTON_VOLUME_DOWN_GPIO 34
+#define BUTTON_MIC_NUTE_GPIO    33
+
+
+static unsigned char s_mic_gain[4];
+static unsigned char s_ref_gain[2];
+
+
+static unsigned int s_mic_mute_flag = 1;
+static unsigned int s_volume_up_flag = 1;
+static unsigned int s_volume_down_flag = 1;
+
+static int _ButtonMicMuteTimerCallback(void *data)
 {
-    printf("port %d\n", port);
-    PLC_EVENT plc_event = {.event_id = 100, .ctx_index = 10};
+    unsigned int gpio = (unsigned int) data;
+
+    if (GpioGetLevel(gpio)) {
+        return 0;
+    }
+
+    if (!s_mic_mute) {
+        printf("MMMMMMMMMMMMM\n");
+        for (int i = 0; i < sizeof(s_mic_gain); i++) {
+            AudioInSetMicChannelGain(i, 0);
+        }
+
+        for (int i = 0; i < sizeof(s_ref_gain); i++) {
+            AudioInSetRefChannelGain(i, 0);
+        }
+    } else {
+        for (int i = 0; i < sizeof(s_mic_gain); i++) {
+            AudioInSetMicChannelGain(i, s_mic_gain[i]);
+        }
+
+        for (int i = 0; i < sizeof(s_ref_gain); i++) {
+            AudioInSetRefChannelGain(i , s_ref_gain[i]);
+        }
+        printf("mmmmmmmmmmmmm %d\n", AudioInGetMicEnable());
+    }
+    s_mic_mute = !s_mic_mute;
+
+
+
+    TimerUnregisterCallback(_ButtonMicMuteTimerCallback);
+
+    s_mic_mute_flag = 1;
+    return 0;
+}
+
+static int _ButtonVolumeUpTimerCallback(void *data)
+{
+    unsigned int gpio = (unsigned int) data;
+
+    if (GpioGetLevel(gpio)) {
+        return 0;
+    }
+
+    PLC_EVENT plc_event;
+    plc_event.event_id = 235;
     VspTriggerPlcEvent(plc_event);
 
-    switch (port) {
-        case 1:{
+    TimerUnregisterCallback(_ButtonVolumeUpTimerCallback);
+    s_volume_up_flag = 1;
+    return 0;
+}
+
+
+static int _ButtonVolumeDownTimerCallback(void *data)
+{
+    unsigned int gpio = (unsigned int) data;
+
+    if (GpioGetLevel(gpio)) {
+        return 0;
+    }
+
+    PLC_EVENT plc_event;
+    plc_event.event_id = 236;
+    VspTriggerPlcEvent(plc_event);
+
+    TimerUnregisterCallback(_ButtonVolumeDownTimerCallback);
+    s_volume_down_flag = 1;
+    return 0;
+}
+
+static int _ButtonGpioCallback(unsigned int port, void *pdata)
+{
+
+    unsigned int gpio = (unsigned int)pdata;
+    switch (gpio) {
+    case BUTTON_VOLUME_UP_GPIO:
+        {
+            if (s_volume_up_flag) {
+                int ret = TimerRegisterCallback(_ButtonVolumeUpTimerCallback, BUTTON_VOLUME_UP_GPIO, 10);
+                s_volume_up_flag = 0;
+            }
             break;
         }
-        case 2:{
+    case BUTTON_VOLUME_DOWN_GPIO:
+        {
+            if (s_volume_down_flag) {
+                int ret = TimerRegisterCallback(_ButtonVolumeDownTimerCallback, BUTTON_VOLUME_DOWN_GPIO, 10);
+                s_volume_down_flag = 0;
+            }
             break;
         }
-        case 3:{
-            break;
+    case BUTTON_MIC_NUTE_GPIO:
+        {
+            if (s_mic_mute_flag) {
+                int ret = TimerRegisterCallback(_ButtonMicMuteTimerCallback, BUTTON_MIC_NUTE_GPIO, 10);
+                printf("tt %d\n", ret);
+                s_mic_mute_flag = 0;
+            }
         }
-        default:
+
+    default:
             break;
     }
 
@@ -746,25 +865,31 @@ static int _AudioPlayCallback(unsigned int read_addr, void *priv)
 
 int HookProcessInit(void)
 {
-#if 0
-    GpioSetDirection(32, GPIO_DIRECTION_INPUT);
-    if (GpioEnableTrigger(32, GPIO_TRIGGER_EDGE_BOTH, _ButtonCallback, NULL)) {
-        printf(LOG_TAG"GpioEnableTrigger Failed !\n");
-        return -1;
-    }
-#endif
-    GpioSetDirection(33, GPIO_DIRECTION_INPUT);
-    if (GpioEnableTrigger(33, GPIO_TRIGGER_EDGE_BOTH, _ButtonCallback, NULL)) {
-        printf(LOG_TAG"GpioEnableTrigger Failed !\n");
-        return -1;
-    }
-    GpioSetDirection(34, GPIO_DIRECTION_INPUT);
-    if (GpioEnableTrigger(34, GPIO_TRIGGER_EDGE_BOTH, _ButtonCallback, NULL)) {
+    printf("1111111\n");
+    if (GpioEnableTrigger(BUTTON_VOLUME_UP_GPIO,   GPIO_TRIGGER_EDGE_FALLING, _ButtonGpioCallback, (void *)BUTTON_VOLUME_UP_GPIO)) {
         printf(LOG_TAG"GpioEnableTrigger Failed !\n");
         return -1;
     }
 
+    if (GpioEnableTrigger(BUTTON_VOLUME_DOWN_GPIO, GPIO_TRIGGER_EDGE_FALLING, _ButtonGpioCallback, (void *)BUTTON_VOLUME_DOWN_GPIO)) {
+        printf(LOG_TAG"GpioEnableTrigger Failed !\n");
+        return -1;
+    }
 
+    if (GpioEnableTrigger(BUTTON_MIC_NUTE_GPIO, GPIO_TRIGGER_EDGE_FALLING, _ButtonGpioCallback, (void *)BUTTON_MIC_NUTE_GPIO)) {
+        printf(LOG_TAG"GpioEnableTrigger Failed !\n");
+        return -1;
+    }
+
+    for (int i = 0; i < sizeof(s_mic_gain); i++) {
+        s_mic_gain[i] = AudioInGetMicChannelGain(i);
+        printf("s_mic_gain[i] %d\n", s_mic_gain[i]);
+    }
+
+    for (int i = 0; i < sizeof(s_ref_gain); i++) {
+        s_ref_gain[i] = AudioInGetRefChannelGain(i);
+        printf("s_ref_gain[i] %d\n",s_ref_gain[i]);
+    }
 
     // 用于获取uac下行数据
     static int init = 0;

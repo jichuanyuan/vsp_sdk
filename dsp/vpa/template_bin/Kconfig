@@ -5,6 +5,6 @@ config VSP_VPA_BINARY
 
 # For Binary, you must tell us how many SRAM Kbytes do your library need.
 config VSP_VPA_SRAM_SIZE_KB
-    default 512
+    default 1350
 
 endif

@@ -662,11 +662,26 @@ if VSP_HAS_PLC_MODE
        range 0 VSP_PLC_WATCHDOG_RESET_TIMEOUT
        default 5000
 
-    config VSP_PLC_MODE_ENABLE_STANDBY
+    menuconfig VSP_PLC_MODE_ENABLE_STANDBY
         bool "Enable Standby"
         default n
         help
           If you select Y to enable standby here, It will not support uac_capture
+
+    if VSP_PLC_MODE_ENABLE_STANDBY
+        config VSP_PLC_MODE_WAKEUP_AVAD
+            bool "AVAD"
+            depends on BOARD_ANALOG_VAD
+
+        config VSP_PLC_MODE_WAKEUP_GPIO
+            bool "GPIO"
+
+        if VSP_PLC_MODE_WAKEUP_GPIO
+            config VSP_PLC_MODE_WAKEUP_GPIO_PORT
+                int "Wakeup gpio port"
+                default 0
+        endif
+    endif
 
     if !VSP_PLC_MODE_ENABLE_STANDBY
         config VSP_PLC_MODE_ENABLE_CAPTURE

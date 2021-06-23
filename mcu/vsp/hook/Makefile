@@ -47,5 +47,9 @@ ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_CODEC_V1_0), y)
 hook_objs = vsp/hook/vsp_hook_codec_v1_0.o
 endif
 
+ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_ONESHORT_V1_0), y)
+hook_objs = vsp/hook/vsp_hook_oneshort_v1_0.o
+endif
+
 -include vsp/hook/*/Makefile
 

@@ -24,6 +24,7 @@ typedef struct {
 #define UAC_DOWN_STREAM_OFF             (80)
 #define UAC_DOWN_STREAM_ON              (81)
 #define UAC_DOWN_SET_VOLUME             (82)
+#define UAC_UP_STREAM_OFF               (83)
 
 //=============================================================================//
 typedef enum {

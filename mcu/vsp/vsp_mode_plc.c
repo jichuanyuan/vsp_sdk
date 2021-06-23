@@ -868,6 +868,40 @@ static void _UacUpdateUI(void)
         s_uac_sub_mode_list[s_uac_state.sub_mode_last_index].proce();
 }
 
+#ifdef CONFIG_VSP_PLC_MODE_WAKEUP_GPIO
+static int _ButtonGpioCallbackStandby(unsigned int port, void *pdata)
+{
+
+    s_standby_state.state      = VSP_STANDBY_STATE_WAIT;
+    s_standby_state.count_down = 0;
+
+    GpioDisableTrigger(CONFIG_VSP_PLC_MODE_WAKEUP_GPIO_PORT);
+    return 0;
+}
+static int _ButtonGpioCallbackWakeup(unsigned int port, void *pdata)
+{
+#ifdef CONFIG_VSP_PLC_WORKS_ON_SRAM
+    VSP_CONTEXT_HEADER *ctx_header = VspGetSRAMContextHeader();
+#else
+    VSP_CONTEXT_HEADER *ctx_header = VspGetDDRContextHeader();
+#endif
+
+    int context_length = ctx_header->frame_length * ctx_header->frame_num_per_context;
+    BoardResume();
+    s_standby_state.state      = VSP_STANDBY_STATE_AVAD;
+    s_standby_state.count_down = DVAD_TIMEOUT_COUNT / context_length;
+
+    GpioDisableTrigger(CONFIG_VSP_PLC_MODE_WAKEUP_GPIO_PORT);
+
+    if (GpioEnableTrigger(CONFIG_VSP_PLC_MODE_WAKEUP_GPIO_PORT, GPIO_TRIGGER_EDGE_FALLING, _ButtonGpioCallbackStandby, NULL)) {
+        printf(LOG_TAG"GpioEnableTrigger Failed !\n");
+        return -1;
+    }
+
+    return 0;
+}
+#endif
+
 static void _PlcModeTick(void)
 {
     VspPlcEventTick();
@@ -904,9 +938,19 @@ static void _PlcModeTick(void)
         UsbCompositeDone();
         AudioInDone();
         VspSuspendVpa();
-        _StandbyInitAudioIn();
 
+        _StandbyInitAudioIn();
+#ifdef CONFIG_VSP_PLC_MODE_WAKEUP_AVAD
         wakeup_source |= WAKEUP_SOURCE_AVAD;
+#endif
+
+#ifdef CONFIG_VSP_PLC_MODE_WAKEUP_GPIO
+        if (GpioEnableTrigger(CONFIG_VSP_PLC_MODE_WAKEUP_GPIO_PORT, GPIO_TRIGGER_EDGE_FALLING, _ButtonGpioCallbackWakeup, NULL)) {
+            printf(LOG_TAG"GpioEnableTrigger Failed !\n");
+            return -1;
+        }
+        wakeup_source |= WAKEUP_SOURCE_GPIO;
+#endif
         // Sleep MCU Here!
         printf(LOG_TAG"Sleep...");
         ClockSleep(wakeup_source);

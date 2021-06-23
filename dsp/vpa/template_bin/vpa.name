@@ -1,2 +1,4 @@
 config VSP_VPA_TEMPLATE_BIN
     bool "Template [Binary]"
+    help
+        key word : da li da li

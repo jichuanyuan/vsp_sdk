@@ -48,6 +48,9 @@ typedef enum {
     MSG_REQ_FW_BACKUP               = NEW_MSG(MSG_TYPE_REQ, 0x09),
     MSG_REQ_FW_ROLLING              = NEW_MSG(MSG_TYPE_REQ, 0x0A),
 
+    MSG_REQ_KWS_VALUE              = NEW_MSG(MSG_TYPE_REQ, 0x10),
+    MSG_RSP_KWS_VALUE              = NEW_MSG(MSG_TYPE_RSP, 0x10),
+
     MSG_NTF_BT_STATUS               = NEW_MSG(MSG_TYPE_NTF, 0x01),
     MSG_NTF_AUDIO_OUT_FORMAT        = NEW_MSG(MSG_TYPE_NTF, 0x02),
     MSG_NTF_PHONE_STATUS            = NEW_MSG(MSG_TYPE_NTF, 0x03),
@@ -67,6 +70,8 @@ typedef enum {
 
     MSG_NTF_UART_GET_HOST_CONDITION = NEW_MSG(MSG_TYPE_NTF, 0x0E),
     MSG_NTF_UART_HOST_CONDITION     = NEW_MSG(MSG_TYPE_NTF, 0x0F),
+
+    MSG_NTF_KWS_VALUE               = NEW_MSG(MSG_TYPE_NTF, 0x10),
 
     MSG_NTF_HEARTBEATS              = NEW_MSG(MSG_TYPE_NTF, 0x80),
 

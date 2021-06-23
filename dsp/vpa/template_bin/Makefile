@@ -16,5 +16,6 @@ BIN_DIR      = vpa/template_bin
 bin_file    += $(BIN_DIR)/dsp_ptcm.h
 bin_file    += $(BIN_DIR)/dsp_dtcm.h
 bin_file    += $(BIN_DIR)/dsp_sram.h
+bin_file    += $(BIN_DIR)/dsp_xip.h
 
 endif
