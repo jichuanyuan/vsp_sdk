@@ -1813,8 +1813,10 @@ static int composite_setup(struct usb_gadget *gadget, const struct usb_ctrlreque
                         } else {
                             cdev->desc.bcdUSB = cpu_to_le16(0x0210);
                         }
-                    } else {
+                    } else if (gadget_is_dualspeed(gadget)) {
                         cdev->desc.bcdUSB = cpu_to_le16(0x0200);
+                    } else {
+                        cdev->desc.bcdUSB = cpu_to_le16(0x0110);
                     }
                     value = min(w_length, (u16) sizeof cdev->desc);
                     memcpy(req->buf, &cdev->desc, value);
@@ -2160,7 +2162,7 @@ static void composite_resume(struct usb_gadget *gadget)
     struct usb_composite_dev    *cdev = get_gadget_data(gadget);
     struct usb_function        *f;
 
-    debug("%s: resume\n", __func__);
+    printf ("%s: resume\n", __func__);
     if (composite->resume)
         composite->resume(cdev);
     if (cdev->config) {
@@ -3912,12 +3914,64 @@ static void evaudc_suspend_usbphy(void)
     udc->write_fn(udc->addr, UDC_FN_CTRL_REG_ADDR, intrreg);
 }
 
+typedef enum {
+    UDC_STATUS_UNKNOW  = 0,
+    UDC_STATUS_SUSPEND = 1,
+    UDC_STATUS_RESET   = 2,
+    UDC_STATUS_RESUME  = 3,
+} udc_status_t;
+
+static udc_status_t udc_status = UDC_STATUS_UNKNOW;
+
+/**
+ * evaudc_handle_resume - usb device controller resume signal handler
+ * @udc: pointer to the udc structure.
+ *
+ * This function handles the resume interrupts.
+ */
+static void evaudc_handle_resume(struct evausb_udc *udc)
+{
+    u32 intrreg;
+
+    printf("Resume\n");
+
+    if (udc_status != UDC_STATUS_SUSPEND)
+        return ;
+
+#if defined(CONFIG_MCU_UDC_ENABLE_UAC2) || defined(CONFIG_MCU_UDC_ENABLE_UAC1)
+    our_callback_ops.state |= (1<<UAC2_CONNECT_STATE_BIT);
+    if (our_callback_ops.callback_ops.notify_callback)
+        our_callback_ops.callback_ops.notify_callback(NOTIFY_STATUS_DEVICE, USB_DEVICE_RESUME);
+#endif
+
+    evaudc_stop_activity(udc);
+    evaudc_clear_stall_all_ep(udc);
+
+    // default is in full speed
+    udc->gadget.speed = USB_SPEED_FULL;
+    udc->remote_wkp = 0;
+
+    /* Enable the suspend, resume and disconnect */
+    intrreg = udc->read_fn((u32)udc->addr + UDC_PING_USB_IEN_REG_ADDR);
+    intrreg |= EVAUSB_STATUS_OVERFLOWIEIRQ_MASK |
+        EVAUSB_STATUS_HSPEEDIEIRQ_MASK|EVAUSB_STATUS_URESIEIRQ_MASK |
+        EVAUSB_STATUS_SUSPIEIRQ_MASK|EVAUSB_STATUS_SUTOKEIEIRQ_MASK |
+        EVAUSB_STATUS_SUDAVIEIRQ_MASK | EVAUSB_STATUS_SOFIEIRQ_MASK;
+    udc->write_fn(udc->addr,UDC_PING_USB_IEN_REG_ADDR,intrreg);
+
+    if (udc->driver && udc->driver->resume) {
+        udc->driver->resume(&udc->gadget);
+    }
+
+    udc_status = UDC_STATUS_RESUME;
+}
+
 /**
  * evaudc_startup_handler - The usb device controller interrupt handler.
  * @udc: pointer to the udc structure.
  * @intrstatus: The mask value containing the interrupt sources.
  *
- * This function handles the RESET,SUSPEND,RESUME and DISCONNECT interrupts.
+ * This function handles the RESET,SUSPEND and DISCONNECT interrupts.
  */
 static void evaudc_startup_handler(struct evausb_udc *udc, u32 intrstatus)
 {
@@ -3944,7 +3998,6 @@ static void evaudc_startup_handler(struct evausb_udc *udc, u32 intrstatus)
         // default is in full speed
         udc->gadget.speed = USB_SPEED_FULL;
 
-
         /* Set device address and remote wakeup to 0 */
         *udc->fnaddr = 0x0;
         udc->remote_wkp = 0;
@@ -3957,6 +4010,7 @@ static void evaudc_startup_handler(struct evausb_udc *udc, u32 intrstatus)
             EVAUSB_STATUS_SUDAVIEIRQ_MASK | EVAUSB_STATUS_SOFIEIRQ_MASK;
         udc->write_fn(udc->addr,UDC_PING_USB_IEN_REG_ADDR,intrreg);
 
+        udc_status = UDC_STATUS_RESET;
     }
     if (intrstatus & EVAUSB_STATUS_SUSPIEIRQ_MASK) {
 
@@ -3985,6 +4039,7 @@ static void evaudc_startup_handler(struct evausb_udc *udc, u32 intrstatus)
 
         evaudc_suspend_usbphy();
 
+        udc_status = UDC_STATUS_SUSPEND;
         //otgreg = udc->read_fn((u32)udc->addr + UDC_OTG_REG_ADDR);
         //otgreg |= (9 << 16);
         //udc->write_fn(udc->addr, UDC_OTG_REG_ADDR, otgreg);
@@ -4706,6 +4761,11 @@ int evaudc_irq(int irq, void *_udc)
     struct evausb_ep *eva_ep;
     struct evausb_req *req;
 
+    if (irq == IRQ_USB_SLAVE_WU) {
+        evaudc_handle_resume(udc);
+	return 0;
+    }
+
     /* Read the ping&usb  Interrupt Request Register.*/
     intrstatus = udc->read_fn((u32)udc->addr + PING_USB_IRQ_REG_ADDR);
     DBG("intrstatus(0x%x)!!!\n",intrstatus);
@@ -4893,7 +4953,11 @@ int evaudc_hw_init(void)
 
     /* Setup gadget structure */
     udc->gadget.ops = &evausb_udc_ops;
+#ifdef CONFIG_MCU_UDC_WORK_IN_FULL_SPEED
+    udc->gadget.max_speed = USB_SPEED_FULL;
+#else
     udc->gadget.max_speed = USB_SPEED_HIGH;
+#endif
     udc->gadget.speed = USB_SPEED_UNKNOWN;
     udc->gadget.ep0 = &udc->ep0.ep_usb;
     udc->gadget.name = driver_name;

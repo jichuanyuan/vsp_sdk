@@ -52,6 +52,7 @@ static struct usb_device_descriptor device_desc = {
     .bDeviceProtocol    =  0x01,
     .idVendor           =  cpu_to_le16(AUDIO_VENDOR_NUM),
     .idProduct          =  cpu_to_le16(AUDIO_PRODUCT_NUM),
+    .bcdDevice          =  0x100,
     .bNumConfigurations =  1,
 };
 

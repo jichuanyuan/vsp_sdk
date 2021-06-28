@@ -122,6 +122,7 @@ enum usb_device_status {
     USB_DEVICE_RESET      = 1,  // connected
     USB_DEVICE_ADDRESSED  = 2,  // assigned address
     USB_DEVICE_CONFIGURED = 3,  // ready work
+    USB_DEVICE_RESUME     = 4,  // reconnect, can be treated as reset
 };
 
 enum usb_func_status {

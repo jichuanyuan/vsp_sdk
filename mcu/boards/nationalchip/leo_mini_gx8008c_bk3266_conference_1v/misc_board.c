@@ -118,7 +118,9 @@ void BoardInit(void)
     // Init Uart0 for serial protocol interaction
     UartInit(UART_PORT0, 1000000);
 
+#ifdef CONFIG_BOARD_GX8008C_BK3266_CONFERENCE_1V1
     es7243_init();
+#endif
 }
 
 void BoardDone(void)

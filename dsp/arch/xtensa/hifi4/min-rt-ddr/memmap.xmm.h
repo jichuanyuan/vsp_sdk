@@ -56,7 +56,7 @@ END sram
 
 BEGIN ddr
 CONFIG_DSP_DDR_BASE: sysram : ddr : CONFIG_DSP_DDR_SIZE : executable, writable ;
- xip0 : C : CONFIG_DSP_DDR_BASE - CONFIG_DSP_DDR_END : .ddr.rodata .ddr.data .ddr.bss;
+ xip0 : C : CONFIG_DSP_DDR_BASE - CONFIG_DSP_DDR_END : .ddr.text .ddr.rodata .ddr.data .ddr.bss;
 END ddr
 
 BEGIN iram0

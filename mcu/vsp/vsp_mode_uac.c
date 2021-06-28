@@ -243,6 +243,10 @@ static const VSP_UAC_SUB_MODE_INFO s_uac_sub_mode_list[] = {
 static int _UacMuteButtonCallback(unsigned int port, void *pdata)
 {
     s_uac_state.mute_enable = !s_uac_state.mute_enable;
+
+    PLC_EVENT plc_event;
+    plc_event.event_id = UAC_UP_STREAM_OFF;
+    VspTriggerPlcEvent(plc_event);
     return 0;
 }
 

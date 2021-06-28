@@ -100,7 +100,7 @@ static struct usb_interface_descriptor hidg_interface_desc = {
 static struct hid_descriptor hidg_desc = {
     .bLength              =  sizeof hidg_desc,
     .bDescriptorType      =  HID_DT_HID,
-    .bcdHID               =  0x0101,
+    .bcdHID               =  0x0111,
     .bCountryCode         =  0x00,
     .bNumDescriptors      =  0x1,
     /*.desc[0].bDescriptorType    = DYNAMIC */
@@ -883,6 +883,12 @@ static int hidg_setup(struct usb_function *f,
                 | HID_REQ_GET_PROTOCOL):
             DBG("get_protocol\n");
 			goto stall;
+			break;
+
+        case ((USB_DIR_OUT | USB_TYPE_CLASS | USB_RECIP_INTERFACE) << 8
+                | HID_REQ_SET_IDLE):
+            DBG ("recv set idle\n");
+            length = 0;
 			break;
 
         case ((USB_DIR_OUT | USB_TYPE_CLASS | USB_RECIP_INTERFACE) << 8

@@ -21,13 +21,22 @@ choice
     config BOARD_GX8008C_BK3266_CONFERENCE_1V1
         bool "V1.1"
 
+    config BOARD_GX8008C_BK3266_CONFERENCE_1V2
+        bool "V1.2"
+
 endchoice
 
 #-------------------------------------------------#
 # MIC Number Setting
+if BOARD_GX8008C_BK3266_CONFERENCE_1V1
+    config BOARD_MIC_NUM
+        default 4
+endif
 
-config BOARD_MIC_NUM
-    default 4
+if BOARD_GX8008C_BK3266_CONFERENCE_1V2
+    config BOARD_MIC_NUM
+        default 3
+endif
 
 #-------------------------------------------------#
 # LED Number Setting

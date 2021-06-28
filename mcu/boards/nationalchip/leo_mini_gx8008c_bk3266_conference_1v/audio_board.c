@@ -69,6 +69,7 @@ const AUDIO_IN_AVAD_FRAME_INFO _avad_frame_info = {
     }
 };
 
+#ifdef CONFIG_BOARD_GX8008C_BK3266_CONFERENCE_1V1
 const AUDIO_IN_CHANNEL_SEL _channel_sel = {
     .bits = {
         .channel_0_sel = 3,
@@ -81,6 +82,22 @@ const AUDIO_IN_CHANNEL_SEL _channel_sel = {
         .channel_7_sel = 0xf,
     }
 };
+#endif
+
+#ifdef CONFIG_BOARD_GX8008C_BK3266_CONFERENCE_1V2
+const AUDIO_IN_CHANNEL_SEL _channel_sel = {
+    .bits = {
+        .channel_0_sel = 3,
+        .channel_1_sel = 4,
+        .channel_2_sel = 5,
+        .channel_3_sel = 0xf,
+        .channel_4_sel = 0xf,
+        .channel_5_sel = 0xf,
+        .channel_6_sel = 0xf,
+        .channel_7_sel = 0xf,
+    }
+};
+#endif
 
 int AudioInBoardInit()
 {
@@ -107,9 +124,16 @@ int AudioInBoardInit()
     AudioInSetMicGain(26);
 
     //  Set Audio REF (Internal Loop)
+#ifdef CONFIG_BOARD_GX8008C_BK3266_CONFERENCE_1V1
     AudioInSetRefSource(AUDIO_IN_REF_SOURCE_I2S_MASTER, 0, 1);
     AudioInSetRefEnable(0xff);
     AudioInSetRefGain(0);
+#endif
+#ifdef CONFIG_BOARD_GX8008C_BK3266_CONFERENCE_1V2
+    AudioInSetRefSource(AUDIO_IN_REF_SOURCE_AMIC, 6, 6);
+    AudioInSetRefEnable(0xff);
+    AudioInSetRefGain(16);
+#endif
 
     return 0;
 }

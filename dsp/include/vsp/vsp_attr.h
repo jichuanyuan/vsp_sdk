@@ -32,4 +32,11 @@
 #define DDR_DATA_ATTR      __attribute__((section(".ddr.data")))
 #define DDR_RODATA_ATTR    __attribute__((section(".ddr.rodata")))
 
+# ifdef CONFIG_DSP_ENABLE_DDR
+#  undef XIP_RODATA_ATTR
+#  define XIP_RODATA_ATTR DDR_RODATA_ATTR
+#  undef XIP_TEXT_ATTR
+#  define XIP_TEXT_ATTR DDR_TEXT_ATTR
+# endif
+
 #endif  /* __VSP_ATTR_H__ */

@@ -316,12 +316,12 @@ if VSP_HAS_UAC_MODE
 
         if MCU_UDC_UAC2_PLAYBACK_TERMINAL_TYPE_301
             config MCU_UDC_UAC2_PLAYBACK_TERMINAL_TYPE
-                default 0x201
+                default 0x301
         endif
 
         if MCU_UDC_UAC2_PLAYBACK_TERMINAL_TYPE_302
             config MCU_UDC_UAC2_PLAYBACK_TERMINAL_TYPE
-                default 0x205
+                default 0x302
         endif
 
         if MCU_UDC_UAC2_PLAYBACK_TERMINAL_TYPE_405
