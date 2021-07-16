@@ -93,7 +93,8 @@ static struct nand_id_index id_table[] = {
 	{.id = 0x21C8, .info = nand_info,   .name = "F50L1G41A "      },
 	{.id = 0x01C8, .info = nand_info,   .name = "F50L1G41LB"      },
 	/* winbond spi nand flash */
-	{.id = 0xAAEF, .info = nand_info,   .name = "W25N01GV"        },
+	{.id = 0x21AAEF, .info = nand_info,   .name = "W25N01GV"      },
+	{.id = 0x22AAEF, .info = nand_info+1, .name = "W25N02KV"      },
 	/* Mxic spi nand flash */
 	{.id = 0x12c2, .info = nand_info,   .name = "MX35LF1GE4AB"    },
 	/* foresee spi nand flash */
@@ -272,7 +273,7 @@ static void snand_read_id(void *id)
 	c.cmd_len = 2;
 	c.cmd[0] = CMD_READ_ID;
 	c.cmd[1] = 0;
-	c.xfer_len = 2;
+	c.xfer_len = 3;
 	c.rx = id;
 	c.tx = NULL;
 
@@ -290,12 +291,17 @@ static int snand_unlock(void)
 	});
 }
 
-static struct spi_nand_info *snand_get_info(uint16_t id)
+static struct spi_nand_info *snand_get_info(uint32_t id)
 {
+	uint32_t tmp;
 	struct nand_id_index *tb = id_table;
 	while(tb->info != NULL){
-		if(id == tb->id){
-			tb->info->nand_id = id;
+		if ((tb->id >> 16) == 0)
+			tmp = id & 0x0000FFFF;
+		else
+			tmp = id & 0x00FFFFFF;
+		if (tmp == tb->id){
+			tb->info->nand_id = tb->id;
 			tb->info->name    = tb->name;
 			return tb->info;
 		}
@@ -803,11 +809,13 @@ static struct flash_dev *snand_init(struct spi_device *spi_device)
 {
 	static struct spi_nand_priv local_priv;
 	priv = &local_priv;
+	memset(priv, 0, sizeof(*priv));
 
 	priv->spi_device = spi_device;
 	snand_read_id(&(priv->id));
 
 	priv->info = snand_get_info(priv->id);
+	priv->id   = priv->info->nand_id;
 	if(!priv->info){
 		snd_err("unsupport spi nand flash ID: 0x%x\n", priv->id);
 		return NULL;

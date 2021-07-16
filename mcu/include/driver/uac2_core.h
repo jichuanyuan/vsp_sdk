@@ -23,6 +23,7 @@ enum uac_clock_sync_policy {
     UAC_CLOCK_SYNC_THROUGH_PLAYBACK,
     UAC_CLOCK_SYNC_THROUGH_CAPTURE,
     UAC_CLOCK_SYNC_THROUGH_SOF,
+    UAC_CLOCK_SYNC_THROUGH_PLAYBACK_WITH_AUDIOOUT_RUNNING, // uac 占用 audio play 的单个通道，且依赖 audio play 一直运行才能做时钟同步
 };
 
 #define PLAYBACK_DEFAULT_DROP_PKT_TIME_MS 100

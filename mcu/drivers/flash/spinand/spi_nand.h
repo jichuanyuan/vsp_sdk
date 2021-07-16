@@ -96,7 +96,7 @@ struct mtd_oob_ops {
 };
 
 struct spi_nand_info{
-	uint16_t    nand_id;
+	uint32_t    nand_id;
 	const char *name;
 	uint32_t    nand_size;
 	uint32_t    usable_size;
@@ -117,13 +117,13 @@ struct spi_nand_info{
 };
 
 struct nand_id_index{
-	uint16_t id;
+	uint32_t id;
 	const char *name;
 	struct spi_nand_info *info;
 };
 
 struct spi_nand_priv {
-	uint16_t              id;
+	uint32_t              id;
 	struct udevice       *dev;
 	struct spi_slave     *slave;
 	struct spi_nand_info *info;

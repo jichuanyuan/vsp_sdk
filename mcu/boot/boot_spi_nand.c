@@ -96,7 +96,7 @@ struct mtd_oob_ops {
 };
 
 struct spi_nand_info{
-    uint16_t    nand_id;
+    uint32_t    nand_id;
     const char *name;
     uint32_t    nand_size;
     uint32_t    usable_size;
@@ -115,13 +115,13 @@ struct spi_nand_info{
 };
 
 struct nand_id_index{
-    uint16_t id;
+    uint32_t id;
     const char *name;
     struct spi_nand_info *info;
 };
 
 struct spi_nand_priv {
-    uint16_t              id;
+    uint32_t              id;
     struct udevice       *dev;
     struct spi_slave     *slave;
     struct spi_nand_info *info;
@@ -195,7 +195,8 @@ static struct nand_id_index id_table[] = {
     {.id = 0x21C8, .info = nand_info,   .name = "F50L1G41A "      },
     {.id = 0x01C8, .info = nand_info,   .name = "F50L1G41LB"      },
     /* winbond spi nand flash */
-    {.id = 0xAAEF, .info = nand_info,   .name = "W25N01GV"        },
+    {.id = 0x21AAEF, .info = nand_info,   .name = "W25N01GV"      },
+    {.id = 0x22AAEF, .info = nand_info+1, .name = "W25N02KV"      },
     /* Mxic spi nand flash */
     {.id = 0x12c2, .info = nand_info,   .name = "MX35LF1GE4AB"    },
     /* foresee spi nand flash */
@@ -323,7 +324,7 @@ static void snand_read_id(void *id)
     nand_cmd_t cmd = {
         .cmd_len = 2,
         .cmd = { CMD_READ_ID, 0, 0, 0, 0},
-        .xfer_len = 2,
+        .xfer_len = 3,
         .rx = id,
         .tx = NULL,
     };
@@ -332,12 +333,18 @@ static void snand_read_id(void *id)
     nand_cmd_send(&cmd);
 }
 
-static struct spi_nand_info *snand_get_info(uint16_t id)
+static struct spi_nand_info *snand_get_info(uint32_t id)
 {
+    uint32_t tmp;
     struct nand_id_index *tb = id_table;
     while(tb->info != NULL){
-        if(id == tb->id){
-            tb->info->nand_id = id;
+        if ((tb->id >> 16) == 0)
+            tmp = id & 0x0000FFFF;
+        else
+            tmp = id & 0x00FFFFFF;
+        if (tmp == tb->id) {
+            tb->info->nand_id = tb->id;
+            tb->info->name    = tb->name;
             return tb->info;
         }
         ++tb;
@@ -509,9 +516,11 @@ static int snand_init(void)
 {
     spl_spi_init(CONFIG_SF_SAMPLE_DELAY, 0, CONFIG_SF_DEFAULT_SPEED, 0x800);
 
+    nand_priv.id = 0;
     snand_read_id(&(nand_priv.id));
 
     nand_priv.info = snand_get_info(nand_priv.id);
+    nand_priv.id   = nand_priv.info->nand_id;
 
     assert_param(nand_priv.info, -1);
 

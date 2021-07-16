@@ -44,7 +44,12 @@ vsp_mode_$(CONFIG_VSP_HAS_CODEC_MODE)   += vsp/vsp_mode_codec.o
 vsp_mode_$(CONFIG_VSP_HAS_PLC_MODE)     += vsp/vsp_mode_plc.o
 vsp_mode_$(CONFIG_VSP_HAS_PLC_MODE)     += vsp/vsp_uac_fifo_manager.o
 
+ifeq ($(CONFIG_VSP_UAC_PROGRAM_STANDARD), y)
 vsp_mode_$(CONFIG_VSP_HAS_UAC_MODE)     += vsp/vsp_mode_uac.o
+endif
+ifeq ($(CONFIG_VSP_UAC_PROGRAM_POROS), y)
+vsp_mode_$(CONFIG_VSP_HAS_UAC_MODE)     += vsp/vsp_mode_uac_poros.o
+endif
 vsp_mode_$(CONFIG_VSP_HAS_UAC_MODE)     += vsp/vsp_uac_fifo_manager.o
 
 vsp_mode_$(CONFIG_VSP_HAS_FACTORY_MODE) += vsp/vsp_mode_factory.o

@@ -198,6 +198,17 @@ menuconfig VSP_HAS_UAC_MODE
 
 if VSP_HAS_UAC_MODE
 
+    choice VSP_UAC_PROGRAM
+        prompt "Programs selection:"
+        default VSP_UAC_PROGRAM_STANDARD
+
+        config VSP_UAC_PROGRAM_STANDARD
+            bool "Standard"
+
+        config VSP_UAC_PROGRAM_POROS
+            bool "for Poros Object"
+    endchoice
+
     choice VSP_UAC_VERSION
         prompt "UAC Version"
         default VSP_UAC_VERSION_2
@@ -662,7 +673,7 @@ if VSP_HAS_PLC_MODE
        range 0 VSP_PLC_WATCHDOG_RESET_TIMEOUT
        default 5000
 
-    menuconfig VSP_PLC_MODE_ENABLE_STANDBY
+    config VSP_PLC_MODE_ENABLE_STANDBY
         bool "Enable Standby"
         default n
         help
@@ -670,11 +681,11 @@ if VSP_HAS_PLC_MODE
 
     if VSP_PLC_MODE_ENABLE_STANDBY
         config VSP_PLC_MODE_WAKEUP_AVAD
-            bool "AVAD"
+            bool "Standby by AVAD"
             depends on BOARD_ANALOG_VAD
 
         config VSP_PLC_MODE_WAKEUP_GPIO
-            bool "GPIO"
+            bool "Standby by GPIO"
 
         if VSP_PLC_MODE_WAKEUP_GPIO
             config VSP_PLC_MODE_WAKEUP_GPIO_PORT
