@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2021 NationalChip Co., Ltd
+ * Copyright (C) 2001-2020 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * boot_board.c: Boot Board Configurations for for GX8008C_WUKONG_PRIME_V1.0_20190522 board
@@ -48,7 +48,11 @@ static struct param{
     {1200000000, 0, 0, 0, 49 }, // 1.2GHz     DTO
     { 761856000, 0, 1, 0, 30 }, // 761.856MHz AUDIO PLL
     { 408000000, 0, 0, 0, 16 }, // 408MHz   DTO
-    { 300000000, 0, 2, 0, 49 }, // 300MHz   DTO }; // fvco = freq_xtal * clkm / clkn,其中freq_xtal是晶振频率12000000 // fclkout = fvco / (2 ^ clkod)
+    { 300000000, 0, 2, 0, 49 }, // 300MHz   DTO
+};
+
+// fvco = freq_xtal * clkm / clkn,其中freq_xtal是晶振频率12000000
+// fclkout = fvco / (2 ^ clkod)
 void PLL_Config(unsigned int pll, unsigned int freq)
 {
     int i;
