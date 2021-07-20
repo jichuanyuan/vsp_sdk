@@ -92,6 +92,7 @@ cleancpu:
 	@-make -C cpu clean
 
 clean:
+	@-find .  -regex ".*[.][1-9][0-9][0-9][0-9][0-9]$$" | xargs rm -f
 	@-make -C dsp clean
 	@-make -C mcu clean
 	@-make -C bin clean
@@ -102,6 +103,7 @@ clean:
 	@echo [Clean all]
 
 distclean: clean
+	@-find .  -regex ".*[.][1-9][0-9][0-9][0-9][0-9]$$" | xargs rm -f
 	@-make -C $(SUBDIR) clean
 	@-find . -name *.o | xargs rm
 	@-find . -name *.d | xargs rm

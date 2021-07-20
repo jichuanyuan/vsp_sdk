@@ -18,6 +18,12 @@ enum {
     KWS_TYPE_REF_KWS = 0x10,        // 该唤醒词只有ref通道去做唤醒
 };
 
+enum {
+    KWS_LEVEL_TOP = 1<<7,   // 第一级KWS
+    KWS_LEVEL_MID = 1<<8,   // 第二级KWS
+    KWS_LEVEL_END = 1<<9,   // 第三级KWS
+};
+
 typedef enum {
     // TODO: Put your param type here
     VSP_PARAM_TYPE_KWS,
@@ -40,14 +46,14 @@ typedef struct {
     int  label_length;           // The length of key label
 #ifdef CONFIG_VPA_OLAB_OP
     int threshold;
-# ifdef CONFIG_VSP_VPA_OLAB_OP_ENABLE_ICA
+//# ifdef CONFIG_VSP_VPA_OLAB_OP_ENABLE_ICA
     int ica_threshold;
-# endif
+//# endif
 #else
     char threshold[8];           // The threshold of kws
 #endif
     int  kws_value;              // The event id for mcu
-    int  major;                  // bit 0-->major kws, bit 1,2,3-->reverse; bit 4-->>ref_kws; bit 5-->> delay2decode; 
+    int  major;                  // bit 0-->major kws, bit 1,2,3-->reverse; bit 4-->>ref_kws; bit 6-->> delay2decode; bit 7,8,9,10,11 -->> kws level
 } VSP_KWS_SOURCE;
 
 typedef struct {

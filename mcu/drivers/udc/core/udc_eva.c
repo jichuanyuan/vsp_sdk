@@ -2709,10 +2709,9 @@ static int evaudc_start_dma(struct evausb_ep *ep, dma_addr_t addr,u32 length,boo
     DBG ("%s, ep name : %s, len : %d\n", __func__, ep->name, length);
 
     if (ep->is_in) {
-
         ctrl_value = REG_DMACTRL_HSIZE_32;
         /*If send0len=1, the device sends the short packet.*/
-        if ( length < ep->ep_usb.maxpacket)
+        if ( length < ep->ep_usb.maxpacket || zero)
             ctrl_value |= REG_DMACTRL_SEND_0_LEN;
 
         ep->dma->dmatsize = length;
@@ -2752,12 +2751,21 @@ static int evaudc_dma_send(struct evausb_ep *ep, struct evausb_req *req,
         u8 *buffer, u32 length)
 {
     dma_addr_t src;
+    int zero;
 
     src = req->usb_req.dma + req->usb_req.actual;
     if (!req->usb_req.length)
         return -EAGAIN;
 
-    return evaudc_start_dma(ep, src, length,(bool)req->usb_req.zero);
+    if ((ep->epnumber == 0) &&
+        (length == ep->ep_usb.maxpacket) &&
+        (req->usb_req.length - req->usb_req.actual == length)) {
+        zero = 1;
+        DBG ("ep : %s zero : %d\n", ep->name, zero);
+    } else
+        zero = 0;
+
+    return evaudc_start_dma(ep, src, length,(bool)zero);
 }
 
 /**
@@ -2788,7 +2796,7 @@ static int evaudc_dma_receive(struct evausb_ep *ep, struct evausb_req *req,
         return -EAGAIN;
     }
 
-    return evaudc_start_dma(ep, dst, length,req->usb_req.zero);
+    return evaudc_start_dma(ep, dst, length, 0);
 }
 
 /**
