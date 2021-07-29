@@ -1585,7 +1585,7 @@ static int _UacModeInit(VSP_MODE_TYPE prev_mode)
     s_uac_state.hid_handle = HidOpen();
 #endif
 
-#ifdef CONFIG_VSP_UAC_MODE_ENABLE_LED_PLAYER
+#if defined(CONFIG_VSP_UAC_MODE_ENABLE_LED_PLAYER) || defined(CONFIG_VSP_UAC_USING_GADGET_SERIAL)
     GsOpen();
 #endif
 
@@ -1665,7 +1665,7 @@ static void _UacModeDone(VSP_MODE_TYPE next_mode)
     HidClose(s_uac_state.hid_handle);
 #endif
 
-#ifdef CONFIG_VSP_UAC_MODE_ENABLE_LED_PLAYER
+#if defined(CONFIG_VSP_UAC_MODE_ENABLE_LED_PLAYER) || defined(CONFIG_VSP_UAC_USING_GADGET_SERIAL)
     GsClose();
 #endif
     UsbCompositeDone();
