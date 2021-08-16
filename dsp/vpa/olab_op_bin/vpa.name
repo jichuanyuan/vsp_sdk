@@ -1,0 +1,2 @@
+config VSP_VPA_OLAB_OP_BIN
+    bool "Olab_Op [Binary]"

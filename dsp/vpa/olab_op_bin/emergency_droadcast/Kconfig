@@ -1,0 +1,24 @@
+if VSP_VPA_OLAB_OP_BIN_EMERGENCY_DROADCAST_V1
+# For Binary, you must tell us how many SRAM Kbytes do your library need.
+config VSP_VPA_SRAM_SIZE_KB
+    default 1280
+
+config VSP_VPA_KWS_VALUE
+    default 100
+
+config VSP_VPA_OLAB_OP_BIN_PATH
+    string
+    default "emergency_droadcast/v1"
+
+
+if !VSP_SAMPLE_RATE_16K
+    comment "[ERROR]Sample Rate should be 16KHz"
+endif
+if !VSP_FRAME_LENGTH_10MS
+    comment "[ERROR]Frame Length should be 10ms"
+endif
+if VSP_FRAME_NUM_PER_CONTEXT != 2
+    comment "[ERROR]Frame / Context should be 2"
+endif
+
+endif

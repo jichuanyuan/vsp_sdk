@@ -1,0 +1,2 @@
+config BOARD_VENDOR_EMERGENCY_DROADCAST
+    bool "Emergency Droadcast"

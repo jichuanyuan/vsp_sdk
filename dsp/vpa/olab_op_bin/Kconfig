@@ -1,0 +1,17 @@
+if VSP_VPA_OLAB_OP_BIN
+
+choice
+    prompt "Algorithm Version selects:"
+    default VSP_VPA_OLAB_OP_BIN_EMERGENCY_DROADCAST_V1
+
+    source "dsp/vpa/olab_op_bin/*/vpa.name"
+
+endchoice
+
+source "dsp/vpa/olab_op_bin/*/Kconfig"
+
+config VSP_VPA_BINARY
+    default y
+
+
+endif

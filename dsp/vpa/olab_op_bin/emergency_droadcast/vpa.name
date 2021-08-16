@@ -1,0 +1,2 @@
+config VSP_VPA_OLAB_OP_BIN_EMERGENCY_DROADCAST_V1
+    bool "Emergency Droadcast v1"

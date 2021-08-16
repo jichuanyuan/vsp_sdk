@@ -1,0 +1,3 @@
+config BOARD_GX8010_NRE_SSD_V1_0_ED
+    bool "Emergency Droadcast GX8010 Smart Speaker Demo Board V1.0"
+    depends on GX8010NRE && BOARD_VENDOR_EMERGENCY_DROADCAST
