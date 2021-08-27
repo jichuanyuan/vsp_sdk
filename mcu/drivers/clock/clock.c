@@ -66,6 +66,7 @@ void ClockDisable(uint64_t clock_type)
 typedef struct {
     unsigned int gate_1;
     unsigned int sel;
+    unsigned int pll_audio;
 }CLOCK_INFO;
 
 static int _ClockWakeupHandler(int status, void *pdata)
@@ -73,7 +74,11 @@ static int _ClockWakeupHandler(int status, void *pdata)
     unsigned int config_pll_in;
     CLOCK_INFO *clock_info = (CLOCK_INFO *)pdata;
 
-    *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_PLL_AUDIO) &= ~(1 << 14);
+    if (clock_info->pll_audio) {
+        *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_PLL_AUDIO) |= (1 << 14);
+    } else
+        *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_PLL_AUDIO) &= ~(1 << 14);
+
     *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_PLL_DTO)   &= ~(1 << 14);
     while(1) {
         config_pll_in = *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_PLL_IN);
@@ -91,6 +96,7 @@ WAKEUP_SOURCE ClockSleep(WAKEUP_SOURCE wakeup_source)
     static CLOCK_INFO clock_info;
     clock_info.gate_1 = *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_GATE_1);
     clock_info.sel  = *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_SEL);
+    clock_info.pll_audio  = (*(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_PLL_AUDIO) >> 14) & 0x1;
 
     ClockDisable(CLOCK_MODULES);
     if (wakeup_source & WAKEUP_SOURCE_AVAD) {
