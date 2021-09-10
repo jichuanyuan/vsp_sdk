@@ -444,6 +444,7 @@ static int sflash_enable_quad(int id)
 	case 0x001c7017: /* en25qh64a */
 		break;
 	case 0x00c84015: /* gd25q16 */
+	case 0x00684015: /* by25q16bs */
 		sflash_enable_quad_0();
 		sflash_enable_quad_1();
 		break;

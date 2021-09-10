@@ -1856,7 +1856,9 @@ static void _PutToIIS (void)
         audio_play_start = 1;
     }
 
+#ifdef CONFIG_VSP_UAC_MODE_PLAYBACK_THROUGH_AUDIOOUT
     AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, 0, AUDIO_OUT_BUFFER_SIZE);
+#endif
     return ;
 }
 

@@ -31,6 +31,12 @@
 #error "Unknown Sample Rate"
 #endif
 
+#ifdef CONFIG_VSP_FRAME_LENGTH_2MS
+#define VSP_FRAME_LENGTH    2
+#endif
+#ifdef CONFIG_VSP_FRAME_LENGTH_3MS
+#define VSP_FRAME_LENGTH    3
+#endif
 #ifdef CONFIG_VSP_FRAME_LENGTH_10MS
 #define VSP_FRAME_LENGTH    10
 #endif

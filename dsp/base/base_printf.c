@@ -54,7 +54,7 @@ static void _DspUartPutc(char c)
     do {
         state = DspReadReg(UART_REG_BASE + 0x04);
     } while(!((state >> 7) & 0x1));
-    
+
     DspWriteReg(UART_REG_BASE + 0x08, c);
 }
 
@@ -64,7 +64,7 @@ int DspUartPrintf(char *fmt, ...)
     va_start(args, fmt);
     int n = vsnprintf(s_printf_buffer, UART_PRINTF_BUFFER_SIZE, fmt, args);
     va_end(args);
-    
+
     for (int i = 0; i < n; i++) {
         if (s_printf_buffer[i] == '\n')
             _DspUartPutc('\r');
@@ -82,7 +82,7 @@ static unsigned int s_printf_magic = 0;
 
 void DspHostInit()
 {
-    
+
 }
 
 void DspHostPrintf(char *fmt, ...)
@@ -92,7 +92,7 @@ void DspHostPrintf(char *fmt, ...)
     int n = vsnprintf(s_printf_buffer, UART_PRINTF_BUFFER_SIZE, fmt, args);
     va_end(args);
     xthal_dcache_region_writeback(s_printf_buffer, UART_PRINTF_BUFFER_SIZE);
-    
+
     VSP_MSG_DSP_MCU request;
     request.header.type = VMT_DM_LOG;
     request.header.size = 2;

@@ -58,8 +58,8 @@ struct uac_core_data_update_info uac_data_info = {
 
 //=================================================================================================
 #define __uac 0
-#define __out 0
-#define __uac_out 1
+#define __out 1
+#define __uac_out 0
 
 #if __uac
 # define _SAMPLE_RATE               16000
@@ -285,6 +285,9 @@ int HookProcessInit(void)
     AudioOutInit(NULL, &buffer_config);
 
     AudioOutSetStoreMode(AUDIO_OUT_STORE_UNINTERLACED);
+
+    memset((void *)uac_data_info.playback_buff_addr, 0, AUDIO_OUT_BUFFER_SIZE / _CHANNEL_NUMBER);
+	memset((void *)s_audio_out_buffer, 0, AUDIO_OUT_BUFFER_SIZE);
 #endif
     return 0;
 }

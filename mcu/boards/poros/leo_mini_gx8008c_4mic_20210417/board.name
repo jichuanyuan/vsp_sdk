@@ -1,0 +1,3 @@
+config BOARD_GX8008C_4MIC_20210417
+    bool "GX8008C 4mic Board 20210417"
+    depends on GX8008B && BOARD_VENDOR_POROS

@@ -1,0 +1,56 @@
+
+#---------------------------------------------------------------------------------#
+
+if BOARD_GX8008C_4MIC_20210417
+
+config BOARD_MODEL
+    default "leo_mini_gx8008c_4mic_20210417"
+
+config BOARD_VENDOR
+    default "poros"
+
+
+config SYS_CONFIG_NAME
+    default "leo_mini_gx8008c_4mic_20210417"
+
+#-------------------------------------------------#
+# Board Version
+
+choice
+    prompt "Board version selects: "
+
+    config BOARD_GX8008C_4MIC_20210417_1V1
+        bool "V1.1"
+
+endchoice
+
+#-------------------------------------------------#
+# MIC Number Setting
+if BOARD_GX8008C_4MIC_20210417_1V1
+    config BOARD_MIC_NUM
+        default 4
+endif
+
+#-------------------------------------------------#
+# LED Number Setting
+
+config BOARD_LED_NUM
+    default 0
+
+#-------------------------------------------------#
+# Has Mute Button
+
+config BOARD_HAS_MUTE_BTN
+    default y
+
+#-------------------------------------------------#
+# Support Vad Wakeup
+
+config BOARD_SUPPORT_ANALOG_VAD_WAKEUP
+    default y
+
+#-------------------------------------------------#
+
+endif
+
+#---------------------------------------------------------------------------------#

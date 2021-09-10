@@ -147,7 +147,7 @@ int HookEventResponse(PLC_EVENT plc_event) {
             short *send_addr = (short *)DEV_TO_MCU(ctx_buffer->out_buffer);
 # else // mic 0 channel
             short *send_addr = (((short *)DEV_TO_MCU(context_header->mic_buffer)) + \
-                                context_sample_num * (plc_event.ctx_index * frame_num_per_context % frame_num_per_channel));
+                                context_sample_num * (plc_event.ctx_index % (frame_num_per_channel / frame_num_per_context)));
 # endif
 
 #if 0// if defined (CONFIG_VSP_OUT_INTERLACED) out put channel && INTERLACED
