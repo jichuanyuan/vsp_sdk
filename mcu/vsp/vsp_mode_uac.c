@@ -260,7 +260,7 @@ static int _UacDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
     if (request->header.type == VMT_DM_PROCESS_DONE) {
         if (request->header.param == VSP_PROCESS_ACTIVE || request->header.param == VSP_PROCESS_TALKING) {
             VSP_CONTEXT *context = DEV_TO_MCU(request->process_done.context_addr);
-            short *out_buffer = DEV_TO_MCU(context->out_buffer);
+            SAMPLE *out_buffer = DEV_TO_MCU(context->out_buffer);
 
 #ifdef CONFIG_VSP_PLC_ENABLE_SYS_EVENT
             PLC_EVENT plc_event;
@@ -271,10 +271,10 @@ static int _UacDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
 
             if (!s_uac_state.mute_enable) {
 #ifdef CONFIG_VSP_UAC_WORKS_ON_SRAM
-                AudioBuffProduce(s_uac_state.audio_in_handle, out_buffer, VspGetSRAMMicBufferLength());
+                AudioBuffProduce(s_uac_state.audio_in_handle, out_buffer, VspGetSRAMMicBufferLength() * sizeof(short) / sizeof(SAMPLE));
 #else   // DDR + Linux
 #ifndef CONFIG_VSP_UAC_MODE_ENABLE_CAPTURE_FROM_CPU
-                AudioBuffProduce(s_uac_state.audio_in_handle, out_buffer, VspGetDDRMicBufferLength());
+                AudioBuffProduce(s_uac_state.audio_in_handle, out_buffer, VspGetDDRMicBufferLength() * sizeof(short) / sizeof(SAMPLE));
 #endif
 #ifdef CONFIG_VSP_UAC_WORKS_ON_LINUX
 #ifdef CONFIG_VSP_UAC_POST_CONTEXT_TO_CPU_BY_DSP
@@ -321,7 +321,7 @@ static int _UacDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
 static int _UacUsbAudioPlayCallback(unsigned int read_addr, unsigned int size)
 {
 #ifdef CONFIG_VSP_UAC_MODE_PLAYBACK_THROUGH_AUDIOOUT
-    AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, (short *)read_addr, size);
+    AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, (SAMPLE *)read_addr, size);
 #endif
     return 0;
 }
@@ -1209,9 +1209,9 @@ static int _UacModeProcProcess(volatile VSP_MSG_CPU_MCU *request)
         context_index = context_index - 1;
         VspGetDDRContext(context_index, &ctx_addr, &ctx_size);
 
-        short *out_buffer = DEV_TO_MCU(ctx_addr->out_buffer);
+        SAMPLE *out_buffer = DEV_TO_MCU(ctx_addr->out_buffer);
         if (!s_uac_state.mute_enable) {
-            AudioBuffProduce(s_uac_state.audio_in_handle, out_buffer, VspGetDDRMicBufferLength());
+            AudioBuffProduce(s_uac_state.audio_in_handle, out_buffer, VspGetDDRMicBufferLength() * sizeof(short) / sizeof(SAMPLE));
         }
     }
 #endif
@@ -1550,7 +1550,7 @@ static int _UacModeInit(VSP_MODE_TYPE prev_mode)
 
     // Audio Out -> UAC Input
 #ifdef CONFIG_VSP_UAC_WORKS_ON_SRAM
-    s_uac_state.audio_in_handle = AudioBuffMngrInit(VspGetSRAMOutPutAddr(), VspGetSRAMMicBufferLength(), 0, VspGetSRAMBufferLength());
+    s_uac_state.audio_in_handle = AudioBuffMngrInit(VspGetSRAMOutPutAddr(), VspGetSRAMMicBufferLength() * sizeof(short) / sizeof(SAMPLE), 0, VspGetSRAMBufferLength());
 #else
     s_uac_state.audio_in_handle = AudioBuffMngrInit(VspGetDDROutPutAddr(), VspGetDDRMicBufferLength(), 0, VspGetDDRBufferLength());
 #endif

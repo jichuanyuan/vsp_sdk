@@ -257,15 +257,15 @@ int AudioInInit(const AUDIO_IN_CONFIG *config, int enable_avad)
     volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
 
     // Setup PCM Capture
-    #if 0
+    #if 1
     if (config->bit_size == AUDIO_IN_BIT_16) {
         regs->w_pcm_ctrl.bits.pcm_bit_size = AIN_16BIT;
         regs->w_pcm_ctrl.bits.pcm_endian = AIN_16BIT_LITTLE_ENDIAN;
         regs->w_pcm_ctrl.bits.echo_pcm_endian = AIN_16BIT_LITTLE_ENDIAN;
     } else if (config->bit_size == AUDIO_IN_BIT_24) {
         regs->w_pcm_ctrl.bits.pcm_bit_size = AIN_24BIT_HIGHEST;
-        regs->w_pcm_ctrl.bits.pcm_endian = (config->endian == AUDIO_IN_ENDIAN_LITTLE) ? AIN_24BIT_LITTLE_ENDIAN : AIN_24BIT_BIG_ENDIAN;
-        regs->w_pcm_ctrl.bits.echo_pcm_endian = (config->endian == AUDIO_IN_ENDIAN_LITTLE) ? AIN_24BIT_LITTLE_ENDIAN : AIN_24BIT_BIG_ENDIAN;
+        regs->w_pcm_ctrl.bits.pcm_endian = AIN_24BIT_LITTLE_ENDIAN;
+        regs->w_pcm_ctrl.bits.echo_pcm_endian = AIN_24BIT_LITTLE_ENDIAN;
     }
     #else
         regs->w_pcm_ctrl.bits.pcm_bit_size = AIN_16BIT;
@@ -294,7 +294,7 @@ int AudioInInit(const AUDIO_IN_CONFIG *config, int enable_avad)
     // Set Buffer Size
     regs->pcm_buffer_saddr.value  = (uint32_t)config->buffer_addr;
     regs->pcm_buffer_size.value   = config->channel_size;
-    regs->echo_buffer_saddr.value = (uint32_t)(config->buffer_addr + (config->channel_size / sizeof(short)) * config->mic_channel_num);
+    regs->echo_buffer_saddr.value = (uint32_t)(config->buffer_addr + (config->channel_size / (config->bit_size == AUDIO_IN_BIT_16 ? sizeof(short) : sizeof(int))) * config->mic_channel_num);
     regs->echo_buffer_size.value  = config->channel_size;
 
     s_audio_in_state.channel_size = config->channel_size;

@@ -13,8 +13,15 @@
 #ifndef __VSP_CONTEXT_H__
 #define __VSP_CONTEXT_H__
 
-#define VSP_CONTEXT_VERSION 0x20180902
+#define VSP_CONTEXT_VERSION 0x20210910
 
+#ifdef CONFIG_VSP_FRAME_BIT_16
+typedef short SAMPLE;
+#endif
+
+#ifdef CONFIG_VSP_FRAME_BIT_24
+typedef int SAMPLE;
+#endif
 //=================================================================================================
 // Audio Process Context shared with MCU, DSP and CPU
 
@@ -47,10 +54,10 @@ typedef struct {
     unsigned int        out_buffer_size;        // Bytes
 
     // MIC buffer for GLOBAL
-    short              *mic_buffer;             // DEVICE ADDRESS
+    SAMPLE             *mic_buffer;             // DEVICE ADDRESS
     unsigned int        mic_buffer_size;        // Bytes
     // REF buffer for GLOBAL
-    short              *ref_buffer;             // DEVICE ADDRESS
+    SAMPLE             *ref_buffer;             // DEVICE ADDRESS
     unsigned int        ref_buffer_size;        // Bytes
     // TMP buffer for GLOBAL
     void               *tmp_buffer;             // DEVICE ADDRESS
@@ -68,7 +75,7 @@ typedef struct {
     unsigned int        mic_gain:8;
     unsigned int        ref_gain:8;
     int                 direction;
-    short              *out_buffer;             // DEVICE ADDRESS
+    SAMPLE             *out_buffer;             // DEVICE ADDRESS
     void               *features;               // DEVICE ADDRESS
     void               *snpu_buffer;            // DEVICE ADDRESS
     void               *ext_buffer;             // DEVICE ADDRESS

@@ -47,8 +47,18 @@
 #error "Unknown Frame Length"
 #endif
 
+#ifdef CONFIG_VSP_FRAME_BIT_16
+#define VSP_FRAME_BIT_SIZE  (AUDIO_IN_BIT_16)
+typedef short SAMPLE;
+#endif
+
+#ifdef CONFIG_VSP_FRAME_BIT_24
+#define VSP_FRAME_BIT_SIZE  (AUDIO_IN_BIT_24)
+typedef int SAMPLE;
+#endif
+
 // size of a channel and a frame
-#define VSP_FRAME_SIZE      (VSP_SAMPLE_RATE * VSP_FRAME_LENGTH / 1000)
+#define VSP_FRAME_SIZE      (VSP_SAMPLE_RATE * VSP_FRAME_LENGTH / 1000 )  // sample number
 
 //=================================================================================================
 
@@ -72,7 +82,7 @@ typedef struct {
 typedef struct {
     VSP_CONTEXT context;
 #if CONFIG_VSP_OUT_NUM > 0
-    short out_buffer[VSP_FRAME_SIZE * CONFIG_VSP_OUT_NUM * CONFIG_VSP_FRAME_NUM_PER_CONTEXT];
+    SAMPLE out_buffer[VSP_FRAME_SIZE * CONFIG_VSP_OUT_NUM * CONFIG_VSP_FRAME_NUM_PER_CONTEXT];
 #endif
 #ifdef CONFIG_VSP_VPA_FEATURES_DIM
     float features[CONFIG_VSP_VPA_FEATURES_DIM * CONFIG_VSP_FRAME_NUM_PER_CONTEXT];
@@ -105,7 +115,7 @@ int VspGetSRAMContext(unsigned int index, VSP_CONTEXT **pp_context, unsigned int
 
 int VspGetSRAMAudioRefConfig(AUDIO_REF_CONFIG *config);
 
-short * VspGetSRAMOutPutAddr(void);     // output buffer first pointer, get first context, and return 
+SAMPLE * VspGetSRAMOutPutAddr(void);     // output buffer first pointer, get first context, and return 
 unsigned int VspGetSRAMMicBufferLength(void);   // mic buffer length
 unsigned int VspGetSRAMBufferLength(void);  // sizeof context buffer
 
@@ -114,8 +124,8 @@ unsigned int VspGetSRAMBufferLength(void);  // sizeof context buffer
 
 // Initialize the buffer info in DDR
 typedef struct {
-    short              *mic_buffer;
-    short              *ref_buffer;
+    SAMPLE              *mic_buffer;
+    SAMPLE              *ref_buffer;
     VSP_CONTEXT_BUFFER *ctx_buffer;
     char               *log_buffer;
     VSP_CONTEXT_HEADER *ctx_header;
@@ -144,7 +154,7 @@ int VspGetDDRContext(unsigned int index, VSP_CONTEXT **pp_context, unsigned int 
 
 //-------------------------------------------------------------------------------------------------
 
-short * VspGetDDROutPutAddr(void);     // output buffer first pointer, get first context, and return
+SAMPLE * VspGetDDROutPutAddr(void);     // output buffer first pointer, get first context, and return
 unsigned int VspGetDDRMicBufferLength(void);   // mic buffer length
 unsigned int VspGetDDRBufferLength(void);  // sizeof context buffer
 

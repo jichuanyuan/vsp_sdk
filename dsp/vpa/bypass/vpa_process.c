@@ -40,11 +40,11 @@ static int _DoBypassCopy(VSP_CONTEXT *context)
     int copy_channel_num            = input_channel_num < output_channel_num ? input_channel_num : output_channel_num;
 
     // Buffer
-    short *out_buffer               = (short *)context->out_buffer;
-    short *input_buffer[10]         = {NULL};   // 8 + 2
+    SAMPLE *out_buffer               = (short *)context->out_buffer;
+    SAMPLE *input_buffer[10]         = {NULL};   // 8 + 2
     for (int i = 0; i < copy_channel_num; i++) {
-        input_buffer[i] = ctx_header->mic_buffer + current_frame_index * frame_sample_num + i * channel_sample_num;
-        xthal_dcache_region_invalidate(input_buffer[i], context_sample_num * sizeof(short));
+        input_buffer[i] = ((SAMPLE *)ctx_header->mic_buffer) + current_frame_index * frame_sample_num + i * channel_sample_num;
+        xthal_dcache_region_invalidate(input_buffer[i], context_sample_num * sizeof(SAMPLE));
     }
 
     // Copy Data
@@ -67,10 +67,10 @@ static int _DoBypassCopy(VSP_CONTEXT *context)
     else {
         // Direct copy
         for (int k = 0; k < copy_channel_num; k++ ) {
-            memcpy(out_buffer, input_buffer[k], context_sample_num * sizeof(short));
+            memcpy(out_buffer, input_buffer[k], context_sample_num * sizeof(SAMPLE));
             out_buffer += context_sample_num;
         }
-        memset(out_buffer, 0, (output_channel_num - copy_channel_num) * context_sample_num * sizeof(short));
+        memset(out_buffer, 0, (output_channel_num - copy_channel_num) * context_sample_num * sizeof(SAMPLE));
     }
 
     return 0;

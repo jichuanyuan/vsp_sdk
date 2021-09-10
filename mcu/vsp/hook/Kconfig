@@ -66,6 +66,11 @@ menu "VSP Customize Functions Settings"
             help
                 "Detail:"
 
+        config VSP_CUSTOMIZE_FUNCTION_UART_RECORD_V1_0
+            bool "v1.0 for uart record demo"
+            help
+                "Detail:"
+
         source "mcu/vsp/hook/*/hook.name"
 
     endchoice
@@ -242,6 +247,9 @@ menu "VSP Customize Functions Settings"
 
         endif
 
+        if VSP_CUSTOMIZE_FUNCTION_UART_RECORD_V1_0
+
+        endif
         source "mcu/vsp/hook/*/Kconfig"
 
     endmenu # "Customize Functions Settings"

@@ -99,10 +99,25 @@ choice
     prompt "Frame Length selects:"
     default VSP_FRAME_LENGTH_10MS
 
+    config VSP_FRAME_LENGTH_2MS
+        bool "2ms"
+    config VSP_FRAME_LENGTH_3MS
+        bool "3ms"
     config VSP_FRAME_LENGTH_10MS
         bool "10ms"
     config VSP_FRAME_LENGTH_16MS
         bool "16ms"
+
+endchoice
+
+choice
+    prompt "Frame Bit Size:"
+    default VSP_FRAME_BIT_16
+
+    config VSP_FRAME_BIT_16
+        bool "16 Bit"
+    config VSP_FRAME_BIT_24
+        bool "24 Bit (32-bit storage)"
 
 endchoice
 

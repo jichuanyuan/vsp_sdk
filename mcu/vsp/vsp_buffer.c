@@ -34,12 +34,12 @@
 
 #ifdef CONFIG_VSP_BUFFER_HAS_SRAM_MIC
 // Microphone Input Buffer in SRAM
-static short s_mic_buffer[VSP_FRAME_SIZE * CONFIG_VSP_SRAM_FRAME_NUM_PER_CHANNEL * CONFIG_MIC_ARRAY_MIC_NUM] __attribute__((aligned(8)));
+static SAMPLE s_mic_buffer[VSP_FRAME_SIZE * CONFIG_VSP_SRAM_FRAME_NUM_PER_CHANNEL * CONFIG_MIC_ARRAY_MIC_NUM] __attribute__((aligned(8)));
 #endif
 
 #ifdef CONFIG_VSP_BUFFER_HAS_SRAM_REF
 // Ref Input Buffer in SRAM
-static short s_ref_buffer[VSP_FRAME_SIZE * CONFIG_VSP_SRAM_FRAME_NUM_PER_CHANNEL * CONFIG_VSP_REF_NUM] __attribute__((aligned(8)));
+static SAMPLE s_ref_buffer[VSP_FRAME_SIZE * CONFIG_VSP_SRAM_FRAME_NUM_PER_CHANNEL * CONFIG_VSP_REF_NUM] __attribute__((aligned(8)));
 #endif
 
 // Context Info
@@ -85,7 +85,7 @@ static const VSP_BUFFER_SPEC sc_sram_buffer_spec = {
     .tmp_buffer_size = 0,
 };
 
-static const unsigned int sc_sram_channel_size = VSP_FRAME_LENGTH * CONFIG_VSP_SRAM_FRAME_NUM_PER_CHANNEL * VSP_SAMPLE_RATE * 2 / 1000;
+static const unsigned int sc_sram_channel_size = VSP_FRAME_LENGTH * CONFIG_VSP_SRAM_FRAME_NUM_PER_CHANNEL * VSP_SAMPLE_RATE * sizeof(SAMPLE) / 1000;
 
 //-------------------------------------------------------------------------------------------------
 
@@ -101,7 +101,7 @@ int VspInitSRAMBuffer(void)
 
 #ifdef CONFIG_VSP_BUFFER_HAS_SRAM_MIC
     s_context_header.mic_num = CONFIG_MIC_ARRAY_MIC_NUM;
-    s_context_header.mic_buffer = (short *)MCU_TO_DEV(s_mic_buffer);
+    s_context_header.mic_buffer = (SAMPLE *)MCU_TO_DEV(s_mic_buffer);
     s_context_header.mic_buffer_size = sizeof(s_mic_buffer);
 #else
     s_context_header.mic_num = 0;
@@ -111,7 +111,7 @@ int VspInitSRAMBuffer(void)
 
 #ifdef CONFIG_VSP_BUFFER_HAS_SRAM_REF
     s_context_header.ref_num = CONFIG_VSP_REF_NUM;
-    s_context_header.ref_buffer = (short *)MCU_TO_DEV(s_ref_buffer);
+    s_context_header.ref_buffer = (SAMPLE *)MCU_TO_DEV(s_ref_buffer);
     s_context_header.ref_buffer_size = sizeof(s_ref_buffer);
 #else
     s_context_header.ref_num = 0;
@@ -125,7 +125,7 @@ int VspInitSRAMBuffer(void)
 #else
     s_context_header.out_interlaced = 0;
 #endif
-    s_context_header.out_buffer_size = CONFIG_VSP_FRAME_NUM_PER_CONTEXT * VSP_FRAME_SIZE * CONFIG_VSP_OUT_NUM * sizeof(short);
+    s_context_header.out_buffer_size = CONFIG_VSP_FRAME_NUM_PER_CONTEXT * VSP_FRAME_SIZE * CONFIG_VSP_OUT_NUM * sizeof(SAMPLE);
 
     s_context_header.frame_num_per_context = CONFIG_VSP_FRAME_NUM_PER_CONTEXT;
     s_context_header.frame_num_per_channel = CONFIG_VSP_SRAM_FRAME_NUM_PER_CHANNEL;
@@ -172,7 +172,8 @@ int VspGetSRAMAudioInConfig(AUDIO_IN_CONFIG *config)
 {
     config->buffer_addr = MCU_TO_DEV(s_mic_buffer);
     config->buffer_size = sizeof(s_mic_buffer);
-    config->frame_size = sc_sram_buffer_spec.frame_length * sc_sram_buffer_spec.sample_rate * CONFIG_VSP_FRAME_NUM_PER_CONTEXT * sizeof(short) / 1000;
+    config->frame_size = sc_sram_buffer_spec.frame_length * sc_sram_buffer_spec.sample_rate * CONFIG_VSP_FRAME_NUM_PER_CONTEXT * sizeof(SAMPLE) / 1000;
+    config->bit_size = VSP_FRAME_BIT_SIZE;
     config->channel_size = sc_sram_channel_size;
     config->mic_channel_num = sc_sram_buffer_spec.mic_num;
     config->ref_channel_num = sc_sram_buffer_spec.ref_num;
@@ -188,7 +189,7 @@ int VspGetSRAMAudioRefConfig(AUDIO_REF_CONFIG *config)
 {
     config->buffer_addr = MCU_TO_DEV(s_ref_buffer);
     config->buffer_size = sizeof(s_ref_buffer);
-    config->frame_size = sc_sram_buffer_spec.frame_length * sc_sram_buffer_spec.sample_rate * CONFIG_VSP_FRAME_NUM_PER_CONTEXT * sizeof(short) / 1000;
+    config->frame_size = sc_sram_buffer_spec.frame_length * sc_sram_buffer_spec.sample_rate * CONFIG_VSP_FRAME_NUM_PER_CONTEXT * sizeof(SAMPLE) / 1000;
     config->channel_size = sc_sram_channel_size;
     config->channel_num = sc_sram_buffer_spec.ref_num;
     config->sample_rate = sc_sram_buffer_spec.sample_rate;
@@ -237,10 +238,10 @@ int VspGetSRAMContext(unsigned int index, VSP_CONTEXT **context, unsigned int *s
 
 //-------------------------------------------------------------------------------------------------
 
-short * VspGetSRAMOutPutAddr(void)
+SAMPLE * VspGetSRAMOutPutAddr(void)
 {
 #if CONFIG_VSP_OUT_NUM > 0
-    return (short *)s_context_buffer[0].out_buffer;
+    return (SAMPLE *)s_context_buffer[0].out_buffer;
 #else
     return NULL;
 #endif
@@ -294,7 +295,7 @@ static const VSP_BUFFER_SPEC sc_ddr_buffer_spec = {
 #endif
 };
 
-static const unsigned int sc_ddr_channel_size = VSP_FRAME_LENGTH * CONFIG_VSP_DDR_FRAME_NUM_PER_CHANNEL * VSP_SAMPLE_RATE / 1000 * sizeof(short);
+static const unsigned int sc_ddr_channel_size = VSP_FRAME_LENGTH * CONFIG_VSP_DDR_FRAME_NUM_PER_CHANNEL * VSP_SAMPLE_RATE / 1000 * sizeof(SAMPLE);
 
 //-------------------------------------------------------------------------------------------------
 
@@ -398,7 +399,7 @@ int VspInitDDRBuffer(void)
     ctx_header->ext_buffer_size = 0;
 #endif
     ctx_header->out_buffer_size = CONFIG_VSP_FRAME_NUM_PER_CONTEXT * VSP_FRAME_SIZE \
-                                                    * sizeof(short) * CONFIG_VSP_OUT_NUM;
+                                                    * sizeof(SAMPLE) * CONFIG_VSP_OUT_NUM;
 
 
     ctx_header->mic_buffer = MCU_TO_DEV(s_ddr_buffer_info.mic_buffer);
@@ -422,7 +423,8 @@ int VspGetDDRAudioInConfig(AUDIO_IN_CONFIG *config)
     }
     config->buffer_addr = MCU_TO_DEV(s_ddr_buffer_info.mic_buffer);
     config->buffer_size = sc_ddr_channel_size * sc_ddr_buffer_spec.mic_num;
-    config->frame_size = sc_ddr_buffer_spec.frame_length * sc_ddr_buffer_spec.sample_rate * CONFIG_VSP_FRAME_NUM_PER_CONTEXT * sizeof(short) / 1000;
+    config->frame_size = sc_ddr_buffer_spec.frame_length * sc_ddr_buffer_spec.sample_rate * CONFIG_VSP_FRAME_NUM_PER_CONTEXT * sizeof(SAMPLE) / 1000;
+    config->bit_size = VSP_FRAME_BIT_SIZE;
     config->channel_size = sc_ddr_channel_size;
     config->mic_channel_num = sc_ddr_buffer_spec.mic_num;
     config->ref_channel_num = sc_ddr_buffer_spec.ref_num;
@@ -441,7 +443,7 @@ int VspGetDDRAudioRefConfig(AUDIO_REF_CONFIG *config)
     }
     config->buffer_addr = MCU_TO_DEV(s_ddr_buffer_info.ref_buffer);
     config->buffer_size = sc_ddr_channel_size * sc_ddr_buffer_spec.ref_num;
-    config->frame_size  = sc_ddr_buffer_spec.frame_length * sc_ddr_buffer_spec.sample_rate * CONFIG_VSP_FRAME_NUM_PER_CONTEXT * sizeof(short) / 1000;
+    config->frame_size  = sc_ddr_buffer_spec.frame_length * sc_ddr_buffer_spec.sample_rate * CONFIG_VSP_FRAME_NUM_PER_CONTEXT * sizeof(SAMPLE) / 1000;
     config->channel_size = sc_ddr_channel_size;
     config->channel_num = sc_ddr_buffer_spec.ref_num;
     config->sample_rate = sc_ddr_buffer_spec.sample_rate;
@@ -489,10 +491,10 @@ VSP_CONTEXT_HEADER * VspGetDDRContextHeader(void)
 
 //-------------------------------------------------------------------------------------------------
 
-short * VspGetDDROutPutAddr(void)
+SAMPLE * VspGetDDROutPutAddr(void)
 {
 #if CONFIG_VSP_OUT_NUM > 0
-    return (short *)s_ddr_buffer_info.ctx_buffer[0].out_buffer;
+    return (SAMPLE *)s_ddr_buffer_info.ctx_buffer[0].out_buffer;
 #else
     return NULL;
 #endif

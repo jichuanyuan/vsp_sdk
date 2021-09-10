@@ -331,10 +331,10 @@ static int _UacDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
 
             if (!s_uac_state.mute_enable) {
 #ifdef CONFIG_VSP_UAC_WORKS_ON_SRAM
-                AudioBuffProduce(s_uac_state.audio_in_handle, out_buffer, VspGetSRAMMicBufferLength());
+                AudioBuffProduce(s_uac_state.audio_in_handle, out_buffer, VspGetSRAMMicBufferLength() * sizeof(short) / sizeof(SAMPLE));
 #else   // DDR + Linux
 #ifndef CONFIG_VSP_UAC_MODE_ENABLE_CAPTURE_FROM_CPU
-                AudioBuffProduce(s_uac_state.audio_in_handle, out_buffer, VspGetDDRMicBufferLength());
+                AudioBuffProduce(s_uac_state.audio_in_handle, out_buffer, VspGetDDRMicBufferLength() * sizeof(short) / sizeof(SAMPLE));
 #endif
 #ifdef CONFIG_VSP_UAC_WORKS_ON_LINUX
 #ifdef CONFIG_VSP_UAC_POST_CONTEXT_TO_CPU_BY_DSP
@@ -1271,7 +1271,7 @@ static int _UacModeProcProcess(volatile VSP_MSG_CPU_MCU *request)
 
         short *out_buffer = DEV_TO_MCU(ctx_addr->out_buffer);
         if (!s_uac_state.mute_enable) {
-            AudioBuffProduce(s_uac_state.audio_in_handle, out_buffer, VspGetDDRMicBufferLength());
+            AudioBuffProduce(s_uac_state.audio_in_handle, out_buffer, VspGetDDRMicBufferLength() * sizeof(short) / sizeof(SAMPLE));
         }
     }
 #endif
@@ -1599,7 +1599,7 @@ static int _UacModeInit(VSP_MODE_TYPE prev_mode)
 
     // Audio Out -> UAC Input
 #ifdef CONFIG_VSP_UAC_WORKS_ON_SRAM
-    s_uac_state.audio_in_handle = AudioBuffMngrInit(VspGetSRAMOutPutAddr(), VspGetSRAMMicBufferLength(), 0, VspGetSRAMBufferLength());
+    s_uac_state.audio_in_handle = AudioBuffMngrInit(VspGetSRAMOutPutAddr(), VspGetSRAMMicBufferLength() * sizeof(short) / sizeof(SAMPLE) , 0, VspGetSRAMBufferLength());
 #else
     s_uac_state.audio_in_handle = AudioBuffMngrInit(VspGetDDROutPutAddr(), VspGetDDRMicBufferLength(), 0, VspGetDDRBufferLength());
 #endif
@@ -1856,9 +1856,7 @@ static void _PutToIIS (void)
         audio_play_start = 1;
     }
 
-#ifdef CONFIG_VSP_UAC_MODE_PLAYBACK_THROUGH_AUDIOOUT
     AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, 0, AUDIO_OUT_BUFFER_SIZE);
-#endif
     return ;
 }
 

@@ -306,7 +306,7 @@ static int _PlcDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
     if (request->header.type == VMT_DM_PROCESS_DONE) {
         if (request->header.param == VSP_PROCESS_ACTIVE || request->header.param == VSP_PROCESS_TALKING || request->header.param == VSP_PROCESS_TEST) {
             VSP_CONTEXT *context = DEV_TO_MCU(request->process_done.context_addr);
-            short *out_buffer = DEV_TO_MCU(context->out_buffer);
+            SAMPLE *out_buffer = DEV_TO_MCU(context->out_buffer);
 
             PLC_EVENT plc_event;
             plc_event.event_id = DSP_PROCESS_DONE_EVENT_ID;
