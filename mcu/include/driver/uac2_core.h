@@ -93,6 +93,12 @@ void uac_core_capture_callback  (unsigned int send_size);
 void uac_core_put_data          (unsigned int data_size); // like uac_core_playback_callback
 
 /*
+ * uac clock sync policy enable/disable
+ */
+void uac_core_stop(void);
+void uac_core_restart(void);
+
+/*
  * return : 0 for success, -1 for failed
  */
 

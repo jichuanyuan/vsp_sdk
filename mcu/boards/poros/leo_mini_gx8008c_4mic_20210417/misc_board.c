@@ -30,9 +30,9 @@ static const PADMUX_PAD_CONFIG _pad_configs[] = {
     { 8, 3},  // SDBGTCK     | DDBGTCK     | SDA1        | PCM1INLRCK | PD1PORT08
     { 9, 3},  // SDBGTRST    | DDBGTRST    | SCL1        | PCM1INDAT0 | PD1PORT09
     {10, 0},  // PCM0OUTMCLK | DUARTTX     | SDA0        | SPI1SCK    | PD1PORT14
-//  {11, 3},  // PCM0OUTAT0  | SPI1MOSI    | SCL0        | PD1PORT15
-//  {12, 2},  // PCM0OUTLRCK | SPI1CSn     | PD1PORT16
-    {13, 2},  // PCM0OUTBCLK | SPI1MISO    | PD1PORT17
+  {11, 0},  // PCM0OUTAT0  | SPI1MOSI    | SCL0        | PD1PORT15
+  {12, 0},  // PCM0OUTLRCK | SPI1CSn     | PD1PORT16
+    {13, 0},  // PCM0OUTBCLK | SPI1MISO    | PD1PORT17
     {14, 0},  // SPI0WP      | SDA1        | PD1PORT28
     {15, 0},  // SPI0HOLD    | SCL1        | PD1PORT29
     {16, 0},  // PCM0INDAT0  | IR          | PD1PORT31
@@ -44,13 +44,27 @@ static const PADMUX_PAD_CONFIG _pad_configs[] = {
 
 #define BUS_ID  0
 #define ES7243_CHIP_ADR_BASE 0x13  //ES7243 I2C ADDRESS 8λ��ַ��0x20
+#define ES8156_CHIP_ADR_BASE 0x08    //ES8156 I2C ADDRESS 8λ��ַ��0x20
 
-int WriteReg(unsigned int reg_address, unsigned char tx_data)
+static int WriteReg(unsigned int chip_address, unsigned int reg_address, unsigned char tx_data)
 {
     int ret = 0;
-    ret = gx_i2c_tx(BUS_ID, ES7243_CHIP_ADR_BASE, reg_address, &tx_data, 1);
-    printf ("0x%x -- ret: %d\n", reg_address, ret);
+    ret = gx_i2c_tx(BUS_ID, chip_address, reg_address, &tx_data, 1);
+//    printf ("0x%x,tx %x -- ret: %d\n", reg_address, tx_data, ret);
     return ret;
+}
+
+static int ReadReg(unsigned int chip_address, unsigned int reg_address, unsigned char *rx_data)
+{
+    unsigned char rx;
+    if (rx_data == NULL)
+        rx_data = &rx;
+
+    int ret = 0;
+    ret = gx_i2c_rx(BUS_ID, chip_address, reg_address, rx_data, 1);
+//    printf("0x%x,rx %x -- ret: %d\n", reg_address, *rx_data, ret);
+    return ret;
+
 }
 
 /*ES7243*/
@@ -68,15 +82,15 @@ void es7243_init(void)
     // WriteReg(0x01, 0x0C); //i2s -16bit
     // WriteReg(0x08, 0x43); //enable AIN, PGA GAIN = 27DB
     // WriteReg(0x05, 0x13); //un Mute ADC
-    WriteReg(0x00, 0x03); //master mode, software mode, single speed mode, mclk div = 1
+    WriteReg(ES7243_CHIP_ADR_BASE, 0x00, 0x03); //master mode, software mode, single speed mode, mclk div = 1
     // WriteReg(0x05, 0x1B); //Mute ADC
     // WriteReg(0x06, 0x10); //RESET ADC
-    WriteReg(0x01, 0x0C); //i2s -16bit
+    WriteReg(ES7243_CHIP_ADR_BASE, 0x01, 0x0C); //i2s -16bit
     // WriteReg(0x02, 0x10); //MCLK / LRCK = 256
     // WriteReg(0x03, 0x04); //MCLK / BCLK = 4
     // WriteReg(0x04, 0x02); //CLK_ADC_DIV=2
     // WriteReg(0x0D, 0Xa0); //CSM in normal mode, OSR = 32
-    WriteReg(0x08, 0x43); //enable AIN, PGA GAIN = 27DB
+    WriteReg(ES7243_CHIP_ADR_BASE, 0x08, 0x43); //enable AIN, PGA GAIN = 27DB
     // WriteReg(0x06, 0x00); //UN RESET ADC
     // WriteReg(0x05, 0x13); //un Mute ADC
 
@@ -97,8 +111,45 @@ void es7243_init(void)
     // codec_write(ES7243_CHIP_ADR_BASE, 0x06, 0x00);
     // codec_write(ES7243_CHIP_ADR_BASE, 0x05, 0x13);
 }
+void es8156_Initialize(void)
+{
+    WriteReg(ES8156_CHIP_ADR_BASE, 0x18,0x00);
+    WriteReg(ES8156_CHIP_ADR_BASE, 0x20,0x2A);
+    WriteReg(ES8156_CHIP_ADR_BASE, 0x21,0x16);
+    WriteReg(ES8156_CHIP_ADR_BASE, 0x22,0x08);
+    WriteReg(ES8156_CHIP_ADR_BASE, 0x23,0x8A);
+    WriteReg(ES8156_CHIP_ADR_BASE, 0x0A,0x01);
+    WriteReg(ES8156_CHIP_ADR_BASE, 0x0B,0x01);
+    WriteReg(ES8156_CHIP_ADR_BASE, 0x14,0xBF);
+    WriteReg(ES8156_CHIP_ADR_BASE, 0x01,0xA1);
+    WriteReg(ES8156_CHIP_ADR_BASE, 0x09,0x02);
+    WriteReg(ES8156_CHIP_ADR_BASE, 0x02,0x84);
+    WriteReg(ES8156_CHIP_ADR_BASE, 0x0D,0x14);
+    WriteReg(ES8156_CHIP_ADR_BASE, 0x08,0x3F);
+    WriteReg(ES8156_CHIP_ADR_BASE, 0x00,0x02);
+    WriteReg(ES8156_CHIP_ADR_BASE, 0x00,0x03);
+    WriteReg(ES8156_CHIP_ADR_BASE, 0x25,0x20);
 
+#if 0
+    ReadReg(ES8156_CHIP_ADR_BASE, 0x18,NULL);
+    ReadReg(ES8156_CHIP_ADR_BASE, 0x20,NULL);
+    ReadReg(ES8156_CHIP_ADR_BASE, 0x21,NULL);
+    ReadReg(ES8156_CHIP_ADR_BASE, 0x22,NULL);
+    ReadReg(ES8156_CHIP_ADR_BASE, 0x23,NULL);
+    ReadReg(ES8156_CHIP_ADR_BASE, 0x0A,NULL);
+    ReadReg(ES8156_CHIP_ADR_BASE, 0x0B,NULL);
+    ReadReg(ES8156_CHIP_ADR_BASE, 0x14,NULL);
+    ReadReg(ES8156_CHIP_ADR_BASE, 0x01,NULL);
+    ReadReg(ES8156_CHIP_ADR_BASE, 0x09,NULL);
+    ReadReg(ES8156_CHIP_ADR_BASE, 0x02,NULL);
+    ReadReg(ES8156_CHIP_ADR_BASE, 0x0D,NULL);
+    ReadReg(ES8156_CHIP_ADR_BASE, 0x08,NULL);
+    ReadReg(ES8156_CHIP_ADR_BASE, 0x00,NULL);
+    ReadReg(ES8156_CHIP_ADR_BASE, 0x00,NULL);
+    ReadReg(ES8156_CHIP_ADR_BASE, 0x25,NULL);
+#endif
 
+}
 void BoardInit(void)
 {
     int table_size = ARRAY_SIZE(_pad_configs);
@@ -118,9 +169,8 @@ void BoardInit(void)
     // Init Uart0 for serial protocol interaction
     UartInit(UART_PORT0, 1000000);
 
-#ifdef CONFIG_BOARD_GX8008C_BK3266_CONFERENCE_1V1
+//    es8156_Initialize();
     es7243_init();
-#endif
 }
 
 void BoardDone(void)

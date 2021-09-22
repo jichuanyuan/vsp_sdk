@@ -54,6 +54,8 @@ struct flash_dev flash_spi_dev;
 SECTION_SRAM_RODATA
 static sflash_info sflash_data[] = {
 	/*--- en25qxx spi flash, eon silicon solution ---*/
+	/* P25Q16SH 16 MBit devices. */
+	{"P25Q16SH",    0x00856015,   0x200000,  DUAL_READ | QUAD_READ},
 	/* en25f16-100HIP 16 MBit devices. */
 	{"en25f16",    0x001c3115,   0x200000,   DUAL_READ },
 	/* en25q16 16 MBit devices. */
@@ -167,6 +169,8 @@ static sflash_info sflash_data[] = {
 	{"xt25f32b",   0x000b4016,   0x400000,   DUAL_READ | QUAD_READ },
 
 	/*--- Boya Microelectronics ---*/
+	/*by25q16bs 16 Mbit devices.*/
+	{"by25q16bs",  0x00684015,   0x200000,   DUAL_READ | QUAD_READ },
 	/*by25q32bs 32 Mbit devices.*/
 	{"by25q32bs",  0x00684016,   0x400000,   DUAL_READ },
 	/*by25q64as 64 Mbit devices.*/
@@ -175,8 +179,6 @@ static sflash_info sflash_data[] = {
 	/*--- yichu technology ---*/
 	/*YC25Q16W  16 Mbit devices.*/
 	{"YC25Q16W",   0x005e4015,   0x200000,   DUAL_READ },
-	/*YC25Q16P  16 Mbit devices.*/
-	{"YC25Q16P",   0x00856015,   0x200000,   DUAL_READ },
 
 	/*--- Wuhan Xinxin---*/
 	/* XM25QH16C 16Mbit devices.*/
@@ -484,6 +486,7 @@ static int sflash_enable_quad(int id)
 	case 0x001c7017: /* en25qh64a */
 		break;
 	case 0x00c84015: /* gd25q16 */
+	case 0x00684015: /* by25q16bs */
 		sflash_enable_quad_0();
 		sflash_enable_quad_1();
 		break;
