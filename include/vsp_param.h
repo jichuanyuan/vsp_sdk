@@ -34,6 +34,8 @@ typedef enum {
     VSP_PARAM_TYPE_KWS_CONFIG,
     VSP_PARAM_TYPE_VMA_CONFIG,
     VSP_PARAM_TYPE_CMD,
+    VSP_PARAM_TYPE_MIC_GAIN_CONTROL,
+    VSP_PARAM_TYPE_REF_GAIN_CONTROL
 } VSP_PARAM_TYPE;
 
 typedef struct {
@@ -103,6 +105,15 @@ typedef struct {
     unsigned int buff_size;
 } VSP_PARAM_CMD;
 
+// gain(db)
+typedef struct {
+    int mic_gain;
+}VSP_PARAM_MIC_GAIN_CONTROL;
+
+typedef struct {
+    int ref_gain;
+}VSP_PARAM_REF_GAIN_CONTROL;
+
 typedef struct {
     unsigned int    version;
     VSP_PARAM_TYPE  type;
@@ -115,6 +126,8 @@ typedef struct {
         VSP_PARAM_KWS_CONFIG    kws_config;
         VSP_PARAM_VMA_CONFIG    vma_config;
         VSP_PARAM_CMD           cmd;
+        VSP_PARAM_MIC_GAIN_CONTROL   mic_gain_control;
+        VSP_PARAM_REF_GAIN_CONTROL   ref_gain_control;
     } param;
 } VSP_PARAM;
 

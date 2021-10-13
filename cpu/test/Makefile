@@ -24,6 +24,7 @@ test_bin += i2c_test
 test_bin += rtc_test
 test_bin += doa_test
 test_bin += command_test
+test_bin += gain_test
 
 # Utilities
 test_bin += vspdump

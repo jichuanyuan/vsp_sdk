@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <base_addr.h>
+#include <vsp_param.h>
 
 #include <driver/audio_mic.h>
 #include <driver/audio_ref.h>
@@ -95,17 +96,34 @@ static int _ActiveDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
 }
 
 //=================================================================================================
-
 static int _ActiveModeProcSetParam(volatile VSP_MSG_CPU_MCU *request)
 {
     // Send a opt to DSP
     VSP_MSG_MCU_DSP message;
+    VSP_PARAM *vsp_param;
     message.header.type  = VMT_MD_SET_PARAM;
     message.header.param = request->header.param;
     message.header.magic = request->header.magic;
     message.header.size  = sizeof(VMB_CM_SET_PARAM) / sizeof(unsigned int);
     message.set_param.param_addr = request->set_param.param_addr;
     message.set_param.param_size = request->set_param.param_size;
+
+    vsp_param = (VSP_PARAM *)DEV_TO_MCU(request->set_param.param_addr);
+    if (vsp_param->type == VSP_PARAM_TYPE_MIC_GAIN_CONTROL) {
+        if (vsp_param->param.mic_gain_control.mic_gain >= 0 ) {
+            printf("set mic_gain %d\n", vsp_param->param.mic_gain_control.mic_gain);
+            AudioInSetMicGain(vsp_param->param.mic_gain_control.mic_gain);
+        } else {
+            printf("set mic_gain error:%d\n", vsp_param->param.mic_gain_control.mic_gain);
+        }
+    } else if (vsp_param->type == VSP_PARAM_TYPE_REF_GAIN_CONTROL) {
+        if(vsp_param->param.ref_gain_control.ref_gain >= 0) {
+            printf("set ref_gain %d\n", vsp_param->param.ref_gain_control.ref_gain);
+            AudioInSetRefGain(vsp_param->param.ref_gain_control.ref_gain);
+        } else {
+            printf("set ref_gain error:%d\n", vsp_param->param.ref_gain_control.ref_gain);
+        }
+    }
 
     DspPostVspMessage((unsigned int *)&message, message.header.size + 1);
 
