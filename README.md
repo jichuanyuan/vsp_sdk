@@ -23,15 +23,15 @@
 
 ## Linux：
 
-工具链下载地址：https://yunpan.360.cn/surl_yQCJPzYN97w （提取码：cadc）
+工具链下载地址：http://yun.nationalchip.com:10000/l/XFO51z
 
-量产芯片的 CORE(支持浮点)下载地址：https://yunpan.360.cn/surl_yQCJMyAN65C （提取码：cf27）
+量产芯片的 CORE(支持浮点)下载地址：http://yun.nationalchip.com:10000/l/tFKrOq
 
 ## Windows：
 
-工具链下载地址：https://yunpan.360.cn/surl_yQCJvMeSrEB （提取码：cda9） 
+工具链下载地址：http://yun.nationalchip.com:10000/l/lF3Rn5
 
-量产芯片的 CORE(支持浮点)下载地址：https://yunpan.360.cn/surl_yQCJ2mQ9eNX （提取码：7900）
+量产芯片的 CORE(支持浮点)下载地址：http://yun.nationalchip.com:10000/l/pFD8oJ
 
 ## 2. MCU工具链和安装
 下载地址:
