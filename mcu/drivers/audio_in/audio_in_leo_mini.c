@@ -294,7 +294,7 @@ int AudioInInit(const AUDIO_IN_CONFIG *config, int enable_avad)
     // Set Buffer Size
     regs->pcm_buffer_saddr.value  = (uint32_t)config->buffer_addr;
     regs->pcm_buffer_size.value   = config->channel_size;
-    regs->echo_buffer_saddr.value = (uint32_t)(config->buffer_addr + (config->channel_size / (config->bit_size == AUDIO_IN_BIT_16 ? sizeof(short) : sizeof(int))) * config->mic_channel_num);
+    regs->echo_buffer_saddr.value = (uint32_t)(config->buffer_addr + (config->channel_size / sizeof(short)) * config->mic_channel_num);
     regs->echo_buffer_size.value  = config->channel_size;
 
     s_audio_in_state.channel_size = config->channel_size;

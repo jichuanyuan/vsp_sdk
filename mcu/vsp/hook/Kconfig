@@ -248,6 +248,33 @@ menu "VSP Customize Functions Settings"
         endif
 
         if VSP_CUSTOMIZE_FUNCTION_UART_RECORD_V1_0
+            config ENABLE_UART_RECORD_MIC_0
+            bool "Enable record mic 0"
+            default y
+
+            config ENABLE_UART_RECORD_MIC_1
+            bool "Enable record mic 1"
+            default n
+
+            config ENABLE_UART_RECORD_MIC_2
+            bool "Enable record mic 2"
+            default n
+
+            config ENABLE_UART_RECORD_MIC_3
+            bool "Enable record mic 3"
+            default n
+
+            config ENABLE_UART_RECORD_REF_0
+            bool "Enable record ref 0"
+            default n
+
+            config ENABLE_UART_RECORD_REF_1
+            bool "Enable record ref 1"
+            default n
+
+            config ENABLE_UART_RECORD_OUT_0
+            bool "Enable record OUTPUT 0"
+            default n
 
         endif
         source "mcu/vsp/hook/*/Kconfig"
