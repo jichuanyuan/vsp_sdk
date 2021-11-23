@@ -57,9 +57,16 @@ struct uac_core_data_update_info uac_data_info = {
 };
 
 //=================================================================================================
+#define __mic 0
 #define __uac 0
 #define __out 1
 #define __uac_out 0
+
+#if __mic
+# define _SAMPLE_RATE               16000
+# define _BIT_WIDTH                 16
+# define _CHANNEL_NUMBER            1
+#endif
 
 #if __uac
 # define _SAMPLE_RATE               16000
@@ -152,6 +159,26 @@ int HookEventResponse(PLC_EVENT plc_event)
 
     if (plc_event.event_id == DSP_PROCESS_DONE_EVENT_ID && plc_event.ctx_index > 20) {
 
+#if __mic
+        VSP_CONTEXT *ctx_addr;
+        unsigned int ctx_size;
+        unsigned context_index = plc_event.ctx_index;
+
+        VspGetSRAMContext(context_index, &ctx_addr, &ctx_size);
+
+        VSP_CONTEXT_HEADER *ctx_header = VspGetSRAMContextHeader();
+        int frame_length       = ctx_header->frame_length * ctx_header->sample_rate / 1000;
+            int context_sample_num = frame_length * ctx_header->frame_num_per_context;
+            int context_num_per_channel = ctx_header->frame_num_per_channel / ctx_header->frame_num_per_context;
+            int current_context_index = ctx_addr->ctx_index % context_num_per_channel;
+            unsigned int current_mic_addr = (unsigned int)(ctx_header->mic_buffer + context_sample_num * current_context_index);
+            void *play_addr = (void *)(current_mic_addr - (unsigned int)ctx_header->mic_buffer);
+            int   play_size = (ctx_header->out_buffer_size / ctx_header->out_num) / 8 * 8;
+
+            AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, play_addr, play_size);
+
+#endif
+
 #if __out
         VSP_CONTEXT *ctx_addr;
         unsigned int ctx_size;
@@ -164,6 +191,7 @@ int HookEventResponse(PLC_EVENT plc_event)
         int   play_size = (ctx_header->out_buffer_size / ctx_header->out_num) / 8 * 8;
 
         AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, play_addr, play_size);
+        printf("aaa 0x%x,0x%x\n",  play_addr, play_size);
 #endif
 
 #if __uac_out
@@ -233,7 +261,6 @@ static unsigned int s_audio_out_handle;
 
 int HookProcessInit(void)
 {
-
     // 用于获取uac下行数据
     static int init = 0;
     if (!init) {
@@ -243,6 +270,17 @@ int HookProcessInit(void)
         init = 1;
     }
     printf("pos [%d] %d/%d\n", uac_data_cycle, uac_data_playback_pos_w, uac_data_info.playback_buff_len);
+
+#if __mic
+    AUDIO_OUT_BUFFER_CONFIG buffer_config;
+    memset((void *)&buffer_config, 0, sizeof(AUDIO_OUT_BUFFER_CONFIG));
+    buffer_config.sample_rate = AUDIO_OUT_SAMPLE_RATE_48000;
+    buffer_config.channel_type = AUDIO_OUT_CHANNEL_MONO;
+    VSP_CONTEXT_HEADER *ctx_header = VspGetSRAMContextHeader();
+    buffer_config.buffer_addr = (const short *) ctx_header->mic_buffer;
+    buffer_config.buffer_size = (ctx_header->mic_buffer_size + 1023) / 1024 * 1024;
+    AudioOutInit(NULL, &buffer_config);
+#endif
 
 #if __uac
     AUDIO_OUT_BUFFER_CONFIG buffer_config;
@@ -287,7 +325,6 @@ int HookProcessInit(void)
     AudioOutSetStoreMode(AUDIO_OUT_STORE_UNINTERLACED);
 
     memset((void *)uac_data_info.playback_buff_addr, 0, AUDIO_OUT_BUFFER_SIZE / _CHANNEL_NUMBER);
-	memset((void *)s_audio_out_buffer, 0, AUDIO_OUT_BUFFER_SIZE);
 #endif
     return 0;
 }
