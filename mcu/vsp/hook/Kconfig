@@ -71,6 +71,11 @@ menu "VSP Customize Functions Settings"
             help
                 "Detail:"
 
+        config VSP_CUSTOMIZE_FUNCTION_I2C_DEMO_V1_0
+            bool "v1.0 for I2C demo"
+            help
+                "Detail:"
+
         source "mcu/vsp/hook/*/hook.name"
 
     endchoice
@@ -240,6 +245,110 @@ menu "VSP Customize Functions Settings"
         endif
 
         if VSP_CUSTOMIZE_FUNCTION_CODEC_V1_0
+            config FUNCTION_CODEC_SAMPLE_RATE
+                int "Sample Rate"
+                default 16000
+            config FUNCTION_CODEC_BIT_WIDTH
+                int "Bit Width"
+                default 16
+            config FUNCTION_CODEC_CHANNEL_STEREO
+                bool "Channel TYPE, n:MONO, y:STEREO"
+                default n
+
+            choice
+                prompt "Codec Channel0 Source"
+                default CODEC_CHANNEL0_MIC0
+
+                config CODEC_CHANNEL0_MIC0
+                bool "Play Mic0 Data"
+
+                config CODEC_CHANNEL0_MIC1
+                bool "Play Mic1 Data"
+
+                config CODEC_CHANNEL0_MIC2
+                bool "Play Mic2 Data"
+
+                config CODEC_CHANNEL0_MIC3
+                bool "Play Mic3 Data"
+
+                config CODEC_CHANNEL0_REF0
+                bool "Play Ref0 Data"
+
+                config CODEC_CHANNEL0_REF1
+                bool "Play Ref1 Data"
+
+                config CODEC_CHANNEL0_OUT0
+                bool "Play Output0 Data"
+
+                config CODEC_CHANNEL0_OUT1
+                bool "Play Output1 Data"
+
+                config CODEC_CHANNEL0_OUT2
+                bool "Play Output2 Data"
+
+                config CODEC_CHANNEL0_OUT3
+                bool "Play Output3 Data"
+
+                config CODEC_CHANNEL0_OUT4
+                bool "Play Output4 Data"
+
+                config CODEC_CHANNEL0_OUT5
+                bool "Play Output5 Data"
+
+                config CODEC_CHANNEL0_NULL
+                bool "Do Not Play"
+            endchoice
+
+            if FUNCTION_CODEC_CHANNEL_STEREO
+
+                choice
+                    prompt "Codec Channel1 Source:"
+                    default CODEC_CHANNEL1_MIC1
+
+                    config CODEC_CHANNEL1_MIC0
+                    bool "Play Mic0 Data"
+
+                    config CODEC_CHANNEL1_MIC1
+                    bool "Play Mic1 Data"
+
+                    config CODEC_CHANNEL1_MIC2
+                    bool "Play Mic2 Data"
+
+                    config CODEC_CHANNEL1_MIC3
+                    bool "Play Mic3 Data"
+
+                    config CODEC_CHANNEL1_REF0
+                    bool "Play Ref0 Data"
+
+                    config CODEC_CHANNEL1_REF1
+                    bool "Play Ref1 Data"
+
+                    config CODEC_CHANNEL1_OUT0
+                    bool "Play Output0 Data"
+
+                    config CODEC_CHANNEL1_OUT1
+                    bool "Play Output1 Data"
+
+                    config CODEC_CHANNEL1_OUT2
+                    bool "Play Output2 Data"
+
+                    config CODEC_CHANNEL1_OUT3
+                    bool "Play Output3 Data"
+
+                    config CODEC_CHANNEL1_OUT4
+                    bool "Play Output4 Data"
+
+                    config CODEC_CHANNEL1_OUT5
+                    bool "Play Output5 Data"
+
+                    config CODEC_CHANNEL1_UAC
+                    bool "Play Uac Data"
+                endchoice
+            endif
+
+
+
+
 
         endif
 
@@ -275,6 +384,16 @@ menu "VSP Customize Functions Settings"
             config ENABLE_UART_RECORD_OUT_0
             bool "Enable record OUTPUT 0"
             default n
+
+            if ENABLE_UART_RECORD_OUT_0
+                config ENABLE_UART_RECORD_OUT_0_SIZE_DIV
+                int "SEND_SIZE_DIV, e.g. -2: OUT_0_SIZE/2; 2: OUT_0_SIZE*2"
+                default 1
+            endif
+
+        endif
+
+        if VSP_CUSTOMIZE_FUNCTION_I2C_DEMO_V1_0
 
         endif
         source "mcu/vsp/hook/*/Kconfig"

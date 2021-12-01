@@ -56,34 +56,33 @@ struct uac_core_data_update_info uac_data_info = {
     .version = 0xFF01,
 };
 
+typedef struct {
+    void *ch0_src_addr;
+    void *ch1_src_addr;
+    unsigned int   ch0_src_size;
+    unsigned int   ch1_src_size;
+} CODEC_HOOK_HANDLE;
+
+static CODEC_HOOK_HANDLE s_handle;
+
 //=================================================================================================
-#define __mic 0
 #define __uac 0
-#define __out 1
-#define __uac_out 0
 
-#if __mic
-# define _SAMPLE_RATE               16000
-# define _BIT_WIDTH                 16
-# define _CHANNEL_NUMBER            1
-#endif
-
-#if __uac
-# define _SAMPLE_RATE               16000
-# define _BIT_WIDTH                 16
-# define _CHANNEL_NUMBER            1
-#endif
-
-#if __out
-# define _SAMPLE_RATE               16000
-# define _BIT_WIDTH                 16
-# define _CHANNEL_NUMBER            1
-#endif
-
-#if __uac_out
-# define _SAMPLE_RATE               48000
-# define _BIT_WIDTH                 16
-# define _CHANNEL_NUMBER            2
+#ifdef CONFIG_FUNCTION_CODEC_CHANNEL_STEREO
+# if (defined CONFIG_CODEC_CHANNEL0_OUT0 && defined CONFIG_CODEC_CHANNEL1_UAC)
+#  define __uac_out 1
+#  define _SAMPLE_RATE               48000
+#  define _BIT_WIDTH                 16
+#  define _CHANNEL_NUMBER            2
+# else
+#  define _SAMPLE_RATE               CONFIG_FUNCTION_CODEC_SAMPLE_RATE
+#  define _BIT_WIDTH                 CONFIG_FUNCTION_CODEC_BIT_WIDTH
+#  define _CHANNEL_NUMBER           2
+# endif
+#else
+# define _SAMPLE_RATE               CONFIG_FUNCTION_CODEC_SAMPLE_RATE
+# define _BIT_WIDTH                 CONFIG_FUNCTION_CODEC_BIT_WIDTH
+# define _CHANNEL_NUMBER           1
 #endif
 
 
@@ -158,8 +157,6 @@ int HookEventResponse(PLC_EVENT plc_event)
 {
 
     if (plc_event.event_id == DSP_PROCESS_DONE_EVENT_ID && plc_event.ctx_index > 20) {
-
-#if __mic
         VSP_CONTEXT *ctx_addr;
         unsigned int ctx_size;
         unsigned context_index = plc_event.ctx_index;
@@ -168,54 +165,130 @@ int HookEventResponse(PLC_EVENT plc_event)
 
         VSP_CONTEXT_HEADER *ctx_header = VspGetSRAMContextHeader();
         int frame_length       = ctx_header->frame_length * ctx_header->sample_rate / 1000;
-            int context_sample_num = frame_length * ctx_header->frame_num_per_context;
-            int context_num_per_channel = ctx_header->frame_num_per_channel / ctx_header->frame_num_per_context;
-            int current_context_index = ctx_addr->ctx_index % context_num_per_channel;
-            unsigned int current_mic_addr = (unsigned int)(ctx_header->mic_buffer + context_sample_num * current_context_index);
-            void *play_addr = (void *)(current_mic_addr - (unsigned int)ctx_header->mic_buffer);
-            int   play_size = (ctx_header->out_buffer_size / ctx_header->out_num) / 8 * 8;
-
-            AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, play_addr, play_size);
-
+        int context_sample_num = frame_length * ctx_header->frame_num_per_context;
+        int context_sample_size = frame_length * ctx_header->frame_num_per_context * sizeof(SAMPLE);
+        int context_num_per_channel = ctx_header->frame_num_per_channel / ctx_header->frame_num_per_context;
+        int channel_sample_size = frame_length * ctx_header->frame_num_per_channel * sizeof(SAMPLE);
+        int current_context_index = ctx_addr->ctx_index % context_num_per_channel;
+        void *current_mic_addr = ctx_header->mic_buffer + context_sample_num * current_context_index;
+        void *current_ref_addr = ctx_header->ref_buffer + context_sample_num * current_context_index;
+        void *current_out_addr = ctx_addr->out_buffer;
+        int   play_size = (ctx_header->out_buffer_size / ctx_header->out_num) / 8 * 8; // 一个通道一个context周期对应数据长度
+#ifdef CONFIG_CODEC_CHANNEL0_OUT0
+        void *ch0_addr = current_out_addr + play_size * 0;
 #endif
 
-#if __out
-        VSP_CONTEXT *ctx_addr;
-        unsigned int ctx_size;
-        unsigned context_index = plc_event.ctx_index;
-
-        VspGetSRAMContext(context_index, &ctx_addr, &ctx_size);
-
-        VSP_CONTEXT_HEADER *ctx_header = VspGetSRAMContextHeader();
-        void *play_addr = (void *)((unsigned int)ctx_addr->out_buffer - (unsigned int)ctx_header->ctx_buffer);
-        int   play_size = (ctx_header->out_buffer_size / ctx_header->out_num) / 8 * 8;
-
-        AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, play_addr, play_size);
-        printf("aaa 0x%x,0x%x\n",  play_addr, play_size);
+#ifdef CONFIG_CODEC_CHANNEL0_OUT1
+        void *ch0_addr = current_out_addr + play_size * 1;
 #endif
 
-#if __uac_out
-        VSP_CONTEXT *ctx_addr;
-        unsigned int ctx_size;
-        unsigned context_index = plc_event.ctx_index;
+#ifdef CONFIG_CODEC_CHANNEL0_OUT2
+        void *ch0_addr = current_out_addr + play_size * 2;
+#endif
 
-        VspGetSRAMContext(context_index, &ctx_addr, &ctx_size);
+#ifdef CONFIG_CODEC_CHANNEL0_OUT3
+        void *ch0_addr = current_out_addr + play_size * 3;
+#endif
 
-        VSP_CONTEXT_HEADER *ctx_header = VspGetSRAMContextHeader();
+#ifdef CONFIG_CODEC_CHANNEL0_OUT4
+        void *ch0_addr = current_out_addr + play_size * 4;
+#endif
 
+#ifdef CONFIG_CODEC_CHANNEL0_OUT5
+        void *ch0_addr = current_out_addr + play_size * 5;
+#endif
+
+#ifdef CONFIG_CODEC_CHANNEL0_REF0
+        void *ch0_addr = current_ref_addr + channel_sample_size * 0;
+#endif
+#ifdef CONFIG_CODEC_CHANNEL0_REF1
+        void *ch0_addr = current_ref_addr + channel_sample_size * 1;
+#endif
+
+#ifdef CONFIG_CODEC_CHANNEL0_MIC0
+        void *ch0_addr = current_mic_addr + channel_sample_size * 0;
+#endif
+#ifdef CONFIG_CODEC_CHANNEL0_MIC1
+        void *ch0_addr = current_mic_addr + channel_sample_size * 1;
+#endif
+#ifdef CONFIG_CODEC_CHANNEL0_MIC2
+        void *ch0_addr = current_mic_addr + channel_sample_size * 2;
+#endif
+#ifdef CONFIG_CODEC_CHANNEL0_MIC3
+        void *ch0_addr = current_mic_addr + channel_sample_size * 3;
+#endif
+
+#ifdef CONFIG_CODEC_CHANNEL0_NULL
+        return 0;
+#elif (_CHANNEL_NUMBER == 1)
+        void *ch0_offset = ch0_addr - s_handle.ch0_src_addr;
+        AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, ch0_offset, play_size);
+#else
+# ifdef CONFIG_CODEC_CHANNEL1_OUT0
+        void *ch1_addr = current_out_addr + play_size * 0;
+# endif
+
+# ifdef CONFIG_CODEC_CHANNEL1_OUT1
+        void *ch1_addr = current_out_addr + play_size * 1;
+# endif
+
+# ifdef CONFIG_CODEC_CHANNEL1_OUT2
+        void *ch1_addr = current_out_addr + play_size * 2;
+# endif
+
+# ifdef CONFIG_CODEC_CHANNEL1_OUT3
+        void *ch1_addr = current_out_addr + play_size * 3;
+# endif
+
+# ifdef CONFIG_CODEC_CHANNEL1_OUT4
+        void *ch1_addr = current_out_addr + play_size * 4;
+# endif
+
+# ifdef CONFIG_CODEC_CHANNEL1_OUT5
+        void *ch1_addr = current_out_addr + play_size * 5;
+# endif
+
+# ifdef CONFIG_CODEC_CHANNEL1_REF0
+        void *ch1_addr = current_ref_addr + channel_sample_size * 0;
+# endif
+# ifdef CONFIG_CODEC_CHANNEL1_REF1
+        void *ch1_addr = current_ref_addr + channel_sample_size * 1;
+# endif
+
+# ifdef CONFIG_CODEC_CHANNEL1_MIC0
+        void *ch1_addr = current_mic_addr += channel_sample_size * 0;
+# endif
+# ifdef CONFIG_CODEC_CHANNEL1_MIC1
+        void *ch1_addr = current_mic_addr += channel_sample_size * 1;
+# endif
+# ifdef CONFIG_CODEC_CHANNEL1_MIC2
+        void *ch1_addr = current_mic_addr += channel_sample_size * 2;
+# endif
+# ifdef CONFIG_CODEC_CHANNEL1_MIC3
+        void *ch1_addr = current_mic_addr += channel_sample_size * 3;
+# endif
+//        void *ch1_offset = (void *)(ch1_addr - s_handle.ch1_src_addr);
+
+
+# ifdef __uac_out
         unsigned char *out_addr = (unsigned char *)DEV_TO_MCU(ctx_addr->out_buffer);
         int            out_size = (ctx_header->out_buffer_size / ctx_header->out_num) / 8 * 8;
         memcpy(s_audio_out_buffer + (s_ping_pang * out_size), out_addr, out_size);
-
 
         unsigned char *uac_addr = uac_data_buffer;
         memcpy(s_audio_out_buffer + (AUDIO_OUT_BUFFER_SIZE / 2) + (s_ping_pang * DEINTERLACE_BUFF_LEN), uac_addr, DEINTERLACE_BUFF_LEN);
 
         AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, s_ping_pang * out_size, (AUDIO_OUT_BUFFER_SIZE / 4)); // 双声道播放时，偏移地址和数据量依然按单声道计算
-
         s_ping_pang = s_ping_pang ? 0 : 1;
-#endif
+# else
+        memcpy(s_audio_out_buffer + (s_ping_pang * play_size), DEV_TO_MCU(ch0_addr), play_size);
 
+        memcpy(s_audio_out_buffer + (AUDIO_OUT_BUFFER_SIZE / 2) + (s_ping_pang * play_size), DEV_TO_MCU(ch1_addr), play_size);
+
+        AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, s_ping_pang * play_size, play_size); // 双声道播放时，偏移地址和数据量依然按单声道计算
+        s_ping_pang = s_ping_pang ? 0 : 1;
+# endif
+#endif
     }
     return 0;
 }
@@ -268,22 +341,21 @@ int HookProcessInit(void)
         uac_core_data_update_get_info(&uac_data_info);
         uac_core_data_update_callback_register(&ucd_cbk);
         init = 1;
+        printf("pos [%d] %d/%d\n", uac_data_cycle, uac_data_playback_pos_w, uac_data_info.playback_buff_len);
     }
-    printf("pos [%d] %d/%d\n", uac_data_cycle, uac_data_playback_pos_w, uac_data_info.playback_buff_len);
 
-#if __mic
+
     AUDIO_OUT_BUFFER_CONFIG buffer_config;
     memset((void *)&buffer_config, 0, sizeof(AUDIO_OUT_BUFFER_CONFIG));
-    buffer_config.sample_rate = AUDIO_OUT_SAMPLE_RATE_48000;
-    buffer_config.channel_type = AUDIO_OUT_CHANNEL_MONO;
+    if (CONFIG_FUNCTION_CODEC_SAMPLE_RATE == 48000)
+        buffer_config.sample_rate = AUDIO_OUT_SAMPLE_RATE_48000;
+    else if (CONFIG_FUNCTION_CODEC_SAMPLE_RATE == 16000)
+        buffer_config.sample_rate = AUDIO_OUT_SAMPLE_RATE_16000;
+
+    buffer_config.channel_type = _CHANNEL_NUMBER == 2;
     VSP_CONTEXT_HEADER *ctx_header = VspGetSRAMContextHeader();
-    buffer_config.buffer_addr = (const short *) ctx_header->mic_buffer;
-    buffer_config.buffer_size = (ctx_header->mic_buffer_size + 1023) / 1024 * 1024;
-    AudioOutInit(NULL, &buffer_config);
-#endif
 
 #if __uac
-    AUDIO_OUT_BUFFER_CONFIG buffer_config;
     memset((void *)&buffer_config, 0, sizeof(AUDIO_OUT_BUFFER_CONFIG));
 
     buffer_config.buffer_addr = (const short *)((unsigned int)uac_data_info.playback_buff_addr - 0x40000000);
@@ -296,22 +368,11 @@ int HookProcessInit(void)
     AudioOutInit(NULL, &buffer_config);
 
     AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, 0, AUDIO_OUT_BUFFER_SIZE);
+
+    return 0;
 #endif
 
-#if __out
-    AUDIO_OUT_BUFFER_CONFIG buffer_config;
-    memset((void *)&buffer_config, 0, sizeof(AUDIO_OUT_BUFFER_CONFIG));
-    buffer_config.sample_rate = AUDIO_OUT_SAMPLE_RATE_16000;
-    buffer_config.channel_type = AUDIO_OUT_CHANNEL_MONO;
-    VSP_CONTEXT_HEADER *ctx_header = VspGetSRAMContextHeader();
-    buffer_config.buffer_addr = (const short *) ctx_header->ctx_buffer;
-    buffer_config.buffer_size = (ctx_header->ctx_size * ctx_header->ctx_num + 1023) / 1024 * 1024;
-    AudioOutInit(NULL, &buffer_config);
-
-#endif
-
-#if __uac_out
-    AUDIO_OUT_BUFFER_CONFIG buffer_config;
+#ifdef __uac_out
     memset((void *)&buffer_config, 0, sizeof(AUDIO_OUT_BUFFER_CONFIG));
 
     buffer_config.buffer_addr = (const short *)((unsigned int)s_audio_out_buffer - 0x40000000);
@@ -325,7 +386,39 @@ int HookProcessInit(void)
     AudioOutSetStoreMode(AUDIO_OUT_STORE_UNINTERLACED);
 
     memset((void *)uac_data_info.playback_buff_addr, 0, AUDIO_OUT_BUFFER_SIZE / _CHANNEL_NUMBER);
+    return 0;
 #endif
+
+#ifdef CONFIG_CODEC_CHANNEL0_NULL
+    return 0;
+#elif (_CHANNEL_NUMBER == 1)
+# if (defined CONFIG_CODEC_CHANNEL0_MIC0 || defined CONFIG_CODEC_CHANNEL0_MIC1 || defined CONFIG_CODEC_CHANNEL0_MIC2 || defined CONFIG_CODEC_CHANNEL0_MIC3)
+    s_handle.ch0_src_addr = ctx_header->mic_buffer;
+    s_handle.ch0_src_size = (ctx_header->mic_buffer_size + 1023) / 1024 * 1024;
+# endif
+# if (defined CONFIG_CODEC_CHANNEL0_REF0 || defined CONFIG_CODEC_CHANNEL0_REF1)
+    s_handle.ch0_src_addr = ctx_header->ref_buffer;
+    s_handle.ch0_src_size = (ctx_header->ref_buffer_size + 1023) / 1024 * 1024;
+# endif
+# if (defined CONFIG_CODEC_CHANNEL0_OUT0 || defined CONFIG_CODEC_CHANNEL0_OUT1 || defined CONFIG_CODEC_CHANNEL0_OUT2 || defined CONFIG_CODEC_CHANNEL0_OUT3 || defined CONFIG_CODEC_CHANNEL0_OUT4 || defined CONFIG_CODEC_CHANNEL0_OUT5)
+    s_handle.ch0_src_addr = ctx_header->ctx_buffer;
+    s_handle.ch0_src_size = (ctx_header->ctx_size * ctx_header->ctx_num + 1023) / 1024 * 1024;
+# endif
+
+    buffer_config.buffer_addr = (const short *)s_handle.ch0_src_addr;
+    buffer_config.buffer_size = s_handle.ch0_src_size; //此处应是单个声道对应的buffer长度
+
+    AudioOutInit(NULL, &buffer_config);
+    AudioOutSetStoreMode(AUDIO_OUT_STORE_UNINTERLACED);
+//    AudioOutSetVolume(AUDIO_OUT_ROUTE_BUFFER, 16);
+#else
+    buffer_config.buffer_addr = (const short *)((unsigned int)s_audio_out_buffer - 0x40000000);
+    buffer_config.buffer_size = AUDIO_OUT_BUFFER_SIZE / _CHANNEL_NUMBER; //此处应是单个声道对应的buffer长度
+
+    AudioOutInit(NULL, &buffer_config);
+    AudioOutSetStoreMode(AUDIO_OUT_STORE_UNINTERLACED);
+#endif
+
     return 0;
 }
 
