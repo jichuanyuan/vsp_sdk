@@ -15,6 +15,7 @@
 #include <driver/padmux.h>
 #include <driver/gpio.h>
 #include <driver/uart.h>
+#include <driver/i2c.h>
 
 //=================================================================================================
 // The table is for GX8008B/C
@@ -35,8 +36,8 @@ static const PADMUX_PAD_CONFIG _pad_configs[] = {
     {13, 0},  // PCM0OUTBCLK | SPI1MISO    | PD1PORT17
     {14, 0},  // SPI0WP      | SDA1        | PD1PORT28
     {15, 0},  // SPI0HOLD    | SCL1        | PD1PORT29
-    {16, 0},  // PCM0INDAT0  | IR          | PD1PORT31
-    {17, 0},  // PCM0INMCLK  | PDMDAT1     | PD1PORT32
+//  {16, 2},  // PCM0INDAT0  | IR          | PD1PORT31
+    {17, 2},  // PCM0INMCLK  | PDMDAT1     | PD1PORT32
     {18, 3},  // PCM0INLRCK  | PDMDAT0     | PCM0OUTLRCK | PD1PORT33
     {19, 3},  // PCM0INBCLK  | PDMCLK      | PCM0OUTBCLK | PD1PORT34
 };
@@ -45,6 +46,7 @@ static const PADMUX_PAD_CONFIG _pad_configs[] = {
 #define BUS_ID  0
 #define ES7243_CHIP_ADR_BASE 0x13  //ES7243 I2C ADDRESS 8λ��ַ��0x20
 #define ES8156_CHIP_ADR_BASE 0x08    //ES8156 I2C ADDRESS 8λ��ַ��0x20
+#define ES7243E_CHIP_ADR_BASE 0x14
 
 static int WriteReg(unsigned int chip_address, unsigned int reg_address, unsigned char tx_data)
 {
@@ -65,6 +67,43 @@ static int ReadReg(unsigned int chip_address, unsigned int reg_address, unsigned
 //    printf("0x%x,rx %x -- ret: %d\n", reg_address, *rx_data, ret);
     return ret;
 
+}
+
+void es7243e_init(void)
+{
+    //set i2c bus speed to 20 kb/s
+    if (gx_i2c_set_speed(BUS_ID, 20) != 0) {
+        printf("set i2c bus speed error!");
+        return;
+    }
+
+    WriteReg(ES7243E_CHIP_ADR_BASE, 0x02, 0x00);
+    WriteReg(ES7243E_CHIP_ADR_BASE, 0x03, 0x20);
+    WriteReg(ES7243E_CHIP_ADR_BASE, 0x0D, 0x00);
+    WriteReg(ES7243E_CHIP_ADR_BASE, 0x04, 0x01);//MCLK/LRCLK=256
+    WriteReg(ES7243E_CHIP_ADR_BASE, 0x05, 0x00);
+    WriteReg(ES7243E_CHIP_ADR_BASE, 0x07, 0x00);
+    WriteReg(ES7243E_CHIP_ADR_BASE, 0x09, 0xe0);
+    WriteReg(ES7243E_CHIP_ADR_BASE, 0x0a, 0xa0);
+    WriteReg(ES7243E_CHIP_ADR_BASE, 0x0b, 0x0C);//0x0c:i2s-16bit   0x0f:dsp for tdm mode, DSP-A, 16BIT, bclk normal
+    WriteReg(ES7243E_CHIP_ADR_BASE, 0x0c, 0x00);//0x08:NFS mode
+    WriteReg(ES7243E_CHIP_ADR_BASE, 0x0e, 0xbf);
+    WriteReg(ES7243E_CHIP_ADR_BASE, 0x0f, 0x80);
+    WriteReg(ES7243E_CHIP_ADR_BASE, 0x14, 0x0c);
+    WriteReg(ES7243E_CHIP_ADR_BASE, 0x15, 0x0c);
+    WriteReg(ES7243E_CHIP_ADR_BASE, 0x18, 0x06);
+    WriteReg(ES7243E_CHIP_ADR_BASE, 0x19, 0x77);
+    WriteReg(ES7243E_CHIP_ADR_BASE, 0x1a, 0xf4);
+    WriteReg(ES7243E_CHIP_ADR_BASE, 0x1b, 0x66);
+    WriteReg(ES7243E_CHIP_ADR_BASE, 0x1c, 0x44);
+    WriteReg(ES7243E_CHIP_ADR_BASE, 0x1e, 0x00);
+    WriteReg(ES7243E_CHIP_ADR_BASE, 0x1f, 0x0c);
+    WriteReg(ES7243E_CHIP_ADR_BASE, 0x20, 0x1e);
+    WriteReg(ES7243E_CHIP_ADR_BASE, 0x21, 0x1e);
+    WriteReg(ES7243E_CHIP_ADR_BASE, 0x00, 0xc0);
+    WriteReg(ES7243E_CHIP_ADR_BASE, 0x01, 0x3a);
+    WriteReg(ES7243E_CHIP_ADR_BASE, 0x16, 0x3f);
+    WriteReg(ES7243E_CHIP_ADR_BASE, 0x16, 0x00);
 }
 
 /*ES7243*/
@@ -170,7 +209,7 @@ void BoardInit(void)
     UartInit(UART_PORT0, 1000000);
 
 //    es8156_Initialize();
-    es7243_init();
+    es7243e_init();
 }
 
 void BoardDone(void)
