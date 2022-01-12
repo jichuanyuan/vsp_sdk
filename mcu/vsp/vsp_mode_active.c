@@ -212,10 +212,23 @@ static int _ActiveModeProc(volatile VSP_MSG_CPU_MCU *request)
 {
     switch (request->header.type) {
         case VMT_CM_SET_PARAM:
-            return _ActiveModeProcSetParam(request);
+            _ActiveModeProcSetParam(request);
+
+            VSP_MSG_MCU_CPU message;
+            message.header.type = VMT_MC_SET_PARAM_DONE;
+            message.header.size = sizeof(VMB_MC_SET_PARAM_DONE) / sizeof(unsigned int);
+            message.header.magic = request->header.magic;
+            message.header.param = request->header.param;
+            message.set_param_done.param_addr = NULL;
+            message.set_param_done.param_size = 0;
+            CpuPostVspMessage(&message.header.value, message.header.size + 1);
+
+            break;
         default:
             return -1;
     }
+
+    return 0;
 }
 
 static void _ActiveModeTick(void)

@@ -9,7 +9,7 @@
 #ifndef __CODEC_AD82584F_H__
 #define __CODEC_AD82584F_H__
 
-int CodecAd82584fInit(unsigned int i2c_bus,unsigned int gpio_dsp_reset);
+int ad82584f_init(unsigned int i2c_bus,unsigned int gpio_dsp_reset);
 int CodecAd82584fDone(void);
 
 #endif

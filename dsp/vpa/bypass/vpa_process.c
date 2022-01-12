@@ -21,6 +21,8 @@
 #include <vsp/vsp_process.h>
 #include <vsp/vsp_helper.h>
 
+#include <adpcm.h>
+
 //=================================================================================================
 
 static int _DoBypassCopy(VSP_CONTEXT *context)
@@ -67,7 +69,11 @@ static int _DoBypassCopy(VSP_CONTEXT *context)
     else {
         // Direct copy
         for (int k = 0; k < copy_channel_num; k++ ) {
+#ifdef CONFIG_VSP_VPA_BYPASS_ENABLE_ADPCM_ENCODE
+            Pcm2Adpcm(input_buffer[k], out_buffer, context_sample_num);
+#else
             memcpy(out_buffer, input_buffer[k], context_sample_num * sizeof(SAMPLE));
+#endif
             out_buffer += context_sample_num;
         }
         memset(out_buffer, 0, (output_channel_num - copy_channel_num) * context_sample_num * sizeof(SAMPLE));

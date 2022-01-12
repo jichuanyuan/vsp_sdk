@@ -156,6 +156,6 @@ int AudioOutExternCodecInit(void)
 {
     const int i2c_bus  = 1;
     const int gpio_dsp_rst = 14;
-    CodecAd82584fInit(i2c_bus, gpio_dsp_rst);
+    ad82584f_init(i2c_bus, gpio_dsp_rst);
     return 0;
 }

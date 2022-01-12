@@ -103,6 +103,8 @@ choice
         bool "2ms"
     config VSP_FRAME_LENGTH_3MS
         bool "3ms"
+    config VSP_FRAME_LENGTH_4MS
+        bool "4ms"
     config VSP_FRAME_LENGTH_10MS
         bool "10ms"
     config VSP_FRAME_LENGTH_16MS

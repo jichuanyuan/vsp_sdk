@@ -13,15 +13,21 @@
 #define VSP_PARAM_VERSION 0x20180428
 
 enum {
-    KWS_TYPE_MAJOR = 1,
-    KWS_TYPE_DEALY2DECODE = 0x40,   // 该唤醒词延迟唤醒
-    KWS_TYPE_REF_KWS = 0x10,        // 该唤醒词只有ref通道去做唤醒
+    KWS_TYPE_MAJOR = 1,             // 1 << 0
+    KWS_TYPE_DEALY2DECODE = 0x40,   // 该唤醒词延迟唤醒 1<<6
+    KWS_TYPE_REF_KWS = 0x10,        // 该唤醒词只有ref通道去做唤醒 1<<4
+    KWS_TYPE_USE_BS  = 1<<5,        // 该唤醒词会经过Beamsearch进行二次确认压串词
 };
 
 enum {
-    KWS_LEVEL_TOP = 1<<7,   // 第一级KWS
-    KWS_LEVEL_MID = 1<<8,   // 第二级KWS
-    KWS_LEVEL_END = 1<<9,   // 第三级KWS
+    KWS_LEVEL_TOP1 = 1<<7,   // 第一级KWS
+    KWS_LEVEL_TOP2 = 2<<7,   // 第一级KWS
+    KWS_LEVEL_TOP3 = 3<<7,   // 第一级KWS
+    KWS_LEVEL_TOP4 = 4<<7,   // 第一级KWS
+    KWS_LEVEL_TOP_MASK = 0xf<<7,   // 第一级KWS Mask
+    KWS_LEVEL_MID = 1<<14,   // 第二级KWS
+    KWS_LEVEL_END = 1<<15,   // 第三级KWS
+    KWS_LEVEL_MASK = 0x1ff<<7, // KWS Level Mask
 };
 
 typedef enum {
@@ -40,6 +46,9 @@ typedef enum {
 
 typedef struct {
     char kws_words[40];          // Key words
+// #ifdef CONFIG_ENABLE_KWS_LEVEL_DECODER
+//     char special_kws[20];
+// #endif
     char labels[14];             // The label of key words
 #ifdef CONFIG_VPA_OLAB_OP
 #else
@@ -48,14 +57,19 @@ typedef struct {
     int  label_length;           // The length of key label
 #ifdef CONFIG_VPA_OLAB_OP
     int threshold;
-//# ifdef CONFIG_VSP_VPA_OLAB_OP_ENABLE_ICA
     int ica_threshold;
-//# endif
+# ifdef CONFIG_ENABLE_KWS_LEVEL_DECODER
+    int js_threshold;
+# endif
+
 #else
     char threshold[8];           // The threshold of kws
 #endif
     int  kws_value;              // The event id for mcu
-    int  major;                  // bit 0-->major kws, bit 1,2,3-->reverse; bit 4-->>ref_kws; bit 6-->> delay2decode; bit 7,8,9,10,11 -->> kws level
+    int  major;                  // bit 0-->major kws, bit 1,2,3-->reverse; bit 4-->>ref_kws; bit 5-->>use beamsearch; bit 6-->> delay2decode; 
+                                 // bit 7,8,9,10,11,12,13,14,15 -->> kws level
+                                 // bit 16~19  -->> delay cnt
+                                 // bit 20~21  -->> beam size
 } VSP_KWS_SOURCE;
 
 typedef struct {

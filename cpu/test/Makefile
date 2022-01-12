@@ -25,6 +25,7 @@ test_bin += rtc_test
 test_bin += doa_test
 test_bin += command_test
 test_bin += gain_test
+test_bin += set_kws_list_test
 
 # Utilities
 test_bin += vspdump

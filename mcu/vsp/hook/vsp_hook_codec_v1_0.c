@@ -66,7 +66,7 @@ typedef struct {
 static CODEC_HOOK_HANDLE s_handle;
 
 //=================================================================================================
-#define __uac 0
+#define __uac 1
 
 #ifdef CONFIG_FUNCTION_CODEC_CHANNEL_STEREO
 # if (defined CONFIG_CODEC_CHANNEL0_OUT0 && defined CONFIG_CODEC_CHANNEL1_UAC)

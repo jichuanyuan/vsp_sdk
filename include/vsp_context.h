@@ -14,7 +14,7 @@
 #define __VSP_CONTEXT_H__
 
 #define VSP_CONTEXT_VERSION 0x20210910
-
+#include<autoconf.h>
 #ifdef CONFIG_VSP_FRAME_BIT_16
 typedef short SAMPLE;
 #endif

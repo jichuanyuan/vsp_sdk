@@ -111,8 +111,7 @@ int AudioInBoardInit()
 
     //  Set Audio REF (Internal Loop)
 #ifdef CONFIG_BOARD_GX8008C_4MIC_20210417_1V1
-//    AudioInSetRefSource(AUDIO_IN_REF_SOURCE_I2S_MASTER, 0, 1);
-    AudioInSetRefSource(AUDIO_IN_REF_SOURCE_INTERNAL_LOOP, 0, 1);
+    AudioInSetRefSource(AUDIO_IN_REF_SOURCE_I2S_MASTER, 0, 1);
     AudioInSetRefEnable(0xff);
     AudioInSetRefGain(0);
 #endif

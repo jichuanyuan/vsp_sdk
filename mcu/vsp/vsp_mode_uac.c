@@ -1623,6 +1623,20 @@ static int _UacModeInit(VSP_MODE_TYPE prev_mode)
         return -1;
     }
 
+
+    s_uac_state.uac_state = 1;
+
+    uac_core_config_t config;
+    _UacConfig(&config, &uac2_to_ref_channel_config, &vsp_to_uac2_channel_config);
+    uac_core_init(&config);
+
+#ifdef CONFIG_VSP_UAC_MODE_ENABLE_UPGRADE
+    UsbslaveInit();
+#endif
+
+    VspInitializePlcEvent();
+
+
 #ifdef CONFIG_VSP_UAC_MODE_ENABLE_AGC
     AudioInAgcConfig(AUDIO_IN_AGC_CONFIG_STATE_ENABLE, NULL);
 #endif
@@ -1638,17 +1652,6 @@ static int _UacModeInit(VSP_MODE_TYPE prev_mode)
     _UacPrepare();
 #endif
 
-    s_uac_state.uac_state = 1;
-
-    uac_core_config_t config;
-    _UacConfig(&config, &uac2_to_ref_channel_config, &vsp_to_uac2_channel_config);
-    uac_core_init(&config);
-
-#ifdef CONFIG_VSP_UAC_MODE_ENABLE_UPGRADE
-    UsbslaveInit();
-#endif
-
-    VspInitializePlcEvent();
     printf(LOG_TAG"Init UAC mode done with %d ms\n", get_time_ms() - start);
     return 0;
 }

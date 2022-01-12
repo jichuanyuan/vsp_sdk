@@ -192,6 +192,10 @@ static sflash_info sflash_data[] = {
 	/* ZB25VQ32B 32Mbit devices.*/
 	{"zb25vq32b",  0x005e4016,   0x400000,   DUAL_READ | QUAD_READ },
 
+
+    /*--- Zetta ---*/
+    {"zb25q16b",   0x00ba6015,   0x200000,   DUAL_READ | QUAD_READ },
+
 	{NULL,         0x00,         0x00,       0 },            //end
 };
 

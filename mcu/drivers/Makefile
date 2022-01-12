@@ -147,6 +147,9 @@ else
 dev_objs += drivers/codec/codec_npcp215x/codec_npcp215x.o
 endif
 
+# EXTERN_ADC
+include drivers/extern_adc/Makefile
+
 # Debug
 ifeq ($(CONFIG_MCU_ENABLE_DEBUG), y)
 ifeq ($(CONFIG_GX8010NRE), y)

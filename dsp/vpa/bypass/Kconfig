@@ -6,4 +6,12 @@ config VSP_VPA_KWS_VALUE
 config VSP_VPA_FEATURES_DIM
     default 40
 
+menu "Bypass Settings"
+    config VSP_VPA_BYPASS_ENABLE_ADPCM_ENCODE
+        bool "Enable Output Adpcm Encode, Non-interlaced"
+        default 0
+endmenu
+
+
+
 endif
