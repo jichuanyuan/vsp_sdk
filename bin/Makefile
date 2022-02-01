@@ -156,6 +156,7 @@ vsp.bin: output/dsp.fw
 	@echo >>  output/README.md
 	@rm -f ./output/vsp.zip
 	@zip -q -j ./output/vsp.zip ../output/mcu_nor.bin ./output/dsp.fw ./output/vsp.bin ../mcu/boards/$(CONFIG_BOARD_VENDOR)/$(CONFIG_BOARD_MODEL)/flash_map.json ../.config ./output/README.md
+	@cp $(FLASH_MAP) ../output
 	@echo "---------------------------------------------------"
 	@ls -l output/ota.bin
 	@ls -l output/$@

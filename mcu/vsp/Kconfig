@@ -211,9 +211,10 @@ if VSP_HAS_UAC_MODE
 
     choice VSP_UAC_VERSION
         prompt "UAC Version"
-        default VSP_UAC_VERSION_2
+        default VSP_UAC_VERSION_1
 
         config VSP_UAC_VERSION_1
+            depends on GX8008B
             bool "UAC 1.0"
 
         config VSP_UAC_VERSION_2
