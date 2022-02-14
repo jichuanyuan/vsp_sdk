@@ -56,7 +56,7 @@ typedef struct
 static FILE* _WriteWaveHeader(const char *path,
                               unsigned int channel_num,
                               unsigned int sample_rate,
-                              unsigned int sample_num)
+                              unsigned long long sample_num)
 {
     FILE* file = fopen(path, "wb");
     if (file == NULL)
@@ -80,7 +80,14 @@ static FILE* _WriteWaveHeader(const char *path,
     wave_format.bits        = SAMPLE_BITS;
     
     wave_data_info.data_tag = 0x61746164ul;
-    wave_data_info.data_size= sample_num * channel_num * SAMPLE_BITS / 8;
+
+    unsigned long long data_size = sample_num / 8 * channel_num * SAMPLE_BITS;
+    if (data_size > 0xffffffff) {
+        printf ("Recording data size(%lld Bytes) is too big than 4g\n", data_size);
+        return NULL;
+    }
+
+    wave_data_info.data_size= data_size;
     
     fwrite(&riff_header, sizeof(riff_header), 1, file);
     fwrite(&wave_format, sizeof(wave_format), 1, file);
@@ -112,13 +119,14 @@ unsigned int extra_enable       = 0;
 unsigned int vad_kws_enable     = 0;
 unsigned int mic_channel_enable = 1;
 unsigned int ref_channel_enable = 1;
+unsigned int spk_channel_enable = 0;
 unsigned int out_channel_enable = 1;
 int option_return_on_error      = 0;
 int option_silence              = 0;
 
 //-------------------------------------------------------------------------------------------------
 
-static const char *option_string = "d:m:sefiMROvh?";
+static const char *option_string = "d:m:sefipMROvh?";
 
 int main(int argc, char **argv)
 {
@@ -158,6 +166,9 @@ int main(int argc, char **argv)
             case 'i':
                 vad_kws_enable = 1;
                 break;
+            case 'p':
+                spk_channel_enable = 1;
+                break;
             case 'M':
                 mic_channel_enable = 0;
                 break;
@@ -179,6 +190,7 @@ int main(int argc, char **argv)
                        "    -e                     : Enable dumping EXTRA buffer\n"
                        "    -f                     : Enable dumping FEATURE buffer\n"
                        "    -i                     : Enable dumping VAD and KWS as a channel\n"
+                       "    -p                     : Enable dumping SPK channel\n"
                        "    -M                     : Disable dumping MIC channels\n"
                        "    -R                     : Disable dumping REF channels\n"
                        "    -O                     : Disable dumping OUT channels\n");
@@ -248,6 +260,9 @@ int main(int argc, char **argv)
     if (ref_channel_enable) {
         channel_num += info.ref_num;
     }
+    if (spk_channel_enable) {
+        channel_num += info.spk_num;
+    }
     if (out_channel_enable) {
         channel_num += info.out_num;
     }
@@ -299,6 +314,7 @@ int main(int argc, char **argv)
     printf(" Sample Rate:                   %d (Hz)\n", info.sample_rate);
     printf(" MIC Channel Number:            %d (channels)\n", info.mic_num);
     printf(" REF Channel Number:            %d (channels)\n", info.ref_num);
+    printf(" SPK Channel Number:            %d (channels)\n", info.spk_num);
     printf(" OUT Channel Number:            %d (channels)\n", info.out_num);
     printf(" OUT Interlaced:                %d\n", info.out_interlaced);
     printf(" Audio Frame Length:            %d (ms)\n", info.frame_length);
@@ -325,8 +341,8 @@ int main(int argc, char **argv)
     printf("==========================================================\n");
 
     FILE *output_file = NULL;
-    if (mic_channel_enable || ref_channel_enable || out_channel_enable || vad_kws_enable) {
-        output_file = _WriteWaveHeader(option_output_wave_path, channel_num, info.sample_rate, channel_size * context_num);
+    if (mic_channel_enable || ref_channel_enable || spk_channel_enable || out_channel_enable || vad_kws_enable) {
+        output_file = _WriteWaveHeader(option_output_wave_path, channel_num, info.sample_rate, (unsigned long long)channel_size * context_num);
         if (output_file == NULL) {
             fprintf (stderr, "Failed to create output file:%s!\n", option_output_wave_path);
             return -1;
@@ -376,8 +392,16 @@ int main(int argc, char **argv)
             context.ref_buffer[i].size = channel_size * sizeof(short);
         }
     }
+    if (spk_channel_enable) {
+        for (int i = 0; i < info.spk_num; i++) {
+            context.spk_buffer[i].addr = context_buffer + \
+                                         ((mic_channel_enable ? info.mic_num : 0) + (ref_channel_enable ? info.ref_num : 0) + i) * channel_size;
+            context.spk_buffer[i].size = channel_size * sizeof(short);
+        }
+    }
     if (out_channel_enable) {
-        context.out_buffer.addr = context_buffer + ((mic_channel_enable ? info.mic_num : 0) + (ref_channel_enable ? info.ref_num : 0)) * channel_size;
+        context.out_buffer.addr = context_buffer + \
+                                    ((mic_channel_enable ? info.mic_num : 0) + (ref_channel_enable ? info.ref_num : 0) + (spk_channel_enable ? info.spk_num : 0)) * channel_size;
         context.out_buffer.size = info.out_num * channel_size * sizeof(short);
     }
     if (features_enable) {
@@ -413,7 +437,7 @@ int main(int argc, char **argv)
         unsigned short vad = context.vad ? 16384 : 0;
         unsigned short kws = context.kws * 128;
 
-        //printf("Context ID: %d | VAD: %d | KWS: %d\n", context.ctx_index, context.vad, context.kws);
+        //printf("Context ID: %d | VAD: %d | KWS: %d | DOA: %d\n", context.ctx_index, context.vad, context.kws, context.direction);
         dumped_count++;
         for (int j = 0; j < channel_size; j++) {
             // Microphone
@@ -425,6 +449,11 @@ int main(int argc, char **argv)
             if (ref_channel_enable) {
                 for (int k = 0; k < info.ref_num; k++)
                     fwrite(context.ref_buffer[k].addr + j * sizeof(short), sizeof(short), 1, output_file);
+            }
+            // Speak
+            if (spk_channel_enable) {
+                for (int k = 0; k < info.spk_num; k++)
+                    fwrite(context.spk_buffer[k].addr + j * sizeof(short), sizeof(short), 1, output_file);
             }
             // Output
             if (out_channel_enable) {

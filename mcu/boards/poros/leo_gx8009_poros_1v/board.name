@@ -1,0 +1,3 @@
+config BOARD_GX8009_POROS_1V
+    bool "GX8009 POROS V1"
+    depends on GX8010NRE && BOARD_VENDOR_POROS

@@ -115,6 +115,21 @@ short * VspProcessGetOutFrame(VSP_CONTEXT *context, unsigned int channel_num, un
     return out_frame_buffer;
 }
 
+short * VspProcessGetSpkFrame(VSP_CONTEXT *context, unsigned int channel_num, unsigned int frame_index)
+{
+    VSP_CONTEXT_HEADER *ctx_header  = context->ctx_header;
+    int frame_length                = ctx_header->frame_length * ctx_header->sample_rate / 1000;
+    int frame_num_per_channel       = ctx_header->frame_num_per_channel;
+    int frame_length_per_channel    = frame_length * frame_num_per_channel;
+    int current_frame_index         = context->frame_index % frame_num_per_channel;
+    short *spk_frame_buffer         = NULL;
+
+    if (current_frame_index + frame_index < 0) return NULL;
+    spk_frame_buffer = ctx_header->spk_buffer + channel_num * frame_length_per_channel + (current_frame_index + frame_index) * frame_length;
+
+    return spk_frame_buffer;
+}
+
 VSP_CONTEXT * VspProcessGetContext(const VSP_CONTEXT *context, unsigned int index)
 {
     VSP_CONTEXT_HEADER *ctx_header  = context->ctx_header;

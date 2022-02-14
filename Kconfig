@@ -53,6 +53,11 @@ config VSP_REF_NUM
     range 1 2
     default 2
 
+config VSP_SPK_NUM
+    int "SPK Channel Number"
+    range 0 2
+    default 0
+
 config VSP_OUT_NUM
     int "OUT Channel Number"
     range 0 128

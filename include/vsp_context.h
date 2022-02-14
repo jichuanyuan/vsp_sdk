@@ -30,6 +30,7 @@ typedef struct {
 
     unsigned int        mic_num;                // 1 - 8
     unsigned int        ref_num;                // 0 - 2
+    unsigned int        spk_num;                // 0 - 2
     unsigned int        out_num;                // 1 - 15
     unsigned int        out_interlaced;         // 1: interlace or 0: non-interlace
     unsigned int        frame_num_per_context;  // the FRAME num in a CONTEXT
@@ -59,6 +60,9 @@ typedef struct {
     // REF buffer for GLOBAL
     SAMPLE             *ref_buffer;             // DEVICE ADDRESS
     unsigned int        ref_buffer_size;        // Bytes
+    // SPK buffer for GLOBAL
+    SAMPLE             *spk_buffer;             // DEVICE ADDRESS
+    unsigned int        spk_buffer_size;        // Bytes
     // TMP buffer for GLOBAL
     void               *tmp_buffer;             // DEVICE ADDRESS
     unsigned int        tmp_buffer_size;        // Bytes

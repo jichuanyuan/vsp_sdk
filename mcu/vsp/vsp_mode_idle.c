@@ -114,6 +114,7 @@ static int _IdleModeProcSetVspBuffer(volatile VSP_MSG_CPU_MCU *request)
     VSP_BUFFER_CONFIG buffer_config;
     buffer_config.mic_buffer = request->set_buffer_vsp.mic_buffer;
     buffer_config.ref_buffer = request->set_buffer_vsp.ref_buffer;
+    buffer_config.spk_buffer = request->set_buffer_vsp.spk_buffer;
     buffer_config.ctx_buffer = request->set_buffer_vsp.ctx_buffer;
     buffer_config.log_buffer = request->set_buffer_vsp.log_buffer;
     buffer_config.ctx_header = request->set_buffer_vsp.ctx_header;
@@ -123,6 +124,7 @@ static int _IdleModeProcSetVspBuffer(volatile VSP_MSG_CPU_MCU *request)
     printf(LOG_TAG"Set VSP DDR Buffer as: \n");
     printf(LOG_TAG"MIC Buffer: 0x%08X\n", (unsigned int)buffer_config.mic_buffer);
     printf(LOG_TAG"REF Buffer: 0x%08X\n", (unsigned int)buffer_config.ref_buffer);
+    printf(LOG_TAG"SPK Buffer: 0x%08X\n", (unsigned int)buffer_config.spk_buffer);
     printf(LOG_TAG"CTX Buffer: 0x%08X\n", (unsigned int)buffer_config.ctx_buffer);
     printf(LOG_TAG"CTX Header: 0x%08X\n", (unsigned int)buffer_config.ctx_header);
     printf(LOG_TAG"LOG Buffer: 0x%08X\n", (unsigned int)buffer_config.log_buffer);

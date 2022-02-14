@@ -37,7 +37,7 @@ static int _DoBypassCopy(VSP_CONTEXT *context)
     int current_frame_index         = context->frame_index % ctx_header->frame_num_per_channel;
 
     // Channel Number
-    int input_channel_num           = ctx_header->mic_num + ctx_header->ref_num;
+    int input_channel_num           = ctx_header->mic_num + ctx_header->ref_num + ctx_header->spk_num;
     int output_channel_num          = ctx_header->out_num;
     int copy_channel_num            = input_channel_num < output_channel_num ? input_channel_num : output_channel_num;
 

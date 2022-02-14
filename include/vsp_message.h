@@ -161,6 +161,7 @@ typedef struct {                    // 7 x 32bits
 typedef struct {                    // 7 x 32bits
     void *mic_buffer;
     void *ref_buffer;
+    void *spk_buffer;
     void *ctx_buffer;
     void *ctx_header;
     void *log_buffer;
@@ -230,9 +231,10 @@ typedef struct {                    // 7 x 32bits
     unsigned message_version:32;        // Message Version
 
     unsigned mic_num:4;                 // 1 -   8 channels
-    unsigned ref_num:3;                 // 0 -   2 channels
+    unsigned ref_num:4;                 // 0 -   2 channels
+    unsigned spk_num:2;                 // 0 -   2 channels
     unsigned out_interlaced:1;          // 1: interlace, 0: non-interlace
-    unsigned out_num:8;                 // 0 - 128 channels
+    unsigned out_num:5;                 // 0 - 31 channels
     unsigned frame_length:6;            // 10ms, 16ms
     unsigned frame_num:10;              // 0 - 1023 units       (enough)
 

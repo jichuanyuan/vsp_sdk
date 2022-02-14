@@ -59,5 +59,9 @@ ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_I2C_DEMO_V1_0), y)
 hook_objs = vsp/hook/vsp_hook_i2c_demo_v1_0.o
 endif
 
+ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_FILL_SPK_DEMO_V1_0), y)
+hook_objs = vsp/hook/vsp_hook_fill_spk_demo_v1_0.o
+endif
+
 -include vsp/hook/*/Makefile
 

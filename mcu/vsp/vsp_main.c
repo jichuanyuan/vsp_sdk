@@ -107,6 +107,7 @@ static void _VspProcessHelloRequest(volatile VSP_MSG_CPU_MCU *request)
 
         response.mcu_info.mic_num = ddr_buffer_spec->mic_num;
         response.mcu_info.ref_num = ddr_buffer_spec->ref_num;
+        response.mcu_info.spk_num = ddr_buffer_spec->spk_num;
         response.mcu_info.out_num = ddr_buffer_spec->out_num;
 #ifdef CONFIG_VSP_OUT_INTERLACED
         response.mcu_info.out_interlaced = 1;

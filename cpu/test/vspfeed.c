@@ -24,7 +24,7 @@
 
 #define VSP_DEV_PATH "/dev/"VSP_DEVICE_NAME
 
-#define JUST_FEED_OUTPUT 0
+#define JUST_FEED_OUTPUT 1
 
 typedef struct
 {
@@ -65,6 +65,9 @@ typedef struct
 static FILE * _ReadWaveHeader(const char *path,
                                 WAVE_HEADER *wave_header)
 {
+
+    printf("file %s\n", path);
+
     FILE* file = fopen(path, "rb");
     if (file == NULL)
         return NULL;
@@ -87,24 +90,35 @@ char option_input_path[1024] = "test.wav";
 #endif
 int option_return_on_error = 0;
 int option_silence = 0;
-int option_mode = VSP_IOC_MODE_ACTIVE;
-unsigned int out_channel_enable = 1;
+int option_mode = VSP_IOC_MODE_TEST;
+unsigned int out_channel_enable = 0;
+
+unsigned int mic_1_channel_enable = 1;
+unsigned int mic_2_channel_enable = 1;
+unsigned int mic_3_channel_enable = 1;
+unsigned int mic_4_channel_enable = 1;
+unsigned int mic_5_channel_enable = 1;
+unsigned int mic_6_channel_enable = 1;
+unsigned int ref_channel_enable = 1;
+unsigned int ref_1_channel_enable = 1;
+unsigned int ref_2_channel_enable = 1;
 
 //-------------------------------------------------------------------------------------------------
 
-static const char *option_string = "m:svhO?";
+static const char *option_string = "m:M:r:svhOR?";
 
 int main(int argc, char **argv)
 {
     int result;
-
+    int enable_mic_numbers = 0;
+    
     // Get option value from command line
     int opt;
     while((opt = getopt(argc, argv, option_string)) != -1)
     {
         switch(opt)
         {
-            case 'm':
+            case 'M':
                 if (strncmp(optarg, "active", 1) == 0) {
                     option_mode = VSP_IOC_MODE_ACTIVE;
                 } else if (strncmp(optarg, "uac", 1) == 0) {
@@ -127,6 +141,70 @@ int main(int argc, char **argv)
                 printf("vspfeed [-m <active|uac|bypass|test>] <output file>\n"
                        "    -O                     : Disable feed OUT channels\n");
                 return 0;
+            case 'm':
+            {
+                mic_1_channel_enable = 0;
+                mic_2_channel_enable = 0;
+                mic_3_channel_enable = 0;
+                mic_4_channel_enable = 0;
+                mic_5_channel_enable = 0;
+                mic_6_channel_enable = 0;
+                
+                printf("Enable mic:%s", optarg);
+                int mic_number = atoi(optarg);
+                while (mic_number) {
+                    int number = mic_number % 10;
+                    switch (number) {
+                        case 1:
+                            printf(" 1");
+                            mic_1_channel_enable = 1;
+                            break;
+                        case 2:
+                            printf(" 2");
+                            mic_2_channel_enable = 1;
+                            break;
+                        case 3:
+                            printf(" 3");
+                            mic_3_channel_enable = 1;
+                            break;
+                        case 4:
+                            printf(" 4");
+                            mic_4_channel_enable = 1;
+                            break;
+                        case 5:
+                            printf(" 5");
+                            mic_5_channel_enable = 1;
+                            break;
+                        case 6:
+                            printf(" 6");
+                            mic_6_channel_enable = 1;
+                            break;
+                        default:
+                            printf ("Input Error mic num\n");
+                            return 0;
+                    }
+                    enable_mic_numbers++;
+                    mic_number = mic_number / 10;
+                }
+                printf("\n");
+                break;
+            }
+            case 'r':
+            {
+                ref_1_channel_enable = 0;
+                ref_2_channel_enable = 0;
+                
+                printf("Enable ref:%s", optarg);
+                int ref_number = atoi(optarg);
+                ref_1_channel_enable = ref_number % 10;
+                ref_2_channel_enable = ref_number / 10;
+                printf(" %d %d\n", ref_1_channel_enable, ref_2_channel_enable);
+                break;
+            }
+            case 'R':
+                ref_1_channel_enable = 0;
+                ref_2_channel_enable = 0;
+                break;
             case 'O':
                 out_channel_enable = 0;
                 break;
@@ -142,7 +220,7 @@ int main(int argc, char **argv)
     }
     // Get Input file path
     if (optind < argc) {
-        strncpy(option_input_path, argv[optind], 1024);
+        strncpy(option_input_path, argv[argc - 1], 1024);
     }
 
     // Open Device
@@ -160,10 +238,20 @@ int main(int argc, char **argv)
         return result;
     }
 
-    unsigned int channel_num = info.mic_num + info.ref_num + (out_channel_enable ? info.out_num : 0);
+//    unsigned int channel_num = info.mic_num + info.ref_num + info.spk_num + (out_channel_enable ? info.out_num : 0);
+    if (info.mic_num < enable_mic_numbers) return 0;
+    unsigned int channel_num = info.mic_num;
+    if (ref_channel_enable) {
+        channel_num += info.ref_num;
+    }
+    channel_num += info.out_num;
     unsigned int frame_size = info.frame_length * info.sample_rate / 1000;
     unsigned int channel_size = frame_size * info.frame_num;
     unsigned int buffer_size = channel_num * channel_size * sizeof(short);
+    printf("channel_num: %d\n", channel_num);
+    printf("frame_size: %d\n", frame_size);
+    printf("channel_size: %d\n", channel_size);
+    printf("buffer_size: %d\n", buffer_size);
     short *context_buffer = malloc(buffer_size);
     if (!context_buffer) {
         fprintf(stderr, "Failed to allocate %d bytes for context buffer!\n", buffer_size);
@@ -174,6 +262,7 @@ int main(int argc, char **argv)
     // Read Wav Header
     WAVE_HEADER wave_header;
     FILE *input_file = _ReadWaveHeader(option_input_path, &wave_header);
+//	wave_header.wave_data_info.data_size = 1*1024*1024*1024;
     if (input_file == NULL) {
         fprintf(stderr, "Failed to open input file:%s!\n", option_input_path);
         return -1;
@@ -189,17 +278,19 @@ int main(int argc, char **argv)
         return -1;
     }
 
-    int sample_num = wave_header.wave_data_info.data_size * 8 / SAMPLE_BITS / wave_header.wave_format.channels;
+    int sample_num = wave_header.wave_data_info.data_size / (SAMPLE_BITS / 8) / wave_header.wave_format.channels;
     int context_num = sample_num / channel_size;
     int duration = context_num * channel_size * 1000 / wave_header.wave_format.sample_rate;
 
     printf("==========================================================\n");
+    printf(" data_size %d,SAMPLE_BITS %d,channels %d\n",wave_header.wave_data_info.data_size, SAMPLE_BITS, wave_header.wave_format.channels);
     printf(" Message Version:               %x\n", info.msg_version);
     printf(" Kernel's IOC Version:          %x\n", info.ioc_version);
     printf(" Our IOC Version:               %x\n", VSP_IOC_VERSION);
     printf(" Sample Rate:                   %d (Hz)\n", info.sample_rate);
     printf(" MIC Channel Number:            %d (channels)\n", info.mic_num);
     printf(" REF Channel Number:            %d (channels)\n", info.ref_num);
+    printf(" SPK Channel Number:            %d (channels)\n", info.spk_num);
     printf(" OUT Channel Number:            %d (channels)\n", info.out_num);
     printf(" OUT Interlaced:                %d\n", info.out_interlaced);
     printf(" Audio Frame Length:            %d (ms)\n", info.frame_length);
@@ -215,7 +306,7 @@ int main(int argc, char **argv)
     printf("==========================================================\n");
 
     // Switch to Test Mode
-    VSP_IOC_MODE_TYPE work_mode = option_mode;
+    VSP_IOC_MODE_TYPE work_mode = VSP_IOC_MODE_TEST;
     result = ioctl(vsp_fd, VSP_IOC_SWITCH_MODE, work_mode);
     if (result) {
         fprintf(stderr, "Failed to switch MCU to %d Mode!\n", work_mode);
@@ -234,6 +325,10 @@ int main(int argc, char **argv)
         context.ref_buffer[i].addr = context_buffer + (info.mic_num + i) * channel_size;
         context.ref_buffer[i].size = channel_size * sizeof(short);
     }
+    for (int i = 0; i < info.spk_num; i++) {
+        context.spk_buffer[i].addr = context_buffer + (info.mic_num + info.ref_num + i) * channel_size;
+        context.spk_buffer[i].size = channel_size * sizeof(short);
+    }
 #endif
 
     if (out_channel_enable) {
@@ -250,7 +345,7 @@ int main(int argc, char **argv)
     struct timeval start_time;
     gettimeofday(&start_time, NULL);
 
-    for (int i = 0; i < context_num; i++) {
+    for (int i = 0; 1/*i < context_num*/; i++) {
         while(1) {
             struct timeval current_time;
             gettimeofday(&current_time, NULL);
@@ -278,8 +373,54 @@ int main(int argc, char **argv)
 #endif
             }
 
-            for (int k = 0; k < wave_header.wave_format.channels && k < channel_num; k++)
-                *(context_buffer + channel_size * k + j) = samples[k];
+            for (int k = 0, m = 0; k < wave_header.wave_format.channels && m < channel_num; k++) {
+                //printf ("m: %d\n", m);
+                if (mic_1_channel_enable && (0 == k)) {
+                    // printf("mic1 k:%d, %x\n", k, samples[k]);
+                    *(context_buffer + channel_size * m + j) = samples[k];
+                    m++;
+                }
+                else if (mic_2_channel_enable && (1 == k)) {
+                    // printf("mic2 k:%d, %x\n", k, samples[k]);
+                    *(context_buffer + channel_size * m + j) = samples[k];
+                    m++;
+                }
+                else if (mic_3_channel_enable && (2 == k)) {
+                    //printf("mic3 k:%d\n", k);
+                    *(context_buffer + channel_size * m + j) = samples[k];
+                    m++;
+                }
+                else if (mic_4_channel_enable && (3 == k)) {
+                    //printf("mic4 k:%d\n", k);
+                    *(context_buffer + channel_size * m + j) = samples[k];
+                    m++;
+                }
+                else if (mic_5_channel_enable && (4 == k)) {
+                    //printf("mic5 k:%d\n", k);
+                    *(context_buffer + channel_size * m + j) = samples[k];
+                    m++;
+                }
+                else if (mic_6_channel_enable && (5 == k)) {
+                    //printf("mic6 k:%d\n", k);
+                    *(context_buffer + channel_size * m + j) = samples[k];
+                    m++;
+                }
+                else if (ref_1_channel_enable && (ref_1_channel_enable-1 == k)) {
+                    //printf("ref1 k:%d\n", k);
+                    *(context_buffer + channel_size * m + j) = samples[k];
+                    m++;
+                }
+                else if (ref_2_channel_enable && (ref_2_channel_enable-1 == k)) {
+                    //printf("ref2 k:%d\n", k);
+                    *(context_buffer + channel_size * m + j) = samples[k];
+                    m++;
+                }
+                /*else if (ref_channel_enable && m >= info.mic_num) {
+                    printf ("m: %d\n", m);
+                    *(context_buffer + channel_size * m + j) = 0;
+                    m++;
+                }*/
+            }
 
         }
 

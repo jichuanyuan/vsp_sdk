@@ -139,8 +139,10 @@ int VspSetPlcStatus(PLC_STATUS_TYPE status_type, PLC_STATUS *plc_status_result)
 }
 
 //=================================================================================================
+static int s_init_flag = 0;
 int VspTriggerPlcEvent(PLC_EVENT plc_event)
 {
+    if(!s_init_flag) return -1;
 //    if (plc_event.event_id > 99)
 //        printf(LOG_TAG"event_id = %d\n", plc_event.event_id);
 
@@ -191,11 +193,13 @@ int VspInitializePlcEvent(void)
     VspQueueInit(&s_plc_misc_event_queue, s_plc_misc_event_queue_buffer, VSP_PLC_MISC_QUEUE_LEN * sizeof(PLC_EVENT), sizeof(PLC_EVENT));
     HookProcessInit();
 
+    s_init_flag = 1;
     return 0;
 }
 
 void VspPlcEventTick(void)
 {
+    if(!s_init_flag) return;
 #ifdef CONFIG_VSP_PLC_VOICE_PROCESS_ENABLE
     // Play audio by frame
     VspVoicePlayerTick(NULL);

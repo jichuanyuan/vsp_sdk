@@ -76,6 +76,11 @@ menu "VSP Customize Functions Settings"
             help
                 "Detail:"
 
+        config VSP_CUSTOMIZE_FUNCTION_FILL_SPK_DEMO_V1_0
+            bool "v1.0 for fill spk demo"
+            help
+                "Detail:"
+
         source "mcu/vsp/hook/*/hook.name"
 
     endchoice
@@ -345,11 +350,6 @@ menu "VSP Customize Functions Settings"
                     bool "Play Uac Data"
                 endchoice
             endif
-
-
-
-
-
         endif
 
         if VSP_CUSTOMIZE_FUNCTION_ONESHORT_V1_0
@@ -395,6 +395,102 @@ menu "VSP Customize Functions Settings"
 
         if VSP_CUSTOMIZE_FUNCTION_I2C_DEMO_V1_0
 
+        endif
+
+        if VSP_CUSTOMIZE_FUNCTION_FILL_SPK_DEMO_V1_0
+            config FUNCTION_FILL_SPK_CHANNEL_0
+                bool "Enable Spk Channel0"
+            if FUNCTION_FILL_SPK_CHANNEL_0
+                choice
+                    prompt "Fill Channel0 Source"
+                    default FILL_SPK_CHANNEL0_MIC0
+
+                    config FILL_SPK_CHANNEL0_MIC0
+                    bool "Play Mic0 Data"
+
+                    config FILL_SPK_CHANNEL0_MIC1
+                    bool "Play Mic1 Data"
+
+                    config FILL_SPK_CHANNEL0_MIC2
+                    bool "Play Mic2 Data"
+
+                    config FILL_SPK_CHANNEL0_MIC3
+                    bool "Play Mic3 Data"
+
+                    config FILL_SPK_CHANNEL0_REF0
+                    bool "Play Ref0 Data"
+
+                    config FILL_SPK_CHANNEL0_REF1
+                    bool "Play Ref1 Data"
+
+                    config FILL_SPK_CHANNEL0_OUT0
+                    bool "Play Output0 Data"
+
+                    config FILL_SPK_CHANNEL0_OUT1
+                    bool "Play Output1 Data"
+
+                    config FILL_SPK_CHANNEL0_OUT2
+                    bool "Play Output2 Data"
+
+                    config FILL_SPK_CHANNEL0_OUT3
+                    bool "Play Output3 Data"
+
+                    config FILL_SPK_CHANNEL0_OUT4
+                    bool "Play Output4 Data"
+
+                    config FILL_SPK_CHANNEL0_OUT5
+                    bool "Play Output5 Data"
+
+                    config FILL_SPK_CHANNEL0_UAC
+                    bool "Play Uac Data"
+                endchoice
+            endif
+
+            config FUNCTION_FILL_SPK_CHANNEL_1
+                bool "Enable Spk Channel1"
+            if FUNCTION_FILL_SPK_CHANNEL_1
+
+                choice
+                    prompt "Codec Channel1 Source:"
+                    default FILL_SPK_CHANNEL1_MIC1
+
+                    config FILL_SPK_CHANNEL1_MIC0
+                    bool "Play Mic0 Data"
+
+                    config FILL_SPK_CHANNEL1_MIC1
+                    bool "Play Mic1 Data"
+
+                    config FILL_SPK_CHANNEL1_MIC2
+                    bool "Play Mic2 Data"
+
+                    config FILL_SPK_CHANNEL1_MIC3
+                    bool "Play Mic3 Data"
+
+                    config FILL_SPK_CHANNEL1_REF0
+                    bool "Play Ref0 Data"
+
+                    config FILL_SPK_CHANNEL1_REF1
+                    bool "Play Ref1 Data"
+
+                    config FILL_SPK_CHANNEL1_OUT0
+                    bool "Play Output0 Data"
+
+                    config FILL_SPK_CHANNEL1_OUT1
+                    bool "Play Output1 Data"
+
+                    config FILL_SPK_CHANNEL1_OUT2
+                    bool "Play Output2 Data"
+
+                    config FILL_SPK_CHANNEL1_OUT3
+                    bool "Play Output3 Data"
+
+                    config FILL_SPK_CHANNEL1_OUT4
+                    bool "Play Output4 Data"
+
+                    config FILL_SPK_CHANNEL1_OUT5
+                    bool "Play Output5 Data"
+                endchoice
+            endif
         endif
         source "mcu/vsp/hook/*/Kconfig"
 

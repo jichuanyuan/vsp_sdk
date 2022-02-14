@@ -68,6 +68,7 @@ typedef int SAMPLE;
 typedef struct {
     unsigned int        mic_num;                // channel number
     unsigned int        ref_num;                // channel number
+    unsigned int        spk_num;                // channel number
     unsigned int        out_num;                // channel number
 
     unsigned int        frame_length;           // millisecond
@@ -129,6 +130,7 @@ unsigned int VspGetSRAMBufferLength(void);  // sizeof context buffer
 typedef struct {
     SAMPLE              *mic_buffer;
     SAMPLE              *ref_buffer;
+    SAMPLE              *spk_buffer;
     VSP_CONTEXT_BUFFER *ctx_buffer;
     char               *log_buffer;
     VSP_CONTEXT_HEADER *ctx_header;
