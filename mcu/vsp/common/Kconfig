@@ -1,5 +1,5 @@
 # Voice Signal Preprocess
-# Copyright (C) 2001-2020 NationalChip Co., Ltd
+# Copyright (C) 2001-2022 NationalChip Co., Ltd
 # ALL RIGHTS RESERVED!
 #
 # Kconfig: VSP Common Kconfig
@@ -118,6 +118,10 @@ menu "VSP Basic Functions settings"
             int "Each frame size(Byte) for audio out, multiple of 1024! Generally do not have to modify it!"
             default 1024
     endif
+
+    menuconfig VSP_I2SIN_SLAVE_PLAYER_ENABLE
+        bool "Enable I2S in Player"
+        default n
 
     menu "Vsp Plc Settings"
 

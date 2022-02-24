@@ -14,6 +14,7 @@
 #include <audio_in_regs.h>
 #include <audio_out_regs.h>
 #include <misc_regs.h>
+#include <board_config.h>
 
 #include <driver/audio_mic.h>
 #include <driver/irq.h>
@@ -98,6 +99,12 @@ static void _AudioInReset(void) {
 
     regs->w_pcm_ctrl.bits.write_soft_rstn = 1;
     regs->avad_ctrl.bits.avad_soft_rstn = 1;
+}
+
+int AudioInGetRefSdcAddr(void)
+{
+    volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
+    return regs->echo_sdc_addr.value ;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -276,7 +283,15 @@ int AudioInInit(const AUDIO_IN_CONFIG *config, int enable_avad)
 
     // PCM Num
     s_audio_in_state.frame_size = config->frame_size;
-    regs->pcm_num.value = config->frame_size / 128 * 32;
+
+#ifdef CONFIG_BOARD_I2SIN_SLAVE_+_I2SOUT
+        regs->pcm_num.value = CONFIG_BOARD_PCM_NUM;
+#else
+    if (config->bit_size == AUDIO_IN_BIT_16)
+        regs->pcm_num.value = config->frame_size / sizeof(short) / CONFIG_VSP_FRAME_NUM_PER_CONTEXT;
+    else if (config->bit_size == AUDIO_IN_BIT_24)
+        regs->pcm_num.value = config->frame_size / sizeof(int) / CONFIG_VSP_FRAME_NUM_PER_CONTEXT;
+#endif
 
     regs->w_pcm_ctrl.bits.write_channel_max_sel  = 3;
     regs->w_pcm_ctrl.bits.w_echo_channel_max_sel = 2;

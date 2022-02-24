@@ -30,7 +30,7 @@
 
 #include "vsp_uart_proxy.h"
 #include "../hook/vsp_hook.h"
-
+#include "vsp_i2sin_slave_player.h"
 #define LOG_TAG "[PLC_EVENT]"
 
 //=================================================================================================
@@ -192,7 +192,9 @@ int VspInitializePlcEvent(void)
 
     VspQueueInit(&s_plc_misc_event_queue, s_plc_misc_event_queue_buffer, VSP_PLC_MISC_QUEUE_LEN * sizeof(PLC_EVENT), sizeof(PLC_EVENT));
     HookProcessInit();
-
+#ifdef CONFIG_VSP_I2SIN_SLAVE_PLAYER_ENABLE
+    VspI2sInSlavePlayerInit();
+#endif
     s_init_flag = 1;
     return 0;
 }
@@ -212,8 +214,15 @@ void VspPlcEventTick(void)
     if (VspQueueGet(&s_plc_voice_player_event_queue, (unsigned char *)&plc_event))
         _PlcEventProcVoicePlayer(plc_event.event_id);
 #endif
-
+#ifdef CONFIG_VSP_I2SIN_SLAVE_PLAYER_ENABLE
+    VspI2sInSlavePlayerTick();
+#endif
     if (VspQueueGet(&s_plc_misc_event_queue, (unsigned char *)&plc_event))
+    {
         HookEventResponse(plc_event);
+#ifdef CONFIG_VSP_I2SIN_SLAVE_PLAYER_ENABLE
+        VspI2sInSlavePlayerResponse(plc_event);
+#endif
+    }
 }
 

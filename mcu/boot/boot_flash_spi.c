@@ -437,6 +437,7 @@ static int sflash_enable_quad(int id)
 	case 0x00856013: /* P25Q40L */
 	case 0x00c84215: /* GD25VE16C */
 	case 0x000b4015: /* XT25F16B */
+    case 0x00ba6015: /* zb25q16b */
 		sflash_enable_quad_1();
 		break;
 	case 0x001c3812: /* en25s20a */

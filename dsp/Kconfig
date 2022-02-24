@@ -175,6 +175,11 @@ endif
 endif
 
 comment ""
+config DSP_ENABLE_WAITI
+    bool "Enable WAITI when idle "
+    default y
+
+comment ""
 
 config DSP_ENABLE_XIP
     bool "Enable XIP"

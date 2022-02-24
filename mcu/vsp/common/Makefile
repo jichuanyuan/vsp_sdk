@@ -1,6 +1,6 @@
 #
 # Voice Signal Preprocess
-# Copyright (C) 2001-2020 NationalChip Co., Ltd
+# Copyright (C) 2001-2022 NationalChip Co., Ltd
 # ALL RIGHTS RESERVED!
 #
 # Makefile: source list of VSP Common
@@ -27,5 +27,8 @@ ifeq ($(CONFIG_VSP_AGC_FUNCTION_ENABLE), y)
 common_objs += vsp/common/vsp_agc.o
 endif
 
+ifeq ($(CONFIG_VSP_I2SIN_SLAVE_PLAYER_ENABLE), y)
+common_objs += vsp/common/vsp_i2sin_slave_player.o
+endif
 
 

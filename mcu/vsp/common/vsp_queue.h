@@ -22,6 +22,7 @@ void VspQueueInit(VSP_QUEUE *queue, unsigned char *buffer, const int size, int m
 int VspQueuePut(VSP_QUEUE *queue, const unsigned char *value);
 int VspQueueGet(VSP_QUEUE *queue, unsigned char *value);
 int VspQueueGetCapacity(VSP_QUEUE *queue);
+int VspQueueGetDataNum(VSP_QUEUE *queue);
 int VspQueueIsEmpty(VSP_QUEUE *queue);
 int VspQueueIsFull(VSP_QUEUE *queue);
 

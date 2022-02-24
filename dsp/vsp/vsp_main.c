@@ -452,11 +452,15 @@ int main(int argc, char **argv)
             // No task, we let dsp enter wait mode
             // DspWriteReg(CPU_INT_EN, 1 << 31);
 #ifdef CONFIG_DSP_PRINT_SUSPEND_RESUME
-            printf("Suspend...");
+            printf("Suspend...")
+# ifdef CONFIG_DSP_ENABLE_WAITI
             XT_WAITI(0);
+# endif
             printf("Resume\n");
 #else
+# ifdef CONFIG_DSP_ENABLE_WAITI
             XT_WAITI(0);
+# endif
 #endif
         }
     }

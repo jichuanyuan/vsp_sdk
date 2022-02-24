@@ -45,6 +45,12 @@ int VspQueueGetCapacity(VSP_QUEUE *queue)
     return queue->size / queue->member_size;
 }
 
+int VspQueueGetDataNum(VSP_QUEUE *queue)
+{
+    return ((queue->tail >= queue->head) ? (queue->tail - queue->head)
+        : (queue->size - queue->head + queue->tail)) / queue->member_size;
+}
+
 int VspQueueIsEmpty(VSP_QUEUE *queue)
 {
     return (queue->head == queue->tail);

@@ -345,9 +345,15 @@ if VSP_HAS_UAC_MODE
             int "Playback Sample Bit Width"
             default 16
 
-        config VSP_UAC_MODE_PLAYBACK_AUDIO_BUFF_STORE_TIME_MS
-            int "Audio buff store time ms"
-            default 50
+        config VSP_UAC_MODE_GET_PLAYBACK_DATA_EXTERNAL
+            bool "Enable get playback data at APP or other"
+            default y
+
+        if !VSP_UAC_MODE_GET_PLAYBACK_DATA_EXTERNAL
+            config VSP_UAC_MODE_PLAYBACK_AUDIO_BUFF_STORE_TIME_MS
+                int "Audio buff store time ms"
+                default 50
+        endif
 
         config VSP_UAC_MODE_PLAYBACK_THROUGH_AUDIOOUT
             bool "Play by Audio out"

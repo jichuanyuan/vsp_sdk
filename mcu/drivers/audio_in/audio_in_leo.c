@@ -84,6 +84,11 @@ static void _AudioInReset(void) {
     regs->avad_ctrl.bits.avad_soft_rstn = 1;
 }
 
+int AudioInGetRefSdcAddr(void)
+{
+    return -1;
+}
+
 //-------------------------------------------------------------------------------------------------
 
 static int _AudioInISR(int irq, void *pdata)

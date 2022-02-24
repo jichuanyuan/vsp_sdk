@@ -1,0 +1,3 @@
+config BOARD_GX8008C_IFLYTEK_EXT_I2S_1V
+    bool "GX8008C External I2Sin Board V1.0"
+    depends on GX8008B && BOARD_VENDOR_IFLYTEK

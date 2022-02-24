@@ -48,6 +48,7 @@ typedef struct {
 
 int AudioInBoardInit(void); /* Called by AudioIn Init */
 int AudioInInit(const AUDIO_IN_CONFIG *config, int enable_avad);
+int AudioInGetRefSdcAddr(void);
 
 int AudioInBoardDone(void);
 void AudioInDone(void);
