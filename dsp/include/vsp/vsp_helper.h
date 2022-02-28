@@ -17,6 +17,9 @@ int VspProcessWritebackMicBuffer(VSP_CONTEXT *context);
 int VspProcessInvalidateRefBuffer(VSP_CONTEXT *context);
 int VspProcessWritebackRefBuffer(VSP_CONTEXT *context);
 
+int VspProcessInvalidateSpkBuffer(VSP_CONTEXT *context);
+int VspProcessWritebackSpkBuffer(VSP_CONTEXT *context);
+
 short * VspProcessGetMicFrame(VSP_CONTEXT *context, unsigned int channel_num, unsigned int frame_index);
 short * VspProcessGetRefFrame(VSP_CONTEXT *context, unsigned int channel_num, unsigned int frame_index);
 short * VspProcessGetOutFrame(VSP_CONTEXT *context, unsigned int channel_num, unsigned int frame_index);

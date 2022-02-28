@@ -56,6 +56,7 @@ struct f_hidg {
     struct usb_ep           *in_ep;
 #ifdef CONFIG_MCU_UDC_HID_ENABLE_DOWNSTREAM
     struct usb_ep           *out_ep;
+    struct usb_request      *out_req;
 #endif
     bool                     is_open;
     bool                     running;
@@ -971,6 +972,11 @@ static void hidg_disable(struct usb_function *f)
     usb_ep_disable(hidg->in_ep);
 #ifdef CONFIG_MCU_UDC_HID_ENABLE_DOWNSTREAM
     usb_ep_disable(hidg->out_ep);
+
+    if (hidg->out_ep && hidg->out_req) {
+        usb_ep_free_request(hidg->out_ep, hidg->out_req);
+        hidg->out_req = NULL;
+    }
 #endif
 
     return ;
@@ -990,6 +996,7 @@ static void hidg_suspend(struct usb_function *f)
     struct f_hidg *hidg = func_to_hidg(f);
 
     hidg->running = 0;
+    hidg_disable(f);
 
     return ;
 }
@@ -1047,6 +1054,7 @@ static int hidg_set_alt(struct usb_function *f, unsigned intf, unsigned alt)
         for (i = 0; i < hidg->qlen && status == 0; i++) {
             struct usb_request *req = hidg_alloc_ep_req(hidg->out_ep, hidg->report_length);
             if (req) {
+                hidg->out_req = req;
                 req->complete = hidg_set_report_complete;
                 req->context  = hidg;
                 status = usb_ep_queue(hidg->out_ep, req);

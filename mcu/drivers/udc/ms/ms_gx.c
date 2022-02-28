@@ -494,6 +494,21 @@ static int halt_bulk_in_endpoint(struct fsg_dev *fsg)
     return rc;
 }
 
+#ifdef CONFIG_VSP_UAC_MODE_MASS_STORAGE_OVER_MEM
+unsigned int mem_start_addr, mem_size;
+static int ms_read(unsigned int addr, unsigned char *buf, unsigned int len)
+{
+    int actual;
+
+    if (addr + len > mem_size)
+        actual = mem_size - addr;
+    else
+        actual = len;
+
+    memcpy(buf, (void *)(mem_start_addr + addr), actual);
+    return actual;
+}
+#else
 static int ms_read(unsigned int addr, unsigned char *buf, unsigned int len)
 {
     int ret;
@@ -502,16 +517,32 @@ static int ms_read(unsigned int addr, unsigned char *buf, unsigned int len)
         ret = len;
     return ret;
 }
-
-#ifndef CONFIG_MCU_UDC_ENABLE_MS_RD_ONLY
-static char temp_buf[128*1024];
 #endif
+
+#ifdef CONFIG_MCU_UDC_ENABLE_MS_RD_ONLY
+static int ms_write(unsigned int addr, unsigned char *buf, unsigned int len)
+{
+    return len;
+}
+#elif defined (CONFIG_VSP_UAC_MODE_MASS_STORAGE_OVER_MEM)
+static int ms_write(unsigned int addr, unsigned char *buf, unsigned int len)
+{
+    int actual;
+
+    if (addr + len > mem_size)
+        actual = mem_size - addr;
+    else
+        actual = len;
+
+    memcpy((void *)(mem_start_addr + addr), buf, actual);
+
+    return actual;
+}
+#else
+static char temp_buf[128*1024];
 static int ms_write(unsigned int addr, unsigned char *buf, unsigned int len)
 {
     int ret;
-#ifdef CONFIG_MCU_UDC_ENABLE_MS_RD_ONLY
-    return len;
-#else
     int blk_start_nm,blk_end_nm;
     int blk_start_addr,blk_end_addr;
     int blk_start_offset,blk_end_offset;
@@ -578,10 +609,10 @@ static int ms_write(unsigned int addr, unsigned char *buf, unsigned int len)
         //write data to flash
         spi_flash_logic_program(flash.dev, flash.partition_start, blk_end_addr, temp_buf, flash.blk_size);
     }
-#endif
     ret = len;
     return ret;
 }
+#endif
 
 static int send_status(struct fsg_common *common)
 {
@@ -2168,12 +2199,6 @@ static int fsg_set_alt(struct usb_function *f, unsigned intf, unsigned alt)
     unsigned int i;
 
     fsg->common->new_fsg = fsg;
-    //printf("fsg_set_alt\n");
-    for (i = 0; i < common->fsg_num_buffers; ++i) {
-        bh = &common->buffhds[i];
-        bh->state = BUF_STATE_EMPTY;
-        DBG("fsg_set_alt set buf empty,i = %d\n",i);
-    }
 
     common->next_buffhd_to_fill = &common->buffhds[0];
     common->next_buffhd_to_drain = &common->buffhds[0];
@@ -2182,6 +2207,12 @@ static int fsg_set_alt(struct usb_function *f, unsigned intf, unsigned alt)
     do_set_interface(common, common->new_fsg);
     if (common->new_fsg)
         usb_composite_setup_continue(common->cdev);
+
+    for (i = 0; i < common->fsg_num_buffers; ++i) {
+        bh = &common->buffhds[i];
+        bh->state = BUF_STATE_EMPTY;
+        DBG("fsg_set_alt set buf empty,i = %d\n",i);
+    }
 
     // 在当前功能正常开始前，需要保证部分环境的干净。而 set_alt 就是当前功能的开始
     basic_env_init();
@@ -2569,6 +2600,25 @@ int  msg_mod_uninit(void)
     return 0;
 }
 
+#ifdef CONFIG_VSP_UAC_MODE_MASS_STORAGE_OVER_MEM
+int partition_init(int partition_start, int partition_len, int reserver_for_badblocks, int r_only)
+{
+    mem_start_addr = partition_start;
+    mem_size       = partition_len;
+
+    flash.blk_size  = 64 * 1024;
+    flash.blk_bit   = 17;
+    flash.page_size = 2048;
+    flash.page_bit  = 11;
+
+    flash.partition_start = partition_start;
+    flash.partition_len = partition_len;
+    flash.partition_blks = (flash.partition_len-reserver_for_badblocks)/flash.blk_size;
+    flash.patition_pages = flash.partition_blks *(flash.blk_size/flash.page_size);
+
+    return 0;
+}
+#else
 int partition_init(int partition_start, int partition_len, int reserver_for_badblocks, int r_only)
 {
     int ret;
@@ -2618,6 +2668,7 @@ int partition_init(int partition_start, int partition_len, int reserver_for_badb
 
     return 0;
 }
+#endif
 
 /*
  * 指定 mass storage 所操作的 flash 空间

@@ -1,6 +1,6 @@
 #
 # Voice Signal Preprocess
-# Copyright (C) 2001-2022 NationalChip Co., Ltd
+# Copyright (C) 2001-2019 NationalChip Co., Ltd
 # ALL RIGHTS RESERVED!
 #
 # Makefile: File List for Board

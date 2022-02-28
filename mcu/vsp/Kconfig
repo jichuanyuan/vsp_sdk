@@ -553,23 +553,31 @@ if VSP_HAS_UAC_MODE
 
     if VSP_UAC_MODE_ENABLE_MASS_STORAGE
 
-        config VSP_UAC_MODE_MASS_STORAGE_READ_ONLY
-            bool "Read Only"
-            select MCU_UDC_ENABLE_MS_RD_ONLY
-            default y
+        config VSP_UAC_MODE_MASS_STORAGE_OVER_MEM
+            bool "Enable Mass Storage Over Mem"
+            select MCU_UDC_ENABLE_MS_OVER_MEM
+            default n
+            help
+                Memory addr and size need be configured in code
 
-        config VSP_UAC_MODE_MASS_STORAGE_PARTITION_ADDR
-            hex "Patition Start Address"
-            default 0x500000
+        if !VSP_UAC_MODE_MASS_STORAGE_OVER_MEM
+            config VSP_UAC_MODE_MASS_STORAGE_READ_ONLY
+                bool "Read Only"
+                select MCU_UDC_ENABLE_MS_RD_ONLY
+                default y
 
-        config VSP_UAC_MODE_MASS_STORAGE_PARTITION_SIZE
-            hex "Patition Size"
-            default 0x200000
+            config VSP_UAC_MODE_MASS_STORAGE_PARTITION_ADDR
+                hex "Patition Start Address"
+                default 0x500000
 
-        config VSP_UAC_MODE_MASS_STORAGE_RESERVED_SIZE_FOR_BADBLOCK
-            hex "Reserved Space for Bad Block"
-            default 0x0
+            config VSP_UAC_MODE_MASS_STORAGE_PARTITION_SIZE
+                hex "Patition Size"
+                default 0x200000
 
+            config VSP_UAC_MODE_MASS_STORAGE_RESERVED_SIZE_FOR_BADBLOCK
+                hex "Reserved Space for Bad Block"
+                default 0x0
+        endif
     endif
 
     config VSP_UAC_MODE_ENABLE_UPGRADE

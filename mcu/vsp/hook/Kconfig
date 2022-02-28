@@ -56,6 +56,11 @@ menu "VSP Customize Functions Settings"
             help
                 "Detail:"
 
+        config VSP_CUSTOMIZE_FUNCTION_CONFERENCE_V2_0
+            bool "v2.0 for conference demo"
+            help
+                "Detail:"
+
         config VSP_CUSTOMIZE_FUNCTION_CODEC_V1_0
             bool "v1.0 for codec demo"
             help
@@ -78,6 +83,9 @@ menu "VSP Customize Functions Settings"
 
         config VSP_CUSTOMIZE_FUNCTION_FILL_SPK_DEMO_V1_0
             bool "v1.0 for fill spk demo"
+
+        config VSP_CUSTOMIZE_FUNCTION_JL_WIRELESS_MIC_V1_0
+            bool "v1.0 for jl iis wireless mic demo"
             help
                 "Detail:"
 
@@ -86,8 +94,68 @@ menu "VSP Customize Functions Settings"
     endchoice
 
     menu "Customize Functions Setting"
+        if VSP_CUSTOMIZE_FUNCTION_CONFERENCE_V2_0
+            config VSP_CF_CON_OUT_INTERLACED
+                bool "Out Data Interlace"
+                default y
+            choice
+                prompt "Send Data Source Selection:"
+                default VSP_CF_CON_OUT_OUT1
 
-        if VSP_CUSTOMIZE_FUNCTION_BLUETOOTH_V1_0 || VSP_CUSTOMIZE_FUNCTION_SIMULATOR_V2_0 || VSP_CUSTOMIZE_FUNCTION_BK7251_8008C_V1_0 || VSP_CUSTOMIZE_FUNCTION_8008C_BK3266_CONFERENCE_V1_0
+                config VSP_CF_CON_OUT_MIC0
+                    bool "MIC_0"
+
+                config VSP_CF_CON_OUT_OUT0
+                    bool "OUTPUT_0"
+
+                config VSP_CF_CON_OUT_OUT1
+                    bool "OUTPUT_1"
+            endchoice
+
+            config VSP_CF_CON_OUT_SAMPLES
+                int "Samples of a Out-pkg"
+                default 512
+
+            config VSP_CF_CON_OUT_BUF_COUNT
+                int "Number of Out-pkg in buffer"
+                default 4
+
+            config VSP_CF_CON_PLAY_OUT_DATA
+                bool "Play in sync with send data"
+                default n
+        endif
+        if VSP_CUSTOMIZE_FUNCTION_8008C_BK3266_CONFERENCE_V1_0
+            config VSP_CF_8BC_SEND_INTERLACED
+                bool "Send Data Interlace"
+                default y
+            choice
+                prompt "Send Data Source Selection:"
+                default VSP_CF_8BC_SEND_OUT1
+
+                config VSP_CF_8BC_SEND_MIC0
+                    bool "MIC_0"
+
+                config VSP_CF_8BC_SEND_OUT0
+                    bool "OUTPUT_0"
+
+                config VSP_CF_8BC_SEND_OUT1
+                    bool "OUTPUT_1"
+            endchoice
+
+            config VSP_CF_8BC_SEND_LEN
+                int "Send-Frame Length, depends on BT"
+                default 512
+
+            config VSP_CF_8BC_SEND_BUF_COUNT
+                int "Number of frames in buffer"
+                default 4
+
+            config VSP_CF_8BC_PLAY_SEND_DATA
+                bool "Play in sync with send data"
+                default n
+        endif
+
+        if VSP_CUSTOMIZE_FUNCTION_BLUETOOTH_V1_0 || VSP_CUSTOMIZE_FUNCTION_SIMULATOR_V2_0 || VSP_CUSTOMIZE_FUNCTION_BK7251_8008C_V1_0
             config VSP_CF_BT_V1_0_ENABLE_UART_SEND_OUTPUT_DATA
                 bool "Enable Uart Send Output Data"
                 default y
@@ -135,7 +203,7 @@ menu "VSP Customize Functions Settings"
                 bool "Enable voice pre-roll to cloud-based wake word verification"
                 default n
                 depends on VSP_CF_BT_V1_0_ENABLE_UART_SEND_OUTPUT_DATA || VSP_CF_BT_V2_0_ENABLE_UART_SEND_OUTPUT_DATA
-            
+
             config VSP_CF_BT_VOICE_PRE_ROLL_TIME
                 int "Pre-roll buffer duration (ms)"
                 default 1000

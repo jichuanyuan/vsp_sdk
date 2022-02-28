@@ -279,10 +279,19 @@ static int _HookProcessUartSendOpusData(char *data_addr, unsigned int data_lengt
 //=================================================================================================
 // Hook Event Process
 //#define DEINTERLACE_BUFF_LEN  1920
-#define DEINTERLACE_BUFF_LEN  1024
-#if defined (CONFIG_VSP_OUT_INTERLACED) && (defined CONFIG_VSP_CF_BT_V1_0_UART_SEND_OUTPUT_CHANNLE_DATA)
+
+#define DEINTERLACE_BUFF_LEN (VSP_FRAME_SIZE * CONFIG_VSP_FRAME_NUM_PER_CONTEXT * sizeof(SAMPLE))  // 一个context周期单通道数据量
+#define CTX_SINGLE_SIZE (VSP_FRAME_SIZE * CONFIG_VSP_FRAME_NUM_PER_CONTEXT * sizeof(SAMPLE))  // 一个context周期单通道数据量
+#if defined (CONFIG_VSP_OUT_INTERLACED)
 static short s_deinterlace_buff[DEINTERLACE_BUFF_LEN];
 #endif
+
+#define __SEND_LEN CONFIG_VSP_CF_8BC_SEND_LEN
+#define __S_COUNT  CONFIG_VSP_CF_8BC_SEND_BUF_COUNT
+
+static short s_send_buff[__SEND_LEN * __S_COUNT] __attribute__((aligned(128)));
+static int s_s_buff_r = 0; //s_send_buff 的写指针
+
 
 static unsigned char *uac_data_buffer = NULL;
 static unsigned int s_uac_flag = 0;
@@ -464,32 +473,29 @@ static unsigned char test_buf[1920] = {
 };
 #endif
 
-static unsigned int s_pcm_counter = 0;
 static int s_set_volume_flag = 0;
 static unsigned int volume_map;
 static unsigned int s_mic_mute = 0;
 
 static int _PlcUartSendOutputData(int value)
 {
-#ifdef CONFIG_VSP_CF_BT_V1_0_ENABLE_UART_SEND_OUTPUT_DATA
     VSP_CONTEXT *ctx_buffer;
     unsigned int ctx_size;
-    
+
     VspGetSRAMContext(s_plc_event_ctx_index, &ctx_buffer, &ctx_size);
     VSP_CONTEXT_HEADER *context_header = (VSP_CONTEXT_HEADER *)DEV_TO_MCU(ctx_buffer->ctx_header);
+
     switch (value) {
         case UPR_SEND_WAV:
             {
 //                if (s_plc_event_ctx_index == 0) break;
                 int frame_length       = context_header->frame_length * context_header->sample_rate / 1000;
                 int context_sample_num = frame_length * context_header->frame_num_per_context;
-# if defined CONFIG_VSP_CF_BT_V1_0_UART_SEND_OUTPUT_CHANNLE_DATA
                 short *send_addr = (short *)DEV_TO_MCU(ctx_buffer->out_buffer);
-# elif defined CONFIG_VSP_CF_BT_V1_0_UART_SEND_MIC_CHANNLE_DATA
-                short *send_addr = (((short *)DEV_TO_MCU(context_header->mic_buffer)) + context_sample_num * current_context_index);
-# endif
+
                 if (s_uac_flag == 0) {
-# if defined (CONFIG_VSP_OUT_INTERLACED) && (defined CONFIG_VSP_CF_BT_V1_0_UART_SEND_OUTPUT_CHANNLE_DATA)
+                    break;
+# if defined (CONFIG_VSP_OUT_INTERLACED)
                     if (context_sample_num > DEINTERLACE_BUFF_LEN) {
                         printf(LOG_TAG"s_deinterlace_buff is smaller\n");
                         return -1;
@@ -497,46 +503,37 @@ static int _PlcUartSendOutputData(int value)
 
                     //Deinterlace
                     int out_num = context_header->out_num;
-                    for(int i = 0; i < context_sample_num; i++) {
-                        s_deinterlace_buff[i] = send_addr[out_num*i];
-                    }
-                    if (!s_mic_mute) {
-                        _HookProcessUartSendWav((char *)s_deinterlace_buff, context_sample_num * sizeof(short));
-                    }
+                    if (s_mic_mute)
+                        for(int i = 0; i < context_sample_num; i++) {
+                            s_deinterlace_buff[i] = 0;
+                        }
+                    else
+                        for(int i = 0; i < context_sample_num; i++) {
+                            s_deinterlace_buff[i] = send_addr[out_num*i];
+                        }
+
+                    _HookProcessUartSendWav((char *)s_deinterlace_buff, context_sample_num * sizeof(short));
 # else
-                    if (!s_mic_mute) {
-                        _HookProcessUartSendWav((char *)send_addr, context_sample_num * sizeof(short));
-                    }
+                    _HookProcessUartSendWav((char *)send_addr, context_sample_num * sizeof(short));
 # endif
                 } else {
 
-                    static unsigned char *tmp_addr  = NULL;
-
-//                    unsigned int pos_w = uac_data_playback_pos_w;
-                    unsigned char *buff = (unsigned char *)uac_data_info.playback_buff_addr;
-
-                    if (tmp_addr == uac_data_buffer) {
-//                        printf("X\n");
+                    static unsigned int _send_index_prev = 0;
+                    unsigned int        _send_index_cur  = s_s_buff_r / __SEND_LEN; // 分块发送、播放
+                    if (_send_index_prev == _send_index_cur) {
                         return 0;
-                    } else if (s_uac_flag == 0) {
- //                       PLC_EVENT plc_event = {.event_id = 234, .ctx_index = 0};
- //                       VspTriggerPlcEvent(plc_event);
                     }
+                    _send_index_prev = _send_index_cur;
 
-                    tmp_addr = uac_data_buffer;
-
-//printf("t %x %d %d\n", tmp_addr, uac_data_playback_pos_w, s_pcm_counter);
-
-                    AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, (const short *)((unsigned int)uac_data_buffer - (unsigned int)buff), DEINTERLACE_BUFF_LEN);
                     if (s_set_volume_flag) {
-//                       printf("VVVV\n");
                         UartSendCommand(UCI_NOTIFY_TX_MUSIC_STATE, UCA_VOLUME_0 + volume_map);
                         s_set_volume_flag = 0;
                     }
 
-                    _HookProcessUartSendWav((char *)uac_data_buffer, context_sample_num * sizeof(short));
-                    //_HookProcessUartSendWav((char *)test_buf, context_sample_num * sizeof(short));
-                    s_pcm_counter++;
+#ifdef CONFIG_VSP_CF_8BC_PLAY_SEND_DATA
+                    AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, (const short *)(__SEND_LEN * _send_index_cur), 1024);
+#endif
+                    _HookProcessUartSendWav((char *)(s_send_buff + __SEND_LEN * _send_index_cur),  1024);
                 }
                 break;
             }
@@ -570,7 +567,6 @@ static int _PlcUartSendOutputData(int value)
             break;
     }
 
-#endif
 
     return 0;
 }
@@ -635,8 +631,10 @@ static int _HookProcessUart(PLC_EVENT plc_event)
             break;
         case UAC_DOWN_STREAM_OFF:
         case 233: {
+            printf("off\n");
             if (s_uac_flag == 0) break;
             s_uac_flag = 0;
+            break;
             s_send_state = 0;
             s_wav_stream_state = 0;
             UartSendCommand(UCI_NOTIFY_TX_WAKEUP_STATE, 1);
@@ -644,8 +642,10 @@ static int _HookProcessUart(PLC_EVENT plc_event)
                   }
         case UAC_DOWN_STREAM_ON:
         case 234: {
+                      printf("on\n");
             if (s_uac_flag == 1) break;
             s_uac_flag = 1;
+            break;
                   }
         case 101:
         case 100:
@@ -677,7 +677,7 @@ static int _HookProcessUart(PLC_EVENT plc_event)
     }
 
     if (s_uac_flag == 0) {
-        _PlcUartSendOutputData(s_send_state);
+//        _PlcUartSendOutputData(s_send_state);
     }
     return s_send_state;
 }
@@ -697,8 +697,51 @@ static void _RebootToFactoryFirmware(void)
 //=================================================================================================
 int HookEventResponse(PLC_EVENT plc_event)
 {
+    if (plc_event.event_id == DSP_PROCESS_DONE_EVENT_ID && uac_data_buffer) {
+        VSP_CONTEXT *ctx_buffer;
+        unsigned int ctx_size;
+
+        VspGetSRAMContext(s_plc_event_ctx_index, &ctx_buffer, &ctx_size);
+        VSP_CONTEXT_HEADER *context_header = (VSP_CONTEXT_HEADER *)DEV_TO_MCU(ctx_buffer->ctx_header);
+        int frame_length       = context_header->frame_length * context_header->sample_rate / 1000;
+        int context_sample_num = frame_length * context_header->frame_num_per_context;
+        int context_num_per_channel = context_header->frame_num_per_channel / context_header->frame_num_per_context;
+        int current_context_index = ctx_buffer->ctx_index % context_num_per_channel;
+        short *current_spk_addr = context_header->spk_buffer + context_sample_num * current_context_index;
+        short *current_out_addr = (short *)DEV_TO_MCU(ctx_buffer->out_buffer);
+        static unsigned char *tmp_addr  = NULL;
+
+        for (int i = 0; i < context_sample_num; ++i) {
+#ifdef CONFIG_VSP_CF_8BC_SEND_OUT0
+# ifdef CONFIG_VSP_CF_8BC_SEND_INTERLACED
+            s_send_buff[s_s_buff_r + i] = current_out_addr[i * context_header->out_num + 0];
+# else
+            s_send_buff[s_s_buff_r + i] = current_out_addr[i];
+# endif
+#endif
+#ifdef CONFIG_VSP_CF_8BC_SEND_OUT1
+# ifdef CONFIG_VSP_CF_8BC_SEND_INTERLACED
+            s_send_buff[s_s_buff_r + i] = current_out_addr[i * context_header->out_num + 1];
+# else
+            s_send_buff[s_s_buff_r + i] = current_out_addr[i + context_sample_num];
+# endif
+#endif
+        }
+
+        s_s_buff_r += context_sample_num;
+        s_s_buff_r = (s_s_buff_r >= (__SEND_LEN * __S_COUNT)) ? 0 : s_s_buff_r;
+
+
+        if (tmp_addr != uac_data_buffer) {
+            tmp_addr = uac_data_buffer;
+
+            memcpy(DEV_TO_MCU(current_spk_addr), uac_data_buffer, CTX_SINGLE_SIZE);
+        }
+    }
+
     _HookProcessUart(plc_event);
     s_plc_event_ctx_index = plc_event.ctx_index;
+
     return 0;
 }
 
@@ -744,8 +787,6 @@ static int _ButtonMicMuteTimerCallback(void *data)
         printf("mmmmmmmmmmmmm %d\n", AudioInGetMicEnable());
     }
     s_mic_mute = !s_mic_mute;
-
-
 
     TimerUnregisterCallback(_ButtonMicMuteTimerCallback);
 
@@ -847,25 +888,24 @@ static int uac_playback_cbk(unsigned int w_pos)
     unsigned int pos_w = uac_data_playback_pos_w;
     unsigned char *buff = (unsigned char *)uac_data_info.playback_buff_addr;
 
-    if (pos_w < DEINTERLACE_BUFF_LEN) {
-        uac_data_buffer =  ((unsigned char *)buff) + DEINTERLACE_BUFF_LEN;
+    if (pos_w < CTX_SINGLE_SIZE) {
+        uac_data_buffer =  ((unsigned char *)buff) + CTX_SINGLE_SIZE;
     } else {
         uac_data_buffer =  ((unsigned char *)buff);
     }
     return 0;
 }
 
-#if 0
+#ifdef CONFIG_VSP_CF_8BC_PLAY_SEND_DATA
 static int _AudioPlayCallback(unsigned int read_addr, void *priv)
 {
-    AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, 0, DEINTERLACE_BUFF_LEN);
+//    AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, 0, CTX_SINGLE_SIZE);
     return 0;
 }
 #endif
 
 int HookProcessInit(void)
 {
-    printf("1111111\n");
     if (GpioEnableTrigger(BUTTON_VOLUME_UP_GPIO,   GPIO_TRIGGER_EDGE_FALLING, _ButtonGpioCallback, (void *)BUTTON_VOLUME_UP_GPIO)) {
         printf(LOG_TAG"GpioEnableTrigger Failed !\n");
         return -1;
@@ -900,14 +940,12 @@ int HookProcessInit(void)
         init = 1;
     }
 
-
-#if 0
-
+#ifdef CONFIG_VSP_CF_8BC_PLAY_SEND_DATA
     AUDIO_OUT_BUFFER_CONFIG buffer_config;
     memset((void *)&buffer_config, 0, sizeof(AUDIO_OUT_BUFFER_CONFIG));
 
-    buffer_config.buffer_addr = (const short *)((unsigned int)(unsigned char *)uac_data_info.playback_buff_addr - 0x40000000);
-    buffer_config.buffer_size = DEINTERLACE_BUFF_LEN  * 2;
+    buffer_config.buffer_addr = (const short *)((unsigned int)(unsigned char *)s_send_buff - 0x40000000);
+    buffer_config.buffer_size = __SEND_LEN * __S_COUNT * sizeof(short);
 
     buffer_config.channel_type = AUDIO_OUT_CHANNEL_MONO;
     buffer_config.sample_rate = AUDIO_OUT_SAMPLE_RATE_16000;
@@ -915,21 +953,39 @@ int HookProcessInit(void)
 
     AudioOutInit(NULL, &buffer_config);
 
-//    AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, 0, DEINTERLACE_BUFF_LEN);
+    mdelay(1000);
+#ifdef CONFIG_BOARD_GX8008C_CONFERENCE_SYSTEM_2V
+    AW88298_Initialize();   // 功放驱动初始化，需要在audio out初始化之后
+#endif
 
+    AudioOutSetVolume(AUDIO_OUT_ROUTE_BUFFER, 0);
+//    AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, 0, CTX_SINGLE_SIZE);
 #endif
     printf("pos [%d] %d/%d\n", uac_data_cycle, uac_data_playback_pos_w, uac_data_info.playback_buff_len);
-   
+
     return 0;
 }
 
 int HookProcessTick(void)
 {
+#ifdef CONFIG_VSP_CF_8BC_PLAY_SEND_DATA
+
+    if (s_uac_flag == 1) {
+        static unsigned int _send_index_prev = 0;
+        unsigned int        _send_index_cur  = s_s_buff_r / __SEND_LEN; // 分块发送、播放
+        if (_send_index_prev != _send_index_cur) {
+            _send_index_prev = _send_index_cur;
+            AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, (const short *)(__SEND_LEN * _send_index_cur * sizeof(short)), __SEND_LEN * sizeof(short));
+        }
+    }
+#endif
+
+    return 0;
     //_GetUacPlaybackData(NULL);
 
-                if (s_uac_flag == 1) {
-    _PlcUartSendOutputData(s_send_state);
-                }
+    if (s_uac_flag == 1) {
+        _PlcUartSendOutputData(s_send_state);
+    }
 
     if (UartGetPacket() == 0) {
         _UartGetState();

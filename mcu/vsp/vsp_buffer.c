@@ -54,7 +54,7 @@ static VSP_CONTEXT_HEADER s_context_header __attribute__((aligned(8)));
 
 #ifdef CONFIG_VSP_BUFFER_HAS_SRAM_CTX
 // Context and its related buffer
-static VSP_CONTEXT_BUFFER s_context_buffer[CONFIG_VSP_SRAM_CONTEXT_NUM] __attribute__((aligned(8)));
+static VSP_CONTEXT_BUFFER s_context_buffer[CONFIG_VSP_SRAM_CONTEXT_NUM] __attribute__((aligned(128)));
 #endif
 
 static const VSP_BUFFER_SPEC sc_sram_buffer_spec = {

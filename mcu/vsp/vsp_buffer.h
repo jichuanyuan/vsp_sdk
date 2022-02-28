@@ -86,7 +86,7 @@ typedef struct {
 typedef struct {
     VSP_CONTEXT context;
 #if CONFIG_VSP_OUT_NUM > 0
-    SAMPLE out_buffer[VSP_FRAME_SIZE * CONFIG_VSP_OUT_NUM * CONFIG_VSP_FRAME_NUM_PER_CONTEXT];
+    SAMPLE out_buffer[VSP_FRAME_SIZE * CONFIG_VSP_OUT_NUM * CONFIG_VSP_FRAME_NUM_PER_CONTEXT]__attribute__ ((aligned (128)));
 #endif
 #ifdef CONFIG_VSP_VPA_FEATURES_DIM
     float features[CONFIG_VSP_VPA_FEATURES_DIM * CONFIG_VSP_FRAME_NUM_PER_CONTEXT];

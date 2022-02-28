@@ -36,7 +36,6 @@ static MSG_PACK s_ntf_pcm_data = {
 //=================================================================================================
 // Hook Event Process
 int HookProcessInit(void) {
-
     UartMessageAsyncDone();
     UART_MSG_INIT_CONFIG init_config = {
         .magic = MSG_HOST_MAGIC,
@@ -104,6 +103,10 @@ int HookEventResponse(PLC_EVENT plc_event) {
 #endif
 
 #ifdef CONFIG_ENABLE_UART_RECORD_OUT_0
+            int numerator = CONFIG_ENABLE_UART_RECORD_OUT_0_SIZE_DIV <= 0 ? 1 : CONFIG_ENABLE_UART_RECORD_OUT_0_SIZE_DIV;
+            int denominator = CONFIG_ENABLE_UART_RECORD_OUT_0_SIZE_DIV >= 0 ? 1 : -CONFIG_ENABLE_UART_RECORD_OUT_0_SIZE_DIV;
+
+            s_ntf_pcm_data.len = context_sample_num * sizeof(SAMPLE) * numerator / denominator;
             SAMPLE *send_addr_6 = (SAMPLE *)DEV_TO_MCU(ctx_buffer->out_buffer);
             s_ntf_pcm_data.body_addr = (unsigned char*)send_addr_6;
             UartMessageAsyncSend(&s_ntf_pcm_data);

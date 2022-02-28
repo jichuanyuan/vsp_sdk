@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2022 NationalChip Co., Ltd
+ * Copyright (C) 2001-2021 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * vsp_hook_8008c+bk3266_conference_v1_0.c

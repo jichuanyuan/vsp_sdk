@@ -1167,7 +1167,7 @@ static int _UacPrepare(void)
     pcm_value = (pcm_value + (AUDIO_IN_PCM_ALIGN_SIZE - 1)) / AUDIO_IN_PCM_ALIGN_SIZE * AUDIO_IN_PCM_ALIGN_SIZE;
     if (pcm_value % (VSP_SAMPLE_RATE / 1000)) {
         printf ("%s, <Warning> audio in interrupt time interval is not accurate\n", __func__);
-	return -1;
+    return -1;
     }
 
     audioin_intr_interval          = pcm_value / (VSP_SAMPLE_RATE / 1000);
@@ -1490,6 +1490,7 @@ static int _UacModeInit(VSP_MODE_TYPE prev_mode)
 {
     printf(LOG_TAG"Init UAC mode\n");
 
+    unsigned int usb_storage_addr = 0, usb_storage_size = 0;
     unsigned int start = get_time_ms();
     memset(&s_uac_state, 0, sizeof(s_uac_state));
 
@@ -1558,9 +1559,18 @@ static int _UacModeInit(VSP_MODE_TYPE prev_mode)
     s_uac2_callback.ain_buff_handle = s_uac_state.audio_in_handle;
 
 #ifdef CONFIG_VSP_UAC_MODE_ENABLE_MASS_STORAGE
+#ifdef CONFIG_VSP_UAC_MODE_MASS_STORAGE_OVER_MEM
+    // Additional manual configuration is required
+    if (!usb_storage_size) {
+        printf ("ERROR: mass storage is not configured\n");
+        return -1;
+    }
+    MassstorageInit(usb_storage_addr, usb_storage_size, 0);
+#else
     MassstorageInit(CONFIG_VSP_UAC_MODE_MASS_STORAGE_PARTITION_ADDR,
             CONFIG_VSP_UAC_MODE_MASS_STORAGE_PARTITION_SIZE,
             CONFIG_VSP_UAC_MODE_MASS_STORAGE_RESERVED_SIZE_FOR_BADBLOCK);
+#endif
 #endif
 
     // Start UAC

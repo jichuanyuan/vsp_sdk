@@ -35,6 +35,10 @@ ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_ARC_HB1688_V1_0), y)
 hook_objs = vsp/hook/vsp_hook_arc_hb1688_v1_0.o
 endif
 
+ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_CONFERENCE_V2_0), y)
+hook_objs = vsp/hook/vsp_hook_conference_v2_0.o
+endif
+
 ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_8008C_BK3266_CONFERENCE_V1_0), y)
 hook_objs = vsp/hook/vsp_hook_8008c+bk3266_conference_v1_0.o
 endif
@@ -63,5 +67,8 @@ ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_FILL_SPK_DEMO_V1_0), y)
 hook_objs = vsp/hook/vsp_hook_fill_spk_demo_v1_0.o
 endif
 
+ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_JL_WIRELESS_MIC_V1_0) ,y)
+hook_objs = vsp/hook/vsp_hook_jl_wireless_mic.o
+endif
 -include vsp/hook/*/Makefile
 

@@ -28,7 +28,7 @@
 #include "../include/udc_common.h"
 
 #define USB_BUFSIZ                  512 //4096 256//
-#define MAX_FUNC_NUM                4
+#define MAX_FUNC_NUM                6
 #define CONFIG_USB_GADGET_VBUS_DRAW 2
 
 #define UDC_TAG "[UDC] "

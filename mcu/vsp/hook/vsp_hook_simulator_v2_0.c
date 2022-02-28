@@ -57,7 +57,7 @@ static int g_audio_sent_fmt = UPR_SEND_OPUS_DATA;
 static void _Cmd_Send(unsigned int cmd_id)
 {
     MSG_PACK msg_pack;
-    msg_pack.msg_header.magic     = 0x12345678;
+    msg_pack.msg_header.magic     = 0x42555858;
     msg_pack.msg_header.cmd       = MSG_NTF_USR_CMD + cmd_id;
     msg_pack.msg_header.flags     = 0;
     msg_pack.msg_header.length    = 0;
@@ -71,7 +71,7 @@ static void _Cmd_Send(unsigned int cmd_id)
 static void _Vad_Send(unsigned int start)
 {
     MSG_PACK msg_pack;
-    msg_pack.msg_header.magic     = 0x12345678;
+    msg_pack.msg_header.magic     = 0x42555858;
     if(start == 0)
     {
         msg_pack.msg_header.cmd       = MSG_NTF_VAD_END;
@@ -91,10 +91,10 @@ static void _Vad_Send(unsigned int start)
 
 static int _UartAudioFmtChange(MSG_PACK * pack, void *priv)
 {
-    UartSendByte(0, 'A');
+    //UartSendByte(0, 'A');
     if(pack->len > 0)
     {
-        UartSendByte(0, 'B');
+        //UartSendByte(0, 'B');
         unsigned char fmt = pack->body_addr[0];
         if(fmt == 0x00)
         {
@@ -109,10 +109,27 @@ static int _UartAudioFmtChange(MSG_PACK * pack, void *priv)
     return 0;
 }
 
+static int _VersionProcess(MSG_PACK * pack, void *priv)
+{
+    printf("get cmd version\n");
+
+    static char version[4] = {0x1,0x2,0x3,0x4};
+    MSG_PACK msg_pack;
+    msg_pack.msg_header.magic     = 0x42555858;
+    msg_pack.msg_header.cmd       = 0x0202;
+    msg_pack.msg_header.flags     = 1;
+    msg_pack.msg_header.length    = sizeof(version);
+    msg_pack.body_addr            = version;
+    msg_pack.port                 = UART_PORT0;
+    msg_pack.len                  = sizeof(version);
+    UartMessageAsyncSend(&msg_pack);
+    return 0;
+}
+
 static int _HookProcessUartSendWav(char *wav_addr, unsigned int wav_length)
 {
     MSG_PACK msg_pack;
-    msg_pack.msg_header.magic     = 0x12345678;
+    msg_pack.msg_header.magic     = 0x42555858;
     msg_pack.msg_header.cmd       = MSG_NTF_PCM_DATA;
     msg_pack.msg_header.flags     = 0;
     msg_pack.msg_header.length    = wav_length;
@@ -127,7 +144,7 @@ static int _HookProcessUartSendWav(char *wav_addr, unsigned int wav_length)
 static int _HookProcessUartSendWavEnd(void)
 {
     MSG_PACK msg_pack;
-    msg_pack.msg_header.magic     = 0x12345678;
+    msg_pack.msg_header.magic     = 0x42555858;
     msg_pack.msg_header.cmd       = MSG_NTF_PCM_DONE;
     msg_pack.msg_header.flags     = 0;
     msg_pack.msg_header.length    = 0;
@@ -142,7 +159,7 @@ static int _HookProcessUartSendWavEnd(void)
 static int _HookProcessUartSendOpusData(char *data_addr, unsigned int data_length)
 {
     MSG_PACK msg_pack;
-    msg_pack.msg_header.magic     = 0x12345678;
+    msg_pack.msg_header.magic     = 0x42555858;
     msg_pack.msg_header.cmd       = MSG_NTF_PCM_DATA;
     msg_pack.msg_header.flags     = 0;
     msg_pack.msg_header.length    = data_length;
@@ -268,6 +285,7 @@ static int _HookProcessUart(unsigned int event_id, unsigned int ctx_index)
     
     if(event_id >= 100)
     {
+        printf("active\n");
         unsigned int cmd_id = event_id - 100;
         _Cmd_Send(cmd_id);
 
@@ -349,14 +367,13 @@ static int _UartProcessInit(void)
 {
     UART_MSG_INIT_CONFIG config;
     config.port = UART_PORT0;
-    config.magic = 0x12345678;
-    config.baudrate = 2000000;
+    config.magic = 0x42555858;
+    config.baudrate = 115200;
     config.reinit_flag = 1;
 
     UartMessageAsyncInit(&config);
 
     UART_MSG_REGIST registe;
-    
     registe.msg_id = MSG_NTF_AUDIO_CODE_FORMAT;
     registe.port = config.port;
     registe.msg_pack_callback = (MSG_PACK_CALLBACK) _UartAudioFmtChange;
@@ -366,9 +383,18 @@ static int _UartProcessInit(void)
     registe.priv = NULL;
     UartMessageAsyncRegist(&registe);
 
+    UART_MSG_REGIST registe2;
+    registe2.msg_id = 0x0102; // sw version
+    registe2.port = config.port;
+    registe2.msg_pack_callback = (MSG_PACK_CALLBACK) _VersionProcess;
+    registe2.msg_buffer = NULL;
+    registe2.msg_buffer_length = 0;
+    registe2.msg_buffer_offset = 0;
+    registe2.priv = NULL;
+    UartMessageAsyncRegist(&registe2);
+
     return 0;
 }
-
 
 ////////////////////////////////////////////////////////////////////////////////////
 int HookProcessInit(void) 

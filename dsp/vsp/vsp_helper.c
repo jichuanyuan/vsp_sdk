@@ -72,6 +72,30 @@ int VspProcessWritebackRefBuffer(VSP_CONTEXT *context)
     return 0;
 }
 
+int VspProcessInvalidateSpkBuffer(VSP_CONTEXT *context)
+{
+    VSP_CONTEXT_HEADER *ctx_header  = context->ctx_header;
+    int frame_num_per_context       = ctx_header->frame_num_per_context;
+    int frame_length                = sizeof(short) * ctx_header->frame_length * ctx_header->sample_rate / 1000;
+    int frame_num_per_channel       = ctx_header->frame_num_per_channel;
+    int frame_length_per_channel    = frame_length * frame_num_per_channel;
+    int current_frame_index         = context->frame_index % frame_num_per_channel;
+
+    for (int i = 0; i < ctx_header->spk_num; i++) {
+        void *spk_buffer = (void *)ctx_header->spk_buffer + i * frame_length_per_channel + current_frame_index * frame_length;
+        xthal_dcache_region_invalidate(spk_buffer, frame_num_per_context * frame_length);
+    }
+    xthal_dcache_region_invalidate(ctx_header->spk_buffer, ctx_header->spk_buffer_size);
+
+    return 0;
+}
+
+int VspProcessWritebackSpkBuffer(VSP_CONTEXT *context)
+{
+
+    return 0;
+}
+
 short * VspProcessGetMicFrame(VSP_CONTEXT *context, unsigned int channel_num, unsigned int frame_index)
 {
     VSP_CONTEXT_HEADER *ctx_header  = context->ctx_header;
