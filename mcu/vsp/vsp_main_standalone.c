@@ -101,12 +101,37 @@ static void _SystemDone(void)
 }
 
 //=================================================================================================
+#ifdef CONFIG_MCU_ENABLE_STACK_MONITORING
+int VspStackSecurityMonitoring(void)
+{
+    extern int _start_stack_section_;
+    unsigned int *start_stack = (unsigned int*)&_start_stack_section_;
+    for (int i = 0; i < 50; i++) {
+        if (start_stack[i] != 0) {
+            printf (LOG_TAG"Error, The Stack May Used Up, Top[%#x],[Addr:%#x, Value:%#x]\n", &_start_stack_section_, &start_stack[i], start_stack[i]);
+            while(1);
+        }
+    }
+
+    return 0;
+}
+
+int VspStackInit(void)
+{
+    extern int _start_stack_section_ , _end_stack_section_;
+    memset(&_start_stack_section_, 0, (unsigned int)&_end_stack_section_ - (unsigned int)&_start_stack_section_);
+
+    return 0;
+}
+#endif
 
 int main(int argc, char **argv)
 {
     /* clear BSS section */
     extern int _start_bss_ , _end_bss_;
     memset(&_start_bss_, 0, (uint32_t)&_end_bss_ - (uint32_t)&_start_bss_);
+
+    VspStackInit();
 
     // In cold boot
     ClockInit();
@@ -126,10 +151,15 @@ int main(int argc, char **argv)
     VspInitMode(VSP_MODE_IDLE);
 #endif
 
+
     while(VspModeTick()) {
 #ifdef CONFIG_VSP_UART_PROXY_ENABLE
         UartMessageAsyncTick();
 #endif
+#ifdef CONFIG_MCU_ENABLE_STACK_MONITORING
+        VspStackSecurityMonitoring();
+#endif
+
     }
     _SystemDone();
 

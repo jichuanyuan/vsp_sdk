@@ -186,7 +186,9 @@ SECTIONS
     } > stage2_dram
     .dummy_for_stage2_stack_hold :
     {
+        _start_stack_section_ = .;
         . += CONFIG_MCU_MAIN_STACK_SIZE * 1024;
+        _end_stack_section_ = .;
     } > stage2_dram
 }
 

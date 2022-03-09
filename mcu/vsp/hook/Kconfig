@@ -95,22 +95,22 @@ menu "VSP Customize Functions Settings"
 
     menu "Customize Functions Setting"
         if VSP_CUSTOMIZE_FUNCTION_CONFERENCE_V2_0
-            config VSP_CF_CON_OUT_INTERLACED
-                bool "Out Data Interlace"
-                default y
-            choice
-                prompt "Send Data Source Selection:"
-                default VSP_CF_CON_OUT_OUT1
-
-                config VSP_CF_CON_OUT_MIC0
-                    bool "MIC_0"
-
-                config VSP_CF_CON_OUT_OUT0
-                    bool "OUTPUT_0"
-
-                config VSP_CF_CON_OUT_OUT1
-                    bool "OUTPUT_1"
-            endchoice
+#            config VSP_CF_CON_OUT_INTERLACED
+#                bool "Out Data Interlace"
+#                default y
+#            choice
+#                prompt "Send Data Source Selection:"
+#                default VSP_CF_CON_OUT_OUT1
+#
+#                config VSP_CF_CON_OUT_MIC0
+#                    bool "MIC_0"
+#
+#                config VSP_CF_CON_OUT_OUT0
+#                    bool "OUTPUT_0"
+#
+#                config VSP_CF_CON_OUT_OUT1
+#                    bool "OUTPUT_1"
+#            endchoice
 
             config VSP_CF_CON_OUT_SAMPLES
                 int "Samples of a Out-pkg"
@@ -121,8 +121,23 @@ menu "VSP Customize Functions Settings"
                 default 4
 
             config VSP_CF_CON_PLAY_OUT_DATA
-                bool "Play in sync with send data"
+                bool "Play Dsp out data"
                 default n
+                depends on !VSP_UAC_MODE_PLAYBACK_THROUGH_AUDIOOUT
+
+                if VSP_CF_CON_PLAY_OUT_DATA
+                    choice
+                        prompt "Play mode"
+                        default VSP_CF_CON_PLAY_MODE_1
+
+                        config VSP_CF_CON_PLAY_MODE_1
+                            bool "Mode 1, play in output channel"
+
+                        config VSP_CF_CON_PLAY_MODE_2
+                            bool "Mode 2, Play after copying from output channel to contiguous buffer"
+
+                    endchoice
+                endif
         endif
         if VSP_CUSTOMIZE_FUNCTION_8008C_BK3266_CONFERENCE_V1_0
             config VSP_CF_8BC_SEND_INTERLACED

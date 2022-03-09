@@ -112,6 +112,12 @@ config MCU_MAIN_STACK_SIZE
     default 2
     range 1 40
 
+config MCU_ENABLE_STACK_MONITORING
+    bool "Enable Stack Monitoring"
+    default n
+
+comment ""
+
 if CPU_ENABLE
 
 comment ""
