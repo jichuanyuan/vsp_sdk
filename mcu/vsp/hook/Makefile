@@ -70,5 +70,9 @@ endif
 ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_JL_WIRELESS_MIC_V1_0) ,y)
 hook_objs = vsp/hook/vsp_hook_jl_wireless_mic.o
 endif
+
+ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_WEI_MAI_TONG_V1_0) ,y)
+hook_objs = vsp/hook/vsp_hook_wei_mai_tong.o
+endif
 -include vsp/hook/*/Makefile
 

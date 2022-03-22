@@ -172,6 +172,7 @@ int HookEventResponse(PLC_EVENT plc_event)
         int current_context_index = ctx_addr->ctx_index % context_num_per_channel;
         void *current_mic_addr = ctx_header->mic_buffer + context_sample_num * current_context_index;
         void *current_ref_addr = ctx_header->ref_buffer + context_sample_num * current_context_index;
+        void *current_spk_addr = ctx_header->spk_buffer + context_sample_num * current_context_index;
         void *current_out_addr = ctx_addr->out_buffer;
         int   play_size = (ctx_header->out_buffer_size / ctx_header->out_num) / 8 * 8; // 一个通道一个context周期对应数据长度
 #ifdef CONFIG_CODEC_CHANNEL0_OUT0

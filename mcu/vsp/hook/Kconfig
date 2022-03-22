@@ -89,11 +89,20 @@ menu "VSP Customize Functions Settings"
             help
                 "Detail:"
 
+        config VSP_CUSTOMIZE_FUNCTION_WEI_MAI_TONG_V1_0
+            bool "v1.0 for wei mai tong mic demo"
+            help
+                "Detail:"
+
         source "mcu/vsp/hook/*/hook.name"
 
     endchoice
 
     menu "Customize Functions Setting"
+        if VSP_CUSTOMIZE_FUNCTION_WEI_MAI_TONG_V1_0
+
+        endif
+
         if VSP_CUSTOMIZE_FUNCTION_CONFERENCE_V2_0
 #            config VSP_CF_CON_OUT_INTERLACED
 #                bool "Out Data Interlace"
