@@ -140,14 +140,15 @@ menu "VSP Customize Functions Settings"
                         default VSP_CF_CON_PLAY_MODE_1
 
                         config VSP_CF_CON_PLAY_MODE_1
-                            bool "Mode 1, play in output channel"
+                            bool "Mode 1, Play after copying from output channel to contiguous buffer"
 
                         config VSP_CF_CON_PLAY_MODE_2
-                            bool "Mode 2, Play after copying from output channel to contiguous buffer"
+                            bool "Mode 2, play in output channel"
 
                     endchoice
                 endif
         endif
+
         if VSP_CUSTOMIZE_FUNCTION_8008C_BK3266_CONFERENCE_V1_0
             config VSP_CF_8BC_SEND_INTERLACED
                 bool "Send Data Interlace"

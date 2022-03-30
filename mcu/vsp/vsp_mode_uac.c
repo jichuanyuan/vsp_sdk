@@ -544,7 +544,7 @@ static int _UacVolumeCtrlCallback(enum UAC2_CONTROL_DIRECTION dir, unsigned int 
             {
                 PLC_EVENT plc_event = {.event_id = UAC_DOWN_SET_VOLUME, .uac_volume = volume};
                 VspTriggerPlcEvent(plc_event);
-                AudioOutSetVolume(AUDIO_OUT_ROUTE_BUFFER, volume);
+                AudioOutSetVolume(AUDIO_OUT_ROUTE_BUFFER, (volume - 18) / 2);
             }
 #endif
             break;

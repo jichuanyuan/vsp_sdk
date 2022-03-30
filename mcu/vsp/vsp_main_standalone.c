@@ -134,7 +134,6 @@ int main(int argc, char **argv)
 #ifdef CONFIG_MCU_ENABLE_STACK_MONITORING
     VspStackInit();
 #endif
-
     // In cold boot
     ClockInit();
     _SystemInit();

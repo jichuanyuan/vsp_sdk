@@ -70,7 +70,7 @@ void BoardSetUserPinMux(void)
 {
     int ret = 0;
 
-#ifdef CONFIG_BOARD_HAS_DMIC
+#if (defined CONFIG_BOARD_HAS_DMIC) || (defined CONFIG_BOARD_HAS_DMIC_REF)
     ret += _BoardPadmuxSet(17, 1);
     ret += _BoardPadmuxSet(18, 1);
     ret += _BoardPadmuxSet(19, 1);

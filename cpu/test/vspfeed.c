@@ -345,7 +345,7 @@ int main(int argc, char **argv)
     struct timeval start_time;
     gettimeofday(&start_time, NULL);
 
-    for (int i = 0; 1/*i < context_num*/; i++) {
+    for (int i = 0; i < context_num; i++) {
         while(1) {
             struct timeval current_time;
             gettimeofday(&current_time, NULL);

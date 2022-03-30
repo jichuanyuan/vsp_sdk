@@ -35,8 +35,11 @@
 #define ERR(fmt, ...) printf (UDC_TAG "ERR : " fmt, ##__VA_ARGS__)
 #define DBG(fmt, ...)
 
+#ifdef CONFIG_GX8010NRE
 #define ARCH_LEO      // have 3 in endpoints, 5 out endponints
-//#define ARCH_LEO_MINI // have 5 in endpoints, 5 out endponints
+#else
+#define ARCH_LEO_MINI // have 5 in endpoints, 5 out endponints
+#endif
 
 // data structure
 

@@ -100,8 +100,8 @@ int HookEventResponse(PLC_EVENT plc_event)
         case UAC_UP_STREAM_OFF:
             break;
         case UAC_DOWN_SET_VOLUME:
-            volume_map = plc_event.uac_volume;
-            printf("volume_map %d\n", plc_event.uac_volume);
+            volume_map = (plc_event.uac_volume - 18) / 2;
+            printf("volume_map %d\n", volume_map);
             break;
         case UAC_DOWN_STREAM_OFF:
             printf("off\n");
@@ -245,7 +245,7 @@ static int _ButtonGpioCallback(unsigned int port, void *pdata)
     case BUTTON_VOLUME_UP_GPIO:
         {
             if (s_volume_up_flag) {
-                AudioOutSetVolume(AUDIO_OUT_ROUTE_BUFFER, ++volume_map > 18 ? 18 : volume_map);
+                AudioOutSetVolume(AUDIO_OUT_ROUTE_BUFFER, ++volume_map > 0 ? 0 : volume_map);
 //                printf("+%d\n", volume_map);
                 int ret = TimerRegisterCallback(_ButtonVolumeUpTimerCallback, BUTTON_VOLUME_UP_GPIO, 10);
                 s_volume_up_flag = 0;

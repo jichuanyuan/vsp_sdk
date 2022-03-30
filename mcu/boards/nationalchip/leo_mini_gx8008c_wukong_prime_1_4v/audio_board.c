@@ -24,10 +24,10 @@
 
 const AUDIO_IN_SOURCE_CTRL _source_ctrl = {
     .bits = {
-#if (defined CONFIG_BOARD_HAS_AMIC_REF || defined CONFIG_BOARD_HAS_AMIC)
+#ifdef CONFIG_BOARD_HAS_AMIC
         .source_sel = AUDIO_IN_INPUT_SOURCE_AMIC,
         .filter_mag_en = AUDIO_IN_INPUT_FILTER_AMIC,
-#elif (defined CONFIG_BOARD_HAS_DMIC_REF || defined CONFIG_BOARD_HAS_DMIC)
+#elif defined CONFIG_BOARD_HAS_DMIC
         .source_sel = AUDIO_IN_INPUT_SOURCE_DMIC,
         .filter_mag_en = AUDIO_IN_INPUT_FILTER_DMIC,
 #else
@@ -48,7 +48,11 @@ const AUDIO_IN_SOURCE_CTRL _source_ctrl = {
         .dmic_sys_gate_enable = 1,
         .i2sout_test_mode = 0,
         .i2sout_soft_rstn = 0,
+#if (defined CONFIG_BOARD_HAS_DMIC) || (defined CONFIG_BOARD_HAS_DMIC_REF)
+        .dmic_soft_rstn = 0,
+#else
         .dmic_soft_rstn = 1,
+#endif
         .i2s_soft_rstn = 1
     }
 };
@@ -85,7 +89,6 @@ const AUDIO_IN_AVAD_FRAME_INFO _avad_frame_info = {
 #define _AMIC_BIOS 0
 #endif
 
-
 const AUDIO_IN_CHANNEL_SEL _channel_sel = {
     .bits = {
         .channel_0_sel = CONFIG_BOARD_AIN_CHANNEL_0 + _AMIC_BIOS,
@@ -111,6 +114,10 @@ const AUDIO_IN_CHANNEL_SEL _channel_sel = {
     }
 };
 
+#ifdef CONFIG_BOARD_HAS_AMIC_REF
+#define _AMIC_REF_BIOS 3
+#endif
+
 int AudioInBoardInit()
 {
     volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
@@ -134,12 +141,31 @@ int AudioInBoardInit()
     AudioInSetMicDcEnable(AUDIO_IN_MIC_PRE_DC_FILTER_ENABLE | AUDIO_IN_MIC_POST_DC_FILTER_DISABLE);
     AudioInSetRefDcEnable(AUDIO_IN_REF_PRE_DC_FILTER_ENABLE | AUDIO_IN_REF_POST_DC_FILTER_DISABLE);
     AudioInSetMicEnable(0xff);
-    AudioInSetMicGain(20);
+#ifdef CONFIG_BOARD_HAS_AMIC
+    AudioInSetMicGain(CONFIG_BOARD_AMIC_GAIN);
+#elif defined CONFIG_BOARD_HAS_DMIC
+    AudioInSetMicGain(CONFIG_BOARD_DMIC_GAIN);
+#endif
 
     //  Set Audio REF (Internal Loop)
+#ifdef CONFIG_BOARD_HAS_INTERNAL_REF
     AudioInSetRefSource(AUDIO_IN_REF_SOURCE_INTERNAL_LOOP, CONFIG_BOARD_REF_CHANNEL_0, CONFIG_BOARD_REF_CHANNEL_1);
+#elif defined CONFIG_BOARD_HAS_AMIC_REF
+    AudioInSetRefSource(AUDIO_IN_REF_SOURCE_AMIC, CONFIG_BOARD_REF_CHANNEL_0 + _AMIC_REF_BIOS, CONFIG_BOARD_REF_CHANNEL_1 + _AMIC_REF_BIOS);
+#elif defined CONFIG_BOARD_HAS_DMIC_REF
+    AudioInSetRefSource(AUDIO_IN_REF_SOURCE_DMIC, CONFIG_BOARD_REF_CHANNEL_0, CONFIG_BOARD_REF_CHANNEL_1);
+#elif defined CONFIG_BOARD_HAS_I2S_S_REF
+    AudioInSetRefSource(AUDIO_IN_REF_SOURCE_I2S_SLAVE, CONFIG_BOARD_REF_CHANNEL_0, CONFIG_BOARD_REF_CHANNEL_1);
+#elif defined CONFIG_BOARD_HAS_I2S_M_REF
+    AudioInSetRefSource(AUDIO_IN_REF_SOURCE_I2S_MASTER, CONFIG_BOARD_REF_CHANNEL_0, CONFIG_BOARD_REF_CHANNEL_1);
+#endif
+
     AudioInSetRefEnable(0xff);
-    AudioInSetRefGain(0);
+#ifdef CONFIG_BOARD_HAS_AMIC_REF
+    AudioInSetRefGain(CONFIG_BOARD_AMIC_REF_GAIN);
+#else
+    AudioInSetRefGain(CONFIG_BOARD_OTHER_REF_GAIN);
+#endif
 
     return 0;
 }

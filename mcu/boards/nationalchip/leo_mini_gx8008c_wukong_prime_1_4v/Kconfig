@@ -69,7 +69,7 @@ comment "-------------------------------------------------"
             bool "Support Dmic"
 
         config BOARD_HAS_NO_MIC
-            bool "No Dmic"
+            bool "No Mic"
     endchoice
 
 
@@ -137,6 +137,49 @@ comment "-------------------------------------------------"
         help
             (0, 1, 2, 3)->(ADC0/PDM0_0/I2S_OUT_L/I2S_IN_L, ADC1/PDM0_1/I2S_OUT_R/I2S_IN_R, ADC2/PDM1_0, ADC3/PDM1_1)
 
+comment ""
+comment "-------------------------------------------------"
+
+    config BOARD_AMIC_GAIN
+        depends on BOARD_HAS_AMIC
+        int "Mic gain , See help for details "
+
+            default 20
+            range 0 98
+        help
+            "Amic: Range:0~98  Step:2dB"
+            "Dmic: Range:0~54  Step:6dB"
+
+    config BOARD_DMIC_GAIN
+        depends on BOARD_HAS_DMIC || BOARD_HAS_NO_MIC
+        int "Mic gain , See help for details "
+
+            default 18
+            range 0 54
+        help
+            "Amic: Range:0~98  Step:2dB"
+            "Dmic: Range:0~54  Step:6dB"
+
+    config BOARD_AMIC_REF_GAIN
+        depends on BOARD_HAS_AMIC_REF
+        int "Ref gain , See help for details "
+        default 0
+        range 0 98
+        help
+            "Amic Ref: Range:0~98  Step:2dB"
+            "Dmic Ref: Range:0~54  Step:6dB"
+            "IIS  Ref: Range:0~54  Step:6dB"
+            "Internal: Range:0~54  Step:6dB"
+    config BOARD_OTHER_REF_GAIN
+        depends on BOARD_HAS_DMIC_REF || BOARD_HAS_INTERNAL_REF || BOARD_HAS_I2S_S_REF || BOARD_HAS_I2S_M_REF
+        int "Ref gain , See help for details "
+        default 0
+        range 0 54
+        help
+            "Amic Ref: Range:0~98  Step:2dB"
+            "Dmic Ref: Range:0~54  Step:6dB"
+            "IIS  Ref: Range:0~54  Step:6dB"
+            "Internal: Range:0~54  Step:6dB"
 endif
 endmenu
 

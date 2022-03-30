@@ -10,8 +10,8 @@
 typedef struct {
     unsigned int event_id;
     union {
-        unsigned int ctx_index;
-        unsigned int uac_volume;
+        unsigned int    ctx_index;
+        int             uac_volume;
     };
 } PLC_EVENT;
 
