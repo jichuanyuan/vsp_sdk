@@ -750,6 +750,7 @@ static sflash_otp sflash_otp_data[] = {
 	/* mxic */
 	//mxic flash OTP hardware does not support the erase operation
 	{"MX25L3206",    0xc22016, 0x000000, 0x000000, 64,   1, },
+	{"MX25L6433F",  0xc22017, 0x000000, 0x000000, 512,   1, },
 	{"MX25L12835F",  0xc22018, 0x000000, 0x000000, 512,  1, },
 	/* eon */
 	{"en25q32",    0x1c3016, 0x3FF000, 0x000000, 512,  1, },

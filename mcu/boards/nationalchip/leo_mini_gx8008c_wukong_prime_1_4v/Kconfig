@@ -95,7 +95,7 @@ comment "-------------------------------------------------"
             (0, 1, 2, 3)->(ADC0/PDM0_0, ADC1/PDM0_1, ADC2/PDM1_0, ADC3/PDM1_1)
 
     config BOARD_AIN_CHANNEL_3
-        int "Mic Channel 0 Source"
+        int "Mic Channel 3 Source"
         default 3
         range 0 3
         help

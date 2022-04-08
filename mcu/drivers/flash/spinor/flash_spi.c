@@ -113,8 +113,8 @@ static sflash_info sflash_data[] = {
 	{"mx25l16",    0x00c22015,   0x200000,   DUAL_READ  },
 	/* mx25l3206E 32 MBit devices.*/
 	{"mx25l32",    0x00c22016,   0x400000,   DUAL_READ  },
-	/* mx25l6406E 64 MBit devices.*/
-	{"mx25l64",    0x00c22017,   0x800000,  DUAL_READ  },
+	/* mx25l6433F 64 MBit devices.*/
+	{"mx25l64",    0x00c22017,   0x800000,  DUAL_READ | QUAD_READ },
 	/* mx25l12835E 128 MBit devices.*/
 	{"mx25l128",   0x00c22018,   0x1000000,  DUAL_READ  },
 	/* mx25l25635F 256 MBit devices.*/
@@ -462,6 +462,21 @@ static int sflash_enable_quad_1(void)
 	return 0;
 }
 
+/* MX25L6433F QE位在status1的bit6 */
+SECTION_SRAM_TEXT
+static int sflash_enable_quad_2(void)
+{
+	uint8_t status;
+	status = read_sr1();
+	if (status & 0x40)
+		return 0;
+	status |= 0x40;
+	write_sr(&status, 1, 1);
+	wait_till_ready();
+
+	return 0;
+}
+
 SECTION_SRAM_TEXT
 static int sflash_enable_hfm(void)
 {
@@ -493,6 +508,9 @@ static int sflash_enable_quad(int id)
 	case 0x00684015: /* by25q16bs */
 		sflash_enable_quad_0();
 		sflash_enable_quad_1();
+		break;
+	case 0x00C22017: /* MX25L6433F */
+		sflash_enable_quad_2();
 		break;
 	default:
 		sflash_enable_quad_0();
