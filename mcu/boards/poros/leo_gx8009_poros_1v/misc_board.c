@@ -40,7 +40,7 @@ static const PADMUX_PAD_CONFIG _pad_configs[] = {
     {11, 0},  // PCM1INBCLK | PD1PORT11
     {12, 0},  // PCM1INLRCK | PD1PORT12
     {13, 0},  // PCM1INDAT0 | PD1PORT13
-    {14, 1},  // PCMOUTMCLK | DUARTTX   | SNUARTTX    | PD1PORT14
+    {14, 0},  // PCMOUTMCLK | DUARTTX   | SNUARTTX    | PD1PORT14
     {15, 0},  // PCMOUTDAT0 | SPDIF     | PD1PORT15
     {16, 0},  // PCMOUTLRCK | PD1PORT16
     {17, 0},  // PCMOUTBCLK | PD1PORT17
@@ -58,13 +58,13 @@ static const PADMUX_PAD_CONFIG _pad_configs[] = {
     {29, 0},  // SCL1       | PD1PORT29
     {30, 0},  // PCM0INDAT1 | PDMDAT3   | PD1PORT30
     {31, 0},  // PCM0INDAT0 | PDMDAT2   | PD1PORT31
-  //{32, 2},  // PCM0INMCLK | PDMDAT1   | PD1PORT32
+    {32, 0},  // PCM0INMCLK | PDMDAT1   | PD1PORT32
     {33, 0},  // PCM0INLRCK | PDMDAT0   | PCM0OUTLRCK | PD1PORT33
     {34, 0},  // PCM0INBCLK | PDMCLK    | PCM0OUTBCLK | PD1PORT34
   //{35, 1},  // IR         | PD1PORT35
 };
 
-#define BUS_ID  0
+#define BUS_ID  1
 static int WriteReg(unsigned int chip_address, unsigned int reg_address, unsigned char tx_data)
 {
     int ret = 0;

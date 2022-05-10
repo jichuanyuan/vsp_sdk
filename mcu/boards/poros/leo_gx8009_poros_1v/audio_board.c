@@ -110,16 +110,10 @@ int AudioInBoardInit()
     AudioInSetMicGain(40);
 
     // Set Audio REF (out Loop)
-    //AudioInSetRefSource(AUDIO_IN_REF_SOURCE_I2S_MASTER,0,1);
-    //regs->i2s_adcinfo.bits.i2s_source_sel = AIN_I2S_SOURCE_SEL_OUT_ADC;
-    //AudioInSetRefEnable(0xff);
-    //AudioInSetRefGain(0);
-
-    // Set Audio REF (Internal Loop)
-    AudioInSetRefSource(AUDIO_IN_REF_SOURCE_I2S_MASTER, 0, 1);
+    AudioInSetRefSource(AUDIO_IN_REF_SOURCE_I2S_MASTER,0,1);
+    regs->i2s_adcinfo.bits.i2s_source_sel = AIN_I2S_SOURCE_SEL_OUT_ADC;
     AudioInSetRefEnable(0xff);
     AudioInSetRefGain(0);
-
 
     return 0;
 }
