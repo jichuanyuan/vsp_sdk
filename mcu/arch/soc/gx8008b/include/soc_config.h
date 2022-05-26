@@ -42,7 +42,11 @@
 /*
  * Clock Configuration
  */
+#if defined(CONFIG_DSP_FREQUENCE_400M) || defined(CONFIG_DSP_FREQUENCE_512M)
 #define CONFIG_DTO_INPUT               1200000000
+#else
+#define CONFIG_DTO_INPUT               408000000
+#endif
 #define CONFIG_APB2_CLK                 12000000
 #define CONFIG_GPIO_CLK                 150000000
 #define CONFIG_WDT_SYS_CLK              54000000

@@ -176,6 +176,9 @@ int VspTriggerPlcEvent(PLC_EVENT plc_event)
     VspQueuePut(&s_plc_misc_event_queue, (const unsigned char *)&plc_event);
 #endif
 
+#ifdef CONFIG_VSP_I2SIN_SLAVE_PLAYER_ENABLE
+        VspI2sInSlavePlayerResponse(plc_event);
+#endif
     return 0;
 }
 
@@ -220,9 +223,6 @@ void VspPlcEventTick(void)
     if (VspQueueGet(&s_plc_misc_event_queue, (unsigned char *)&plc_event))
     {
         HookEventResponse(plc_event);
-#ifdef CONFIG_VSP_I2SIN_SLAVE_PLAYER_ENABLE
-        VspI2sInSlavePlayerResponse(plc_event);
-#endif
     }
 }
 

@@ -464,13 +464,12 @@ static UAC2_CALLBACKS s_uac2_callback = {
 };
 
 //=================================================================================================
-
 static int _PlcAudioInRecordCallback(int frame_index, void *priv)
 {
-    if (frame_index > CONFIG_VSP_PLC_CONTEXT_OFFSET_BETWEEN_MIC_AND_REF) {
+    if (frame_index >=  CONFIG_VSP_PLC_CONTEXT_OFFSET_BETWEEN_MIC_AND_REF) {
         VSP_CONTEXT *ctx_addr;
         unsigned int ctx_size;
-        unsigned context_index = frame_index - (CONFIG_VSP_PLC_CONTEXT_OFFSET_BETWEEN_MIC_AND_REF + 1);
+        unsigned context_index = frame_index - CONFIG_VSP_PLC_CONTEXT_OFFSET_BETWEEN_MIC_AND_REF;
 #ifdef CONFIG_VSP_PLC_WORKS_ON_SRAM
         VspGetSRAMContext(context_index, &ctx_addr, &ctx_size);
 #else

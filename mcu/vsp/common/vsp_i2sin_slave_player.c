@@ -21,6 +21,14 @@
 #define AUDIO_IN_FRAME_SZIE (VSP_FRAME_LENGTH * VSP_SAMPLE_RATE* CONFIG_VSP_FRAME_NUM_PER_CONTEXT * sizeof(SAMPLE) / 1000)
 #define START_PLAY_QUEUE_NUM       3
 
+
+#define _CTX_NUM_OF_CHANNEL (CONFIG_VSP_SRAM_FRAME_NUM_PER_CHANNEL / CONFIG_VSP_FRAME_NUM_PER_CONTEXT)
+#define _CTX_SINGLE_SIZE (VSP_FRAME_SIZE * CONFIG_VSP_FRAME_NUM_PER_CONTEXT * sizeof(SAMPLE))  // 一个context周期单通道数据量
+#define _CTX_SINGLE_NUM  (VSP_FRAME_SIZE * CONFIG_VSP_FRAME_NUM_PER_CONTEXT)                   // 一个context周期单通道样点数
+
+#define _MIC_BUFFER_SIZE (VSP_FRAME_SIZE * CONFIG_VSP_SRAM_FRAME_NUM_PER_CHANNEL * CONFIG_MIC_ARRAY_MIC_NUM * sizeof(SAMPLE))
+#define _REF_BUFFER_SIZE (VSP_FRAME_SIZE * CONFIG_VSP_SRAM_FRAME_NUM_PER_CHANNEL * CONFIG_MIC_ARRAY_REF_NUM * sizeof(SAMPLE))
+
 typedef struct PLAY_QUEUE
 {
     unsigned int offset;
@@ -41,7 +49,6 @@ typedef struct {
     unsigned int queue_cur_num;
 } LVP_AUDIO_OUT_FREQ_ADJUST;
 
-static unsigned char play_buffer[_CHANNEL_NUMBER * PLAY_COUNT * CONTEXT_AOUT_BUFFER_SIZE]__attribute__((aligned(1024))) = {0};
 static unsigned char play_queue_event_buffer[sizeof(PLAY_QUEUE)* PLAY_COUNT] ;
 static VSP_QUEUE play_queue_event;
 static unsigned int sample_rate = 0;
@@ -49,7 +56,6 @@ static LVP_AUDIO_OUT_FREQ_ADJUST freq_adjust = {0};
 static volatile unsigned int start_play = 0;
 static volatile int fisrt_play = 1;
 static volatile int re_init = 0;
-static volatile int index = 0;
 static AUDIO_OUT_BUFFER_CONFIG buffer_config;
 
 static int _freq_adjust(void)
@@ -62,7 +68,7 @@ static int _freq_adjust(void)
     }
 
     freq_adjust.t1_us = get_time_us();
-    freq_adjust.t1_ain_addr = AudioInGetRefSdcAddr(); // 获取ain写指正offset
+    freq_adjust.t1_ain_addr = AudioInGetRefSdcAddr(); // 获取ain写指针offset
     freq_adjust.t1_aout_addr = AudioOutGetSdcAddr(); // 获取aout读指针offset
     //printf("Ain Sdc:%d\n", freq_adjust.t1_ain_addr);
 
@@ -74,18 +80,21 @@ static int _freq_adjust(void)
             return  0;
         }
     } else if (freq_adjust.queue_cur_num > 1) {
-
     }
-
 
     int T_us = freq_adjust.t1_us - freq_adjust.t0_us;
 
-    freq_adjust.aout_addr_dis = (sizeof(play_buffer) / _CHANNEL_NUMBER + freq_adjust.t1_aout_addr - freq_adjust.t0_aout_addr) % (sizeof(play_buffer) / _CHANNEL_NUMBER);
+    VSP_CONTEXT_HEADER *ctx_header = VspGetSRAMContextHeader();
+    freq_adjust.aout_addr_dis = ((ctx_header->mic_buffer_size / _CHANNEL_NUMBER + freq_adjust.t1_aout_addr - freq_adjust.t0_aout_addr) % (ctx_header->mic_buffer_size / _CHANNEL_NUMBER));
     freq_adjust.ain_addr_dis  = (freq_adjust.ain_buffer_size + freq_adjust.t1_ain_addr - freq_adjust.t0_ain_addr) % freq_adjust.ain_buffer_size;
     int cur_dis = freq_adjust.ain_addr_dis - freq_adjust.aout_addr_dis; // 计算生产与消费的数据量误差
 
     int total_dis = freq_adjust.ignored_dis + cur_dis; // 累计误差
 
+
+    int bias = 1;
+
+//    printf("%d %d %d %d %d\n", freq_adjust.aout_addr_dis, freq_adjust.ain_addr_dis, cur_dis, total_dis, T_us);
     if((ABS(total_dis)) <= 128) { // 累计误差比较小,无需调整
         freq_adjust.ignored_dis += cur_dis;
     } else {
@@ -94,13 +103,14 @@ static int _freq_adjust(void)
             printf("Play Error!\n");
             while(1);
         }
-        sample_rate = (sample_rate*sizeof(short) + byte_dis_per_second)/sizeof(short); // 修正平均采样率
+        sample_rate = (sample_rate*sizeof(short) + byte_dis_per_second + ABS(cur_dis)/cur_dis * bias * sizeof(short))/sizeof(short); // 修正平均采样率
+//        printf("%d %d %d %d %d\n", sample_rate, byte_dis_per_second, total_dis, T_us, cur_dis);
         // 256 是计算Aout参数的固定倍数
         unsigned int dto_step = DTO_STEP_FROM_FREQ((sample_rate*256)); // 根据修正的采样率获取频率参数
         DtoSetStep(DTO_AUDIO_OUT, dto_step); // 重设频率
 
         freq_adjust.t0_us = freq_adjust.t1_us; // 重新计时
-        freq_adjust.ignored_dis = 0; // 重新累计误差
+//        freq_adjust.ignored_dis = 0; // 重新累计误差
     }
 
     freq_adjust.t0_ain_addr = freq_adjust.t1_ain_addr; // 更新指针
@@ -114,43 +124,21 @@ int VspI2sInSlavePlayerResponse(PLC_EVENT plc_event)
     if(re_init) {
         return -1;
     }
+
     PLAY_QUEUE e_queue;
-    if (plc_event.event_id == DSP_PROCESS_DONE_EVENT_ID && plc_event.ctx_index > 20) {
-        VSP_CONTEXT *ctx_addr;
-        unsigned int ctx_size;
-        unsigned context_index = plc_event.ctx_index;
+    if (plc_event.event_id == DSP_PROCESS_DONE_EVENT_ID) {
+        int   current_context_index     = plc_event.ctx_index % _CTX_NUM_OF_CHANNEL;
+        freq_adjust.ain_buffer_size     = _CTX_NUM_OF_CHANNEL * _CTX_SINGLE_SIZE;
 
-        VspGetSRAMContext(context_index, &ctx_addr, &ctx_size);
-
-        VSP_CONTEXT_HEADER *ctx_header = VspGetSRAMContextHeader();
-        int frame_length       = ctx_header->frame_length * ctx_header->sample_rate / 1000;
-        int context_sample_num = frame_length * ctx_header->frame_num_per_context;
-        // int context_sample_size = frame_length * ctx_header->frame_num_per_context * sizeof(SAMPLE);
-        int context_num_per_channel = ctx_header->frame_num_per_channel / ctx_header->frame_num_per_context;
-        int channel_sample_size = frame_length * ctx_header->frame_num_per_channel * sizeof(SAMPLE);
-        int current_context_index = ctx_addr->ctx_index % context_num_per_channel;
-        void *current_ref_addr = ctx_header->ref_buffer + context_sample_num * current_context_index;
-        void *current_out_addr = ctx_addr->out_buffer;
-        freq_adjust.ain_buffer_size = channel_sample_size;
-
-        int context_size = (ctx_header->out_buffer_size / ctx_header->out_num) / 8 * 8; // 一个通道一个context周期对应数据长度
-//        void *ch0_addr = current_ref_addr + channel_sample_size * 1;
-        void *ch0_addr = current_out_addr + context_size * 2;
-
-        e_queue.offset = index * context_size;
-        e_queue.buffer_addr = play_buffer + e_queue.offset;
-        memcpy(e_queue.buffer_addr, DEV_TO_MCU(ch0_addr), context_size);
-        if (_CHANNEL_NUMBER == 2)
-            memcpy(e_queue.buffer_addr + PLAY_COUNT * CONTEXT_AOUT_BUFFER_SIZE, DEV_TO_MCU(ch0_addr + context_size), context_size);
+        e_queue.offset = _CTX_SINGLE_SIZE * current_context_index;
         VspQueuePut(&play_queue_event, (const unsigned char *)&e_queue);
-        index = (++index) % PLAY_COUNT;
 
         if (start_play == 0){
             int num = VspQueueGetDataNum(&play_queue_event);
-            if(num>= 3){
+            if(num>= START_PLAY_QUEUE_NUM){
                 if(VspQueueGet(&play_queue_event, (unsigned char *)&e_queue)) {
                     freq_adjust.t0_ain_addr = freq_adjust.t1_ain_addr = AudioInGetRefSdcAddr();
-                    printf("Fist Sdc:%d\n", AudioInGetRefSdcAddr());
+                    freq_adjust.t0_aout_addr = e_queue.offset; // 获取aout读指针offset
                     freq_adjust.t0_us = freq_adjust.t1_us = get_time_us();
                     AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, (const short *)e_queue.offset, CONTEXT_AOUT_BUFFER_SIZE);
                 }
@@ -163,7 +151,6 @@ int VspI2sInSlavePlayerResponse(PLC_EVENT plc_event)
 
 static int _AudioPlayCallback(unsigned int read_addr, void *priv)
 {
-
     unsigned long long ssss = get_time_us();
     PLAY_QUEUE e_queue;
 
@@ -189,16 +176,26 @@ static int _AudioPlayCallback(unsigned int read_addr, void *priv)
 
 int VspI2sInSlavePlayerInit(void)
 {
+    VSP_CONTEXT *ctx_addr;
+    unsigned int ctx_size;
+    unsigned context_index = 0;
+
+    VspGetSRAMContext(context_index, &ctx_addr, &ctx_size);
+
+    VSP_CONTEXT_HEADER *ctx_header = VspGetSRAMContextHeader();
+
     // 用于获取uac下行数据
     memset((void *)&buffer_config, 0, sizeof(AUDIO_OUT_BUFFER_CONFIG));
     buffer_config.sample_rate = AUDIO_OUT_SAMPLE_RATE_48000;
     buffer_config.channel_type = (_CHANNEL_NUMBER == 2);
-    buffer_config.buffer_addr = (const short *)MCU_TO_DEV(play_buffer);
-    buffer_config.buffer_size = PLAY_COUNT * CONTEXT_AOUT_BUFFER_SIZE; //此处应是单个声道对应的buffer长度
+    buffer_config.buffer_addr = (const short *)ctx_header->mic_buffer;
+//    buffer_config.buffer_addr = (const short *)ctx_header->ref_buffer;
+    buffer_config.buffer_size = ctx_header->mic_buffer_size / ctx_header->mic_num; //此处应是单个声道对应的buffer长度
     buffer_config.play_callback = _AudioPlayCallback;
-
+ 
     AudioOutInit(NULL, &buffer_config);
     AudioOutSetStoreMode(AUDIO_OUT_STORE_UNINTERLACED);
+
     VspQueueInit(&play_queue_event, play_queue_event_buffer, sizeof(PLAY_QUEUE)*PLAY_COUNT, sizeof(PLAY_QUEUE));
     sample_rate = DTO_FREQ_FROM_STEP(DtoGetStep(DTO_AUDIO_OUT)) / 256;
     printf("Audio Out Sample Rate: %d\n", sample_rate);
@@ -214,7 +211,6 @@ int VspI2sInSlavePlayerTick(void)
         AudioOutDone();
         AudioOutInit(NULL, &buffer_config);
         AudioOutSetStoreMode(AUDIO_OUT_STORE_UNINTERLACED);
-        index = 0;
         while(VspQueueGetDataNum(&play_queue_event)) {
             VspQueueGet(&play_queue_event, (unsigned char *)&e_queue);
         }
