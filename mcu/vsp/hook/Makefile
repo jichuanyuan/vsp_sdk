@@ -74,5 +74,9 @@ endif
 ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_WEI_MAI_TONG_V1_0) ,y)
 hook_objs = vsp/hook/vsp_hook_wei_mai_tong.o
 endif
+
+ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_HID_DEMO_V1_0) ,y)
+hook_objs = vsp/hook/vsp_hook_hid_demo.o
+endif
 -include vsp/hook/*/Makefile
 
