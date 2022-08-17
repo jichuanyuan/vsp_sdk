@@ -98,7 +98,10 @@ menu "VSP Customize Functions Settings"
             bool "v1.0 for hid demo"
             help
                 "Detail:"
-
+        config VSP_CUSTOMIZE_FUNCTION_SPI_DEMO_V1_0
+            bool "v1.0 for spi demo"
+            help
+                "Detail:"
 
 
         source "mcu/vsp/hook/*/hook.name"
