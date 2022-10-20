@@ -82,5 +82,10 @@ endif
 ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_SPI_DEMO_V1_0) ,y)
 hook_objs = vsp/hook/vsp_hook_spi_demo.o
 endif
+
+ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_KOKI_DOA) ,y)
+hook_objs = vsp/hook/vsp_hook_koki_doa.o
+endif
+
 -include vsp/hook/*/Makefile
 

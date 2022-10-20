@@ -666,14 +666,21 @@ if VSP_HAS_PLC_MODE
         if VSP_PLC_MODE_ENABLE_CODEC_OUT_I2S
             choice
                 prompt "Source Select:"
-                default VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_OUTPUT0
+                default VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_OUTPUT
 
-                config VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_OUTPUT0
-                    bool "OUTPUT_0"
+                config VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_OUTPUT
+                    bool "OUTPUT"
 
                 config VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_MIC0
                     bool "MIC0"
             endchoice
+        endif
+
+        if VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_OUTPUT
+            config VSP_PLC_MODE_CODEC_OUTPUT_CHANNEL_NUM
+                int "Output Channel Number Select:"
+                default 0
+                range 0 VSP_OUT_NUM
         endif
 
         config VSP_PLC_MODE_ENABLE_CODEC_PCM1IN_PLAYER

@@ -315,15 +315,16 @@ static int _PlcDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
 
 #ifdef CONFIG_VSP_PLC_MODE_ENABLE_CODEC_OUT_I2S
             VSP_CONTEXT_HEADER *ctx_header = VspGetSRAMContextHeader();
-#if defined CONFIG_VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_MIC0
             int frame_length       = ctx_header->frame_length * ctx_header->sample_rate / 1000;
             int context_sample_num = frame_length * ctx_header->frame_num_per_context;
+#if defined CONFIG_VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_MIC0
             int context_num_per_channel = ctx_header->frame_num_per_channel / ctx_header->frame_num_per_context;
             int current_context_index = context->ctx_index % context_num_per_channel;
             unsigned int current_mic_addr = (unsigned int)(ctx_header->mic_buffer + context_sample_num * current_context_index);
             void *play_addr = (void *)(current_mic_addr - (unsigned int)ctx_header->mic_buffer);
-#elif defined CONFIG_VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_OUTPUT0
-            void *play_addr = (void *)((unsigned int)context->out_buffer - (unsigned int)ctx_header->ctx_buffer);
+#elif defined CONFIG_VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_OUTPUT
+            void *play_addr = (void *)((unsigned int)(context->out_buffer + context_sample_num * \
+                CONFIG_VSP_PLC_MODE_CODEC_OUTPUT_CHANNEL_NUM) - (unsigned int)ctx_header->ctx_buffer);
 #endif
             int   play_size = (ctx_header->out_buffer_size / ctx_header->out_num) / 8 * 8;
 
@@ -642,7 +643,7 @@ static int _CodecInit(void)
 #if defined CONFIG_VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_MIC0
     buffer_config.buffer_addr = (const short *) ctx_header->mic_buffer;
     buffer_config.buffer_size = (ctx_header->mic_buffer_size + 1023) / 1024 * 1024;
-#elif defined CONFIG_VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_OUTPUT0
+#elif defined CONFIG_VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_OUTPUT
     buffer_config.buffer_addr = (const short *) ctx_header->ctx_buffer;
     buffer_config.buffer_size = (ctx_header->ctx_size * ctx_header->ctx_num + 1023) / 1024 * 1024;
 #endif
