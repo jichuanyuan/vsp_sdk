@@ -1716,6 +1716,11 @@ int UsbslaveEnterDownloadMode(void)
     struct fsg_common    *common = g_fsg_common;
     unsigned int crc;
 
+    if (CONFIG_STAGE1_DRAM_SIZE < STAGE1_SIZE) {
+        printf ("\n\nError : Please make sure stage1 size (CONFIG_STAGE1_DRAM_SIZE && CONFIG_STAGE1_IRAM_SIZE) not less than 0x%x\n", STAGE1_SIZE + 4);
+        while (1);
+    }
+
     while (1) {
 
         if (!common->running) {

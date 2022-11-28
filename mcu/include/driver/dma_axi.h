@@ -229,6 +229,13 @@ typedef struct dw_dmac_ch_config {
 int dw_dma_select_channel(void);
 
 /**
+@brief release used dma channel
+@param dma_channel: release dma channel number
+@return return void
+*/
+void dw_dma_release_channel(int channel);
+
+/**
 @brief setup dma configs before dma transfer occur
 @param dma_channel: selected dma channel for this dma transfer
 @param config: dma configs

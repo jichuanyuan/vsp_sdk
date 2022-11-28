@@ -53,7 +53,6 @@ void print_buffer(int start, char *buffer, int flag, int len, int align)
         }
         printf("\n");
     }
-    
 }
 
 static int spi_master_test_init(struct sflash_master *spi_master)

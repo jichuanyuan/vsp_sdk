@@ -58,8 +58,15 @@ menu "VSP Customize Functions Settings"
 
         config VSP_CUSTOMIZE_FUNCTION_CONFERENCE_V2_0
             bool "v2.0 for conference demo"
+            select MCU_ENABLE_MULTI_BUTTON
             help
                 "Detail:"
+
+        config VSP_CUSTOMIZE_FUNCTION_CONFERENCE_V3_0
+            bool "v3.0 for conference demo"
+            select MCU_ENABLE_MULTI_BUTTON
+            help
+                "Detail: Support 2 channel UAC Down"
 
         config VSP_CUSTOMIZE_FUNCTION_CODEC_V1_0
             bool "v1.0 for codec demo"
@@ -99,27 +106,91 @@ menu "VSP Customize Functions Settings"
             help
                 "Detail:"
 
+        config VSP_CUSTOMIZE_FUNCTION_DOA_LED_V1_0
+            bool "v1.0 for doa led demo"
+            help
+                "Detail:"
+
         config VSP_CUSTOMIZE_FUNCTION_KOKI_DOA
             bool "v1.0 for koki doa demo"
             help
                 "Detail:"
 
-        config VSP_CUSTOMIZE_FUNCTION_SPI_DEMO_V1_0
-            bool "v1.0 for spi demo"
+        config VSP_CUSTOMIZE_FUNCTION_ACM_V1_0
+            bool "v1.0 for acm demo"
+            select MCU_ENABLE_MULTI_BUTTON
             help
                 "Detail:"
 
+        config VSP_CUSTOMIZE_FUNCTION_SPI_DEMO_V1_0
+            bool "v1.0 for spi demo"
+
+        config VSP_CUSTOMIZE_FUNCTION_LED_DEMO_V1_0
+            bool "v1.0 for led demo"
+            help
+                "Detail:"
 
         source "mcu/vsp/hook/*/hook.name"
 
     endchoice
 
     menu "Customize Functions Setting"
+
+        if VSP_CUSTOMIZE_FUNCTION_LED_DEMO_V1_0 && VSP_LED_RING_PLAYER_ENABLE
+
+            comment ".__________!!! WATCH OUT!!!___________"
+            comment "!RGB LED is different from SINGLE LEDs!"
+            comment "'-------------------------------------'"
+
+            choice
+                prompt "Led lighting effect selects:"
+                default VSP_LED_LIGHTING_EFFECT_1
+
+                config VSP_LED_LIGHTING_EFFECT_1
+                    bool "Green breathing light"
+
+                config VSP_LED_LIGHTING_EFFECT_2
+                    bool "Green light flashing"
+
+                config VSP_LED_LIGHTING_EFFECT_3
+                    bool "Blue breathing light"
+
+                config VSP_LED_LIGHTING_EFFECT_4
+                    bool "Blue light flashing"
+
+                config VSP_LED_LIGHTING_EFFECT_5
+                    bool "Green and blue breathing lights alternately light up"
+
+                config VSP_LED_LIGHTING_EFFECT_6
+                    bool "Green and blue breathing lights on and off at the same time, for SINGLE LED"
+                    depends on VSP_LED_NOT_TRIPLE
+
+                config VSP_LED_LIGHTING_EFFECT_7
+                    bool "Green and blue lights alternately on and off"
+
+                config VSP_LED_LIGHTING_EFFECT_8
+                    bool "Green and blue lights on and off at the same time, for SINGLE LED"
+                    depends on VSP_LED_NOT_TRIPLE
+
+                config VSP_LED_LIGHTING_EFFECT_9
+                    bool "Three-color breathing light"
+
+                config VSP_LED_LIGHTING_EFFECT_10
+                    bool "Three-color running lights"
+
+                config VSP_LED_LIGHTING_EFFECT_11
+                    bool "Colorful running water lamp, for RGB LED"
+
+                config VSP_LED_LIGHTING_EFFECT_12
+                    bool "Colorful breathing lamp, for RGB LED"
+            endchoice
+        endif
+
         if VSP_CUSTOMIZE_FUNCTION_WEI_MAI_TONG_V1_0
 
         endif
 
-        if VSP_CUSTOMIZE_FUNCTION_CONFERENCE_V2_0
+        if (VSP_CUSTOMIZE_FUNCTION_CONFERENCE_V2_0 || VSP_CUSTOMIZE_FUNCTION_CONFERENCE_V3_0 || VSP_CUSTOMIZE_FUNCTION_ACM_V1_0)
 #            config VSP_CF_CON_OUT_INTERLACED
 #                bool "Out Data Interlace"
 #                default y
@@ -162,6 +233,9 @@ menu "VSP Customize Functions Settings"
                             bool "Mode 2, play in output channel"
 
                     endchoice
+            config ENABLE_RECORD_CHANNAL
+                    bool "Enable record channl"
+                    default n
                 endif
         endif
 

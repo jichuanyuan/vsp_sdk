@@ -76,12 +76,6 @@
 
 #define SFLASH_READY_TIMEOUT  5000000    // 5S
 
-typedef struct {
-	char               *name;
-	int                jedec_id;
-	unsigned int       size;
-	unsigned int       flag;
-} sflash_info;
 
 typedef struct sflash_otp{
 	char           *name;

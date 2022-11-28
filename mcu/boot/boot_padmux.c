@@ -43,10 +43,10 @@ static const struct padmux_config _padmux_table[] = {
     { 7,  7,        66,       98, 4},  // SDBGTMS     | DDBGTMS     | SDA1        | PCM1INBCLK | PD1PORT07
     { 8,  8,        67,       99, 4},  // SDBGTCK     | DDBGTCK     | SDA1        | PCM1INLRCK | PD1PORT08
     { 9,  9,        68,      100, 4},  // SDBGTRST    | DDBGTRST    | SCL1        | PCM1INDAT0 | PD1PORT09
-    {10, 13,        69,      101, 4},  // PCM0OUTMCLK | DUARTTX     | SDA0        | SPI1SCK    | PD1PORT14
-    {11, 14,        70, PMUX_INV, 3},  // PCM0OUTAT0  | SPI1MOSI    | SCL0        | PD1PORT15
-    {12, 15,        71, PMUX_INV, 2},  // PCM0OUTLRCK | SPI1CSn     | PD1PORT16
-    {13, 16,        72, PMUX_INV, 2},  // PCM0OUTBCLK | SPI1MISO    | PD1PORT17
+    {10, 13,        69,      101, 4},  // PCMOUTMCLK  | DUARTTX     | SDA0        | SPI1SCK    | PD1PORT14
+    {11, 14,        70, PMUX_INV, 3},  // PCMOUTDAT0  | SPI1MOSI    | SCL0        | PD1PORT15
+    {12, 15,        71, PMUX_INV, 2},  // PCMOUTLRCK  | SPI1CSn     | PD1PORT16
+    {13, 16,        72, PMUX_INV, 2},  // PCMOUTBCLK  | SPI1MISO    | PD1PORT17
     {14, 27,        76, PMUX_INV, 2},  // SPI0WP      | SDA1        | PD1PORT28
     {15, 28,        77, PMUX_INV, 2},  // SPI0HOLD    | SCL1        | PD1PORT29
     {16, 30,        78, PMUX_INV, 2},  // PCM0INDAT0  | IR          | PD1PORT31

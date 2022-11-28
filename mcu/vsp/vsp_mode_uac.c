@@ -132,7 +132,11 @@ typedef struct {
 
 #ifdef CONFIG_VSP_UAC_MODE_ENABLE_PLAYBACK
 # ifdef CONFIG_VSP_UAC_MODE_GET_PLAYBACK_DATA_EXTERNAL // 在应用或其他地方获取playback数据，需要使用乒乓buffer
+#ifdef CONFIG_BOARD_GX8008C_ACM_BOARD_1_0V // // 针对亚马逊ACM认证，使用ACM开发板，通过认证后再删除 http://git.nationalchip.com/redmine/issues/325743
+# define AUDIO_BUFF_STORE_TIME_MS (VSP_FRAME_LENGTH * CONFIG_VSP_FRAME_NUM_PER_CONTEXT * CONFIG_VSP_SRAM_CONTEXT_NUM)
+#else
 # define AUDIO_BUFF_STORE_TIME_MS (VSP_FRAME_LENGTH * CONFIG_VSP_FRAME_NUM_PER_CONTEXT * 2)
+#endif
 # else
 # define AUDIO_BUFF_STORE_TIME_MS CONFIG_VSP_UAC_MODE_PLAYBACK_AUDIO_BUFF_STORE_TIME_MS //ms
 # endif
@@ -168,7 +172,8 @@ static const VSP_UAC_HID_VAD_TABLE s_uac_hid_vad_table[] = {
 };
 
 static const VSP_UAC_HID_KWS_TABLE s_uac_hid_kws_table[] = {
-    {100, 0x04}, // 你好小乐        -> 'a'
+    //{100, 0x04}, // 你好小乐        -> 'a'
+    {100, 0x17}, // 你好小乐        -> 't'
     {103, 0x05}, // 小宝开灯        -> 'b'
     {104, 0x06}, // 小宝关灯        -> 'c'
     {105, 0x07}, // 调亮一点        -> 'd'
@@ -193,6 +198,15 @@ static void _UacSubModeVadProce(void)
 
             s_uac_state.hid_key[2] = 0x00;
             HidWrite(s_uac_state.hid_handle, (unsigned char *)s_uac_state.hid_key, 8);
+
+#ifdef CONFIG_VPA_ENABLE_ALEXA_AFE
+            // send Enter
+            s_uac_state.hid_key[2] = 0x28;
+            HidWrite(s_uac_state.hid_handle, (unsigned char *)s_uac_state.hid_key, 8);
+            s_uac_state.hid_key[2] = 0x00;
+            HidWrite(s_uac_state.hid_handle, (unsigned char *)s_uac_state.hid_key, 8);
+#endif
+
             break;
         }
     }
@@ -328,7 +342,7 @@ static int _UacUsbAudioPlayCallback(unsigned int read_addr, unsigned int size)
 
 //-------------------------------------------------------------------------------------------------
 
-static struct usb_status usb_dev_status, usb_hid_status;
+static volatile struct usb_status usb_dev_status, usb_hid_status;
 static struct usb_status usb_uac_us_status, usb_uac_ds_status;
 
 #if defined(CONFIG_VSP_UAC_MODE_PRODUCE_UAC_DOWNSTREAM_CONTROL_MSG) || defined(CONFIG_VSP_UAC_MODE_PRODUCE_UAC_UPSTREAM_CONTROL_MSG)
@@ -532,6 +546,12 @@ static void _UacStatusInfoTranslate(VSP_IOC_UAC_INFO *info)
 
 static int _UacVolumeCtrlCallback(enum UAC2_CONTROL_DIRECTION dir, unsigned int volume)
 {
+#ifdef CONFIG_BOARD_GX8008C_ACM_BOARD_1_0V
+    return 0; // 针对亚马逊ACM认证，使用ACM开发板，我们不希望电脑可以控制设备播放的音量。
+              // 音量控制由外接的ANKER音箱加减调整。认证完成后，这段代码可以删除掉。
+              // 加在这里是为了避免出认证固件的时候忘记同步修改这处代码，导致认证测试出问题
+#endif
+
     switch (dir) {
         case UAC2_CONTROL_DOWNSTREAM:
 #ifdef CONFIG_VSP_UAC_MODE_PRODUCE_UAC_DOWNSTREAM_CONTROL_MSG
@@ -544,7 +564,7 @@ static int _UacVolumeCtrlCallback(enum UAC2_CONTROL_DIRECTION dir, unsigned int 
             {
                 PLC_EVENT plc_event = {.event_id = UAC_DOWN_SET_VOLUME, .uac_volume = volume};
                 VspTriggerPlcEvent(plc_event);
-                AudioOutSetVolume(AUDIO_OUT_ROUTE_BUFFER, (volume - 18) / 2);
+                AudioOutSetVolume(AUDIO_OUT_ROUTE_BUFFER, volume);
             }
 #endif
             break;
@@ -557,7 +577,10 @@ static int _UacVolumeCtrlCallback(enum UAC2_CONTROL_DIRECTION dir, unsigned int 
                 uci_produce(UAC_CTRL_DIR_UPSTREAM, UAC_CTRL_VOLUME, value);
             }
 #else
-            // not support
+            {
+                PLC_EVENT plc_event = {.event_id = UAC_UP_SET_VOLUME, .uac_volume = volume};
+                VspTriggerPlcEvent(plc_event);
+            }
 #endif
             break;
 
@@ -593,7 +616,10 @@ static int _UacMuteCtrlCallback(enum UAC2_CONTROL_DIRECTION dir, int mute)
                 uci_produce(UAC_CTRL_DIR_UPSTREAM, UAC_CTRL_MUTE, value);
             }
 #else
-            // not support
+            {
+                PLC_EVENT plc_event = {.event_id = UAC_UP_STREAM_MUTE, .mic_mute = mute};
+                VspTriggerPlcEvent(plc_event);
+            }
 #endif
             break;
 
@@ -1167,7 +1193,7 @@ static int _UacPrepare(void)
     pcm_value = (pcm_value + (AUDIO_IN_PCM_ALIGN_SIZE - 1)) / AUDIO_IN_PCM_ALIGN_SIZE * AUDIO_IN_PCM_ALIGN_SIZE;
     if (pcm_value % (VSP_SAMPLE_RATE / 1000)) {
         printf ("%s, <Warning> audio in interrupt time interval is not accurate\n", __func__);
-    return -1;
+        return -1;
     }
 
     audioin_intr_interval          = pcm_value / (VSP_SAMPLE_RATE / 1000);
@@ -1349,6 +1375,8 @@ static int _UacAudioInRecordCallback(int frame_index, void *priv)
         VspGetPlcStatus(PST_SWITCH_VPA_MODE, &plc_status);
         if (plc_status.vpa_mode == PLC_STATUS_VPA_TALKING) {
             message.header.param = VSP_PROCESS_TALKING;
+        } else if (plc_status.vpa_mode == PLC_STATUS_VPA_NOISY) {
+            message.header.param = VSP_PROCESS_NOISY;
         } else if (plc_status.vpa_mode == PLC_STATUS_VPA_ACTIVE) {
             message.header.param = VSP_PROCESS_ACTIVE;
         }
@@ -1779,8 +1807,10 @@ static void _UacUpdateUI(void)
     _UacGsFetchLedFrame();
     VspLedFlush();
 #else
+#ifdef CONFIG_VSP_UAC_ENABLE_UAC_LED
     LedSetPixel(0, s_uac_sub_mode_list[s_uac_state.sub_mode_last_index].pixel);
     LedFlush();
+#endif
 #endif
 
     if (s_uac_sub_mode_list[s_uac_state.sub_mode_last_index].proce)
@@ -1812,7 +1842,9 @@ static void _UacModeTick(void)
         VspLedSetCpuQueue(&s_vsp_led_queue, (void *)s_vsp_led_frame);
         VspLedPlay(&s_uac_led_task);
 #else
+#ifdef CONFIG_VSP_UAC_ENABLE_UAC_LED
         LedInit();
+#endif
 #endif
         s_uac_state.led_state = 1;
     }
@@ -1823,7 +1855,9 @@ static void _UacModeTick(void)
 #ifdef CONFIG_VSP_UAC_MODE_ENABLE_LED_PLAYER
         VspLedStop();
 #else
+#ifdef CONFIG_VSP_UAC_ENABLE_UAC_LED
         LedDone();
+#endif
 #endif
         s_uac_state.led_state = 0;
     }

@@ -180,12 +180,14 @@ config VSP_HAS_TEST_MODE
     bool "Has TEST workmode"
     default n
 
+endif # MCU_ENABLE_CPU
+
+
 config VSP_HAS_UPGRADE_MODE
     bool "Has UPGRADE workmode"
     default n
     select MCU_UDC_ENABLE_NAKED_IN_CONFIG2
 
-endif # MCU_ENABLE_CPU
 #---------------------------------------------------------------------------------#
 
 comment "--- GX8008 ---"
@@ -269,6 +271,10 @@ if VSP_HAS_UAC_MODE
             config VSP_UAC_MODE_HID_PROTOCOL_HUACHUANGSHIXUN
                 bool "hua chaung shi xun"
                 select MCU_UDC_HID_PROTOCOL_HUACHUANGSHIXUN
+
+            config VSP_UAC_MODE_HID_PROTOCOL_TEAMS
+                bool "microsoft teams"
+                select MCU_UDC_HID_PROTOCOL_TEAMS
         endchoice
 
         config VSP_UAC_MODE_ENABLE_HID_DOWNSTREAM
@@ -523,6 +529,10 @@ if VSP_HAS_UAC_MODE
         default n
         depends on BOARD_HAS_IRR_RESPONSE
 
+    config VSP_UAC_ENABLE_UAC_LED
+        bool "Enable UAC Led, mutually exclusive with other lighting effects"
+        default y
+
     config VSP_UAC_MODE_ENABLE_MUTE_BTN
         bool "Enable Mute Button"
         default y
@@ -597,53 +607,6 @@ menuconfig VSP_HAS_PLC_MODE
       If you need PLC workmode, say Y here!
 
 if VSP_HAS_PLC_MODE
-    config VSP_UAC_NAME_IN_WINDOWS
-        string "Sound card name seen in Windows"
-        default "Source/Sink"
-
-    config VSP_UAC_MANUFACTURER_NAME
-        string "Manufacturer Name"
-        default "NationalChip"
-        help
-          Manufacturer Name which displayed on USB device
-
-    config VSP_UAC_PRODUCT_NAME
-        string "Product Name"
-        default "NationalChip UAC Dongle"
-        help
-          Product Name which displayed on USB device
-
-    config VSP_UAC_SERIAL_NUMBER
-        string "Serial Number"
-        default "88156088"
-        help
-          Serial Number
-
-    config VSP_PLC_MODE_ENABLE_SEND_HID
-        bool "Enable Send Hid"
-        default n
-        select MCU_UDC_ENABLE_HID
-
-    if VSP_PLC_MODE_ENABLE_SEND_HID
-        choice
-            prompt "HID Protocol :"
-            default VSP_PLC_MODE_HID_PROTOCOL_KEYBOARD
-
-            config VSP_PLC_MODE_HID_PROTOCOL_KEYBOARD
-                bool "Keyboard"
-                select MCU_UDC_HID_PROTOCOL_KEYBOARD
-
-            config VSP_PLC_MODE_HID_PROTOCOL_NONE
-                bool "No Protocol(naked data)"
-                select MCU_UDC_HID_PROTOCOL_NONE
-        endchoice
-
-        config VSP_PLC_MODE_ENABLE_HID_DOWNSTREAM
-            bool "HID Enable Downstream"
-            select MCU_UDC_HID_ENABLE_DOWNSTREAM
-            default n
-    endif
-
     config VSP_PLC_MODE_ENABLE_WATCHDOG
        bool "Enable WatchDog"
        default n
@@ -666,21 +629,14 @@ if VSP_HAS_PLC_MODE
         if VSP_PLC_MODE_ENABLE_CODEC_OUT_I2S
             choice
                 prompt "Source Select:"
-                default VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_OUTPUT
+                default VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_OUTPUT0
 
-                config VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_OUTPUT
-                    bool "OUTPUT"
+                config VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_OUTPUT0
+                    bool "OUTPUT_0"
 
                 config VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_MIC0
                     bool "MIC0"
             endchoice
-        endif
-
-        if VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_OUTPUT
-            config VSP_PLC_MODE_CODEC_OUTPUT_CHANNEL_NUM
-                int "Output Channel Number Select:"
-                default 0
-                range 0 VSP_OUT_NUM
         endif
 
         config VSP_PLC_MODE_ENABLE_CODEC_PCM1IN_PLAYER
@@ -703,16 +659,19 @@ if VSP_HAS_PLC_MODE
     config VSP_PLC_MODE_ENABLE_STANDBY
         bool "Enable Standby"
         default n
+        select VSP_STANDBY_FUNCTION_ENABLE
         help
           If you select Y to enable standby here, It will not support uac_capture
 
     if VSP_PLC_MODE_ENABLE_STANDBY
         config VSP_PLC_MODE_WAKEUP_AVAD
             bool "Standby by AVAD"
+            select VSP_STANDBY_WAKEUP_AVAD_FUNCTION_ENABLE
             depends on BOARD_ANALOG_VAD
 
         config VSP_PLC_MODE_WAKEUP_GPIO
             bool "Standby by GPIO"
+            select VSP_STANDBY_WAKEUP_GPIO_FUNCTION_ENABLE
 
         if VSP_PLC_MODE_WAKEUP_GPIO
             config VSP_PLC_MODE_WAKEUP_GPIO_PORT
@@ -721,13 +680,107 @@ if VSP_HAS_PLC_MODE
         endif
     endif
 
+    choice VSP_UAC_VERSION
+        prompt "UAC Version"
+        default VSP_UAC_VERSION_1
+
+        config VSP_UAC_VERSION_1
+            depends on GX8008B
+            bool "UAC 1.0"
+
+        config VSP_UAC_VERSION_2
+            bool "UAC 2.0"
+    endchoice
+
+    config VSP_UAC_NAME_IN_WINDOWS
+        string "Sound card name seen in Windows"
+        default "NationalChip UAC1.0" if VSP_UAC_VERSION_1
+        default "NationalChip UAC2.0" if VSP_UAC_VERSION_2
+
+    config VSP_UAC_MANUFACTURER_NAME
+        string "Manufacturer Name"
+        default "NationalChip"
+        help
+            Manufacturer Name which displayed on USB device
+
+    config VSP_UAC_PRODUCT_NAME
+        string "Product Name"
+        default "NationalChip UAC Dongle"
+        help
+            Product Name which displayed on USB device
+
+    config VSP_UAC_SERIAL_NUMBER
+        string "Serial Number"
+        default "88156088"
+        help
+            Serial Number
+
     if !VSP_PLC_MODE_ENABLE_STANDBY
+        config VSP_PLC_MODE_ENABLE_SEND_HID
+            bool "Enable Send Hid"
+            default n
+            select MCU_UDC_ENABLE_HID
+
+            if VSP_PLC_MODE_ENABLE_SEND_HID
+
+                choice
+                    prompt "HID Protocol :"
+                    default VSP_PLC_MODE_HID_PROTOCOL_KEYBOARD
+
+                    config VSP_PLC_MODE_HID_PROTOCOL_KEYBOARD
+                        bool "Keyboard"
+                        select MCU_UDC_HID_PROTOCOL_KEYBOARD
+
+                    config VSP_PLC_MODE_HID_PROTOCOL_GENERIC_VOLUME_CONTROL
+                        bool "Generic Volume Control"
+                        select MCU_UDC_HID_PROTOCOL_GENERIC_VOLUME_CONTROL
+
+                    config VSP_PLC_MODE_HID_PROTOCOL_NONE
+                        bool "No Protocol(naked data)"
+                        select MCU_UDC_HID_PROTOCOL_NONE
+
+                    config VSP_PLC_MODE_HID_PROTOCOL_HUACHUANGSHIXUN
+                        bool "hua chaung shi xun"
+                        select MCU_UDC_HID_PROTOCOL_HUACHUANGSHIXUN
+                endchoice
+
+                config VSP_PLC_MODE_ENABLE_HID_DOWNSTREAM
+                    bool "HID Enable Downstream"
+                    select MCU_UDC_HID_ENABLE_DOWNSTREAM
+                    default n
+            endif
+
         config VSP_PLC_MODE_ENABLE_CAPTURE
             bool "Enable UAC Capture"
-            select  MCU_UDC_UAC2_ENABLE_CAPTURE
+            select  MCU_UDC_UAC2_ENABLE_CAPTURE if VSP_UAC_VERSION_2
+            select  MCU_UDC_UAC1_ENABLE_CAPTURE if VSP_UAC_VERSION_1
             default y
 
         if VSP_PLC_MODE_ENABLE_CAPTURE
+
+            choice
+                prompt "Capture Sample Rate :"
+                default VSP_PLC_MODE_CAPTURE_SAMPLE_RATE_16K
+
+                config VSP_PLC_MODE_CAPTURE_SAMPLE_RATE_16K
+                    bool "16KHz"
+
+                config VSP_PLC_MODE_CAPTURE_SAMPLE_RATE_32K
+                    bool "32KHz"
+
+                config VSP_PLC_MODE_CAPTURE_SAMPLE_RATE_48K
+                    bool "48KHz"
+
+                config VSP_PLC_MODE_CAPTURE_SAMPLE_RATE_64K
+                    bool "64KHz"
+
+                config VSP_PLC_MODE_CAPTURE_SAMPLE_RATE_80K
+                    bool "80KHz"
+
+                config VSP_PLC_MODE_CAPTURE_SAMPLE_RATE_96K
+                    bool "96KHz"
+            endchoice
+
             config MCU_UDC_UAC2_CAPTURE_CHANNEL
                 default VSP_OUT_INTERLACED_NUM
 
@@ -746,6 +799,10 @@ if VSP_HAS_PLC_MODE
             endif
         endif
     endif
+
+    config VSP_PLC_ENABLE_PLC_LED
+        bool "Enable PLC Led, mutually exclusive with other lighting effects"
+        default y
 
     choice
         prompt "PLC Mode works on:"

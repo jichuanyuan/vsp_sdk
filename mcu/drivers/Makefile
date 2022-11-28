@@ -96,6 +96,7 @@ endif
 # SPI Flash
 dev_objs += drivers/flash/flash.o
 dev_objs += drivers/flash/spi_flash.o
+dev_objs += drivers/flash/spinor/spi_nor_ids.o
 ifeq ($(CONFIG_GX8008B), y)
     dev_objs += drivers/flash/spinor/flash_spi.o
     dev_objs += drivers/spi/device.o

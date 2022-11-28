@@ -183,6 +183,8 @@ typedef struct dw_uart {
     void *send_done_priv;
     unsigned char *send_buffer;
     unsigned int send_length;
+    int rx_dma_channel;
+    int tx_dma_channel;
 } DW_UART;
 
 #endif

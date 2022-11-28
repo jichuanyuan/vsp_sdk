@@ -927,7 +927,7 @@ struct uac2_feature_unit_descriptor_c feature_unit_desc_c = {
     .bDescriptorSubtype = UAC_FEATURE_UNIT,
     .bUnitID = FEATURE_UNIT_ID_C,
     .bSourceID = IO_IN_IT_ID,
-    .bmaControls[0] = cpu_to_le16(MUTE_CONTROL | AUTOMATIC_GAIN_CONTROL),
+    .bmaControls[0] = cpu_to_le16(MUTE_CONTROL | VOLUME_CONTROL | AUTOMATIC_GAIN_CONTROL),
 };
 #endif
 

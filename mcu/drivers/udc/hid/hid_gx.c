@@ -268,6 +268,142 @@ static struct hidg_func_descriptor our_hid_data = {
 		0xC0,           /*  End Collection                  */
 	}
 };
+#elif defined CONFIG_MCU_UDC_HID_PROTOCOL_TEAMS
+static struct hidg_func_descriptor our_hid_data = {
+    .subclass            = 0, /* No subclass */
+    .protocol            = 0, /* Keyboard */
+    //.protocol        = 0, /* NULL */
+    .report_length        = 64,
+    .report_desc_length  = 71 + 29 + 44 + 81 + 32,
+	.report_desc         = {
+		0x06, 0x0B, 0xFF,               /*  Usage Page (FF0Bh),                     */
+		0x0A, 0x04, 0x01,               /*  Usage (0104h),                          */
+		0xA1, 0x01,                     /*  Collection (Application),               */
+		0x15, 0x00,                     /*      Logical Minimum (0),                */
+		0x26, 0xFF, 0x00,               /*      Logical Maximum (255),              */
+		0x75, 0x08,                     /*      Report Size (8),                    */
+		0x95, 0x3C,                     /*      Report Count (60),                  */
+		0x85, 0x2A,                     /*      Report ID (42),                     */
+		0x09, 0x60,                     /*      Usage (60h),                        */
+		0x82, 0x02, 0x01,               /*      Input (Variable, Buffered Bytes),   */
+		0x09, 0x61,                     /*      Usage (61h),                        */
+		0x92, 0x02, 0x01,               /*      Output (Variable, Buffered Bytes),  */
+		0x09, 0x62,                     /*      Usage (62h),                        */
+		0xB2, 0x02, 0x01,               /*      Feature (Variable, Buffered Bytes), */
+		0x17, 0x00, 0x00, 0x00, 0x80,   /*      Logical Minimum (-2147483648),      */
+		0x27, 0xFF, 0xFF, 0xFF, 0x7F,   /*      Logical Maximum (2147483647),       */
+		0x75, 0x20,                     /*      Report Size (32),                   */
+		0x95, 0x04,                     /*      Report Count (4),                   */
+		0x85, 0x2C,                     /*      Report ID (44),                     */
+		0x19, 0x66,                     /*      Usage Minimum (66h),                */
+		0x29, 0x69,                     /*      Usage Maximum (69h),                */
+		0x81, 0x02,                     /*      Input (Variable),                   */
+		0x85, 0x2D,                     /*      Report ID (45),                     */
+		0x19, 0x8A,                     /*      Usage Minimum (8Ah),                */
+		0x29, 0x8D,                     /*      Usage Maximum (8Dh),                */
+		0x81, 0x02,                     /*      Input (Variable),                   */
+		0x19, 0x8E,                     /*      Usage Minimum (8Eh),                */
+		0x29, 0x91,                     /*      Usage Maximum (91h),                */
+		0x91, 0x02,                     /*      Output (Variable),                  */
+		0xC0,                           /*  End Collection,                         */
+
+		0x05, 0x0C,                     /*  Usage Page (Consumer),                  */
+		0x09, 0x01,                     /*  Usage (Consumer Control),               */
+		0xA1, 0x01,                     /*  Collection (Application),               */
+		0x85, 0x01,                     /*      Report ID (1),                      */
+		0x15, 0x00,                     /*      Logical Minimum (0),                */
+		0x25, 0x01,                     /*      Logical Maximum (1),                */
+		0x75, 0x01,                     /*      Report Size (1),                    */
+		0x95, 0x02,                     /*      Report Count (2),                   */
+		0x09, 0xE9,                     /*      Usage (Volume Inc),                 */
+		0x09, 0xEA,                     /*      Usage (Volume Dec),                 */
+		0x81, 0x02,                     /*      Input (Variable),                   */
+		0x75, 0x01,                     /*      Report Size (1),                    */
+		0x95, 0x06,                     /*      Report Count (6),                   */
+		0x81, 0x01,                     /*      Input (Constant),                   */
+		0xC0,                           /*  End Collection,                         */
+
+		0x06, 0x99, 0xFF,               /*  Usage Page (FF99h),                     */
+		0x09, 0x01,                     /*  Usage (01h),                            */
+		0xA1, 0x01,                     /*  Collection (Application),               */
+		0x85, 0x9B,                     /*      Report ID (155),                    */
+		0x09, 0x04,                     /*      Usage (04h),                        */
+		0x15, 0x00,                     /*      Logical Minimum (0),                */
+		0x25, 0x01,                     /*      Logical Maximum (1),                */
+		0x95, 0x01,                     /*      Report Count (1),                   */
+		0x75, 0x01,                     /*      Report Size (1),                    */
+		0x81, 0x06,                     /*      Input (Variable, Relative),         */
+		0x75, 0x01,                     /*      Report Size (1),                    */
+		0x95, 0x07,                     /*      Report Count (7),                   */
+		0x81, 0x01,                     /*      Input (Constant),                   */
+		0x85, 0x9A,                     /*      Report ID (154),                    */
+		0x15, 0x00,                     /*      Logical Minimum (0),                */
+		0x26, 0xFF, 0x00,               /*      Logical Maximum (255),              */
+		0x95, 0x1F,                     /*      Report Count (31),                  */
+		0x75, 0x08,                     /*      Report Size (8),                    */
+		0x09, 0x03,                     /*      Usage (03h),                        */
+		0xB2, 0x02, 0x01,               /*      Feature (Variable, Buffered Bytes), */
+		0xC0,                           /*  End Collection,                         */
+
+		0x05, 0x0B,                     /*  Usage Page (Telephony),                 */
+		0x09, 0x05,                     /*  Usage (05h),                            */
+		0xA1, 0x01,                     /*  Collection (Application),               */
+		0x85, 0x05,                     /*      Report ID (5),                      */
+		0x15, 0x00,                     /*      Logical Minimum (0),                */
+		0x25, 0x01,                     /*      Logical Maximum (1),                */
+		0x09, 0x20,                     /*      Usage (20h),                        */
+		0x75, 0x01,                     /*      Report Size (1),                    */
+		0x95, 0x01,                     /*      Report Count (1),                   */
+		0x81, 0x22,                     /*      Input (Variable, No Preferred),     */
+		0x09, 0x2F,                     /*      Usage (2Fh),                        */
+		0x09, 0x21,                     /*      Usage (21h),                        */
+		0x09, 0x24,                     /*      Usage (24h),                        */
+		0x09, 0x26,                     /*      Usage (26h),                        */
+		0x75, 0x01,                     /*      Report Size (1),                    */
+		0x95, 0x04,                     /*      Report Count (4),                   */
+		0x81, 0x06,                     /*      Input (Variable, Relative),         */
+		0x09, 0x07,                     /*      Usage (07h),                        */
+		0x05, 0x09,                     /*      Usage Page (Button),                */
+		0x09, 0x01,                     /*      Usage (01h),                        */
+		0x75, 0x01,                     /*      Report Size (1),                    */
+		0x95, 0x01,                     /*      Report Count (1),                   */
+		0x81, 0x02,                     /*      Input (Variable),                   */
+		0x75, 0x01,                     /*      Report Size (1),                    */
+		0x95, 0x02,                     /*      Report Count (2),                   */
+		0x81, 0x01,                     /*      Input (Constant),                   */
+		0x05, 0x08,                     /*      Usage Page (LED),                   */
+		0x15, 0x00,                     /*      Logical Minimum (0),                */
+		0x25, 0x01,                     /*      Logical Maximum (1),                */
+		0x09, 0x17,                     /*      Usage (17h),                        */
+		0x09, 0x09,                     /*      Usage (09h),                        */
+		0x09, 0x18,                     /*      Usage (18h),                        */
+		0x09, 0x20,                     /*      Usage (20h),                        */
+		0x09, 0x21,                     /*      Usage (21h),                        */
+		0x75, 0x01,                     /*      Report Size (1),                    */
+		0x95, 0x05,                     /*      Report Count (5),                   */
+		0x91, 0x22,                     /*      Output (Variable, No Preferred),    */
+		0x75, 0x01,                     /*      Report Size (1),                    */
+		0x95, 0x03,                     /*      Report Count (3),                   */
+		0x91, 0x01,                     /*      Output (Constant),                  */
+		0xC0,                           /*  End Collection,                         */
+
+		0x06, 0x07, 0xFF,               /*  Usage Page (FF07h),                     */
+		0x0A, 0x22, 0x02,               /*  Usage (0222h),                          */
+		0xA1, 0x01,                     /*  Collection (Application),               */
+		0x85, 0x24,                     /*      Report ID (36),                     */
+		0x75, 0x08,                     /*      Report Size (8),                    */
+		0x95, 0x3F,                     /*      Report Count (63),                  */
+		0x15, 0x00,                     /*      Logical Minimum (0),                */
+		0x26, 0xFF, 0x00,               /*      Logical Maximum (255),              */
+		0x09, 0x01,                     /*      Usage (01h),                        */
+		0xB1, 0x02,                     /*      Feature (Variable),                 */
+		0x85, 0x27,                     /*      Report ID (39),                     */
+		0x95, 0x3F,                     /*      Report Count (63),                  */
+		0x09, 0x02,                     /*      Usage (02h),                        */
+		0x81, 0x02,                     /*      Input (Variable),                   */
+		0xC0                            /*  End Collection                          */
+	}
+};
 #elif defined (CONFIG_MCU_UDC_HID_PROTOCOL_HUACHUANGSHIXUN)
 static struct hidg_func_descriptor our_hid_data = {
     .subclass            = 0, /* No subclass */

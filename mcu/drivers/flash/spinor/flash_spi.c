@@ -19,6 +19,7 @@
 #include <base_addr.h>
 #include <driver/irq.h>
 #include <board_config.h>
+#include "spi_nor_ids.h"
 
 #ifndef FLASH_BLOCK_SIZE
 #define FLASH_BLOCK_SIZE 0x10000
@@ -43,7 +44,7 @@ struct spi_flash
 	int  index;
 	unsigned int  size;
 	unsigned int  addr_width;
-	sflash_info   *info;
+	NORFLASH_INFO_T   *info;
 	unsigned char command[CMD_SIZE];
 	int (*program_page)(unsigned int addr, const void *buf, unsigned int len);
 	int (*read_data)(unsigned int from, unsigned char *buf,unsigned int len);
@@ -51,153 +52,6 @@ struct spi_flash
 static struct spi_flash g_flash_info = { -1, 0, 0, NULL};
 struct flash_dev flash_spi_dev;
 
-SECTION_SRAM_RODATA
-static sflash_info sflash_data[] = {
-	/*--- en25qxx spi flash, eon silicon solution ---*/
-	/* P25Q16SH 16 MBit devices. */
-	{"P25Q16SH",    0x00856015,   0x200000,  DUAL_READ | QUAD_READ},
-	/* en25f16-100HIP 16 MBit devices. */
-	{"en25f16",    0x001c3115,   0x200000,   DUAL_READ },
-	/* en25q16 16 MBit devices. */
-	{"en25q16",    0x001c3015,   0x200000,   DUAL_READ },
-	/* en25qh16-104HIP 16 MBit devices. */
-	{"en25qh16",   0x001c7015,   0x200000,   DUAL_READ },
-	/* en25f32 32 MBit devices. */
-	{"en25f32",    0x001c3116,   0x400000,   DUAL_READ },
-	/* en25q32b-104HIP 32 MBit devices. */
-	{"en25q32",    0x001c3016,   0x400000,   DUAL_READ },
-	/* en25qh32b-104HIP 32 MBit devices. */
-	{"en25qh32b",  0x001c7016,   0x400000,   DUAL_READ | QUAD_READ },
-	/* en25qh64a-104HIP 64 MBit devices. */
-	{"en25qh64a",  0x001c7017,   0x800000,   DUAL_READ | QUAD_READ },
-	/* en25q64-104HIP 64 MBit devices. */
-	{"en25q64",    0x001c3017,   0x800000,  DUAL_READ },
-	/* en25q128_d 128 MBit devices.*/
-	{"en25q128",   0x001c3018,   0x1000000,  DUAL_READ },
-	/* en25qh128_d 128 MBit devices. */
-	{"en25qh128",  0x001c7018,   0x1000000,  DUAL_READ },
-
-	/*--- f25lxx spi flash, elite semiconductor ---*/
-	/* f25l16pa  16 MBit devices. */
-	{"f25l016",    0x008c2115,   0x200000,   DUAL_READ  },
-	/* f25l032qa 32 MBit devices.*/
-	{"f25l032",    0x008c2116,   0x400000,   DUAL_READ  },
-
-	/*--- gd25xx spi flash, GigaDevice ---*/
-	/* gd25q16 16 MBit devices. */
-	{"gd25q16",    0x00c84015,   0x200000,   DUAL_READ | QUAD_READ },
-	{"gd25ve16c",  0x00c84215,   0x200000,   DUAL_READ | QUAD_READ },
-	/* gd25q32 32 MBit devices.*/
-	{"gd25q32",    0x00c84016,   0x400000,   DUAL_READ | QUAD_READ },
-	/* gd25q64 64 MBit devices. */
-	{"gd25q64",    0x00c84017,   0x800000,  DUAL_READ | QUAD_READ },
-	/* gd25q128 128 MBit devices.*/
-	{"gd25q128",   0x00c84018,   0x1000000,  DUAL_READ | QUAD_READ },
-
-	/*--- m25pxx spi flash, micron(numonyx) ---*/
-#ifndef CONFIG_MCU_ENABLE_SPI_NOR_USE_4K_SECTORS
-	/* flash m25p16 16MBit devices.*/
-	{"m25p016",    0x00202015,   0x200000,   DUAL_READ },
-	/* flash m25p128 128MBit devices.*/
-	{"m25p128",    0x00202018,   0x1000000,  DUAL_READ },
-#endif
-	/* flash n25q032pa 32MBit devices.*/
-	{"n25q032",    0x0020ba16,   0x400000,   DUAL_READ },
-	/* flash n25q064 64MBit devices.*/
-	{"n25q064",    0x0020ba17,   0x800000,  DUAL_READ },
-	/* flash n25q128 128MBit devices.*/
-	{"n25q128",    0x0020ba18,   0x1000000,  DUAL_READ },
-
-	/*--- MXIC ---*/
-	/* mx25l1606E 16 MBit devices.*/
-	{"mx25l16",    0x00c22015,   0x200000,   DUAL_READ  },
-	/* mx25l3206E 32 MBit devices.*/
-	{"mx25l32",    0x00c22016,   0x400000,   DUAL_READ  },
-	/* mx25l6433F 64 MBit devices.*/
-	{"mx25l64",    0x00c22017,   0x800000,  DUAL_READ | QUAD_READ },
-	/* mx25l12835E 128 MBit devices.*/
-	{"mx25l128",   0x00c22018,   0x1000000,  DUAL_READ  },
-	/* mx25l25635F 256 MBit devices.*/
-	{"mx25l256",   0x00c22019,   0x2000000,  DUAL_READ  },
-
-	/*--- winbond ---*/
-	/* w25q16bv /W25Q16 16 MBit devices. */
-	{"w25q16",     0x00ef4015,   0x200000,   DUAL_READ | QUAD_READ },
-	/* w25q32bv /W25Q32 32 MBit devices. */
-	{"w25q32",     0x00ef4016,   0x400000,   DUAL_READ | QUAD_READ },
-	/* w25q32dw 32 MBit devices. */
-	{"w25q32dw",   0x00ef6016,   0x400000,   DUAL_READ | QUAD_READ },
-	/* w25q64bv /W25Q64 64 MBit devices. */
-	{"w25q64",     0x00ef4017,   0x800000,  DUAL_READ | QUAD_READ },
-	/* w25q128bv /W25Q128 128 MBit devices. */
-	{"w25q128",    0x00ef4018,   0x1000000,  DUAL_READ | QUAD_READ },
-	/* w25q256bv /W25Q256 256 MBit devices. */
-	{"w25q256",    0x00ef4019,   0x2000000,  DUAL_READ | QUAD_READ },
-
-#ifndef CONFIG_MCU_ENABLE_SPI_NOR_USE_4K_SECTORS
-	/*--- spansion ---*/
-	/* s25fl032p 32 MBit devices.*/
-	{"s25fl032p",   0x00010215,   0x400000,   DUAL_READ },
-	/* s25fl064p 64 MBit devices.*/
-	{"s25fl064p",   0x00010216,   0x800000,   DUAL_READ },
-	/* s25fl128p 128 MBit devices.*/
-	{"s25fl128p",   0x00012018,   0x1000000,  DUAL_READ },
-	/* s25fl256s 128 MBit devices.*/
-	{"s25fl256s",   0x00010219,   0x2000000,  DUAL_READ },
-#endif
-
-	/*--- spi flash, pmc ---*/
-	/* pm25lq032  32 MBit devices.*/
-	{"pm25lq032",  0x007f9d46,   0x400000,   DUAL_READ },
-
-	/*--- paragon ---*/
-	/*pm25f32  32 MBit devices.*/
-	{"pn25f32",    0x00e04016,   0x400000,   DUAL_READ },
-
-	/*--- issi ---*/
-	/*ic25lp064  64 MBit devices.*/
-	{"ic25lp064",  0x009d6017,   0x800000,  DUAL_READ },
-
-	/*--- 芯天下 ---*/
-	/*xt25f04b  4 MBit devices.*/
-	{"xt25f04b",   0x000b4013,   0x80000,   DUAL_READ | QUAD_READ },
-	/*xt25f08b  8 MBit devices.*/
-	{"xt25f08b",   0x000b4014,   0x100000,   DUAL_READ | QUAD_READ },
-	/*xt25f16b  16 MBit devices.*/
-	{"xt25f16b",   0x000b4015,   0x200000,   DUAL_READ | QUAD_READ },
-	/*xt25f32b  32 MBit devices.*/
-	{"xt25f32b",   0x000b4016,   0x400000,   DUAL_READ | QUAD_READ },
-
-	/*--- Boya Microelectronics ---*/
-	/*by25q16bs 16 Mbit devices.*/
-	{"by25q16bs",  0x00684015,   0x200000,   DUAL_READ | QUAD_READ },
-	/*by25q32bs 32 Mbit devices.*/
-	{"by25q32bs",  0x00684016,   0x400000,   DUAL_READ },
-	/*by25q64as 64 Mbit devices.*/
-	{"by25q64as",  0x00684017,   0x800000,  DUAL_READ },
-
-	/*--- yichu technology ---*/
-	/*YC25Q16W  16 Mbit devices.*/
-	{"YC25Q16W",   0x005e4015,   0x200000,   DUAL_READ },
-
-	/*--- Wuhan Xinxin---*/
-	/* XM25QH16C 16Mbit devices.*/
-	{"xm25qh16c",  0x00204015,   0x200000,   DUAL_READ | QUAD_READ },
-	/* XM25QH32B 32Mbit devices.*/
-	{"xm25qh32b",  0x00204016,   0x400000,   DUAL_READ | QUAD_READ },
-
-	/*--- Zbit ---*/
-	/* ZB25VQ32B 16Mbit devices.*/
-	{"zb25vq16a",  0x005e6015,   0x200000,   DUAL_READ | QUAD_READ },
-	/* ZB25VQ32B 32Mbit devices.*/
-	{"zb25vq32b",  0x005e4016,   0x400000,   DUAL_READ | QUAD_READ },
-
-
-    /*--- Zetta ---*/
-    {"zb25q16b",   0x00ba6015,   0x200000,   DUAL_READ | QUAD_READ },
-
-	{NULL,         0x00,         0x00,       0 },            //end
-};
 
 SECTION_SRAM_TEXT
 static inline int wait_bus_ready(void)
@@ -553,25 +407,25 @@ static int sflash_detect(struct spi_flash *flash)
 		return -1;
 
 	printf("Flash JEDEC = %#x", jedec);
-	for(i = 0; sflash_data[i].jedec_id; i++){
-		if (jedec == sflash_data[i].jedec_id) {
+	for(i = 0; spinor_list[i].jedec_id; i++){
+		if (jedec == spinor_list[i].jedec_id) {
 			flash->index = i;
-			flash->size  = sflash_data[i].size;
+			flash->size  = spinor_list[i].size;
 			flash->addr_width = 3;
-			flash->info  = &sflash_data[i];
-			printf(", model = %s.\n", sflash_data[i].name);
+			flash->info  = &spinor_list[i];
+			printf(", model = %s.\n", spinor_list[i].name);
 			break;
 		}
 	}
 
 	if (flash->index < 0){
-		for (i = 0; sflash_data[i].jedec_id; i++) {
+		for (i = 0; spinor_list[i].jedec_id; i++) {
 			//if the spi flash not supported/exit, we assume it is SFLASH_MX_25L3205 to test
-			if(0x00c22016 == sflash_data[i].jedec_id){
+			if(0x00c22016 == spinor_list[i].jedec_id){
 				flash->index = i;
-				flash->size  = sflash_data[i].size;
+				flash->size  = spinor_list[i].size;
 				flash->addr_width = 3;
-				flash->info= &sflash_data[i];
+				flash->info= &spinor_list[i];
 				break;
 			}
 		}

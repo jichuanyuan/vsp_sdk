@@ -31,4 +31,8 @@ ifeq ($(CONFIG_VSP_I2SIN_SLAVE_PLAYER_ENABLE), y)
 common_objs += vsp/common/vsp_i2sin_slave_player.o
 endif
 
+ifeq ($(CONFIG_VSP_STANDBY_FUNCTION_ENABLE), y)
+common_objs += vsp/common/vsp_standby.o
+endif
+
 

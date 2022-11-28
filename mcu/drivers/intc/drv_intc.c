@@ -12,6 +12,7 @@
 
 #include <base_addr.h>
 #include <driver/irq.h>
+#include <csi_core.h>
 
 #include "drv_intc.h"
 
@@ -386,3 +387,12 @@ SECTION_SRAM_TEXT void HandleDabort(void)
 }
 
 
+uint32_t gx_lock_irq_save(void)
+{
+    return csi_irq_save();
+}
+
+void gx_unlock_irq_restore(uint32_t irq_state)
+{
+    csi_irq_restore(irq_state);
+}

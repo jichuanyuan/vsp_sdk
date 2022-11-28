@@ -15,6 +15,7 @@
 enum {
     KWS_TYPE_MAJOR = 1,             // 1 << 0
     KWS_TYPE_DEALY2DECODE = 0x40,   // 该唤醒词延迟唤醒 1<<6
+    KWS_TYPE_DEALY2DECODE_MASK = 0xf<<16,   // 延迟帧数 Mask 1<<6
     KWS_TYPE_REF_KWS = 0x10,        // 该唤醒词只有ref通道去做唤醒 1<<4
     KWS_TYPE_USE_BS  = 1<<5,        // 该唤醒词会经过Beamsearch进行二次确认压串词
 };
@@ -41,7 +42,9 @@ typedef enum {
     VSP_PARAM_TYPE_VMA_CONFIG,
     VSP_PARAM_TYPE_CMD,
     VSP_PARAM_TYPE_MIC_GAIN_CONTROL,
-    VSP_PARAM_TYPE_REF_GAIN_CONTROL
+    VSP_PARAM_TYPE_REF_GAIN_CONTROL,
+    VSP_PARAM_TYPE_UAC_DOWN_CONFIG,
+    VSP_PARAM_TYPE_UAC_DOWN_STATE
 } VSP_PARAM_TYPE;
 
 typedef struct {
@@ -129,6 +132,17 @@ typedef struct {
 }VSP_PARAM_REF_GAIN_CONTROL;
 
 typedef struct {
+    unsigned char   *uac_d_buff_addr;
+    short           uac_d_buff_size;
+    char            uac_d_channal;
+} VSP_PARAM_UAC_DOWN_CONFIG;
+
+typedef struct {
+    unsigned char   *uac_d_r_addr;
+    char            uac_d_onoff;
+} VSP_PARAM_UAC_DOWN_STATE;
+
+typedef struct {
     unsigned int    version;
     VSP_PARAM_TYPE  type;
     union {
@@ -142,6 +156,8 @@ typedef struct {
         VSP_PARAM_CMD           cmd;
         VSP_PARAM_MIC_GAIN_CONTROL   mic_gain_control;
         VSP_PARAM_REF_GAIN_CONTROL   ref_gain_control;
+        VSP_PARAM_UAC_DOWN_CONFIG    uac_down_config;
+        VSP_PARAM_UAC_DOWN_STATE     uac_down_state;
     } param;
 } VSP_PARAM;
 
@@ -168,3 +184,4 @@ typedef struct {
 } VSP_VPA_CONFIG_HEADER;
 
 #endif /* __VSP_PARAM_H__ */
+

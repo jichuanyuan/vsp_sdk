@@ -17,7 +17,7 @@ menu "VSP Basic Functions settings"
         if VSP_LED_RING_PLAYER_ENABLE
 
             config VSP_LED_NUM
-                int "Led Number"
+                int "RGB Led Number (RGB Led:single led * 3)"
                 range 1 BOARD_LED_NUM
                 default BOARD_LED_NUM
                 help
@@ -175,5 +175,37 @@ menu "VSP Basic Functions settings"
                 default y
         endif
 
-endmenu # "VSP Basic Functions settings"
+    menuconfig VSP_STANDBY_FUNCTION_ENABLE
+        bool "Enable standby Function"
+        default n
 
+        if VSP_STANDBY_FUNCTION_ENABLE
+
+            config VSP_STANDBY_AVAD_TIMEOUT_COUNT
+                int "Avad Timeout Connt(The unit is milliseconds)"
+                default 2000
+
+            config VSP_STANDBY_DVAD_TIMEOUT_COUNT
+                int "Dvad Timeout Connt(The unit is milliseconds)"
+                default 2000
+
+            config VSP_STANDBY_KWS_TIMEOUT_COUNT
+                int "Kws Timeout Connt(The unit is milliseconds)"
+                default 9000
+
+            comment ""
+
+            config VSP_STANDBY_WAKEUP_AVAD_FUNCTION_ENABLE
+                bool "Enable Wakeup Avad"
+                default n
+
+            config VSP_STANDBY_WAKEUP_GPIO_FUNCTION_ENABLE
+                bool "Enable Wakeup Gpio"
+                default n
+
+            config VSP_STANDBY_STATE_LOOP_FUNCTION_ENABLE
+                bool "Enable Standby State Loop"
+                default y
+        endif
+
+endmenu # "VSP Basic Functions settings"

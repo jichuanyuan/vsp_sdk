@@ -40,6 +40,7 @@
 #include "common/vsp_plc_event.h"
 #include "common/vsp_uart_proxy.h"
 #include "common/vsp_agc.h"
+#include "common/vsp_standby.h"
 
 #define LOG_TAG "[PLC]"
 
@@ -65,25 +66,6 @@
 #endif
 //=================================================================================================
 #define FLASH_OFFSET_VPA_CONFIGE VPB_PART_2
-#ifdef CONFIG_VSP_PLC_MODE_ENABLE_STANDBY
-// Timeout Count
-#define AVAD_TIMEOUT_COUNT      (2000) // The unit is milliseconds
-#define DVAD_TIMEOUT_COUNT      (2000) // The unit is milliseconds
-#define KWS_TIMEOUT_COUNT       (9000) // The unit is milliseconds
-
-typedef enum {
-    VSP_STANDBY_STATE_WAIT,         // AudioIn wait for the AVAD signal
-    VSP_STANDBY_STATE_AVAD,         // Process Audio for VAD signal
-    VSP_STANDBY_STATE_DVAD,         // Process Audio for KWS signal
-    VSP_STANDBY_STATE_WAKUP,        // Wait for CPU resume
-} VSP_STANDBY_STATE;
-
-static struct {
-    VSP_STANDBY_STATE       state;
-    int                     count_down; // Count Down
-    SNPU_TASK               kws_task;
-} s_standby_state = {0};
-#endif
 
 typedef struct {
     unsigned int work_flage; //0:no work;1;write;2:read.
@@ -99,7 +81,7 @@ static FLASH_BRIDGE_HANDLE s_flash_bridge_handle = {.flash_offset = USER_STORAGE
 
 #ifdef CONFIG_VSP_PLC_ESR_WAKEUP_AFTER_KWS
 // Major Wake Up Kws Value
-static struct {
+struct {
     unsigned char process_flag;       // 1: open esr; 0: close esr
     unsigned int  process_count_down;
 } s_esr_state = {0};
@@ -315,16 +297,15 @@ static int _PlcDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
 
 #ifdef CONFIG_VSP_PLC_MODE_ENABLE_CODEC_OUT_I2S
             VSP_CONTEXT_HEADER *ctx_header = VspGetSRAMContextHeader();
+#if defined CONFIG_VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_MIC0
             int frame_length       = ctx_header->frame_length * ctx_header->sample_rate / 1000;
             int context_sample_num = frame_length * ctx_header->frame_num_per_context;
-#if defined CONFIG_VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_MIC0
             int context_num_per_channel = ctx_header->frame_num_per_channel / ctx_header->frame_num_per_context;
             int current_context_index = context->ctx_index % context_num_per_channel;
             unsigned int current_mic_addr = (unsigned int)(ctx_header->mic_buffer + context_sample_num * current_context_index);
             void *play_addr = (void *)(current_mic_addr - (unsigned int)ctx_header->mic_buffer);
-#elif defined CONFIG_VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_OUTPUT
-            void *play_addr = (void *)((unsigned int)(context->out_buffer + context_sample_num * \
-                CONFIG_VSP_PLC_MODE_CODEC_OUTPUT_CHANNEL_NUM) - (unsigned int)ctx_header->ctx_buffer);
+#elif defined CONFIG_VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_OUTPUT0
+            void *play_addr = (void *)((unsigned int)context->out_buffer - (unsigned int)ctx_header->ctx_buffer);
 #endif
             int   play_size = (ctx_header->out_buffer_size / ctx_header->out_num) / 8 * 8;
 
@@ -349,53 +330,7 @@ static int _PlcDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
 #endif
 
 #ifdef CONFIG_VSP_PLC_MODE_ENABLE_STANDBY
-#ifdef CONFIG_VSP_PLC_WORKS_ON_SRAM
-            VSP_CONTEXT_HEADER *ctx_header = VspGetSRAMContextHeader();
-#else
-            VSP_CONTEXT_HEADER *ctx_header = VspGetDDRContextHeader();
-#endif
-
-            int context_length = ctx_header->frame_length * ctx_header->frame_num_per_context;
-            if (s_standby_state.state == VSP_STANDBY_STATE_AVAD) {
-                if (context->vad) { // if VAD, switch to DVAD
-                    s_standby_state.state = VSP_STANDBY_STATE_DVAD;
-                    s_standby_state.count_down = DVAD_TIMEOUT_COUNT / context_length;
-                }
-                else {  // Count down
-                    s_standby_state.count_down--;
-                    if (!s_standby_state.count_down) {
-                        s_standby_state.state = VSP_STANDBY_STATE_WAIT;
-                    }
-                }
-            }
-            else if (s_standby_state.state == VSP_STANDBY_STATE_DVAD) {
-                if (context->vad) {
-                    s_standby_state.count_down = DVAD_TIMEOUT_COUNT / context_length;
-                    if (context->kws) {
-                        s_standby_state.state = VSP_STANDBY_STATE_WAKUP;
-                    }
-                }
-                else {  // Count down
-                    s_standby_state.count_down--;
-                    if (!s_standby_state.count_down) {
-                        s_standby_state.state = VSP_STANDBY_STATE_AVAD;
-                        s_standby_state.count_down = AVAD_TIMEOUT_COUNT / context_length;
-                    }
-                }
-            }
-            else if (s_standby_state.state == VSP_STANDBY_STATE_WAKUP) {
-                if (context->vad) {
-                    s_standby_state.count_down = KWS_TIMEOUT_COUNT / context_length;
-                    s_standby_state.state = VSP_STANDBY_STATE_WAKUP;
-                }
-                else {  // Count down
-                    s_standby_state.count_down--;
-                    if (!s_standby_state.count_down) {
-                        s_standby_state.state = VSP_STANDBY_STATE_AVAD;
-                        s_standby_state.count_down = AVAD_TIMEOUT_COUNT / context_length;
-                    }
-                }
-            }
+            VspStandbyStateLoop(context);
 #endif
             if (context->vad != s_uac_state.vad_value) {
                 if ((context->ctx_index - s_uac_state.ctx_last_index) > 2) {
@@ -447,6 +382,95 @@ static int _PlcDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
 
 //=================================================================================================
 
+static int _UacVolumeCtrlCallback(enum UAC2_CONTROL_DIRECTION dir, unsigned int volume)
+{
+    switch (dir) {
+        case UAC2_CONTROL_DOWNSTREAM:
+            {
+                PLC_EVENT plc_event = {.event_id = UAC_DOWN_SET_VOLUME, .uac_volume = volume};
+                VspTriggerPlcEvent(plc_event);
+                AudioOutSetVolume(AUDIO_OUT_ROUTE_BUFFER, volume);
+            }
+            break;
+
+        case UAC2_CONTROL_UPSTREAM:
+            break;
+
+        default:
+            break;
+    }
+    return 0;
+}
+
+static int _UacMuteCtrlCallback(enum UAC2_CONTROL_DIRECTION dir, int mute)
+{
+    switch (dir) {
+        case UAC2_CONTROL_DOWNSTREAM:
+            AudioOutSetMute(AUDIO_OUT_ROUTE_BUFFER, mute);
+            break;
+
+        case UAC2_CONTROL_UPSTREAM:
+            break;
+
+        default:
+            break;
+    }
+    return 0;
+}
+
+int _UacAGCCtrlCallback(enum UAC2_CONTROL_DIRECTION dir, int open)
+{
+    switch (dir) {
+        case UAC2_CONTROL_DOWNSTREAM:
+            break;
+
+        case UAC2_CONTROL_UPSTREAM:
+            break;
+
+        default:
+            break;
+    }
+    return 0;
+}
+
+int _UacBassBoostCtrlCallback(enum UAC2_CONTROL_DIRECTION dir, int open)
+{
+    switch (dir) {
+        case UAC2_CONTROL_DOWNSTREAM:
+            break;
+
+        case UAC2_CONTROL_UPSTREAM:
+            break;
+
+        default:
+            break;
+    }
+    return 0;
+}
+
+static int _UacConnectNotifyCallback(enum notify_status_type type, unsigned int state)
+{
+    switch (type) {
+        case NOTIFY_STATUS_DEVICE:
+            break;
+        case NOTIFY_STATUS_FUNCTION_UAC_UPSTREAM:
+            break;
+        case NOTIFY_STATUS_FUNCTION_UAC_DOWNSTREAM:
+            break;
+        case NOTIFY_STATUS_FUNCTION_HID:
+            break;
+        default:
+            break;
+    }
+
+    return 0;
+}
+
+static unsigned int _UacGetSdcAddrCallback(void)
+{
+    return AudioOutGetSdcAddr();
+}
+
 static const UAC2_DEVICE_DESCRIPTION _uac2_device_description = {
     .sound_card_name_in_windows = CONFIG_VSP_UAC_NAME_IN_WINDOWS,
     .manufacturer_name          = CONFIG_VSP_UAC_MANUFACTURER_NAME,
@@ -455,13 +479,13 @@ static const UAC2_DEVICE_DESCRIPTION _uac2_device_description = {
 };
 
 static UAC2_CALLBACKS s_uac2_callback = {
-    .volume_callback                 = NULL,
-    .mute_callback                   = NULL,
-    .auto_gain_control_callback      = NULL,
-    .bass_boost_callback             = NULL,
+    .volume_callback                 = _UacVolumeCtrlCallback,
+    .mute_callback                   = _UacMuteCtrlCallback,
+    .auto_gain_control_callback      = _UacAGCCtrlCallback,
+    .bass_boost_callback             = _UacBassBoostCtrlCallback,
 
-    .notify_callback                 = NULL,
-    .audio_out_get_sdc_addr_callback = NULL,
+    .notify_callback                 = _UacConnectNotifyCallback,
+    .audio_out_get_sdc_addr_callback = _UacGetSdcAddrCallback,
 };
 
 //=================================================================================================
@@ -505,6 +529,8 @@ static int _PlcAudioInRecordCallback(int frame_index, void *priv)
         VspGetPlcStatus(PST_SWITCH_VPA_MODE, &plc_status);
         if (plc_status.vpa_mode == PLC_STATUS_VPA_TALKING) {
             message.header.param = VSP_PROCESS_TALKING;
+        } else if (plc_status.vpa_mode == PLC_STATUS_VPA_NOISY) {
+            message.header.param = VSP_PROCESS_NOISY;
         } else if (plc_status.vpa_mode == PLC_STATUS_VPA_ACTIVE) {
             message.header.param = VSP_PROCESS_ACTIVE;
         } else if (plc_status.vpa_mode == PLC_STATUS_VPA_TEST) {
@@ -577,15 +603,31 @@ static int _PlcWatchDogLevelCallback(int tmp, void *priv)
 
 //=================================================================================================
 
+#ifdef CONFIG_VSP_PLC_MODE_CAPTURE_SAMPLE_RATE_16K
+#define VSP_PLC_MODE_CAPTURE_SAMPLE_RATE 16000
+#elif defined (CONFIG_VSP_PLC_MODE_CAPTURE_SAMPLE_RATE_32K)
+#define VSP_PLC_MODE_CAPTURE_SAMPLE_RATE 32000
+#elif defined (CONFIG_VSP_PLC_MODE_CAPTURE_SAMPLE_RATE_48K)
+#define VSP_PLC_MODE_CAPTURE_SAMPLE_RATE 48000
+#elif defined (CONFIG_VSP_PLC_MODE_CAPTURE_SAMPLE_RATE_64K)
+#define VSP_PLC_MODE_CAPTURE_SAMPLE_RATE 64000
+#elif defined (CONFIG_VSP_PLC_MODE_CAPTURE_SAMPLE_RATE_80K)
+#define VSP_PLC_MODE_CAPTURE_SAMPLE_RATE 80000
+#elif defined (CONFIG_VSP_PLC_MODE_CAPTURE_SAMPLE_RATE_96K)
+#define VSP_PLC_MODE_CAPTURE_SAMPLE_RATE 96000
+#else
+#define VSP_PLC_MODE_CAPTURE_SAMPLE_RATE 16000
+#endif
+
 static int _UacInit(void)
 {
 #ifdef CONFIG_VSP_PLC_MODE_ENABLE_CAPTURE
-#define UAC_CAPTURE_CHANNEL_NUM  CONFIG_VSP_OUT_INTERLACED_NUM
+#define UAC_CAPTURE_CHANNEL_NUM ((CONFIG_VSP_OUT_INTERLACED_NUM * VSP_SAMPLE_RATE) / VSP_PLC_MODE_CAPTURE_SAMPLE_RATE)
 #define UAC_PLAYBACK_CHANNEL_NUM 2
 
     UAC2_CHANNEL_CONFIG vsp_to_uac2_channel_config;
     vsp_to_uac2_channel_config.channel_mask = (1 << UAC_CAPTURE_CHANNEL_NUM) - 1;
-    vsp_to_uac2_channel_config.sample_rate = 16000;
+    vsp_to_uac2_channel_config.sample_rate = VSP_PLC_MODE_CAPTURE_SAMPLE_RATE;
 
     UAC2_CHANNEL_CONFIG uac2_to_ref_channel_config;
     uac2_to_ref_channel_config.channel_mask = (1 << UAC_PLAYBACK_CHANNEL_NUM) - 1;
@@ -643,7 +685,7 @@ static int _CodecInit(void)
 #if defined CONFIG_VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_MIC0
     buffer_config.buffer_addr = (const short *) ctx_header->mic_buffer;
     buffer_config.buffer_size = (ctx_header->mic_buffer_size + 1023) / 1024 * 1024;
-#elif defined CONFIG_VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_OUTPUT
+#elif defined CONFIG_VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_OUTPUT0
     buffer_config.buffer_addr = (const short *) ctx_header->ctx_buffer;
     buffer_config.buffer_size = (ctx_header->ctx_size * ctx_header->ctx_num + 1023) / 1024 * 1024;
 #endif
@@ -667,20 +709,32 @@ static int _CodecInit(void)
 }
 
 //=================================================================================================
+#ifdef CONFIG_VSP_PLC_MODE_WAKEUP_GPIO
+static int _ButtonGpioCallbackStandby(unsigned int port, void *pdata)
+{
+    VspStandbyStateSet(VSP_STANDBY_STATE_WAIT);
+    GpioDisableTrigger(CONFIG_VSP_PLC_MODE_WAKEUP_GPIO_PORT);
+    return 0;
+}
+
+static int _ButtonGpioCallbackWakeup(unsigned int port, void *pdata)
+{
+    VspStandbyStateSet(VSP_STANDBY_STATE_AVAD);
+    GpioDisableTrigger(CONFIG_VSP_PLC_MODE_WAKEUP_GPIO_PORT);
+
+    if (GpioEnableTrigger(CONFIG_VSP_PLC_MODE_WAKEUP_GPIO_PORT, GPIO_TRIGGER_EDGE_FALLING, _ButtonGpioCallbackStandby, NULL)) {
+        printf(LOG_TAG"GpioEnableTrigger Failed !\n");
+        return -1;
+    }
+
+    return 0;
+}
+#endif
 
 #ifdef CONFIG_VSP_PLC_MODE_ENABLE_STANDBY
 static int _StandbyAudioInAvadCallback(uint8_t state, void *priv)
 {
-#ifdef CONFIG_VSP_PLC_WORKS_ON_SRAM
-    VSP_CONTEXT_HEADER *ctx_header = VspGetSRAMContextHeader();
-#else
-    VSP_CONTEXT_HEADER *ctx_header = VspGetDDRContextHeader();
-#endif
-
-    int context_length = ctx_header->frame_length * ctx_header->frame_num_per_context;
-    BoardResume();
-    s_standby_state.state      = VSP_STANDBY_STATE_AVAD;
-    s_standby_state.count_down = AVAD_TIMEOUT_COUNT / context_length;
+    VspStandbyStateSet(VSP_STANDBY_STATE_AVAD);
     return 0;
 }
 
@@ -694,6 +748,41 @@ static int _StandbyInitAudioIn(void)
         printf(LOG_TAG"Failed to initialize the Audio In Device!\n");
         return -1;
     }
+    return 0;
+}
+
+static int _PlcModeSuspend(void)
+{
+#ifdef CONFIG_VSP_PLC_MODE_ENABLE_WATCHDOG
+    WatchdogDone();
+#endif
+#ifdef CONFIG_VSP_PLC_MODE_ENABLE_SEND_HID
+    HidClose(s_uac_state.hid_handle);
+#endif
+    UsbCompositeDone();
+    AudioInDone();
+    VspSuspendVpa();
+
+    _StandbyInitAudioIn();
+#ifdef CONFIG_VSP_PLC_MODE_WAKEUP_GPIO
+    if (GpioEnableTrigger(CONFIG_VSP_PLC_MODE_WAKEUP_GPIO_PORT, GPIO_TRIGGER_EDGE_FALLING, _ButtonGpioCallbackWakeup, NULL)) {
+        printf(LOG_TAG"GpioEnableTrigger Failed !\n");
+        return -1;
+    }
+#endif
+    return 0;
+}
+
+static int _PlcModeResume(void)
+{
+    gx_disable_irq();
+    _UacInit();
+    gx_enable_irq();
+
+    VspResumeVpa();
+#ifdef CONFIG_VSP_PLC_MODE_ENABLE_WATCHDOG
+    WatchdogInit(CONFIG_VSP_PLC_WATCHDOG_RESET_TIMEOUT, CONFIG_VSP_PLC_WATCHDOG_LEVEL_TIMEOUT, _PlcWatchDogLevelCallback);
+#endif
     return 0;
 }
 #endif
@@ -744,9 +833,6 @@ static int _PlcModeInit(VSP_MODE_TYPE prev_mode)
 
     s_uac2_callback.ain_buff_handle = s_uac_state.audio_in_handle;
 
-    // Start UAC
-    _UacInit();
-
     _CodecInit();
 
     mdelay(50); // wait LOAD_DSP to initialize
@@ -780,12 +866,17 @@ static int _PlcModeInit(VSP_MODE_TYPE prev_mode)
 
     s_uac_state.uac_state = 1;
 
+#ifdef CONFIG_VSP_PLC_MODE_ENABLE_STANDBY
+    VSP_STANDBY standby;
+    standby.state   = VSP_STANDBY_STATE_WAIT;
+    standby.Suspend = _PlcModeSuspend;
+    standby.Resume  = _PlcModeResume;
+    VspStandbyInit(&standby);
+#endif
+
     VspInitializePlcEvent();
     PLC_EVENT plc_event = {.event_id = VSP_WAKE_UP_EVENT_ID};
     VspTriggerPlcEvent(plc_event);
-#ifdef CONFIG_VSP_PLC_MODE_ENABLE_STANDBY
-    s_standby_state.state = VSP_STANDBY_STATE_WAIT;
-#endif
 
 #ifdef CONFIG_VSP_PLC_ENABLE_LOAD_VPA_CONFIG_FROM_FLASH
     VspLoadVpaConfigFromFlash(FLASH_OFFSET_VPA_CONFIGE, (unsigned char *)s_audio_out_buffer);
@@ -797,6 +888,9 @@ static int _PlcModeInit(VSP_MODE_TYPE prev_mode)
     VspAudioInInitAgcConfig(NULL);
     VspAudionInSetAgcSmoothParam(50);
 #endif
+
+    // Start UAC
+    _UacInit();
     printf(LOG_TAG"Init PLC mode done with %d ms\n", get_time_ms() - start);
     return 0;
 }
@@ -821,6 +915,10 @@ static void _PlcModeDone(VSP_MODE_TYPE next_mode)
     AudioBuffMngrDone(s_uac_state.audio_out_handle);
 
     VspCleanupVpa();
+
+#ifdef CONFIG_VSP_PLC_MODE_ENABLE_STANDBY
+    VspStandbyDone();
+#endif
 
     memset(&s_uac_state, 0, sizeof(s_uac_state));
     printf(LOG_TAG"Exit PLC mode\n");
@@ -860,47 +958,16 @@ static void _UacUpdateUI(void)
         // switch to sub-idle mode
         s_uac_state.sub_mode_last_index = 0;
     }
-
+#ifdef CONFIG_VSP_PLC_ENABLE_PLC_LED
     LedSetPixel(0, s_uac_sub_mode_list[s_uac_state.sub_mode_last_index].pixel);
     LedFlush();
+#endif
 
     if (s_uac_sub_mode_list[s_uac_state.sub_mode_last_index].proce)
         s_uac_sub_mode_list[s_uac_state.sub_mode_last_index].proce();
 }
 
-#ifdef CONFIG_VSP_PLC_MODE_WAKEUP_GPIO
-static int _ButtonGpioCallbackStandby(unsigned int port, void *pdata)
-{
 
-    s_standby_state.state      = VSP_STANDBY_STATE_WAIT;
-    s_standby_state.count_down = 0;
-
-    GpioDisableTrigger(CONFIG_VSP_PLC_MODE_WAKEUP_GPIO_PORT);
-    return 0;
-}
-static int _ButtonGpioCallbackWakeup(unsigned int port, void *pdata)
-{
-#ifdef CONFIG_VSP_PLC_WORKS_ON_SRAM
-    VSP_CONTEXT_HEADER *ctx_header = VspGetSRAMContextHeader();
-#else
-    VSP_CONTEXT_HEADER *ctx_header = VspGetDDRContextHeader();
-#endif
-
-    int context_length = ctx_header->frame_length * ctx_header->frame_num_per_context;
-    BoardResume();
-    s_standby_state.state      = VSP_STANDBY_STATE_AVAD;
-    s_standby_state.count_down = DVAD_TIMEOUT_COUNT / context_length;
-
-    GpioDisableTrigger(CONFIG_VSP_PLC_MODE_WAKEUP_GPIO_PORT);
-
-    if (GpioEnableTrigger(CONFIG_VSP_PLC_MODE_WAKEUP_GPIO_PORT, GPIO_TRIGGER_EDGE_FALLING, _ButtonGpioCallbackStandby, NULL)) {
-        printf(LOG_TAG"GpioEnableTrigger Failed !\n");
-        return -1;
-    }
-
-    return 0;
-}
-#endif
 
 static void _PlcModeTick(void)
 {
@@ -926,56 +993,22 @@ static void _PlcModeTick(void)
     }
 #endif
 #ifdef CONFIG_VSP_PLC_MODE_ENABLE_STANDBY
-    if (s_standby_state.state == VSP_STANDBY_STATE_WAIT) {
-        WAKEUP_SOURCE wakeup_source = 0;
-#ifdef CONFIG_VSP_PLC_MODE_ENABLE_WATCHDOG
-        WatchdogDone();
-#endif
-        BoardSuspend();
-#ifdef CONFIG_VSP_PLC_MODE_ENABLE_SEND_HID
-        HidClose(s_uac_state.hid_handle);
-#endif
-        UsbCompositeDone();
-        AudioInDone();
-        VspSuspendVpa();
-
-        _StandbyInitAudioIn();
-#ifdef CONFIG_VSP_PLC_MODE_WAKEUP_AVAD
-        wakeup_source |= WAKEUP_SOURCE_AVAD;
-#endif
-
-#ifdef CONFIG_VSP_PLC_MODE_WAKEUP_GPIO
-        if (GpioEnableTrigger(CONFIG_VSP_PLC_MODE_WAKEUP_GPIO_PORT, GPIO_TRIGGER_EDGE_FALLING, _ButtonGpioCallbackWakeup, NULL)) {
-            printf(LOG_TAG"GpioEnableTrigger Failed !\n");
-            return -1;
-        }
-        wakeup_source |= WAKEUP_SOURCE_GPIO;
-#endif
-        // Sleep MCU Here!
-        printf(LOG_TAG"Sleep...");
-        ClockSleep(wakeup_source);
-
-        gx_disable_irq();
-        _UacInit();
-        gx_enable_irq();
-
-        VspResumeVpa();
-#ifdef CONFIG_VSP_PLC_MODE_ENABLE_WATCHDOG
-        WatchdogInit(CONFIG_VSP_PLC_WATCHDOG_RESET_TIMEOUT, CONFIG_VSP_PLC_WATCHDOG_LEVEL_TIMEOUT, _PlcWatchDogLevelCallback);
-#endif
-        printf("Wake!\n");
-    }
+    VspStandbyProcess();
 #endif
 
     if (s_uac_state.uac_state && !s_uac_state.led_state) {
+#ifdef CONFIG_VSP_PLC_ENABLE_PLC_LED
         LedInit();
+#endif
         s_uac_state.led_state = 1;
     }
 
     _UacUpdateUI();
 
     if (!s_uac_state.uac_state && s_uac_state.led_state) {
+#ifdef CONFIG_VSP_PLC_ENABLE_PLC_LED
         LedDone();
+#endif
         s_uac_state.led_state = 0;
     }
 

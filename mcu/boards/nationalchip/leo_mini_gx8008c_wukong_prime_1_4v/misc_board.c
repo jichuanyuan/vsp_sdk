@@ -36,10 +36,10 @@ static const PADMUX_PAD_CONFIG _pad_configs[] = {
     { 7, 4},  // SDBGTMS     | DDBGTMS     | SDA1        | PCM1INBCLK | PD1PORT07
     { 8, 4},  // SDBGTCK     | DDBGTCK     | SDA1        | PCM1INLRCK | PD1PORT08
     { 9, 4},  // SDBGTRST    | DDBGTRST    | SCL1        | PCM1INDAT0 | PD1PORT09
-    {10, 4},  // PCM0OUTMCLK | DUARTTX     | SDA0        | SPI1SCK    | PD1PORT14
-    {11, 3},  // PCM0OUTAT0  | SPI1MOSI    | SCL0        | PD1PORT15
-    {12, 2},  // PCM0OUTLRCK | SPI1CSn     | PD1PORT16
-    {13, 2},  // PCM0OUTBCLK | SPI1MISO    | PD1PORT17
+    {10, 4},  // PCMOUTMCLK  | DUARTTX     | SDA0        | SPI1SCK    | PD1PORT14
+    {11, 3},  // PCMOUTDAT0  | SPI1MOSI    | SCL0        | PD1PORT15
+    {12, 2},  // PCMOUTLRCK  | SPI1CSn     | PD1PORT16
+    {13, 2},  // PCMOUTBCLK  | SPI1MISO    | PD1PORT17
     {14, 0},  // SPI0WP      | SDA1        | PD1PORT28
     {15, 0},  // SPI0HOLD    | SCL1        | PD1PORT29
     {16, 2},  // PCM0INDAT0  | IR          | PD1PORT31
@@ -62,6 +62,7 @@ static int _BoardPadmuxSet(int pin_id, int function)
     }
 
     PadMuxSetFunction(pin_id, function);
+
     return 0;
 }
 
@@ -122,6 +123,14 @@ void BoardSetUserPinMux(void)
     ret += _BoardPadmuxSet(13, 1);
 #endif
 
+#ifdef CONFIG_BOARD_HAS_LED_G
+    ret += _BoardPadmuxSet(16, 2);
+#endif
+
+#ifdef CONFIG_BOARD_HAS_LED_B
+    ret += _BoardPadmuxSet(17, 2);
+#endif
+
     if (0 != ret) {
         PadMuxSetFunction(1, 0);
         PadMuxSetFunction(2, 0);
@@ -157,8 +166,8 @@ void BoardInit(void)
     BoardSetUserPinMux();
 
     // 重设外部flash所必须的SPI0管脚复用
-    PadMuxSetFunction(3, 0);
-    PadMuxSetFunction(4, 0);
+    PadMuxSetFunction(14, 0);
+    PadMuxSetFunction(15, 0);
 
     PadMuxDumpRegs();
 
@@ -177,10 +186,10 @@ void BoardSuspend(void)
     GpioSetDirection(CONFIG_BOARD_GPIO_MUTE_SPK, GPIO_DIRECTION_INPUT);
 
     // Turn off LED Output Enable
-    GpioSetDirection(UAC_LED_PORT_R, GPIO_DIRECTION_OUTPUT);
+    // GpioSetDirection(UAC_LED_PORT_R, GPIO_DIRECTION_OUTPUT);
     GpioSetDirection(UAC_LED_PORT_G, GPIO_DIRECTION_OUTPUT);
     GpioSetDirection(UAC_LED_PORT_B, GPIO_DIRECTION_OUTPUT);
-    GpioSetLevel(UAC_LED_PORT_R, GPIO_LEVEL_HIGH);
+    // GpioSetLevel(UAC_LED_PORT_R, GPIO_LEVEL_HIGH);
     GpioSetLevel(UAC_LED_PORT_G, GPIO_LEVEL_HIGH);
     GpioSetLevel(UAC_LED_PORT_B, GPIO_LEVEL_HIGH);
 }
@@ -194,10 +203,10 @@ void BoardResume(void)
 // LED
 int LedInit(void)
 {
-    GpioSetDirection(UAC_LED_PORT_R, GPIO_DIRECTION_OUTPUT);
+    // GpioSetDirection(UAC_LED_PORT_R, GPIO_DIRECTION_OUTPUT);
     GpioSetDirection(UAC_LED_PORT_G, GPIO_DIRECTION_OUTPUT);
     GpioSetDirection(UAC_LED_PORT_B, GPIO_DIRECTION_OUTPUT);
-    GpioSetLevel(UAC_LED_PORT_R, GPIO_LEVEL_HIGH);
+    // GpioSetLevel(UAC_LED_PORT_R, GPIO_LEVEL_HIGH);
     GpioSetLevel(UAC_LED_PORT_G, GPIO_LEVEL_HIGH);
     GpioSetLevel(UAC_LED_PORT_B, GPIO_LEVEL_HIGH);
 
@@ -209,9 +218,8 @@ int LedSetPixel(unsigned int index, LED_PIXEL pixel)
     switch (index)
     {
         case 0:
-            GpioSetLevel(UAC_LED_PORT_R, !pixel.bits.r);
-            GpioSetLevel(UAC_LED_PORT_B, !pixel.bits.b);
-            GpioSetLevel(UAC_LED_PORT_G, !pixel.bits.g);
+            GpioEnablePWM(UAC_LED_PORT_G, 25500, (unsigned int)(100 * (0xff - (pixel.bits.g ? pixel.bits.g : -1))) >> 8);
+            GpioEnablePWM(UAC_LED_PORT_B, 25500, (unsigned int)(100 * (0xff - (pixel.bits.b ? pixel.bits.b : -1))) >> 8);
             break;
         default:
             break;
@@ -227,9 +235,10 @@ int LedFlush(void)
 
 int LedDone(void)
 {
-    GpioSetLevel(UAC_LED_PORT_R, GPIO_LEVEL_HIGH);
+    // GpioSetLevel(UAC_LED_PORT_R, GPIO_LEVEL_HIGH);
     GpioSetLevel(UAC_LED_PORT_G, GPIO_LEVEL_HIGH);
     GpioSetLevel(UAC_LED_PORT_B, GPIO_LEVEL_HIGH);
 
     return 0;
 }
+

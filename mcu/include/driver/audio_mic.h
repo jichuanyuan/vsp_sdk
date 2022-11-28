@@ -308,6 +308,11 @@ typedef enum {
 int AudioInSetRefDcEnable(AUDIO_IN_REF_DC_FILTER_ENABLE enable);
 AUDIO_IN_REF_DC_FILTER_ENABLE AudioInGetRefDcEnable(void);
 
+/*
+** 需要注意，原本我们的增益会结合斩波进行配置，一旦单独配置，斩波这块会受到影响，具体该接口能不能使用需要与hjx沟通
+*/
+int AudioInSetChannelPGA(unsigned int adc, unsigned char pga_gain);
+
 //=================================================================================================
 
 #ifdef CONFIG_MCU_ENABLE_DEBUG

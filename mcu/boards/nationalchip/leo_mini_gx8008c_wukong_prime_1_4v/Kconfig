@@ -55,6 +55,14 @@ if BOARD_GX8008C_WUKONG_PRIME_1_4_0V
     config BOARD_HAS_SPI1
         bool "Support SPI1"
 
+    comment "Does not support Red LED lights"
+
+    config BOARD_HAS_LED_G
+        bool "Support LED Green"
+
+    config BOARD_HAS_LED_B
+        bool "Support LED Blue"
+
 comment ""
 comment "-------------------------------------------------"
 
@@ -190,10 +198,10 @@ config BOARD_MIC_NUM
     default 4
 
 #-------------------------------------------------#
-# LED Number Setting
+# RGB LED Number Setting (RGB Led:single led * 3)
 
 config BOARD_LED_NUM
-    default 3
+    default 1
 
 #-------------------------------------------------#
 # Has Mute Button

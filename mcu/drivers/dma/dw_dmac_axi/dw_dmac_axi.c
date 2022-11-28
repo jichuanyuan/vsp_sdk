@@ -1,4 +1,5 @@
 #include <common.h>
+#include <string.h>
 #include <driver/dma.h>
 #include <driver/delay.h>
 #include <driver/dma_axi.h>
@@ -13,6 +14,14 @@
 	uint32_t __addr = (uint32_t)(_addr);                          \
 	__addr - (__addr >= 0xa0000000 ? 0xa0000000 : 0x40000000);    \
 })
+
+typedef struct {
+	u8             chan_used[DW_DMAC_MAX_CH];
+} DW_DMAC_PRIV_T;
+
+static DW_DMAC_PRIV_T dw_dmac_axi_priv_var;
+static DW_DMAC_PRIV_T *priv = &dw_dmac_axi_priv_var;
+
 
 static void (*dw_dma_callback[DW_DMAC_MAX_CH])(void *);
 static void *dw_dma_callback_param[DW_DMAC_MAX_CH];
@@ -240,15 +249,29 @@ SECTION_SRAM_TEXT
 int dw_dma_select_channel()
 {
 	int i = 0;
-	unsigned long long  ch_enable=0;
+	uint32_t irq_state;
 
+	irq_state = gx_lock_irq_save();
 	for(i=0;i<DW_DMAC_MAX_CH;i++) {
-		ch_enable = (dma_read_reg(DMA_CHENREG)) & lshift(DMAC_EN_MASK, i);
-		if(0 == ch_enable)
+		if (priv->chan_used[i] == 0) {
+			priv->chan_used[i] = 1;
+			gx_unlock_irq_restore(irq_state);
 			return i;
+		}
 	}
+	gx_unlock_irq_restore(irq_state);
 	printf("no enough channel\n");
 	return -1;
+}
+
+SECTION_SRAM_TEXT
+void dw_dma_release_channel(int channel)
+{
+	uint32_t irq_state;
+
+	irq_state = gx_lock_irq_save();
+	priv->chan_used[channel] = 0;
+	gx_unlock_irq_restore(irq_state);
 }
 
 SECTION_SRAM_TEXT
@@ -413,6 +436,7 @@ int dw_dma_wait_complete_timeout(int dma_channel, unsigned int timeout_ms)
 		if (DWAXIDMAC_IRQ_DMA_TRF == reg_value) {
 			//printf("dma finish\n");
 			dw_dma_clear_int(dma_channel);
+			dw_dma_release_channel(dma_channel);
 			return 0;
 		}
 	}
@@ -436,6 +460,7 @@ int dw_dma_wait_complete(int dma_channel)
 	}
 
 	dw_dma_clear_int(dma_channel);
+	dw_dma_release_channel(dma_channel);
 	return 0;
 }
 
@@ -482,6 +507,7 @@ int dw_dma_xfer_int(void *dst, void *src, int len, int dma_channel)
 SECTION_SRAM_TEXT
 void dw_dmac_init(void)
 {
+	memset(priv, 0, sizeof(DW_DMAC_PRIV_T));
 	dma_reset();
 	gx_request_irq(MCU_IRQ_DMA, (irq_handler_t)dw_dma_complete, NULL);
 	is_debug = 0;

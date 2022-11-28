@@ -167,6 +167,7 @@ static void DwUartDmaTransferCallback(void *priv)
 {
     DW_UART *dev = priv;
 
+    dw_dma_release_channel(dev->tx_dma_channel);
     ((UART_SEND_DONE_CALLBACK)(dev->send_done_callback))(dev->port, dev->send_done_priv);
 }
 
@@ -200,6 +201,7 @@ static int DwUartDmaTransfer(DW_UART *dev, const uint8_t *buf, int len)
 
     dma_config.flow_ctrl = DWAXIDMAC_TT_FC_MEM_TO_PER_DMAC;
 
+    dev->tx_dma_channel = dma_channel;
     dw_dma_channel_config(dma_channel, dma_config);
     dw_dma_register_complete_callback(dma_channel, DwUartDmaTransferCallback, dev);
 
@@ -212,6 +214,7 @@ static void DwUartDmaReceiveCallback(void *priv)
 {
     DW_UART *dev = priv;
 
+    dw_dma_release_channel(dev->rx_dma_channel);
     ((UART_RECV_DONE_CALLBACK)(dev->recv_done_callback))(dev->port, dev->recv_done_priv);
 }
 
@@ -245,6 +248,7 @@ static int DwUartDmaReceive(DW_UART *dev, uint8_t *buf, int len)
 
     dma_config.flow_ctrl = DWAXIDMAC_TT_FC_PER_TO_MEM_DMAC;
 
+    dev->rx_dma_channel = dma_channel;
     dw_dma_channel_config(dma_channel, dma_config);
     dw_dma_register_complete_callback(dma_channel, DwUartDmaReceiveCallback, dev);
 
@@ -501,6 +505,7 @@ int UartCanRecvByte(int port)
 int UartStartAsyncSend(int port, UART_CAN_SEND_CALLBACK callback, void *priv)
 {
     DW_UART *dev = &uart_config[port];
+    uint32_t flags;
 
     if (!callback)
         return -1;
@@ -509,9 +514,11 @@ int UartStartAsyncSend(int port, UART_CAN_SEND_CALLBACK callback, void *priv)
     dev->can_send_callback = callback;
     dev->can_send_priv = priv;
 
+    flags = gx_lock_irq_save();
     uint32_t ier = DwUartReadl(dev, DW_UART_IER);
     ier |= UART_IER_THRI;
     DwUartEnableInterrupt(dev, ier);
+    gx_unlock_irq_restore(flags);
 
     return 0;
 }
@@ -519,13 +526,16 @@ int UartStartAsyncSend(int port, UART_CAN_SEND_CALLBACK callback, void *priv)
 int UartStopAsyncSend(int port)
 {
     DW_UART *dev = &uart_config[port];
+    uint32_t flags;
 
     dev->can_send_callback= NULL;
     dev->can_send_priv = NULL;
 
+    flags = gx_lock_irq_save();
     uint32_t ier = DwUartReadl(dev, DW_UART_IER);
     ier &= ~UART_IER_THRI;
     DwUartEnableInterrupt(dev, ier);
+    gx_unlock_irq_restore(flags);
 
     return 0;
 }
@@ -533,6 +543,7 @@ int UartStopAsyncSend(int port)
 int UartStartAsyncRecv(int port, UART_CAN_RECV_CALLBACK callback, void *priv)
 {
     DW_UART *dev = &uart_config[port];
+    uint32_t flags;
 
     if (!callback)
         return -1;
@@ -541,9 +552,11 @@ int UartStartAsyncRecv(int port, UART_CAN_RECV_CALLBACK callback, void *priv)
     dev->can_recv_callback = callback;
     dev->can_recv_priv = priv;
 
+    flags = gx_lock_irq_save();
     uint32_t ier = DwUartReadl(dev, DW_UART_IER);
     ier|= UART_IER_RDI;
     DwUartEnableInterrupt(dev, ier);
+    gx_unlock_irq_restore(flags);
 
     return 0;
 }
@@ -551,13 +564,16 @@ int UartStartAsyncRecv(int port, UART_CAN_RECV_CALLBACK callback, void *priv)
 int UartStopAsyncRecv(int port)
 {
     DW_UART *dev = &uart_config[port];
+    uint32_t flags;
 
     dev->can_recv_callback= NULL;
     dev->can_recv_priv = NULL;
 
+    flags = gx_lock_irq_save();
     uint32_t ier = DwUartReadl(dev, DW_UART_IER);
     ier &= ~UART_IER_RDI;
     DwUartEnableInterrupt(dev, ier);
+    gx_unlock_irq_restore(flags);
 
     return 0;
 }
@@ -576,6 +592,7 @@ int UartAsyncSendBuffer(int port, unsigned char *buffer, int length, UART_SEND_D
 {
     int ret = 0;
     DW_UART *dev = &uart_config[port];
+    uint32_t flags;
 
     if (!buffer || !callback)
         return -1;
@@ -589,9 +606,11 @@ int UartAsyncSendBuffer(int port, unsigned char *buffer, int length, UART_SEND_D
     if (dev->use_dma) {
         ret = DwUartDmaTransfer(dev, buffer, length);
     } else {
+        flags = gx_lock_irq_save();
         uint32_t ier = DwUartReadl(dev, DW_UART_IER);
         ier |= UART_IER_THRI;
         DwUartEnableInterrupt(dev, ier);
+        gx_unlock_irq_restore(flags);
     }
     return ret;
 }
@@ -600,6 +619,7 @@ int UartAsyncRecvBuffer(int port, unsigned char *buffer, int length, UART_RECV_D
 {
     int ret = 0;
     DW_UART *dev = &uart_config[port];
+    uint32_t flags;
 
     if (!buffer || !callback)
         return -1;
@@ -613,9 +633,11 @@ int UartAsyncRecvBuffer(int port, unsigned char *buffer, int length, UART_RECV_D
     if (dev->use_dma) {
         ret = DwUartDmaReceive(dev, buffer, length);
     } else {
+        flags = gx_lock_irq_save();
         uint32_t ier = DwUartReadl(dev, DW_UART_IER);
         ier |= UART_IER_RDI;
         DwUartEnableInterrupt(dev, ier);
+        gx_unlock_irq_restore(flags);
     }
 
     return ret;

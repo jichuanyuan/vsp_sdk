@@ -44,24 +44,24 @@
 #error "Unknown Sample Rate"
 #endif
 
-#ifdef CONFIG_VSP_HAS_UAC_MODE //uac mode
- #ifdef CONFIG_VSP_UAC_MODE_CAPTURE_SAMPLE_RATE_16K
+#if defined(CONFIG_VSP_HAS_UAC_MODE) || defined(CONFIG_VSP_HAS_PLC_MODE)
+ #if defined(CONFIG_VSP_UAC_MODE_CAPTURE_SAMPLE_RATE_16K) || defined(CONFIG_VSP_PLC_MODE_CAPTURE_SAMPLE_RATE_16K)
  #define VSP_UAC_MODE_CAPTURE_SAMPLE_RATE 16000
- #elif defined (CONFIG_VSP_UAC_MODE_CAPTURE_SAMPLE_RATE_32K)
+ #elif defined (CONFIG_VSP_UAC_MODE_CAPTURE_SAMPLE_RATE_32K) || defined(CONFIG_VSP_PLC_MODE_CAPTURE_SAMPLE_RATE_32K)
  #define VSP_UAC_MODE_CAPTURE_SAMPLE_RATE 32000
- #elif defined (CONFIG_VSP_UAC_MODE_CAPTURE_SAMPLE_RATE_48K)
+ #elif defined (CONFIG_VSP_UAC_MODE_CAPTURE_SAMPLE_RATE_48K) || defined(CONFIG_VSP_PLC_MODE_CAPTURE_SAMPLE_RATE_48K)
  #define VSP_UAC_MODE_CAPTURE_SAMPLE_RATE 48000
- #elif defined (CONFIG_VSP_UAC_MODE_CAPTURE_SAMPLE_RATE_64K)
+ #elif defined (CONFIG_VSP_UAC_MODE_CAPTURE_SAMPLE_RATE_64K) || defined(CONFIG_VSP_PLC_MODE_CAPTURE_SAMPLE_RATE_64K)
  #define VSP_UAC_MODE_CAPTURE_SAMPLE_RATE 64000
- #elif defined (CONFIG_VSP_UAC_MODE_CAPTURE_SAMPLE_RATE_80K)
+ #elif defined (CONFIG_VSP_UAC_MODE_CAPTURE_SAMPLE_RATE_80K) || defined(CONFIG_VSP_PLC_MODE_CAPTURE_SAMPLE_RATE_80K)
  #define VSP_UAC_MODE_CAPTURE_SAMPLE_RATE 80000
- #elif defined (CONFIG_VSP_UAC_MODE_CAPTURE_SAMPLE_RATE_96K)
+ #elif defined (CONFIG_VSP_UAC_MODE_CAPTURE_SAMPLE_RATE_96K) || defined(CONFIG_VSP_PLC_MODE_CAPTURE_SAMPLE_RATE_96K)
  #define VSP_UAC_MODE_CAPTURE_SAMPLE_RATE 96000
  #else
  #define VSP_UAC_MODE_CAPTURE_SAMPLE_RATE 16000
  #endif
 
- #ifndef CONFIG_VSP_UAC_MODE_PLAYBACK_CHANNEL_NUMBER
+ #if !defined(CONFIG_VSP_UAC_MODE_PLAYBACK_CHANNEL_NUMBER) && !defined(CONFIG_VSP_PLC_MODE_PLAYBACK_CHANNEL_NUMBER)
  #define CONFIG_VSP_UAC_MODE_PLAYBACK_CHANNEL_NUMBER 1
  #endif
 
@@ -176,16 +176,16 @@ static int generic_get_cmd(struct usb_audio_control *con, u8 cmd);
 extern void uac_core_playback_callback(unsigned int data_size);
 extern struct uac_internal_callbacks our_callback_ops;
 
-// --------------- volume config --------------------
-#define PLAYBACK_VOLUME_MIN (-25)
-#define PLAYBACK_VOLUME_MAX (25)
-#define PLAYBACK_VOLUME_RES 1
-#define PLAYBACK_VOLUME_DEFAULT 0
+// --------------- Volume Config See UAC Spec 1.0 p.77 --------------------
+#define PLAYBACK_VOLUME_MIN        (0xee00) // -18dB
+#define PLAYBACK_VOLUME_MAX        (0x0000) // 0dB
+#define PLAYBACK_VOLUME_RES        (0x0100) // 1dB
+#define PLAYBACK_VOLUME_DEFAULT    (0x0000) // 0dB
 
-#define CAPTURE_VOLUME_MIN 0
-#define CAPTURE_VOLUME_MAX 100
-#define CAPTURE_VOLUME_RES 1
-#define CAPTURE_VOLUME_DEFAULT 50
+#define CAPTURE_VOLUME_MIN         (0x0000) // 0dB
+#define CAPTURE_VOLUME_MAX         (0x3200) // 50dB
+#define CAPTURE_VOLUME_RES         (0x0200) // 2dB
+#define CAPTURE_VOLUME_DEFAULT     (0X1400) // 20dB
 
 #define UAC1_FU_MUTE               (1 << 0)
 #define UAC1_FU_VOLUME             (1 << 1)
@@ -237,6 +237,8 @@ struct f_audio {
 	u8 set_cmd;
 	struct usb_audio_control *set_con;
 	int cs_id;
+
+	u8 ac_alt, as_in_alt, as_out_alt; /* needed for get_alt() */
 };
 
 // Will be rewritten during initialization
@@ -807,27 +809,10 @@ static int f_audio_in_ep_complete(struct usb_ep *ep, struct usb_request *req)
 	return 0;
 }
 
-#ifdef CONFIG_MCU_UDC_UAC1_ENABLE_PLAYBACK
 /*
- * volume_conf: The volume configured by the host
- * volume_new: Volume configured for audio play
- *
- * volume_new / volume_conf = AUDIO_PLAY_VOLUME_MAX / PLAYBACK_VOLUME_MAX
+ * Vol: The volume configured by the host
  */
-static short playback_volume_convert(short volume_conf)
-{
-#define AUDIO_PLAY_VOLUME_MAX  18 //db
-#define AUDIO_PLAY_VOLUME_MIN -18
-	if (volume_conf <= PLAYBACK_VOLUME_MIN)
-		return AUDIO_PLAY_VOLUME_MIN;
-
-	if (volume_conf >= PLAYBACK_VOLUME_MAX)
-		return AUDIO_PLAY_VOLUME_MAX;
-
-	return volume_conf * AUDIO_PLAY_VOLUME_MAX / PLAYBACK_VOLUME_MAX;
-}
-#endif
-
+#define VOLUME_CONVERT_dB(Vol)    ((Vol) / ((uint16_t)(0x0100)))
 static void f_audio_complete(struct usb_ep *ep, struct usb_request *req)
 {
 	struct f_audio *audio = req->context;
@@ -836,10 +821,6 @@ static void f_audio_complete(struct usb_ep *ep, struct usb_request *req)
 	struct usb_ep *out_ep = audio->out_ep;
 	struct usb_ep *in_ep = audio->in_ep;
 	short volume = 0;
-
-#ifdef CONFIG_MCU_UDC_UAC1_ENABLE_PLAYBACK
-	short act_volume = 0;
-#endif
 
 	switch (status) {
 
@@ -852,7 +833,7 @@ static void f_audio_complete(struct usb_ep *ep, struct usb_request *req)
 			memcpy(&data, req->buf, req->length);
 			audio->set_con->set(audio->set_con, audio->set_cmd, le32_to_cpu(data));
 
-			DBG ("cmd : %d csid : \n", audio->set_cmd, audio->cs_id);
+			DBG ("cmd : %d csid : %d\n", audio->set_cmd, audio->cs_id);
 
 #ifdef CONFIG_MCU_UDC_UAC1_ENABLE_PLAYBACK
 			if (audio->cs_id == FEATURE_UNIT_ID_PLAYBACK) {
@@ -863,9 +844,8 @@ static void f_audio_complete(struct usb_ep *ep, struct usb_request *req)
 						break;
 					case VOLUME_CONTROL:
 						volume = (signed short)le32_to_cpu(data);
-						act_volume = playback_volume_convert(volume);
-						DBG ("playback volume : %d %hx new : %d %hx\n", volume, volume, act_volume, act_volume);
-						our_callback_ops.callback_ops.volume_callback(UAC2_CONTROL_DOWNSTREAM, act_volume);
+						DBG ("playback volume : %d %hx new : %d %hx\n", volume, volume, VOLUME_CONVERT_dB(volume), VOLUME_CONVERT_dB(volume));
+						our_callback_ops.callback_ops.volume_callback(UAC2_CONTROL_DOWNSTREAM, VOLUME_CONVERT_dB(volume));
 						break;
 					default:
 						break;
@@ -882,8 +862,8 @@ static void f_audio_complete(struct usb_ep *ep, struct usb_request *req)
 						break;
 					case VOLUME_CONTROL:
 						volume = (signed short)le32_to_cpu(data);
-						DBG ("capture volume : %d\n", volume);
-						our_callback_ops.callback_ops.volume_callback(UAC2_CONTROL_UPSTREAM, volume);
+						DBG ("capture volume : %d\n", VOLUME_CONVERT_dB(volume));
+						our_callback_ops.callback_ops.volume_callback(UAC2_CONTROL_UPSTREAM, VOLUME_CONVERT_dB(volume));
 						break;
 					case AUTOMATIC_GAIN_CONTROL:
 						DBG ("capture agc : %d\n", le32_to_cpu(data));
@@ -1045,9 +1025,9 @@ static int f_audio_setup(struct usb_function *f, const struct usb_ctrlrequest *c
 	struct usb_composite_dev *cdev = f->config->cdev;
 	struct usb_request	*req = cdev->req;
 	int			value = -EOPNOTSUPP;
-	u16			w_index = le16_to_cpu(ctrl->wIndex);
-	u16			w_value = le16_to_cpu(ctrl->wValue);
-	u16			w_length = le16_to_cpu(ctrl->wLength);
+	// u16			w_index = le16_to_cpu(ctrl->wIndex);
+	// u16			w_value = le16_to_cpu(ctrl->wValue);
+	// u16			w_length = le16_to_cpu(ctrl->wLength);
 
 	DBG ("%s request type : %x req : %x index : %x value : %x length : %x\n", __func__,
 		ctrl->bRequestType, ctrl->bRequest, w_index, w_value, w_length);
@@ -1057,7 +1037,8 @@ static int f_audio_setup(struct usb_function *f, const struct usb_ctrlrequest *c
 	 */
 	switch (ctrl->bRequestType) {
 	case USB_DIR_OUT | USB_TYPE_CLASS | USB_RECIP_INTERFACE: // 0x21
-		value = audio_set_intf_req(f, ctrl);
+		if (ctrl->bRequest == UAC__CUR)
+			value = audio_set_intf_req(f, ctrl);
 		break;
 
 	case USB_DIR_IN | USB_TYPE_CLASS | USB_RECIP_INTERFACE:  // 0xa1
@@ -1073,7 +1054,7 @@ static int f_audio_setup(struct usb_function *f, const struct usb_ctrlrequest *c
 		break;
 
 	default:
-		ERROR("invalid control req %02x.%02x v%04x i%04x l%d\n",
+		DBG("invalid control req %02x.%02x v%04x i%04x l%d\n",
 			ctrl->bRequestType, ctrl->bRequest,
 			w_value, w_index, w_length);
 	}
@@ -1115,6 +1096,26 @@ static inline void free_ep(struct uac_info *info, struct usb_ep *ep)
     return ;
 }
 
+static int f_audio_get_alt(struct usb_function *f, unsigned intf)
+{
+	struct f_audio *audio = func_to_audio(f);
+
+	if (intf == F_AUDIO_AC_INTERFACE)
+		return audio->ac_alt;
+#ifdef CONFIG_MCU_UDC_UAC1_ENABLE_PLAYBACK
+	else if (intf == F_AUDIO_AS_INTERFACE_DOWNSTREAM)
+		return audio->as_out_alt;
+#endif
+#ifdef CONFIG_MCU_UDC_UAC1_ENABLE_CAPTURE
+	else if (intf == F_AUDIO_AS_INTERFACE_UPSTREAM)
+		return audio->as_in_alt;
+#endif
+	else
+		ERROR ("%s:%d Invalid Interface %d!\n", __func__, __LINE__, intf);
+
+	return -EINVAL;
+}
+
 static int f_audio_set_alt(struct usb_function *f, unsigned intf, unsigned alt)
 {
 	int err = 0;
@@ -1140,6 +1141,9 @@ static int f_audio_set_alt(struct usb_function *f, unsigned intf, unsigned alt)
 	switch (intf) {
 #ifdef CONFIG_MCU_UDC_UAC1_ENABLE_PLAYBACK
 		case F_AUDIO_AS_INTERFACE_DOWNSTREAM:
+
+			audio->as_out_alt = alt;
+
 			opts = container_of(f->fi, struct f_uac1_opts, func_inst);
 			req_count = opts->req_count;
 			info = &audio->downstream;
@@ -1188,6 +1192,9 @@ static int f_audio_set_alt(struct usb_function *f, unsigned intf, unsigned alt)
 #endif
 #ifdef CONFIG_MCU_UDC_UAC1_ENABLE_CAPTURE
 		case F_AUDIO_AS_INTERFACE_UPSTREAM:
+
+			audio->as_in_alt = alt;
+
 			opts = container_of(f->fi, struct f_uac1_opts, func_inst);
 			req_count = opts->req_count;
 			info = &audio->upstream;
@@ -1269,6 +1276,8 @@ static void f_audio_disable(struct usb_function *f)
 
 	if (our_callback_ops.callback_ops.notify_callback)
 		our_callback_ops.callback_ops.notify_callback(NOTIFY_STATUS_FUNCTION_UAC_UPSTREAM, USB_FUNC_STATUS_DISABLE);
+
+	audio->as_in_alt = 0;
 #endif
 
 #ifdef CONFIG_MCU_UDC_UAC1_ENABLE_PLAYBACK
@@ -1277,6 +1286,8 @@ static void f_audio_disable(struct usb_function *f)
 
 	if (our_callback_ops.callback_ops.notify_callback)
 		our_callback_ops.callback_ops.notify_callback(NOTIFY_STATUS_FUNCTION_UAC_DOWNSTREAM, USB_FUNC_STATUS_DISABLE);
+
+	audio->as_out_alt = 0;
 #endif
 
 	return;
@@ -1426,6 +1437,7 @@ static int f_audio_bind(struct usb_configuration *c, struct usb_function *f)
 	if (status < 0)
 		goto fail;
 	ac_interface_desc.bInterfaceNumber = status;
+	audio->ac_alt = 0;
 
 #ifdef CONFIG_MCU_UDC_UAC1_ENABLE_PLAYBACK
 	status = usb_interface_id(c, f);
@@ -1433,6 +1445,7 @@ static int f_audio_bind(struct usb_configuration *c, struct usb_function *f)
 		goto fail;
 	as_interface_alt_0_desc.bInterfaceNumber = status;
 	as_interface_alt_1_desc.bInterfaceNumber = status;
+	audio->as_out_alt = 0;
 #endif
 
 #ifdef CONFIG_MCU_UDC_UAC1_ENABLE_CAPTURE
@@ -1441,6 +1454,7 @@ static int f_audio_bind(struct usb_configuration *c, struct usb_function *f)
 		goto fail;
 	as_in_interface_alt_0_desc.bInterfaceNumber = status;
 	as_in_interface_alt_1_desc.bInterfaceNumber = status;
+	audio->as_in_alt = 0;
 #endif
 
 	status = -ENODEV;
@@ -1495,13 +1509,14 @@ fail:
 #if defined (CONFIG_MCU_UDC_UAC1_ENABLE_CAPTURE) || defined (CONFIG_MCU_UDC_UAC1_ENABLE_PLAYBACK)
 static int generic_set_cmd(struct usb_audio_control *con, u8 cmd, int value)
 {
+	DBG("set cmd %d, value %d\n", cmd, value);
 	con->data[cmd] = value;
-
 	return 0;
 }
 
 static int generic_get_cmd(struct usb_audio_control *con, u8 cmd)
 {
+	DBG("get cmd  %d\n", cmd);
 	return con->data[cmd];
 }
 #endif
@@ -1614,6 +1629,7 @@ static struct usb_function *f_audio_alloc(struct usb_function_instance *fi)
 	audio->card.func.bind = f_audio_bind;
 	audio->card.func.unbind = f_audio_unbind;
 	audio->card.func.set_alt = f_audio_set_alt;
+	audio->card.func.get_alt = f_audio_get_alt;
 	audio->card.func.setup = f_audio_setup;
 	audio->card.func.disable = f_audio_disable;
 	audio->card.func.free_func = f_audio_free;

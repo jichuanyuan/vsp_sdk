@@ -246,6 +246,10 @@ config MCU_UDC_HID_PROTOCOL_NONE
     bool
     default n
 
+config MCU_UDC_HID_PROTOCOL_TEAMS
+    bool
+    default n
+
 config MCU_UDC_HID_PROTOCOL_HUACHUANGSHIXUN
     bool
     default n
@@ -310,6 +314,11 @@ endif
 #------------------------------------#
 # ArcLib
 config MCU_ENABLE_ARCLIB
+    bool
+    default n
+
+# multi_button
+config MCU_ENABLE_MULTI_BUTTON
     bool
     default n
 

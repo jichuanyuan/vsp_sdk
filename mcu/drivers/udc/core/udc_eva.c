@@ -4125,7 +4125,7 @@ static void evaudc_getstatus(struct evausb_udc *udc)
     switch (udc->setup.bRequestType & USB_RECIP_MASK) {
         case USB_RECIP_DEVICE:
             /* Get device status */
-            status = 1 << USB_DEVICE_SELF_POWERED;
+            //status = 1 << USB_DEVICE_SELF_POWERED;
             if (udc->remote_wkp)
                 status |= (1 << USB_DEVICE_REMOTE_WAKEUP);
             break;
@@ -5031,7 +5031,7 @@ static void evaudc_hw_simple_init(void)
 static void udc_cold_reset_release(void)
 {
     volatile RESET_REGS *rst_regs = (volatile RESET_REGS *)(MCU_REG_BASE_RESET);
-    volatile unsigned j = 100;
+    volatile unsigned j = 1000;
 
     while (j--);
     rst_regs->mepg_cld_rst_norm.bits.usb_slave_cold_rst_n = 0;

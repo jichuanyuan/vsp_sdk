@@ -10,8 +10,9 @@
 typedef struct {
     unsigned int event_id;
     union {
-        unsigned int    ctx_index;
-        int             uac_volume;
+        unsigned int ctx_index;
+        int uac_volume;
+        int mic_mute;
     };
 } PLC_EVENT;
 
@@ -25,6 +26,8 @@ typedef struct {
 #define UAC_DOWN_STREAM_ON              (81)
 #define UAC_DOWN_SET_VOLUME             (82)
 #define UAC_UP_STREAM_OFF               (83)
+#define UAC_UP_STREAM_MUTE              (84)
+#define UAC_UP_SET_VOLUME               (85)
 
 //=============================================================================//
 typedef enum {
@@ -55,7 +58,8 @@ typedef struct {
         PLC_STATUS_VPA_TALKING,
         PLC_STATUS_VPA_BYPASS,
         PLC_STATUS_VPA_IDLE,
-        PLC_STATUS_VPA_TEST
+        PLC_STATUS_VPA_TEST,
+        PLC_STATUS_VPA_NOISY,
     } vpa_mode;
     unsigned char new_voice_play_task;
 } PLC_STATUS;

@@ -77,7 +77,7 @@ char UartGetPacket(void)
 #ifdef CONFIG_VSP_CF_BT_ENABLE_UART_SEND_OUTPUT_DATA_THROUGH_USB
     while (GsRead(&ch,1) > 0) {
 #else
-    while (UartTryRecvByte(UART_PORT0, &ch) == 0) {
+    while (UartTryRecvByte(UART_PORT0, (unsigned char *)&ch) == 0) {
 #endif
         if (ch == 0x04) {
             buff[0] = ch;

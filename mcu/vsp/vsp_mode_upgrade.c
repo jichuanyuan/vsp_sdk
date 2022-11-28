@@ -26,6 +26,7 @@
 #define STAGE1_LEN        (32 * 1024)
 
 
+#ifdef CONFIG_GX8010NRE
 static void _VspWaitArmPoweroff(void)
 {
     volatile CPU_INT_REGS *cpu_int_regs = (volatile CPU_INT_REGS *)(MCU_REG_BASE_CONFIG + REG_OFFSET_A7_CK_INT);
@@ -45,6 +46,7 @@ static void _VspWaitArmPoweroff(void)
         printf("a7 power off!\n");
     }
 }
+#endif
 
 void _SerialDown(unsigned int base_addr, unsigned int max_len)
 {
@@ -86,7 +88,9 @@ void VspUpgrade(void)
     unsigned long long start;
     volatile BOOT_MODE *mode = (volatile BOOT_MODE *)MISC_REG_BOOT_MODE;
 
+#ifdef CONFIG_GX8010NRE
     _VspWaitArmPoweroff();
+#endif
 
     ClockEnable(CLOCK_MODULES);
     CacheInit();

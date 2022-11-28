@@ -45,3 +45,10 @@ LIBS          += -lArcLib -lgcc
 LIB_DIR       += $(ARCLIB_PRE)
 endif
 
+# multi-button
+ifeq ($(CONFIG_MCU_ENABLE_MULTI_BUTTON), y)
+MULTIBUTTON_PRE      = 3rdparty/MultiButton
+INCLUDE_DIR         += $(MULTIBUTTON_PRE)
+3rdparty_objs       += $(MULTIBUTTON_PRE)/multi_button.o
+endif
+

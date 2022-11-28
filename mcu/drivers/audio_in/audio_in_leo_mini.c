@@ -139,7 +139,7 @@ static int _AudioInISR(int irq, void *pdata)
             s_audio_in_state.avad_callback(regs->read_state.bits.avad_state, s_audio_in_state.priv);
 
 #ifdef CONFIG_BOARD_ANALOG_VAD
-        regs->adc_set.value                = 0x44444444;
+        regs->adc_set.value                = 0x77777777;
         regs->adc_ldo_set.bits.chopper_en  = (s_audio_in_state.mic_chopper_state | s_audio_in_state.ref_chopper_state);
 #endif
 
@@ -173,6 +173,8 @@ static int _AudioInUpdateADC(void)
     adc_po |= s_audio_in_state.ref_mask;
 
     adc_pd = ~adc_po;
+
+    regs->adc_set.value = 0x77777777;
 
     regs->adc_bias_gain.value = 0x00000000;
     regs->adc_bias_gain.bits.adc_boost_gain_bypass |= adc_pd;
@@ -287,10 +289,7 @@ int AudioInInit(const AUDIO_IN_CONFIG *config, int enable_avad)
 #ifdef CONFIG_BOARD_I2SIN_SLAVE_+_I2SOUT
         regs->pcm_num.value = CONFIG_BOARD_PCM_NUM;
 #else
-    if (config->bit_size == AUDIO_IN_BIT_16)
-        regs->pcm_num.value = config->frame_size / sizeof(short) / CONFIG_VSP_FRAME_NUM_PER_CONTEXT;
-    else if (config->bit_size == AUDIO_IN_BIT_24)
-        regs->pcm_num.value = config->frame_size / sizeof(int) / CONFIG_VSP_FRAME_NUM_PER_CONTEXT;
+        regs->pcm_num.value = config->frame_size / 128 * 32;
 #endif
 
     regs->w_pcm_ctrl.bits.write_channel_max_sel  = 3;
@@ -388,7 +387,7 @@ void AudioInDone(void)
     regs->adc_ldo_pd.bits.adc_ldo_pd = 1;
 
     // Turn Off VAD
-    regs->adc_set.value = 0x44444444;
+    regs->adc_set.value = 0x77777777;
 
     // Disable Audio PCM Capture
     _AudioInReset();
@@ -1065,4 +1064,38 @@ int AudioInGetMicOverflow(void)
 {
     volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
     return regs->agc_state.bits.filter_overflow;
+}
+
+int AudioInSetChannelPGA(unsigned int adc, unsigned char pga_gain)
+{
+    volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
+
+    if (adc < 3 || adc > 6)
+        return -1;
+
+    unsigned int channel_boost_gain = 0;
+    unsigned int channel_pga_gain   = 0;
+
+    if (pga_gain <= 20) {
+        channel_boost_gain = 0x00;
+        channel_pga_gain   = 6 + (pga_gain - 1) / 2;
+    } else
+        return -1;
+
+    regs->adc_boost_gain.value &= ~(0x3 << (adc * 2));
+    regs->adc_boost_gain.value |= (channel_boost_gain << (adc * 2));
+    regs->adc_pga_gain.value   &= ~(0xf << (adc * 4));
+    regs->adc_pga_gain.value   |= (channel_pga_gain   << (adc * 4));
+
+    regs->adc_ldo_set.bits.chopper_en  = 0x0;
+    regs->adc_ldo_set.bits.chopper_clk = 0x0;
+
+    regs->adc_bias_gain.bits.adc_boost_gain_bypass |= (1<<adc);
+    regs->adc_bias_gain.bits.adc_boost_gain_pd     |= (1<<adc);
+    // printf("1 %08x, %08x, %08x\n",regs->adc_bias_gain.value,regs->adc_pga_gain.value,regs->adc_pga_pd.value );
+    regs->adc_bias_gain.bits.adc_boost_gain_bypass |= s_audio_in_state.mic_mask;
+    regs->adc_bias_gain.bits.adc_boost_gain_pd     |= s_audio_in_state.mic_mask;
+    // printf("2 %08x, %08x, %08x\n",regs->adc_bias_gain.value,regs->adc_pga_gain.value,regs->adc_pga_pd.value );
+
+    return 0;
 }

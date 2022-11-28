@@ -52,5 +52,7 @@ void hide_logo(void);
 // Wake Interrupt Handler
 typedef int (*wiq_handler_t) (int status, void *pdata);
 void gx_request_wake(unsigned int wake_source, wiq_handler_t handler, void *pdata);
+uint32_t gx_lock_irq_save(void);
+void gx_unlock_irq_restore(uint32_t irq_state);
 
 #endif  /* __MCU_IRQ_H__ */

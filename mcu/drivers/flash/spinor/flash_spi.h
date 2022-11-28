@@ -228,13 +228,6 @@
 #define STRETCH_WAIT8_INST8_ADDR24 (1<<SPI_CTRLR0_CLK_STRETCH_OFFSET | 8 << SPI_CTRLR0_WAIT_CYCLES_OFFSET | \
 					2<< SPI_CTRLR0_INST_L_OFFSET | 6<<SPI_CTRLR0_ADDR_L_OFFSET)
 
-typedef struct {
-	char               *name;
-	int                jedec_id;
-	unsigned int       size;
-	unsigned int       flag;
-} sflash_info;
-
 int xip_init(unsigned int cmd,  unsigned int cmd_len,  unsigned int cmd_mode,
 			unsigned int addr_len, unsigned int addr_mode,
 			unsigned int mode_code, unsigned int mode_code_enable,

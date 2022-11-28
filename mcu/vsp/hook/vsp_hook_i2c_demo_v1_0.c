@@ -63,7 +63,7 @@ static void _ring_buffer_clear(RING_BUFFER *buffer)
 
 static char* s_str = "abcdefghijklmn\n";
 
-static unsigned int s_i2c_bus = 0;
+static unsigned int s_i2c_bus = 1;
 unsigned short s_i2c_chip = S_ADDR_1;
 #if MM
 

@@ -71,7 +71,7 @@ static void _SystemInit(void)
     printf("PUBLIC ID:  [%016llx]\n", public_id);
     OtpDone();
 
-    ImageInfoInit(IMAGE_INFO_OFFSET);
+    // ImageInfoInit(IMAGE_INFO_OFFSET); //这个基本没有用过，在这里有1s的耗时，对启动时间有影响
 
 #ifdef CONFIG_GX8008B
     dw_dmac_init();
@@ -163,6 +163,11 @@ int main(int argc, char **argv)
 
     }
     _SystemDone();
+
+#ifdef CONFIG_VSP_HAS_UPGRADE_MODE
+    if (VspGetExitReason() == VSP_EXIT_TO_ENTER_UPGRADE)
+        VspUpgrade();
+#endif
 
     return 0;
 }

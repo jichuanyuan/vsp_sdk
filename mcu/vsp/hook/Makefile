@@ -39,6 +39,14 @@ ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_CONFERENCE_V2_0), y)
 hook_objs = vsp/hook/vsp_hook_conference_v2_0.o
 endif
 
+ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_CONFERENCE_V3_0), y)
+hook_objs = vsp/hook/vsp_hook_conference_v3_0.o
+endif
+
+ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_ACM_V1_0), y)
+hook_objs = vsp/hook/vsp_hook_acm_v1.0.o
+endif
+
 ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_8008C_BK3266_CONFERENCE_V1_0), y)
 hook_objs = vsp/hook/vsp_hook_8008c+bk3266_conference_v1_0.o
 endif
@@ -81,6 +89,10 @@ endif
 
 ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_SPI_DEMO_V1_0) ,y)
 hook_objs = vsp/hook/vsp_hook_spi_demo.o
+endif
+
+ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_LED_DEMO_V1_0) ,y)
+hook_objs = vsp/hook/vsp_hook_led.o
 endif
 
 ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_KOKI_DOA) ,y)
