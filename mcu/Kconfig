@@ -192,6 +192,7 @@ config MCU_UDC_ENABLE_CLOCK_SYNC_BY_SOF
 
 config MCU_UDC_ENABLE_UAC2
     select MCU_UDC_ENABLED
+    select MCU_UDC_ENABLE_CLOCK_SYNC_BY_SOF
     bool
     default n
 
@@ -220,6 +221,7 @@ config MCU_UDC_UAC2_PLAYBACK_TERMINAL_TYPE
 config MCU_UDC_ENABLE_UAC1
     select MCU_UDC_ENABLED
     select MCU_UDC_WORK_IN_FULL_SPEED
+    select MCU_UDC_ENABLE_CLOCK_SYNC_BY_SOF
     bool
     default n
 

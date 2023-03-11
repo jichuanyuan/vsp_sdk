@@ -192,6 +192,7 @@ int VspGetSRAMAudioInConfig(AUDIO_IN_CONFIG *config)
     config->sample_rate = sc_sram_buffer_spec.sample_rate;
     config->record_callback = NULL;
     config->avad_callback = NULL;
+    config->intr_follow = NULL;
     return 0;
 }
 #endif
@@ -448,6 +449,7 @@ int VspGetDDRAudioInConfig(AUDIO_IN_CONFIG *config)
     config->sample_rate = sc_ddr_buffer_spec.sample_rate;
     config->record_callback = NULL;
     config->avad_callback = NULL;
+    config->intr_follow = NULL;
     
     return 0;
 }

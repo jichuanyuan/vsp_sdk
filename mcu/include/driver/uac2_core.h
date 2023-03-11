@@ -10,10 +10,7 @@
 #define __UAC2_CORE_H__
 
 // uac buff manage
-unsigned int get_r_ptr(void);
-unsigned int get_w_ptr(void);
-unsigned int set_w_ptr(unsigned int addr);
-unsigned int get_wr_distance(void);
+unsigned int set_w_ptr(unsigned int offset);
 unsigned int get_next_buff(void);
 
 // uac core
@@ -87,10 +84,10 @@ struct uac_core_data_update_cbk {
  */
 void uac_core_init(uac_core_config_t *config);
 
+/*
+ * uac core background task
+ */
 void uac_core_task (void);
-void uac_core_playback_callback (unsigned int recv_size);
-void uac_core_capture_callback  (unsigned int send_size);
-void uac_core_put_data          (unsigned int data_size); // like uac_core_playback_callback
 
 /*
  * uac clock sync policy enable/disable
@@ -98,19 +95,14 @@ void uac_core_put_data          (unsigned int data_size); // like uac_core_playb
 void uac_core_stop(void);
 void uac_core_restart(void);
 
+// ----------- 订阅 uac 上下行时读写指针的变化，通过回调 -----------
+
 /*
+ * uac_core_get_downstream_fifo_info : uac downstream fifo info
  * return : 0 for success, -1 for failed
  */
 
 int uac_core_get_downstream_fifo_info(struct downstream_fifo_info *info);
-
-// 通知 uac core 状态变化
-void uac_core_playback_start_callback(void);
-void uac_core_playback_stop_callback(void);
-void uac_core_capture_start_callback(void);
-void uac_core_capture_stop_callback(void);
-
-// ----------- 订阅 uac 上下行时读写指针的变化，通过回调 -----------
 
 /*
  * uac_core_data_update_get_info：获取 uac 上下行 buff 的信息（地址和长度）
@@ -121,6 +113,20 @@ int uac_core_data_update_get_info(struct uac_core_data_update_info *info);
  * uac_core_data_update_callback_register：注册回调函数，用于获取 uac 上下行的读写指针，建议回调中增加圈数的统计
  */
 int uac_core_data_update_callback_register(struct uac_core_data_update_cbk *cbk);
+
+
+// -------------- uac 驱动调用 -------------- //
+
+/* uac driver callback */
+void uac_core_playback_callback (unsigned int recv_size);
+void uac_core_capture_callback  (unsigned int send_size);
+void uac_core_playback_start_callback(void);
+void uac_core_playback_stop_callback(void);
+void uac_core_capture_start_callback(void);
+void uac_core_capture_stop_callback(void);
+
+int uac_cs_sof_put_data(uint32_t time_ms, int update); // called in audio in interrupt
+int uac_cs_sof_get_data(void); // called in usb sof interrupt
 
 // uac upstream lost packet detect
 extern unsigned int       uac_up_left_pkt_num;

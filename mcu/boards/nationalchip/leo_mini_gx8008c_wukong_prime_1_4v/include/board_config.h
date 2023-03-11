@@ -74,5 +74,6 @@
 #define CONFIG_BOARD_GPIO_MUTE_SPK  32     // 用于关闭扬声器驱动电路
 #define CONFIG_BOARD_GPIO_MUTE_SPK_LEVEL 0 // 0: 低电平静音, 1: 高电平静音
 
-
+#define CONFIG_BOARD_GPIO_MUTE_BTN  0
+#define CONFIG_BOARD_WAKEUP_GPIO    2
 #endif    /* __BOARD_CONFIG_H__ */

@@ -173,8 +173,7 @@ DECLARE_UAC_FORMAT_TYPE_I_DISCRETE_DESC(1);
 static int generic_set_cmd(struct usb_audio_control *con, u8 cmd, int value);
 static int generic_get_cmd(struct usb_audio_control *con, u8 cmd);
 #endif
-extern void uac_core_playback_callback(unsigned int data_size);
-extern struct uac_internal_callbacks our_callback_ops;
+struct uac_internal_callbacks our_callback_ops = {{0,0,NULL,NULL,NULL,NULL,NULL},NULL,0,0,NULL,0};
 
 // --------------- Volume Config See UAC Spec 1.0 p.77 --------------------
 #define PLAYBACK_VOLUME_MIN        (0xee00) // -18dB
@@ -1116,6 +1115,14 @@ static int f_audio_get_alt(struct usb_function *f, unsigned intf)
 	return -EINVAL;
 }
 
+int uac_playback_status_update(int on)
+{
+	if (our_callback_ops.callback_ops.notify_callback)
+		our_callback_ops.callback_ops.notify_callback(NOTIFY_STATUS_FUNCTION_UAC_DOWNSTREAM, on ? USB_FUNC_STATUS_ENABLE : USB_FUNC_STATUS_DISABLE);
+
+	return 0;
+}
+
 static int f_audio_set_alt(struct usb_function *f, unsigned intf, unsigned alt)
 {
 	int err = 0;
@@ -1737,6 +1744,14 @@ int Uac1DoConfig(struct usb_configuration *c)
 	return audio_do_config(c);
 }
 
+unsigned int Uac2GetState(void)
+{
+    if (our_callback_ops.callback_ops.notify_callback)
+        return our_callback_ops.state;
+    else
+        return 0;
+}
+
 int Uac1Bind(struct usb_composite_dev *cdev)
 {
 	int ret = 0;
@@ -1762,7 +1777,7 @@ static int uac_init_pre(void)
 
 #ifdef CONFIG_MCU_UDC_UAC1_ENABLE_PLAYBACK
 	if (UAC_PLAYBACK_CHANNEL_NUM != ds_channel_num)
-		return -1;
+		return -2;
 #endif
 
 	return 0;
@@ -1774,35 +1789,39 @@ int Uac1Init(const UAC2_CHANNEL_CONFIG *audio_in_config,
         const UAC2_CALLBACKS *callbacks,
         void *private_data)
 {
-    if (!audio_in_config || !audio_out_config) {
-        ERROR ("%s, invalid uac config\n", __func__);
-        return -1;
-    }
+	if (!audio_in_config || !audio_out_config) {
+		ERROR ("%s, invalid uac config\n", __func__);
+		return -1;
+	}
 
-    if (!device_description) {
-        ERROR ("%s, invalid uac device description\n", __func__);
-        return -1;
-    }
+	if (!device_description) {
+		ERROR ("%s, invalid uac device description\n", __func__);
+		return -1;
+	}
 
-    us_channel_num = num_channels(audio_in_config->channel_mask);
-    us_sample_rate = audio_in_config->sample_rate;
+	us_channel_num = num_channels(audio_in_config->channel_mask);
+	us_sample_rate = audio_in_config->sample_rate;
 
-    ds_channel_num = num_channels(audio_out_config->channel_mask);
-    ds_sample_rate = audio_out_config->sample_rate;
+	ds_channel_num = num_channels(audio_out_config->channel_mask);
+	ds_sample_rate = audio_out_config->sample_rate;
 
-    our_callback_ops.callback_ops = *callbacks;
-    our_callback_ops.private_data = private_data;
+	our_callback_ops.callback_ops = *callbacks;
+	our_callback_ops.private_data = private_data;
 
-    if (uac_init_pre()) {
-        ERROR ("%s init failed\n", __func__);
-        return -1;
-    }
+	int ret = uac_init_pre();
+	if (ret == -1) {
+		ERROR ("%s init failed, %d (UAC capture channel num) != %d (upstream channel num)\n", __func__, UAC_CAPTURE_CHANNEL_NUM, us_channel_num);
+		return -1;
+	} else if (ret == -2) {
+		ERROR ("%s init failed, %d (UAC playback channel num) != %d (downstream channel num)\n", __func__, UAC_PLAYBACK_CHANNEL_NUM, ds_channel_num);
+		return -1;
+	}
 
-    return usb_function_register(&uac1_usb_func);
+	return usb_function_register(&uac1_usb_func);
 }
 
 int Uac1Done(void)
 {
-    usb_function_unregister(&uac1_usb_func);
-    return 0;
+	usb_function_unregister(&uac1_usb_func);
+	return 0;
 }

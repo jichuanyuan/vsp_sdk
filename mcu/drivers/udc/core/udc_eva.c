@@ -124,6 +124,10 @@ enum buff_type {
     BUFF_TYPE_GADGET_STRING,
 };
 
+// will be used in uac core
+unsigned long long sof_times, prev_sof_times;
+unsigned long long prev_sof_time;
+
 #define GADGET_STRING_BUFF_SIZE 160
 struct buff_manage_gadget_string {
     int in_use;
@@ -2165,7 +2169,7 @@ static void composite_resume(struct usb_gadget *gadget)
     struct usb_composite_dev    *cdev = get_gadget_data(gadget);
     struct usb_function        *f;
 
-    printf ("%s: resume\n", __func__);
+    DBG ("%s: resume\n", __func__);
     if (composite->resume)
         composite->resume(cdev);
     if (cdev->config) {
@@ -3944,7 +3948,7 @@ static void evaudc_handle_resume(struct evausb_udc *udc)
 {
     u32 intrreg;
 
-    printf("Resume\n");
+    DBG ("Resume\n");
 
     if (udc_status != UDC_STATUS_SUSPEND)
         return ;
@@ -3973,6 +3977,10 @@ static void evaudc_handle_resume(struct evausb_udc *udc)
     if (udc->driver && udc->driver->resume) {
         udc->driver->resume(&udc->gadget);
     }
+
+    // sof policy init
+    prev_sof_time = 0;
+    prev_sof_times = 0;
 
     udc_status = UDC_STATUS_RESUME;
 }
@@ -4049,6 +4057,10 @@ static void evaudc_startup_handler(struct evausb_udc *udc, u32 intrstatus)
         }
 
         evaudc_suspend_usbphy();
+
+        // sof policy init
+        prev_sof_time = 0;
+        prev_sof_times = 0;
 
         udc_status = UDC_STATUS_SUSPEND;
         //otgreg = udc->read_fn((u32)udc->addr + UDC_OTG_REG_ADDR);
@@ -4689,13 +4701,16 @@ static void evaudc_nonctrl_ep_dma_handler(struct evausb_udc *udc, u8 epnum,bool 
 
 //#define ENABLE_CLOCK_SYNC_BY_SOF_DEBUG
 
-// will be used in uac core
-unsigned long long sof_times,     sof_times_1ms;
-unsigned long long prev_sof_time, prev_sof_time_1ms;
-
 #ifdef CONFIG_MCU_UDC_ENABLE_CLOCK_SYNC_BY_SOF
+#ifdef CONFIG_MCU_UDC_WORK_IN_FULL_SPEED
+#define SOF_INTERVAL_US 1000
+#define MAX_TOLERABLE_TIME_DIFF 50
+#else
 #define SOF_INTERVAL_US 125
-#define TRIGGER_GATE (125 * 3 / 2)
+#define MAX_TOLERABLE_TIME_DIFF 30
+#endif
+
+#define TRIGGER_GATE (SOF_INTERVAL_US * 2 - MAX_TOLERABLE_TIME_DIFF)
 static int cal_lost_sof_num(unsigned long long time)
 {
     int lost_num = 0;
@@ -4710,8 +4725,6 @@ static int cal_lost_sof_num(unsigned long long time)
 
     return lost_num;
 }
-
-#define MAX_TOLERABLE_TIME_DIFF 50
 
 // for debug
 #ifdef ENABLE_CLOCK_SYNC_BY_SOF_DEBUG
@@ -4872,27 +4885,46 @@ int evaudc_irq(int irq, void *_udc)
         udc->write_fn(udc->addr,PING_USB_IRQ_REG_ADDR,EVAUSB_STATUS_SOFIEIRQ_MASK);
 
 #ifdef CONFIG_MCU_UDC_ENABLE_CLOCK_SYNC_BY_SOF
+extern int uac_cs_sof_get_data(void);
         /* add clock synchronization strategy */
-        unsigned long long diff_time  = get_time_us() - prev_sof_time;
+        unsigned long long cur_time = get_time_us();
+        unsigned long long diff_time;
         int diff_times = 0;
 
-        prev_sof_time = get_time_us();
+#ifdef CONFIG_MCU_UDC_WORK_IN_FULL_SPEED
+        if (!prev_sof_time)
+            prev_sof_time = cur_time;
 
-        if (diff_time > (2 * SOF_INTERVAL_US - MAX_TOLERABLE_TIME_DIFF)) {
+        diff_time = cur_time - prev_sof_time;
+        if (diff_time > (2 * SOF_INTERVAL_US - MAX_TOLERABLE_TIME_DIFF))
             diff_times = cal_lost_sof_num(diff_time);
-#ifdef ENABLE_CLOCK_SYNC_BY_SOF_DEBUG
-            sof_lost_happened = 1;
-            sof_diff_time     = diff_time;
-            sof_diff_times    = diff_times;
-#endif
+
+        prev_sof_time = cur_time;
+#else
+#define SOF_CHECK_INTERVAL 40
+        if (!prev_sof_times) {
+            prev_sof_time = cur_time;
+            prev_sof_times = sof_times;
         }
 
+        if (sof_times - prev_sof_times >= SOF_CHECK_INTERVAL) {
+            diff_time = (cur_time - prev_sof_time) >  SOF_CHECK_INTERVAL * SOF_INTERVAL_US ? (cur_time - prev_sof_time - SOF_CHECK_INTERVAL * SOF_INTERVAL_US) : (SOF_CHECK_INTERVAL * SOF_INTERVAL_US - (cur_time - prev_sof_time));
+            diff_times = cal_lost_sof_num(diff_time);
+
+            prev_sof_time = cur_time;
+            prev_sof_times = sof_times + diff_times;
+        }
+#endif
+
         do {
+#ifdef CONFIG_MCU_UDC_WORK_IN_FULL_SPEED
+            uac_cs_sof_get_data();
+#else
             // only check frame 0 every 8 frames
-            if (!(sof_times & 0x7)) {
-                prev_sof_time_1ms = get_time_us();
-                sof_times_1ms++;
-            }
+            if (!(sof_times & 0x7))
+                uac_cs_sof_get_data();
+#endif
+
             sof_times++;
         } while (diff_times--);
 #endif /* #ifdef CONFIG_MCU_UDC_ENABLE_CLOCK_SYNC_BY_SOF */

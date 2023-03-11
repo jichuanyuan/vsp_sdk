@@ -447,16 +447,11 @@ static void gs_rx_push(unsigned long _port)
 
     /* push data to (open) upper layer ring buffer*/
     if (req->actual) {
-#ifdef CONFIG_MCU_UDC_ENABLE_LS_SEND_DATA_TO_UAC_CORE
-        uac_core_put_data(req->actual);
-        req->buf = (void *)get_next_buff();
-#else
         char        *packet = req->buf;
         unsigned    size = req->actual;
 
         fill_buffer(&port->port_read_buf,packet,size);
         port->n_read = 0;
- #endif
     }
 
     /* If we're still connected, refill the USB RX queue. */

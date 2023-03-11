@@ -127,7 +127,11 @@ static struct pll_dto {
     {5, 0x1B851EB8, 1 << 16},  // DSP           516 MHz
 # endif
     {6 , 0x07FFFFFF, 1 <<  5} ,  // Secure        150MHZ
+#ifdef CONFIG_BOARD_HAS_I2S_OUT_16K
+    {7 , 0x00A7C5AC/3, 1 <<  9} ,  // Audio srl   4.096MHz
+#else
     {7 , 0x00A7C5AC, 1 <<  9} ,  // Audio srl     12.288MHz
+#endif
     {8 , 0x014F8B59, 1 << 29} ,  // Audio in      24.576MHz
     {9 , 0x10000000, 1 << 10} ,  // sram          300MHZ
 # if CONFIG_FLASH_SPI_CLK_SRC==200000000
@@ -153,7 +157,11 @@ static struct pll_dto {
     {3 , 0X064A9CDC, 1 <<  2} ,  // APB2_uart     58.9824MHz
     {5,  0X20000000, 1 << 16},   // DSP             300 MHz
     {6 , 0X0AAAAAAB, 1 <<  5} ,  // Secure        100MHZ
+#ifdef CONFIG_BOARD_HAS_I2S_OUT_16K
+    {7 , 0X014F8B59/3, 1 <<  9} ,  // Audio srl   4.096MHz
+#else
     {7 , 0X014F8B59, 1 <<  9} ,  // Audio srl     12.288MHz
+#endif
     {8 , 0X053E2D62, 1 << 29} ,  // Audio in      49.152MHz
     {9 , 0X05555555, 1 << 10} ,  // sram           50MHZ
 # if (CONFIG_FLASH_SPI_CLK_SRC==150000000)
@@ -175,7 +183,11 @@ static struct pll_dto {
     {3 , 0X09408C53, 1 <<  2} ,  // APB2_uart     58.9824MHz
     {5,  0X1F5F5F5F, 1 << 16},   // DSP             200 MHz
     {6 , 0X0FAFAFB0, 1 <<  5} ,  // Secure        100MHZ
+#ifdef CONFIG_BOARD_HAS_I2S_OUT_16K
+    {7 , 0X01ED7291/3, 1 <<  9} ,  // Audio srl   4.096MHz
+#else
     {7 , 0X01ED7291, 1 <<  9} ,  // Audio srl     12.288MHz
+#endif
     {8 , 0X07B5CA45, 1 << 29} ,  // Audio in      49.152MHz
     {9 , 0X07D7D7D8, 1 << 10} ,  // sram           50MHZ
 # if (CONFIG_FLASH_SPI_CLK_SRC==150000000)
@@ -197,7 +209,11 @@ static struct pll_dto {
     {3 , 0X0C9539B9, 1 <<  2} ,  // APB2_uart     58.9824MHz
     {5,  0X20000000, 1 << 16},   // DSP             150 MHz
     {6 , 0X15555555, 1 <<  5} ,  // Secure        100MHZ
+#ifdef CONFIG_BOARD_HAS_I2S_OUT_16K
+    {7 , 0X029F16B1/3, 1 <<  9} ,  // Audio srl   4.096NHz
+#else
     {7 , 0X029F16B1, 1 <<  9} ,  // Audio srl     12.288MHz
+#endif
     {8 , 0X0A7C5AC4, 1 << 29} ,  // Audio in      49.152MHz
     {9 , 0X0AAAAAAB, 1 << 10} ,  // sram           50MHZ
 # if (CONFIG_FLASH_SPI_CLK_SRC==100000000)
@@ -218,7 +234,11 @@ static struct pll_dto {
     {3 , 0X0E15D973, 1 <<  2} ,  // APB2_uart     44.2368MHz
     {5,  0X1FD73E68, 1 << 16},   // DSP             100 MHz
     {6 , 0X1FD73E68, 1 <<  5} ,  // Secure        100MHZ
+#ifdef CONFIG_BOARD_HAS_I2S_OUT_16K
+    {7 , 0X03E99FF5/3, 1 <<  9} ,  // Audio srl   4.096NHz
+#else
     {7 , 0X03E99FF5, 1 <<  9} ,  // Audio srl     12.288MHz
+#endif
     {8 , 0X0FA67FD5, 1 << 29} ,  // Audio in      49.152MHz
     {9 , 0X0FEB9F34, 1 << 10} ,  // sram           50MHZ
 # if (CONFIG_FLASH_SPI_CLK_SRC==50000000)
@@ -241,7 +261,11 @@ static struct pll_dto {
     {3 , 0X1BC1A4F9, 1 <<  2} ,  // APB2_uart     44.2368MHz
     {5,  0X1F5F5F5F, 1 << 16},   // DSP             50 MHz
     {6 , 0X3EBEBEBF, 1 <<  5} ,  // Secure        50MHZ
+#ifdef CONFIG_BOARD_HAS_I2S_OUT_16K
+    {7 , 0X07B5CA45/3, 1 <<  9} ,  // Audio srl   4.096NHz
+#else
     {7 , 0X07B5CA45, 1 <<  9} ,  // Audio srl     12.288MHz
+#endif
     {8 , 0X1ED72915, 1 << 29} ,  // Audio in      49.152MHz
     {9 , 0X1F5F5F5F, 1 << 10} ,  // sram           50MHZ
 # if (CONFIG_FLASH_SPI_CLK_SRC==50000000)
@@ -273,7 +297,7 @@ void gx_setup_pll_full_controller(void)
 #if defined(CONFIG_DSP_FREQUENCE_400M) || defined(CONFIG_DSP_FREQUENCE_512M)
     *(volatile unsigned int*)(CONFIG_BASE+CONFIG_SOURCE_SEL) |=  (1<<26);  //选择时钟来自audio PLL
 #else
-    *(volatile unsigned int*)(CONFIG_BASE+CONFIG_SOURCE_SEL) &=  ~(1<<26);  //选择时钟来自audio PLL
+    *(volatile unsigned int*)(CONFIG_BASE+CONFIG_SOURCE_SEL) &=  ~(1<<26);  //选择时钟来自com PLL
 #endif
     //clock audio In DIV
     *(volatile unsigned int*)(CONFIG_BASE+CONFIG_CLOCK_DIV_CONFIG) &= ~(1<<23);
@@ -282,7 +306,7 @@ void gx_setup_pll_full_controller(void)
 #if defined(CONFIG_DSP_FREQUENCE_400M) || defined(CONFIG_DSP_FREQUENCE_512M)
     *(volatile unsigned int*)(CONFIG_BASE+CONFIG_CLOCK_DIV_CONFIG) |= (30<<16); //761.856MHz / 31 分频 = 24.5714MHz
 #else
-    *(volatile unsigned int*)(CONFIG_BASE+CONFIG_CLOCK_DIV_CONFIG) |= (1<<16); //761.856MHz / 2 分频 = 24.5714MHz
+    *(volatile unsigned int*)(CONFIG_BASE+CONFIG_CLOCK_DIV_CONFIG) |= (1<<16); //49.152MHz / 2 分频 = 24.5714MHz
 #endif
     *(volatile unsigned int*)(CONFIG_BASE+CONFIG_CLOCK_DIV_CONFIG) &= ~(1<<22);
     *(volatile unsigned int*)(CONFIG_BASE+CONFIG_CLOCK_DIV_CONFIG) |= (1<<22); //load end

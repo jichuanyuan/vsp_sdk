@@ -36,6 +36,10 @@ if BOARD_GX8008C_WUKONG_PRIME_1_4_0V
 
     config BOARD_HAS_I2S_OUT
         bool "Support I2S OUT (Master)"
+        if BOARD_HAS_I2S_OUT
+            config BOARD_HAS_I2S_OUT_16K
+            bool "I2S OUT sample reat 16KHz, default 48KHz"
+        endif
 
     config BOARD_HAS_I2C0
         bool "Support I2C0"
@@ -117,6 +121,7 @@ comment "-------------------------------------------------"
 
         config BOARD_HAS_INTERNAL_REF
             bool "INTERNAL_REF"
+            depends on !BOARD_HAS_I2S_OUT_16K
 
         config BOARD_HAS_AMIC_REF
             bool "Amic REF"

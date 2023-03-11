@@ -26,6 +26,7 @@ typedef enum {
 
 typedef int (*AUDIO_IN_RECORDER_CB)(int frame_index, void *priv);
 typedef int (*AUDIO_IN_AVAD_CB)(uint8_t state, void *priv);
+typedef int (*AUDIO_IN_INTERRUPT_FOLLOW)(void);
 
 typedef struct {
     short       *buffer_addr;
@@ -37,6 +38,7 @@ typedef struct {
     unsigned int sample_rate;
     AUDIO_IN_RECORDER_CB record_callback;
     AUDIO_IN_AVAD_CB avad_callback;
+    AUDIO_IN_INTERRUPT_FOLLOW intr_follow;
 
     short       *mic_buffer_addr;
     short       *ref_buffer_addr;

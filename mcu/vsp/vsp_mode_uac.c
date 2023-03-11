@@ -700,7 +700,7 @@ static int _UacConnectNotifyCallback(enum notify_status_type type, unsigned int 
     switch (type) {
         case NOTIFY_STATUS_DEVICE:
             usb_dev_status.changed   = 1;
-            usb_dev_status.st.status = state; // enum udc_device_status
+            usb_dev_status.st.status = state; // enum usb_device_status
             break;
         case NOTIFY_STATUS_FUNCTION_UAC_UPSTREAM:
             usb_uac_us_status.changed   = 1;
@@ -1147,6 +1147,43 @@ static void parse_uac_mode_hid_msg(void)
 #include <audio_in_regs.h>
 #include <base_addr.h>
 
+#define AUDIO_IN_PCM_ALIGN_SIZE 64
+
+#if 1
+static int uac_audio_in_period_time;
+static int uac_audio_in_irq_multiple = 1;
+
+static int uac_audio_in_prepare(void)
+{
+    volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
+    unsigned int pcm_value = regs->pcm_num.value;
+
+    // round up
+    pcm_value = (pcm_value + (AUDIO_IN_PCM_ALIGN_SIZE - 1)) / AUDIO_IN_PCM_ALIGN_SIZE * AUDIO_IN_PCM_ALIGN_SIZE;
+    while (1) {
+        if (uac_audio_in_irq_multiple * pcm_value % (VSP_SAMPLE_RATE / 1000) == 0)
+            break;
+
+        uac_audio_in_irq_multiple++;
+   }
+
+    uac_audio_in_period_time = uac_audio_in_irq_multiple * pcm_value / (VSP_SAMPLE_RATE / 1000);
+    return 0;
+}
+
+static int uac_audio_in_interrupt_follow(void)
+{
+	static int irq_count = 0;
+
+	irq_count++;
+	if (irq_count == uac_audio_in_irq_multiple) {
+		uac_cs_sof_put_data(uac_audio_in_period_time, 1);
+		irq_count = 0;
+	}
+
+    return 0;
+}
+#else
 static unsigned int audioin_intr_interval;
 static unsigned int audioin_stable_intr_times;
 static unsigned int audioin_callback_intr_interval;
@@ -1189,7 +1226,6 @@ static int _UacPrepare(void)
     volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
     unsigned int pcm_value = regs->pcm_num.value;
 
-#define AUDIO_IN_PCM_ALIGN_SIZE 64
     pcm_value = (pcm_value + (AUDIO_IN_PCM_ALIGN_SIZE - 1)) / AUDIO_IN_PCM_ALIGN_SIZE * AUDIO_IN_PCM_ALIGN_SIZE;
     if (pcm_value % (VSP_SAMPLE_RATE / 1000)) {
         printf ("%s, <Warning> audio in interrupt time interval is not accurate\n", __func__);
@@ -1214,16 +1250,20 @@ static int _UacHandleCaptureCallback(void)
 
     if (trigger_time > 0) {
         if (count == trigger_time) {
-        AudioBuffProduceNotify(s_uac_state.audio_in_handle, 1);
+            AudioBuffProduceNotify(s_uac_state.audio_in_handle, 1);
             count = 0;
-        } else
-        AudioBuffProduceNotify(s_uac_state.audio_in_handle, 0);
+        } else {
+            AudioBuffProduceNotify(s_uac_state.audio_in_handle, 0);
+        }
 
         count++;
     }
 
     return 0;
 }
+#endif
+
+//=================================================================================================
 
 static int _UacModeProcProcess(volatile VSP_MSG_CPU_MCU *request)
 {
@@ -1308,6 +1348,8 @@ static int mcu_send_cmd(void)
 }
 #endif
 
+static void _UacPlay(int changed, int enable);
+
 static int _UacModeTask(void)
 {
 #ifdef CONFIG_VSP_UAC_MODE_ENABLE_PLAYBACK_FORWARD_CPU
@@ -1319,6 +1361,51 @@ static int _UacModeTask(void)
         gx_enable_irq();
     }
 #endif
+
+    // uac clock sync policy
+    uac_core_task();
+
+    // uac upstream buffer info print
+    AudioBuffPrintStatus(0);
+
+    // usb device status monitor
+    if (usb_dev_status.changed == 1) {
+        usb_dev_status.changed = 0;
+        switch (usb_dev_status.st.status) {
+            case USB_DEVICE_CONFIGURED:
+                break;
+            case USB_DEVICE_SUSPEND:
+            {
+#ifdef CONFIG_VSP_PLC_ENABLE_SYS_EVENT
+                PLC_EVENT plc_event = {.event_id = UAC_DOWN_STREAM_OFF, .ctx_index = 0};
+                VspTriggerPlcEvent(plc_event);
+#endif
+            }
+                break;
+            default:
+                break;
+        }
+    }
+
+    // usb ds status monitor
+    if (usb_uac_ds_status.changed == 1) {
+        usb_uac_ds_status.changed = 0;
+        if (usb_uac_ds_status.st.enable == 1) {
+#ifdef CONFIG_VSP_PLC_ENABLE_SYS_EVENT
+            PLC_EVENT plc_event = {.event_id = UAC_DOWN_STREAM_ON, .ctx_index = 0};
+            VspTriggerPlcEvent(plc_event);
+#endif
+            _UacPlay(1, 1);
+        } else {
+#ifdef CONFIG_VSP_PLC_ENABLE_SYS_EVENT
+            PLC_EVENT plc_event = {.event_id = UAC_DOWN_STREAM_OFF, .ctx_index = 0};
+            VspTriggerPlcEvent(plc_event);
+#endif
+            _UacPlay(1, 0);
+        }
+    }
+
+    _UacPlay(0, 0);
 
     return 0;
 }
@@ -1358,12 +1445,10 @@ static int _UacAudioInRecordCallback(int frame_index, void *priv)
             message.process_done.context_addr = (void *)MCU_TO_DEV(ctx_addr);
             message.process_done.context_size = ctx_size;
             CpuPostVspMessage(&message.header.value, message.header.size + 1);
-
-            _UacHandleCaptureCallback();
         }
 #endif
 
-        _UacHandleCaptureCallback();
+        AudioBuffProduceNotify(s_uac_state.audio_in_handle, 1);
 
         mcu_send_cmd_count++;
 #else
@@ -1386,7 +1471,7 @@ static int _UacAudioInRecordCallback(int frame_index, void *priv)
         message.process.context_size = ctx_size;
         DspPostVspMessage((unsigned int *)&message, message.header.size + 1);
 
-        _UacHandleCaptureCallback();
+        AudioBuffProduceNotify(s_uac_state.audio_in_handle, 1);
 #endif
 
     }
@@ -1402,6 +1487,7 @@ static void _UacAudioBuffInit(AUDIO_OUT_BUFFER_CONFIG *config)
         return ;
     }
 
+    memset(config, 0, sizeof(AUDIO_OUT_BUFFER_CONFIG));
     config->buffer_addr = (const short *)((unsigned int)s_audio_out_buffer - 0x40000000);
     config->buffer_size = AUDIO_OUT_BUFFER_SIZE;
 
@@ -1484,26 +1570,10 @@ static void _UacConfig(uac_core_config_t *config, UAC2_CHANNEL_CONFIG *playback,
     config->capture_bitwidth    = 16;
 #endif
 
-#ifdef CONFIG_VSP_UAC_MODE_ENABLE_PLAYBACK_FORWARD_CPU
-    config->policy = UAC_CLOCK_SYNC_THROUGH_CAPTURE;
-#else
-    if (config->playback_enable) {
-#ifdef CONFIG_VSP_UAC_MODE_PLAYBACK_THROUGH_AUDIOOUT
-        config->policy = UAC_CLOCK_SYNC_THROUGH_PLAYBACK;
-#else
-        config->policy = UAC_CLOCK_SYNC_THROUGH_CAPTURE;
-#endif
-    } else if (config->capture_enable) {
-        config->policy = UAC_CLOCK_SYNC_THROUGH_CAPTURE;
-    }
-#endif
+    config->policy = UAC_CLOCK_SYNC_THROUGH_SOF;
 
-#ifdef CONFIG_VSP_UAC_MODE_ENABLE_DOWNSTREAM_THROUGH_LS
-    if (config->policy == UAC_CLOCK_SYNC_THROUGH_NONE)
-        config->policy = UAC_CLOCK_SYNC_THROUGH_SOF;
-
-    config->aout_buff            = s_audio_out_buffer;
-#endif
+    uac_audio_in_prepare();
+    uac_core_init(config);
 
     return ;
 }
@@ -1518,7 +1588,6 @@ static int _UacModeInit(VSP_MODE_TYPE prev_mode)
 {
     printf(LOG_TAG"Init UAC mode\n");
 
-    unsigned int usb_storage_addr = 0, usb_storage_size = 0;
     unsigned int start = get_time_ms();
     memset(&s_uac_state, 0, sizeof(s_uac_state));
 
@@ -1588,11 +1657,16 @@ static int _UacModeInit(VSP_MODE_TYPE prev_mode)
 
 #ifdef CONFIG_VSP_UAC_MODE_ENABLE_MASS_STORAGE
 #ifdef CONFIG_VSP_UAC_MODE_MASS_STORAGE_OVER_MEM
+    unsigned int usb_storage_addr = 0, usb_storage_size = 0;
+
     // Additional manual configuration is required
+    ;
+
     if (!usb_storage_size) {
         printf ("ERROR: mass storage is not configured\n");
         return -1;
     }
+
     MassstorageInit(usb_storage_addr, usb_storage_size, 0);
 #else
     MassstorageInit(CONFIG_VSP_UAC_MODE_MASS_STORAGE_PARTITION_ADDR,
@@ -1631,6 +1705,10 @@ static int _UacModeInit(VSP_MODE_TYPE prev_mode)
     UsbLSOpen();
 #endif
 
+#ifdef CONFIG_VSP_UAC_MODE_ENABLE_UPGRADE
+    UsbslaveInit();
+#endif
+
 #ifndef CONFIG_VSP_UAC_WITHOUT_DSP
     mdelay(50); // wait LOAD_DSP to initialize
 #ifdef CONFIG_VSP_UAC_WORKS_ON_SRAM
@@ -1655,40 +1733,22 @@ static int _UacModeInit(VSP_MODE_TYPE prev_mode)
     VspGetDDRAudioInConfig(&audio_in_config);
 #endif
     audio_in_config.record_callback = _UacAudioInRecordCallback;
-
+    audio_in_config.intr_follow = uac_audio_in_interrupt_follow;
     if (AudioInInit(&audio_in_config, 0)) {
         printf(LOG_TAG"Failed to initialize the Audio In Device!\n");
         return -1;
     }
 
-
-    s_uac_state.uac_state = 1;
-
-    uac_core_config_t config;
-    _UacConfig(&config, &uac2_to_ref_channel_config, &vsp_to_uac2_channel_config);
-    uac_core_init(&config);
-
-#ifdef CONFIG_VSP_UAC_MODE_ENABLE_UPGRADE
-    UsbslaveInit();
-#endif
-
-    VspInitializePlcEvent();
-
-
 #ifdef CONFIG_VSP_UAC_MODE_ENABLE_AGC
     AudioInAgcConfig(AUDIO_IN_AGC_CONFIG_STATE_ENABLE, NULL);
 #endif
 
-#if defined(CONFIG_VSP_UAC_MODE_ENABLE_CAPTURE) && !defined(CONFIG_VSP_UAC_MODE_ENABLE_PLAYBACK)
-    // In recorded-only scenes
-    if (_UacPrepare()) {
-        printf ("UAC Mode Init Failed, Please Change Your Config In Menuconfig To Ensure That The Following Equation Holds \n");
-        printf ("((((\"Frame Number in a Context\" * \"Frame Length selects\"  * \"Sample Rate selects\" * 2 / 1000) / 128 * 32) + (64 - 1)) / 64 * 64) %% (\"Sample Rate selects\" / 1000) == 0\n");
-        return -1;
-    }
-#else
-    _UacPrepare();
-#endif
+    uac_core_config_t config;
+    _UacConfig(&config, &uac2_to_ref_channel_config, &vsp_to_uac2_channel_config);
+
+    VspInitializePlcEvent();
+
+    s_uac_state.uac_state = 1;
 
     printf(LOG_TAG"Init UAC mode done with %d ms\n", get_time_ms() - start);
     return 0;
@@ -1817,6 +1877,99 @@ static void _UacUpdateUI(void)
         s_uac_sub_mode_list[s_uac_state.sub_mode_last_index].proce();
 }
 
+#ifdef CONFIG_VSP_UAC_MODE_PLAYBACK_THROUGH_AUDIOOUT
+static int do_play;
+
+static int playback_cbk(unsigned int w_ptr)
+{
+#define UAC_PLAY_START_THRESHOLD_MIN ((AUDIO_OUT_BUFFER_SIZE * 2 / 5))
+#define UAC_PLAY_START_THRESHOLD_MAX ((AUDIO_OUT_BUFFER_SIZE * 3 / 5))
+#define UAC_PLAY_EDGE_THRESHOLD_MIN  ((AUDIO_OUT_BUFFER_SIZE * 1 / 8))
+#define UAC_PLAY_EDGE_THRESHOLD_MAX  ((AUDIO_OUT_BUFFER_SIZE * 7 / 8))
+#define GAP_CHECK_INTERVAL 1000
+    static int trigger_times;
+    uint32_t w, r, diff;
+
+    if (!do_play) {
+        if (w_ptr >= UAC_PLAY_START_THRESHOLD_MIN &&
+            w_ptr <= UAC_PLAY_START_THRESHOLD_MAX) {
+            AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, 0, AUDIO_OUT_BUFFER_SIZE);
+            do_play = 1;
+        }
+    } else {
+        ++trigger_times;
+
+        if (trigger_times == GAP_CHECK_INTERVAL) {
+            // monitor gap between w and r, If the gap is too large, reset the read/write pointer
+            w = w_ptr;
+            r = AudioOutGetSdcAddr();
+            diff = w > r ? w - r : (w + AUDIO_OUT_BUFFER_SIZE - r);
+            if (diff <= UAC_PLAY_EDGE_THRESHOLD_MIN || diff >= UAC_PLAY_EDGE_THRESHOLD_MAX) {
+                do_play = 0;
+                AudioOutStop(AUDIO_OUT_ROUTE_BUFFER);
+            }
+
+            trigger_times = 0;
+        }
+    }
+
+    return 0;
+}
+#endif //CONFIG_VSP_UAC_MODE_PLAYBACK_THROUGH_AUDIOOUT
+
+static void _UacPlay(int changed, int enable)
+{
+#define DEBUG_UAC_PLAY_BUFFER_INFO
+
+#ifdef CONFIG_VSP_UAC_MODE_PLAYBACK_THROUGH_AUDIOOUT
+    static int start;
+    struct uac_core_data_update_cbk cbk;
+#ifdef DEBUG_UAC_PLAY_BUFFER_INFO
+    struct downstream_fifo_info info;
+    static uint32_t t_b;
+    uint32_t t_n;
+    uint32_t w, r;
+#endif
+
+    if (changed) {
+        if (enable) {
+            start = 1;
+            do_play = 0;
+
+            cbk.playback = playback_cbk;
+            uac_core_data_update_callback_register(&cbk);
+        } else {
+            start = 0;
+            AudioOutStop(AUDIO_OUT_ROUTE_BUFFER);
+
+            cbk.playback = NULL;
+            uac_core_data_update_callback_register(&cbk);
+        }
+    }
+
+    if (start) {
+        if (do_play)
+            AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, 0, AUDIO_OUT_BUFFER_SIZE);
+
+#ifdef DEBUG_UAC_PLAY_BUFFER_INFO
+        // print distance
+        t_n = get_time_ms();
+        if (!t_b)
+            t_b = t_n;
+
+        if (t_n - t_b > 1000) {
+            uac_core_get_downstream_fifo_info(&info);
+            w = info.position;
+            r = AudioOutGetSdcAddr();
+            printf("play : %d\n", w > r ? w - r : w + AUDIO_OUT_BUFFER_SIZE - r);
+
+            t_b = t_n;
+        }
+#endif
+    }
+#endif
+}
+
 static void _UacModeTick(void)
 {
     VspPlcEventTick();
@@ -1873,32 +2026,6 @@ static void _UacModeTick(void)
 #ifdef CONFIG_VSP_UAC_MODE_ENABLE_HID_DOWNSTREAM
     parse_uac_mode_hid_msg();
 #endif
-#endif
-
-    uac_core_task();
-    AudioBuffPrintStatus(0);
-
-#ifdef CONFIG_VSP_PLC_ENABLE_SYS_EVENT
-    if (usb_dev_status.changed == 1) {
-        usb_dev_status.changed = 0;
-        if (usb_dev_status.st.status == 3) {
-
-        } else if (usb_dev_status.st.status == 0) {
-            PLC_EVENT plc_event = {.event_id = UAC_DOWN_STREAM_OFF, .ctx_index = 0};
-            VspTriggerPlcEvent(plc_event);
-        }
-    }
-    if (usb_uac_ds_status.changed == 1) {
-        usb_uac_ds_status.changed = 0;
-        if (usb_uac_ds_status.st.enable == 1) {
-            PLC_EVENT plc_event = {.event_id = UAC_DOWN_STREAM_ON, .ctx_index = 0};
-            VspTriggerPlcEvent(plc_event);
-        } else {
-            PLC_EVENT plc_event = {.event_id = UAC_DOWN_STREAM_OFF, .ctx_index = 0};
-            VspTriggerPlcEvent(plc_event);
-        }
-    }
-
 #endif
 
     _UacModeTask();

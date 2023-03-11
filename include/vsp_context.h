@@ -79,6 +79,8 @@ typedef struct {
     unsigned int        mic_gain:8;
     unsigned int        ref_gain:8;
     int                 direction;
+    float                 rate;
+
     SAMPLE             *out_buffer;             // DEVICE ADDRESS
     void               *features;               // DEVICE ADDRESS
     void               *snpu_buffer;            // DEVICE ADDRESS

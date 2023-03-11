@@ -497,7 +497,7 @@ int VSPDoOutputInterlaced(VSP_CONTEXT *context, int skip_channel_num)
 
     for (int i = 0; i < expected_channel_num; i++) {
         input_buffer[i] = context->out_buffer + i * context_sample_num;
-        xthal_dcache_region_invalidate(input_buffer[i], context_sample_num * sizeof(SAMPLE));
+        // xthal_dcache_region_invalidate(input_buffer[i], context_sample_num * sizeof(SAMPLE));
         memcpy(temp_buffer[i], input_buffer[i], context_sample_num * sizeof(SAMPLE));
         input_buffer[i] = temp_buffer[i];
     }
@@ -634,6 +634,140 @@ int VspProcessFilterLowFreFloat(VSP_CONTEXT *context)
             valid_mic_buffer[j] = (short) y;
             // float y = (b1 * x + b)
         }
+    }
+
+    return 0;
+}
+
+int VspProcessFilterLowFreDirectIIIRRFilter(VSP_CONTEXT *context, float *b, float *a, float *s1, float *s2)
+{
+    VSP_CONTEXT_HEADER *ctx_header  = context->ctx_header;
+    int frame_num_per_context       = ctx_header->frame_num_per_context;
+    int frame_length                = ctx_header->frame_length * ctx_header->sample_rate / 1000;
+    short *valid_mic_buffer         = NULL;
+    float x = 0;
+    float y = 0;
+
+    if (ctx_header->mic_num > 8) {
+        printf ("MIC_NUM is config error!\n");
+        return 0;
+    }
+
+    for (int i = 0; i < ctx_header->mic_num; i++) {
+        valid_mic_buffer = VspProcessGetMicFrame(context, i, 0);
+        for(int j = 0; j < frame_num_per_context * frame_length; j++) {
+            x = valid_mic_buffer[j];
+            y = (b[0] * x + s1[i]);
+            s1[i] = b[1] * x + s2[i] - a[1] * y;
+            s2[i] = b[2] * x - a[2] * y;
+            valid_mic_buffer[j] = (short) y;
+        }
+    }
+
+    return 0;
+}
+
+int VspProcessFilterLowFreFloatII(VSP_CONTEXT *context)
+{
+//     // FC 150Hz
+// #if 1
+//     int section = 5; // 10 order iir
+//     float a[5][3] = {
+//         {1.0000, -1.9783, 0.9817},
+//         {1.0000, -1.9446, 0.9479},
+//         {1.0000, -1.9167, 0.9201},
+//         {1.0000, -1.8970, 0.9003},
+//         {1.0000, -1.8868, 0.8901}
+//     };
+//     float b[5][3] = {
+//         {0.9900, -1.9800, 0.9900},
+//         {0.9731, -1.9462, 0.9731},
+//         {0.9592, -1.9184, 0.9592},
+//         {0.9493, -1.8987, 0.9493},
+//         {0.9442, -1.8885, 0.9442}
+//     };
+// #else
+//     int section = 3; // 6 order iir
+//     float a[3][3] = {
+//         {1.0000, -1.9666,  0.9700},
+//         {1.0000, -1.9167,  0.9201},
+//         {1.0000, -1.8891,  0.8924},
+
+//     };
+//     float b[3][3] = {
+//         {0.9841, -1.9683,  0.9841},
+//         {0.9592, -1.9184,  0.9592},
+//         {0.9454, -1.8907,  0.9454},
+//     };
+// #endif
+
+    // FC 120Hz
+#if 1
+    int section = 5; // 10 order iir
+    float a[5][3] = {
+        {1.0000,-1.9832, 0.9854},
+        {1.0000,-1.9560, 0.9581},
+        {1.0000,-1.9334, 0.9355},
+        {1.0000,-1.9173, 0.9194},
+        {1.0000,-1.9090, 0.9111}
+    };
+    float b[5][3] = {
+        {0.9921,-1.9843, 0.9921},
+        {0.9785,-1.9570, 0.9785},
+        {0.9672,-1.9345, 0.9672},
+        {0.9592,-1.9184, 0.9592},
+        {0.9550,-1.9100, 0.9550}
+    };
+#else
+    int section = 3; // 6 order iir
+    float a[3][3] = {
+        {1.0000,-1.9737, 0.9759},
+        {1.0000,-1.9334, 0.9355},
+        {1.0000,-1.9108, 0.9130},
+
+    };
+    float b[3][3] = {
+        {0.9874,-1.9748, 0.9874},
+        {0.9672,-1.9345, 0.9672},
+        {0.9559,-1.9119, 0.9559},
+    };
+#endif
+
+//     // FC 90Hz
+// #if 1
+//     int section = 5; // 10 order iir
+//     float a[5][3] = {
+//         {1.0000, -1.9878,  0.9890},
+//         {1.0000, -1.9672,  0.9684},
+//         {1.0000, -1.9500,  0.9512},
+//         {1.0000, -1.9377,  0.9390},
+//         {1.0000, -1.9313,  0.9326}
+//     };
+//     float b[5][3] = {
+//         {0.9942, -1.9884,  0.9942},
+//         {0.9839, -1.9678,  0.9839},
+//         {0.9753, -1.9506,  0.9753},
+//         {0.9692, -1.9383,  0.9692},
+//         {0.9660, -1.9319,  0.9660}
+//     };
+// #else
+//     int section = 3; // 6 order iir
+//     float a[3][3] = {
+//         {1.0000, -1.9806,  0.9819},
+//         {1.0000, -1.9500,  0.9512},
+//         {1.0000, -1.9328,  0.9340},
+
+//     };
+//     float b[3][3] = {
+//         {0.9906, -1.9813,  0.9906},
+//         {0.9753, -1.9506,  0.9753},
+//         {0.9667, -1.9334,  0.9667},
+//     };
+// #endif
+    static float s1[5][6] = {{0,},};
+    static float s2[5][6] = {{0,},};
+    for (int i = 0; i < section; i++) {
+        VspProcessFilterLowFreDirectIIIRRFilter(context, &b[i][0], &a[i][0], &s1[i][0], &s2[i][0]);
     }
 
     return 0;

@@ -284,7 +284,11 @@ int AudioOutInit(const AUDIO_OUT_PCM1IN_CONFIG *pcm1in_config, const AUDIO_OUT_B
             regs->audio_play_channel_sel.bits.r2_channel_1_sel = 0;
         }
 
+#ifdef CONFIG_BOARD_HAS_I2S_OUT_16K
+        regs->audio_play_route[1].indata.bits.src_sel = 2;
+#else
         regs->audio_play_route[1].indata.bits.src_sel = 1;
+#endif
         regs->audio_play_route[1].indata.bits.pcm_bit_size = 0x4;
         regs->audio_play_route[1].indata.bits.pcm_store_mode = 1;
         regs->audio_play_route[1].indata.bits.pcm_endian = 0x0;

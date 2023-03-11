@@ -45,6 +45,7 @@ typedef struct {
     AUDIO_IN_AGC_CB      agc_callback;
     AUDIO_IN_AVAD_CB     avad_callback;
     AUDIO_IN_RECORDER_CB record_callback;
+    AUDIO_IN_INTERRUPT_FOLLOW intr_follow;
 
     void *priv;
 } AUDIO_IN_STATE;
@@ -119,6 +120,9 @@ static int _AudioInISR(int irq, void *pdata)
 
     // Only consider loop back mode
     if (regs->int_state.bits.pcm_done_int){
+        if (s_audio_in_state.intr_follow)
+            s_audio_in_state.intr_follow();
+
         if (regs->int_en.bits.pcm_done_int && s_audio_in_state.record_callback) {
             int index = regs->pcm_sdc_addr.value / s_audio_in_state.frame_size;
             if (index != s_audio_in_state.last_index) {
@@ -360,6 +364,7 @@ int AudioInInit(const AUDIO_IN_CONFIG *config, int enable_avad)
     s_audio_in_state.record_callback = config->record_callback;
     s_audio_in_state.avad_callback = config->avad_callback;
     s_audio_in_state.agc_callback = NULL;
+    s_audio_in_state.intr_follow = config->intr_follow;
     gx_request_irq(MCU_IRQ_AUDIO_IN, _AudioInISR, NULL);
     regs->int_state.value = 0x3f;
     regs->int_en.bits.pcm_done_int = 1;

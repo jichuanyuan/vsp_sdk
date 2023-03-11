@@ -454,10 +454,6 @@ unsigned int first_xfer = 0;
 unsigned int last_xfer_addr, last_xfer_size;
 
 // 丢包数量统计
-unsigned int uac_up_left_pkt_num;
-unsigned int uac_up_lost_pkt, uac_up_lost_pkt_num, uac_up_lost_pkt_total;
-unsigned long long uac_up_lost_pkt_time;
-
 #define TRIGGER_GATE 1950
 
 static int cal_lost_packet_num(unsigned long long time)
@@ -1617,6 +1613,14 @@ static void afunc_unbind(struct usb_configuration *c, struct usb_function *f)
     usb_free_all_descriptors(f);
 
     return ;
+}
+
+int uac_playback_status_update(int on)
+{
+    if (our_callback_ops.callback_ops.notify_callback)
+        our_callback_ops.callback_ops.notify_callback(NOTIFY_STATUS_FUNCTION_UAC_DOWNSTREAM, on ? USB_FUNC_STATUS_ENABLE : USB_FUNC_STATUS_DISABLE);
+
+    return 0;
 }
 
 static int afunc_set_alt(struct usb_function *fn, unsigned intf, unsigned alt)
