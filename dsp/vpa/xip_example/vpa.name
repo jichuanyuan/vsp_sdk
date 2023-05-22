@@ -1,0 +1,2 @@
+config VSP_VPA_XIP_EXAMPLE
+    bool "XIP Example [Source]"

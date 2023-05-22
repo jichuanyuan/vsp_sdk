@@ -130,6 +130,11 @@ menu "VSP Customize Functions Settings"
             help
                 "Detail:"
 
+        config VSP_CUSTOMIZE_FUNCTION_XIP_DEMO_V1_0
+            bool "v1.0 for XIP demo"
+            help
+                "Detail:"
+
         source "mcu/vsp/hook/*/hook.name"
 
     endchoice
@@ -674,6 +679,16 @@ menu "VSP Customize Functions Settings"
                     bool "Play Output5 Data"
                 endchoice
             endif
+        endif
+        if VSP_CUSTOMIZE_FUNCTION_XIP_DEMO_V1_0
+            config VSP_CUSTOMIZE_FUNCTION_XIP_DEMO_V1_0_RODATA
+                bool ".xip.rodata"
+                default y
+
+            config VSP_CUSTOMIZE_FUNCTION_XIP_DEMO_V1_0_TEXT
+                bool ".xip.text"
+                default y
+
         endif
         source "mcu/vsp/hook/*/Kconfig"
 

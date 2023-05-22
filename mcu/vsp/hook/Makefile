@@ -95,6 +95,10 @@ ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_LED_DEMO_V1_0) ,y)
 hook_objs = vsp/hook/vsp_hook_led.o
 endif
 
+ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_XIP_DEMO_V1_0) ,y)
+hook_objs = vsp/hook/vsp_hook_xip_demo.o
+endif
+
 ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_KOKI_DOA) ,y)
 hook_objs = vsp/hook/vsp_hook_koki_doa.o
 endif

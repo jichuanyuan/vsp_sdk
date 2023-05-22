@@ -1,0 +1,14 @@
+if VSP_VPA_XIP_EXAMPLE
+
+menu "XIP Example Settings"
+
+    config VSP_VPA_XIP_EXAMPLE_RODATA
+        bool ".xip.rodata demo"
+        default y
+
+    config VSP_VPA_XIP_EXAMPLE_TEXT
+        bool ".xip.text demo"
+        default y
+endmenu
+
+endif
