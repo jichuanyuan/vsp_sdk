@@ -131,7 +131,7 @@ unsigned int s_test_data_size = 1280;
 #ifdef CONFIG_VSP_CUSTOMIZE_FUNCTION_XIP_DEMO_V1_0_TEXT
 SECTION_XIP_TEXT static int _show_test_data()
 #else
-XIP_TEXT_ATTR static int _show_test_data()
+static int _show_test_data()
 #endif
 {
     printf("_show_test_data: 0x%x\n", _show_test_data);
