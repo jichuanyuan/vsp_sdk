@@ -268,6 +268,53 @@ static struct hidg_func_descriptor our_hid_data = {
 		0xC0,           /*  End Collection                  */
 	}
 };
+
+#elif defined CONFIG_MCU_UDC_HID_PROTOCOL_GENERIC_VOLUME_CONTROL_WITH_OTA
+static struct hidg_func_descriptor our_hid_data = {
+    .subclass            = 0, /* No subclass */
+    .protocol            = 0, /* Keyboard */
+    //.protocol        = 0, /* NULL */
+    .report_length        = 64,
+    .report_desc_length  = 29 + 38,
+	.report_desc         = {
+		0x05, 0x0C, /*  Usage Page (Consumer),          */
+		0x09, 0x01, /*  Usage (Consumer Control),       */
+		0xA1, 0x01, /*  Collection (Application),       */
+			0x85, 0x01, /*      Report ID (1),              */
+			0x75, 0x01, /*      Report Size (1),            */
+			0x15, 0x00, /*      Logical Minimum (0),        */
+			0x25, 0x01, /*      Logical Maximum (1),        */
+			0x09, 0xE9, /*      Usage (Volume Inc),         */
+			0x09, 0xEA, /*      Usage (Volume Dec),         */
+			0x09, 0xE2, /*      Usage (Mute),               */
+			0x95, 0x03, /*      Report Count (3),           */
+			0x81, 0x06, /*      Input (Variable, Relative), */
+			0x95, 0x05, /*      Report Count (5),           */
+			0x81, 0x01, /*      Input (Constant),           */
+		0xC0,           /*  End Collection                  */
+
+
+		0x06, 0x00, 0xff, //Usage Page (Vendor Defined Page1)
+		0x09, 0x01, //Usage (Vendor Usage1)
+		0xa1, 0x00, //Collection(Phsical)
+			0x85, 0xF1, //Report ID(0xF1)
+			0x75, 0x08, //Report Size(8)
+			0x95, 0x3f, //Report Count (63)
+			0x26, 0xff, 0x00, //Logical Maximum (255)
+			0x15, 0x00, //Logical Minimum (0)
+			0x09, 0x00, //Usage (Undefined)
+			0x81, 0x22, //Input (Data,Var,Abs,NWrp,Lin,NPrf,NNul,NVol,Bit)
+			0x85, 0xF2, //Report ID(0xF2)
+			0x95, 0x3f, //Report Count(63)
+			0x75, 0x08, //Report Size(8)
+			0x15, 0x00, //Logical Minimum (0)
+			0x26, 0xff, 0x00, //Logical Maximum (255)
+			0x09, 0x00, //Usage (Undefined)
+			0x91, 0x22, //Output (Data,Var,Abs,NWrp,Lin,NPrf,NNul,NVol,Bit)
+		0xc0,
+	}
+};
+
 #elif defined CONFIG_MCU_UDC_HID_PROTOCOL_TEAMS
 static struct hidg_func_descriptor our_hid_data = {
     .subclass            = 0, /* No subclass */

@@ -141,3 +141,8 @@ void WatchdogDone(void)
 {
     GxWatchdogStop(&wdt_dev);
 }
+
+void Reboot(void)
+{
+    WatchdogInit(1, 0, NULL);
+}

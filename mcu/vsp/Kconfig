@@ -246,6 +246,19 @@ if VSP_HAS_UAC_MODE
         help
           Serial Number
 
+    config MCU_USB_VID
+        hex "Vendor id"
+        default 0x1d6b
+        help
+          usb vendor id
+
+    config MCU_USB_PID
+        hex "Product id"
+        default 0xa4a6 if VSP_UAC_VERSION_2
+        default 0xa4a7 if VSP_UAC_VERSION_1
+        help
+          usb vendor id
+
     config VSP_UAC_MODE_ENABLE_SEND_HID
         bool "Enable Send Hid"
         default n
@@ -263,6 +276,10 @@ if VSP_HAS_UAC_MODE
             config VSP_UAC_MODE_HID_PROTOCOL_GENERIC_VOLUME_CONTROL
                 bool "Generic Volume Control"
                 select MCU_UDC_HID_PROTOCOL_GENERIC_VOLUME_CONTROL
+
+            config VSP_UAC_MODE_HID_PROTOCOL_GENERIC_VOLUME_CONTROL_WITH_OTA
+                bool "Generic Volume Control + OTA"
+                select MCU_UDC_HID_PROTOCOL_GENERIC_VOLUME_CONTROL_WITH_OTA
 
             config VSP_UAC_MODE_HID_PROTOCOL_NONE
                 bool "No Protocol(naked data)"

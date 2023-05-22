@@ -14,5 +14,5 @@ void WatchdogInit(uint16_t reset_timeout_ms,
         uint16_t level_timeout_ms, irq_handler_t irq_handler);
 void WatchdogPing(void);
 void WatchdogDone(void);
-
+void Reboot(void);
 #endif  /* __WATCHDOG_H__ */

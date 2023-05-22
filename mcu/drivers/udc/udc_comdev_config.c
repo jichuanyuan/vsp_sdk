@@ -33,15 +33,23 @@
 #define DRIVER_DESC           "GX USB Audio Gadget"
 #define DRIVER_VERSION        "AUG 28, 2017"
 
-#define AUDIO_VENDOR_NUM       0x1d6b     /* Linux Foundation */
+#ifdef CONFIG_MCU_USB_VID
 
-#ifdef CONFIG_MCU_UDC_ENABLE_UAC2
-#define AUDIO_PRODUCT_NUM      0xa4a6     /* Linux-USB Audio Gadget */
-#elif defined(CONFIG_MCU_UDC_ENABLE_UAC1)
-#define AUDIO_PRODUCT_NUM      0xa4a7     /* Linux-USB Audio Gadget */
+#define USB_VID CONFIG_MCU_USB_VID
+#define USB_PID CONFIG_MCU_USB_PID
+
 #else
-#define AUDIO_PRODUCT_NUM      0xa4a6     /* Linux-USB Audio Gadget */
+
+#define USB_VID 0x1d6b
+#ifdef CONFIG_MCU_UDC_ENABLE_UAC2
+#define USB_PID 0xa4a6
+#elif defined(CONFIG_MCU_UDC_ENABLE_UAC1)
+#define USB_PID 0xa4a7
+#else
+#define USB_PID 0xa4a6
 #endif
+
+#endif //CONFIG_MCU_USB_VID
 
 static struct usb_device_descriptor device_desc = {
     .bLength            =  sizeof device_desc,
@@ -50,8 +58,8 @@ static struct usb_device_descriptor device_desc = {
     .bDeviceClass       =  USB_CLASS_MISC,
     .bDeviceSubClass    =  0x02,
     .bDeviceProtocol    =  0x01,
-    .idVendor           =  cpu_to_le16(AUDIO_VENDOR_NUM),
-    .idProduct          =  cpu_to_le16(AUDIO_PRODUCT_NUM),
+    .idVendor           =  cpu_to_le16(USB_VID),
+    .idProduct          =  cpu_to_le16(USB_PID),
     .bcdDevice          =  0x100,
     .bNumConfigurations =  1,
 };

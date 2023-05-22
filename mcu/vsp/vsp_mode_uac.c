@@ -33,6 +33,7 @@
 #include <driver/gpio.h>
 #include <driver/irr.h>
 #include <driver/uac2_core.h>
+#include <driver/watchdog.h>
 
 #include <vsp_firmware.h>
 #include <vsp_ioctl.h>
@@ -1970,6 +1971,60 @@ static void _UacPlay(int changed, int enable)
 #endif
 }
 
+#ifdef CONFIG_MCU_UDC_HID_PROTOCOL_GENERIC_VOLUME_CONTROL_WITH_OTA
+#define HID_PRIVATE_REPORT_ID 0xF2
+typedef enum {
+    REPORT_FORMAT_TYPE_UNUSED  = 0,
+    REPORT_FORMAT_TYPE_HELLO   = 1,
+    REPORT_FORMAT_TYPE_UPGRADE = 2,
+} report_format_type_t;
+
+struct report_format {
+    report_format_type_t type;
+    unsigned int body_len;
+    unsigned char body[0];
+};
+
+static void _UacHidMessage(void)
+{
+    struct report_format *report;
+    unsigned char hid_buff[64];
+    int ret, left;
+
+    memset(hid_buff, 0, sizeof(hid_buff));
+    ret = HidRead(s_uac_state.hid_handle, hid_buff, 1);
+    if (ret > 0) {
+        // decoder report id
+        if (hid_buff[0] == HID_PRIVATE_REPORT_ID) {
+            ret = HidRead(s_uac_state.hid_handle, hid_buff, 1);
+            // decoder hid data len
+            if (ret > 0) {
+                left = hid_buff[0];
+                if (left >= sizeof(struct report_format)) {
+                    // decoder struct report_format
+                    ret = HidRead(s_uac_state.hid_handle, hid_buff, sizeof(struct report_format));
+                    if (ret == sizeof(struct report_format)) {
+                        report = (struct report_format *)hid_buff;
+                        switch (report->type) {
+                            case REPORT_FORMAT_TYPE_UPGRADE:
+                                printf("recv upgrade message\n");
+                                *(volatile unsigned int *)0xa030a100 = 1;
+                                Reboot();
+                                while (1);
+                                break;
+                            default:
+                                break;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    return ;
+}
+#endif
+
 static void _UacModeTick(void)
 {
     VspPlcEventTick();
@@ -2029,6 +2084,10 @@ static void _UacModeTick(void)
 #endif
 
     _UacModeTask();
+
+#ifdef CONFIG_MCU_UDC_HID_PROTOCOL_GENERIC_VOLUME_CONTROL_WITH_OTA
+    _UacHidMessage();
+#endif
 }
 
 #if defined (CONFIG_VSP_UAC_MODE_ENABLE_SEND_HID) && defined (CONFIG_VSP_UAC_MODE_HID_PROTOCOL_HUACHUANGSHIXUN)
