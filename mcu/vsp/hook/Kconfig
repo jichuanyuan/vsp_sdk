@@ -121,6 +121,10 @@ menu "VSP Customize Functions Settings"
             select MCU_ENABLE_MULTI_BUTTON
             help
                 "Detail:"
+        config VSP_CUSTOMIZE_FUNCTION_SPI_CODEC_V1_0
+            bool "v1.0 for spi codec"
+            help
+                "Detail:"
 
         config VSP_CUSTOMIZE_FUNCTION_SPI_DEMO_V1_0
             bool "v1.0 for spi demo"
@@ -135,11 +139,57 @@ menu "VSP Customize Functions Settings"
             help
                 "Detail:"
 
+        config VSP_CUSTOMIZE_FUNCTION_PDU_DEMO_V1_0
+            bool "v1.0 for pdu demo"
+            help
+                "Detail:"
+
+        config VSP_CUSTOMIZE_FUNCTION_EASY_LOGGER_DEMO_V1_0
+            bool "v1.0 for easylogger demo"
+            help
+                "Detail:"
+
+        config VSP_CUSTOMIZE_FUNCTION_SWEEPER_LED_V1_0
+            bool "v1.0 for sweeper led"
+            help
+                "Detail:"
+
+        config VSP_CUSTOMIZE_FUNCTION_SRP_BUTTON_DEMO_V1_0
+            bool "v1.0 for srp button demo"
+            select MCU_ENABLE_MULTI_BUTTON
+            help
+                "Detail:"
+
+        config VSP_CUSTOMIZE_FUNCTION_IR_COMMUNICATION_DEMO_V1_0
+            bool "v1.0 for IR communication demo"
+            help
+                "Detail:"
+
         source "mcu/vsp/hook/*/hook.name"
+        source "mcu/vsp/hook/others/nationalchip_alexa_hook/hook.name"
 
     endchoice
 
     menu "Customize Functions Setting"
+
+        if VSP_CUSTOMIZE_FUNCTION_IR_COMMUNICATION_DEMO_V1_0
+            config VSP_IR_GPIO_PIN_NUM
+                depends on VSP_IR_COMMUNICATION_FUNCTION_ENABLE
+                int "Set the GPIO for IR"
+                default 5
+        endif
+
+        if VSP_CUSTOMIZE_FUNCTION_PDU_DEMO_V1_0
+            choice
+                prompt "PDU test mode selects:"
+                default VSP_PDU_TEST_ASYNC_UART
+
+                config VSP_PDU_TEST_ASYNC_UART
+                    bool "test pdu async api"
+                config VSP_PDU_TEST_SYNC_UART
+                    bool "test pdu sync api"
+            endchoice
+        endif
 
         if VSP_CUSTOMIZE_FUNCTION_LED_DEMO_V1_0 && VSP_LED_RING_PLAYER_ENABLE
 
@@ -195,7 +245,7 @@ menu "VSP Customize Functions Settings"
 
         endif
 
-        if (VSP_CUSTOMIZE_FUNCTION_CONFERENCE_V2_0 || VSP_CUSTOMIZE_FUNCTION_CONFERENCE_V3_0 || VSP_CUSTOMIZE_FUNCTION_ACM_V1_0)
+        if VSP_CUSTOMIZE_FUNCTION_CONFERENCE_V3_0
 #            config VSP_CF_CON_OUT_INTERLACED
 #                bool "Out Data Interlace"
 #                default y
@@ -681,16 +731,31 @@ menu "VSP Customize Functions Settings"
             endif
         endif
         if VSP_CUSTOMIZE_FUNCTION_XIP_DEMO_V1_0
-            config VSP_CUSTOMIZE_FUNCTION_XIP_DEMO_V1_0_RODATA
-                bool ".xip.rodata"
-                default y
+                config VSP_CUSTOMIZE_FUNCTION_XIP_DEMO_V1_0_RODATA
+                    bool ".xip.rodata"
+                    default y
 
-            config VSP_CUSTOMIZE_FUNCTION_XIP_DEMO_V1_0_TEXT
-                bool ".xip.text"
-                default y
+                config VSP_CUSTOMIZE_FUNCTION_XIP_DEMO_V1_0_TEXT
+                    bool ".xip.text"
+                    default y
 
         endif
+
+        if VSP_CUSTOMIZE_FUNCTION_DOA_LED_V1_0
+            choice
+                prompt "Mic board"
+                default DOA_3MIC_DEMO_BOARD_V1_0
+
+                config DOA_3MIC_DEMO_BOARD_V1_0
+                    bool "DOA 3MIC DEMO BOARD V1.0"
+
+                config AMEMS_V1_2
+                    bool "AMEMS V1.2"
+
+            endchoice
+        endif
         source "mcu/vsp/hook/*/Kconfig"
+        source "mcu/vsp/hook/others/nationalchip_alexa_hook/Kconfig"
 
     endmenu # "Customize Functions Settings"
 endmenu # "VSP Customize Functions settings"

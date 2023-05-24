@@ -110,7 +110,7 @@ struct VspCore {
     VSP_CORE_BUFFER         all_buffer;
     VSP_CORE_BUFFER         mic_buffer;
     VSP_CORE_BUFFER         ref_buffer;
-    VSP_CORE_BUFFER         spk_buffer;
+    VSP_CORE_BUFFER         rx_buffer;
     VSP_CORE_BUFFER         ctx_buffer;
     VSP_CORE_BUFFER         ctx_header;
     VSP_CORE_BUFFER         log_buffer;
@@ -365,7 +365,7 @@ static int _VspCoreInitilizeBuffer(VSP_CORE *vsp_core)
     LogFormat(INFO, "Input Sample Rate:     %d (Hz)\n", response.mcu_info.sample_rate);
     LogFormat(INFO, "MIC Channel Number:    %d\n", response.mcu_info.mic_num);
     LogFormat(INFO, "REF Channel Number:    %d\n", response.mcu_info.ref_num);
-    LogFormat(INFO, "SPK Channel Number:    %d\n", response.mcu_info.spk_num);
+    LogFormat(INFO, "RX Channel Number:     %d\n", response.mcu_info.rx_num);
     LogFormat(INFO, "Output Sample Rate:    %d (Hz)\n", response.mcu_info.sample_rate);
     LogFormat(INFO, "OUT Channel Number:    %d\n", response.mcu_info.out_num);
     LogFormat(INFO, "Audio Frame Length:    %d (ms)\n", response.mcu_info.frame_length);
@@ -392,7 +392,7 @@ static int _VspCoreInitilizeBuffer(VSP_CORE *vsp_core)
 
     vsp_core->mic_buffer.size = vsp_core->channel_size * vsp_core->mcu_info.mic_num;
     vsp_core->ref_buffer.size = vsp_core->channel_size * vsp_core->mcu_info.ref_num;
-    vsp_core->spk_buffer.size = vsp_core->channel_size * vsp_core->mcu_info.spk_num;
+    vsp_core->rx_buffer.size  = vsp_core->channel_size * vsp_core->mcu_info.rx_num;
     vsp_core->ctx_buffer.size = vsp_core->mcu_info.context_size * vsp_core->mcu_info.context_num;
     vsp_core->log_buffer.size = vsp_core->mcu_info.log_buffer_size;
     vsp_core->tmp_buffer.size = vsp_core->mcu_info.tmp_buffer_size * 4 * 1024;
@@ -404,7 +404,7 @@ static int _VspCoreInitilizeBuffer(VSP_CORE *vsp_core)
     vsp_core->cmd_buffer.size = vsp_core->mcu_info.cmd_num * vsp_core->mcu_info.cmd_size;
     vsp_core->cmd_header.size = sizeof(VSP_COMMAND_HEADER);
 
-    vsp_core->all_buffer.size  = vsp_core->mic_buffer.size + vsp_core->ref_buffer.size + vsp_core->spk_buffer.size;
+    vsp_core->all_buffer.size  = vsp_core->mic_buffer.size + vsp_core->ref_buffer.size + vsp_core->rx_buffer.size;
     vsp_core->all_buffer.size += vsp_core->ctx_buffer.size + vsp_core->log_buffer.size + vsp_core->ctx_header.size;
     vsp_core->all_buffer.size += vsp_core->tmp_buffer.size;
     vsp_core->all_buffer.size += vsp_core->led_queue_buffer.size + vsp_core->led_frame_buffer.size;
@@ -428,16 +428,16 @@ static int _VspCoreInitilizeBuffer(VSP_CORE *vsp_core)
     // VSP Buffers
     vsp_core->mic_buffer.virt_addr = (void *)vsp_core->all_buffer.virt_addr;
     vsp_core->ref_buffer.virt_addr = vsp_core->mic_buffer.virt_addr + vsp_core->mic_buffer.size;
-    vsp_core->spk_buffer.virt_addr = vsp_core->ref_buffer.virt_addr + vsp_core->ref_buffer.size;
-    vsp_core->ctx_buffer.virt_addr = vsp_core->spk_buffer.virt_addr + vsp_core->spk_buffer.size;
+    vsp_core->rx_buffer.virt_addr  = vsp_core->ref_buffer.virt_addr + vsp_core->ref_buffer.size;
+    vsp_core->ctx_buffer.virt_addr = vsp_core->rx_buffer.virt_addr + vsp_core->rx_buffer.size;
     vsp_core->log_buffer.virt_addr = vsp_core->ctx_buffer.virt_addr + vsp_core->ctx_buffer.size;
     vsp_core->ctx_header.virt_addr = vsp_core->log_buffer.virt_addr + vsp_core->log_buffer.size;
     vsp_core->tmp_buffer.virt_addr = vsp_core->ctx_header.virt_addr + vsp_core->ctx_header.size;
 
     vsp_core->mic_buffer.phys_addr = vsp_core->all_buffer.phys_addr;
     vsp_core->ref_buffer.phys_addr = vsp_core->mic_buffer.phys_addr + vsp_core->mic_buffer.size;
-    vsp_core->spk_buffer.phys_addr = vsp_core->ref_buffer.phys_addr + vsp_core->ref_buffer.size;
-    vsp_core->ctx_buffer.phys_addr = vsp_core->spk_buffer.phys_addr + vsp_core->spk_buffer.size;
+    vsp_core->rx_buffer.phys_addr  = vsp_core->ref_buffer.phys_addr + vsp_core->ref_buffer.size;
+    vsp_core->ctx_buffer.phys_addr = vsp_core->rx_buffer.phys_addr + vsp_core->rx_buffer.size;
     vsp_core->log_buffer.phys_addr = vsp_core->ctx_buffer.phys_addr + vsp_core->ctx_buffer.size;
     vsp_core->ctx_header.phys_addr = vsp_core->log_buffer.phys_addr + vsp_core->log_buffer.size;
     vsp_core->tmp_buffer.phys_addr = vsp_core->ctx_header.phys_addr + vsp_core->ctx_header.size;    // end is tmp_buffer
@@ -448,13 +448,13 @@ static int _VspCoreInitilizeBuffer(VSP_CORE *vsp_core)
     request.header.size     = sizeof(VMB_CM_SET_BUFFER_VSP) / sizeof(unsigned int);
     request.set_buffer_vsp.mic_buffer = (void *)vsp_core->mic_buffer.phys_addr;
     request.set_buffer_vsp.ref_buffer = (void *)vsp_core->ref_buffer.phys_addr;
-    request.set_buffer_vsp.spk_buffer = (void *)vsp_core->spk_buffer.phys_addr;
+    request.set_buffer_vsp.rx_buffer  = (void *)vsp_core->rx_buffer.phys_addr;
     request.set_buffer_vsp.ctx_buffer = (void *)vsp_core->ctx_buffer.phys_addr;
     request.set_buffer_vsp.log_buffer = (void *)vsp_core->log_buffer.phys_addr;
     request.set_buffer_vsp.ctx_header = (void *)vsp_core->ctx_header.phys_addr;
     request.set_buffer_vsp.tmp_buffer = (void *)vsp_core->tmp_buffer.phys_addr;
 
-    request.set_buffer_vsp.total_size = (unsigned int)vsp_core->mic_buffer.size + vsp_core->ref_buffer.size + vsp_core->spk_buffer.size
+    request.set_buffer_vsp.total_size = (unsigned int)vsp_core->mic_buffer.size + vsp_core->ref_buffer.size + vsp_core->rx_buffer.size
                                         + vsp_core->ctx_buffer.size + vsp_core->log_buffer.size
                                         + vsp_core->ctx_header.size + vsp_core->tmp_buffer.size;
 
@@ -710,9 +710,9 @@ static irqreturn_t _VspCoreISR(int irq, void *dev_t, struct pt_regs *regs)
                     void *mic_buffer = s_vsp_core.mic_buffer.virt_addr + i * s_vsp_core.channel_size + frame_index * s_vsp_core.frame_size;
                     gx_dcache_inv_range((unsigned int)mic_buffer, s_vsp_core.output_size);
                 }
-                for (i = 0; i < s_vsp_core.mcu_info.spk_num; i++) {
-                    void *spk_buffer = s_vsp_core.spk_buffer.virt_addr + i * s_vsp_core.channel_size + frame_index * s_vsp_core.frame_size;
-                    gx_dcache_inv_range((unsigned int)spk_buffer, s_vsp_core.output_size);
+                for (i = 0; i < s_vsp_core.mcu_info.rx_num; i++) {
+                    void *rx_buffer = s_vsp_core.rx_buffer.virt_addr + i * s_vsp_core.channel_size + frame_index * s_vsp_core.frame_size;
+                    gx_dcache_inv_range((unsigned int)rx_buffer, s_vsp_core.output_size);
                 }
                 frame_index = (frame_index + s_vsp_core.mcu_info.frame_num + context_header->ref_offset_to_mic) % s_vsp_core.mcu_info.frame_num;
                 for (i = 0; i < s_vsp_core.mcu_info.ref_num; i++) {
@@ -1082,13 +1082,13 @@ int VspCoreGetContext(VSP_HANDLE *handle, unsigned long arg)
             current_context->ctx_index * context_header->frame_num_per_context == current_context->frame_index) {
 
             unsigned int buffer_size = 0;
-            /* For Mic/Ref/Spk Buffer */
+            /* For Mic/Ref/Rx Buffer */
             int mic_index = 0;
             int ref_index = 0;
-            int spk_index = 0;
+            int rx_index = 0;
             unsigned int mic_frame_index = current_context->frame_index % context_header->frame_num_per_channel;
             unsigned int ref_frame_index = ((current_context->frame_index + context_header->ref_offset_to_mic * context_header->frame_num_per_context) + context_header->frame_num_per_channel) % context_header->frame_num_per_channel;
-            unsigned int spk_frame_index = current_context->frame_index % context_header->frame_num_per_channel;
+            unsigned int rx_frame_index  = current_context->frame_index % context_header->frame_num_per_channel;
             unsigned int input_frame_size = context_header->frame_num_per_context * context_header->sample_rate * context_header->frame_length / 1000 * sizeof(short);
 
             // Fill data to context
@@ -1155,20 +1155,20 @@ int VspCoreGetContext(VSP_HANDLE *handle, unsigned long arg)
                 }
             }
 
-            // spk buffer (outside context)
+            // rx buffer (outside context)
             buffer_size = input_frame_size;
-            for (spk_index = 0; spk_index < context_header->spk_num; spk_index++) {
-                if (context.spk_buffer[spk_index].addr && context.spk_buffer[spk_index].size >= buffer_size) {
-                    short *spk_buffer = handle->vsp_core->spk_buffer.virt_addr + spk_index * s_vsp_core.channel_size + spk_frame_index * s_vsp_core.frame_size;
-                    // if spk is in sram, copy it from sram first
-                    if ((unsigned int)context_header->spk_buffer != s_vsp_core.spk_buffer.phys_addr) {
+            for (rx_index = 0; rx_index < context_header->rx_num; rx_index++) {
+                if (context.rx_buffer[rx_index].addr && context.rx_buffer[rx_index].size >= buffer_size) {
+                    short *rx_buffer = handle->vsp_core->rx_buffer.virt_addr + rx_index * s_vsp_core.channel_size + rx_frame_index * s_vsp_core.frame_size;
+                    // if rx is in sram, copy it from sram first
+                    if ((unsigned int)context_header->rx_buffer != s_vsp_core.rx_buffer.phys_addr) {
                         unsigned int sram_channel_size = context_header->frame_num_per_channel * s_vsp_core.frame_size;
-                        unsigned int sram_spk_buffer = (unsigned int)context_header->spk_buffer + spk_index * sram_channel_size + spk_frame_index * s_vsp_core.frame_size;
-                        gx_dma_sram2dram(spk_buffer, sram_spk_buffer, buffer_size);
-                        gx_dcache_inv_range((unsigned int)spk_buffer, buffer_size);
+                        unsigned int sram_rx_buffer = (unsigned int)context_header->rx_buffer + rx_index * sram_channel_size + rx_frame_index * s_vsp_core.frame_size;
+                        gx_dma_sram2dram(rx_buffer, sram_rx_buffer, buffer_size);
+                        gx_dcache_inv_range((unsigned int)rx_buffer, buffer_size);
                     }
-                    gx_copy_to_user(context.spk_buffer[spk_index].addr, spk_buffer, buffer_size);
-                    context.spk_buffer[spk_index].size = buffer_size;
+                    gx_copy_to_user(context.rx_buffer[rx_index].addr, rx_buffer, buffer_size);
+                    context.rx_buffer[rx_index].size = buffer_size;
                 }
             }
             gx_copy_to_user((void *)arg, &context, sizeof(context));
@@ -1219,7 +1219,7 @@ int VspCorePutContext(VSP_HANDLE *handle, unsigned long arg)
         int out_index = 0;
         int mic_index = 0;
         int ref_index = 0;
-        int spk_index = 0;
+        int rx_index  = 0;
         unsigned int input_frame_size = context_header->frame_num_per_context * context_header->sample_rate * context_header->frame_length / 1000 * sizeof(short);
 
         // Fill data to context
@@ -1254,13 +1254,13 @@ int VspCorePutContext(VSP_HANDLE *handle, unsigned long arg)
             }
         }
 
-        // spk buffer (out context)
+        // rx buffer (out context)
         buffer_size = input_frame_size;
-        for (spk_index = 0; spk_index < context_header->spk_num; spk_index++) {
-            if (context.spk_buffer[spk_index].addr && context.spk_buffer[spk_index].size >= buffer_size) {
-                short *spk_buffer = handle->vsp_core->spk_buffer.virt_addr + spk_index * s_vsp_core.channel_size + frame_index * s_vsp_core.frame_size;
-                gx_copy_from_user(spk_buffer, context.spk_buffer[spk_index].addr, buffer_size);
-                gx_dcache_flush_range((unsigned int)handle->vsp_core->spk_buffer.virt_addr, handle->vsp_core->mic_buffer.size);
+        for (rx_index = 0; rx_index < context_header->rx_num; rx_index++) {
+            if (context.rx_buffer[rx_index].addr && context.rx_buffer[rx_index].size >= buffer_size) {
+                short *rx_buffer = handle->vsp_core->rx_buffer.virt_addr + rx_index * s_vsp_core.channel_size + frame_index * s_vsp_core.frame_size;
+                gx_copy_from_user(rx_buffer, context.rx_buffer[rx_index].addr, buffer_size);
+                gx_dcache_flush_range((unsigned int)handle->vsp_core->rx_buffer.virt_addr, handle->vsp_core->mic_buffer.size);
             }
         }
 
@@ -1453,7 +1453,7 @@ int VspCoreGetInfo(VSP_HANDLE *handle, unsigned long info_arg)
     info.sample_rate    = vsp_core->mcu_info.sample_rate;
     info.mic_num        = vsp_core->mcu_info.mic_num;
     info.ref_num        = vsp_core->mcu_info.ref_num;
-    info.spk_num        = vsp_core->mcu_info.spk_num;
+    info.rx_num         = vsp_core->mcu_info.rx_num;
     info.out_num        = vsp_core->mcu_info.out_num;
     info.out_interlaced = vsp_core->mcu_info.out_interlaced;
     info.frame_length   = vsp_core->mcu_info.frame_length;

@@ -24,25 +24,29 @@
 // The table is for GX8008B/C
 static const PADMUX_PAD_CONFIG _pad_configs[] = {
 /*   id| func // function0   | function1   | function2   | function3  | function4 */
-    { 1, 0},  // UART1RX     | PD1PORT01
-    { 2, 0},  // UART0RX     | PD1PORT02
-    { 3, 0},  // UART0TX     | PD1PORT03
+    { 1, 1},  // UART1RX     | PD1PORT01
+    { 2, 1},  // UART0RX     | PD1PORT02
+    { 3, 1},  // UART0TX     | PD1PORT03
+#ifdef CONFIG_MCU_ENABLE_UART_PRINTF
     { 4, 0},  // UART1TX     | OTP_AVDD_EN | PD1PORT04
+#else
+    { 4, 2},  // UART1TX     | OTP_AVDD_EN | PD1PORT04
+#endif
     { 5, 3},  // SDBGTDI     | DDBGTDI     | UART0_RTS   | SDA0       | PD1PORT05
     { 6, 3},  // SDBGTDO     | DDBGTDO     | UART0_CTS   | SCL0       | PD1PORT06
     { 7, 3},  // SDBGTMS     | DDBGTMS     | SDA1        | PCM1INBCLK | PD1PORT07
     { 8, 3},  // SDBGTCK     | DDBGTCK     | SDA1        | PCM1INLRCK | PD1PORT08
     { 9, 3},  // SDBGTRST    | DDBGTRST    | SCL1        | PCM1INDAT0 | PD1PORT09
 #ifdef CONFIG_DSP_ENABLE_PRINTF
-    {10, 1},  // PCM0OUTMCLK | DUARTTX     | SDA0        | SPI1SCK    | PD1PORT14
-//  {11, 3},  // PCM0OUTAT0  | SPI1MOSI    | SCL0        | PD1PORT15
-//  {12, 2},  // PCM0OUTLRCK | SPI1CSn     | PD1PORT16
-//  {13, 2},  // PCM0OUTBCLK | SPI1MISO    | PD1PORT17
+    {10, 1},  // PCMOUTMCLK  | DUARTTX     | SDA0        | SPI1SCK    | PD1PORT14
+//  {11, 3},  // PCMOUTDAT0  | SPI1MOSI    | SCL0        | PD1PORT15
+//  {12, 2},  // PCMOUTLRCK  | SPI1CSn     | PD1PORT16
+//  {13, 2},  // PCMOUTBCLK  | SPI1MISO    | PD1PORT17
 #else
-    {10, 4},  // PCM0OUTMCLK | DUARTTX     | SDA0        | SPI1SCK    | PD1PORT14
-    {11, 0},  // PCM0OUTAT0  | SPI1MOSI    | SCL0        | PD1PORT15
-    {12, 0},  // PCM0OUTLRCK | SPI1CSn     | PD1PORT16
-    {13, 0},  // PCM0OUTBCLK | SPI1MISO    | PD1PORT17
+    {10, 4},  // PCMOUTMCLK  | DUARTTX     | SDA0        | SPI1SCK    | PD1PORT14
+    {11, 0},  // PCMOUTDAT0  | SPI1MOSI    | SCL0        | PD1PORT15
+    {12, 0},  // PCMOUTLRCK  | SPI1CSn     | PD1PORT16
+    {13, 0},  // PCMOUTBCLK  | SPI1MISO    | PD1PORT17
 #endif
     {14, 0},  // SPI0WP      | SDA1        | PD1PORT28
     {15, 0},  // SPI0HOLD    | SCL1        | PD1PORT29
@@ -117,7 +121,7 @@ void AW88298_Initialize(void)
     /*awinic:The platform needs to output I2s first, and then ctl start*/
     aw88xx_hal_iface_fops->ctrl_state(AW_DEV_0, START);
     // 设置增益
-    aw882xx_set_volume(0,30);
+    aw882xx_set_volume(0,22);
 
 }
 
@@ -190,7 +194,7 @@ int LedFlush(void)
 
 int LedDone(void)
 {
- 
+
 
     return 0;
 }

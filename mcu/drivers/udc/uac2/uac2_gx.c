@@ -140,15 +140,16 @@ static int c_srate  = UAC2_DEF_CSRATE;
 
 // Feature unit status
 
-#define PLAYBACK_VOLUME_MIN -18
-#define PLAYBACK_VOLUME_MAX 18
-#define PLAYBACK_VOLUME_RES 1
-#define PLAYBACK_VOLUME_DEFAULT 0
+#define PLAYBACK_VOLUME_MIN        (0xee00) // -18dB
+#define PLAYBACK_VOLUME_MAX        (0x0000) // 0dB
+#define PLAYBACK_VOLUME_RES        (0x0100) // 1dB
+#define PLAYBACK_VOLUME_DEFAULT    (0xff00) // -1dB
 
-#define CAPTURE_VOLUME_MIN -18
-#define CAPTURE_VOLUME_MAX 18
-#define CAPTURE_VOLUME_RES 1
-#define CAPTURE_VOLUME_DEFAULT 0
+#define CAPTURE_VOLUME_MIN         (0x0000) // 0dB
+#define CAPTURE_VOLUME_MAX         (0x3200) // 50dB
+#define CAPTURE_VOLUME_RES         (0x0200) // 2dB
+#define CAPTURE_VOLUME_DEFAULT     (0X1400) // 20dB
+
 static short cur_volume     = PLAYBACK_VOLUME_DEFAULT;
 static int          cur_mute       = 0; // 0 or 1
 static int          cur_bass_boost = 0; // 0 or 1
@@ -304,6 +305,11 @@ static inline uint num_channels(uint chanmask)
     return num;
 }
 
+static short playback_volume_convert(short volume_conf)
+{
+    return volume_conf / PLAYBACK_VOLUME_RES;
+}
+
 static void agout_ep_complete(struct usb_ep *ep, struct usb_request *req)
 {
     int control_selector = req->stream_id & 0xff;
@@ -314,12 +320,13 @@ static void agout_ep_complete(struct usb_ep *ep, struct usb_request *req)
             case UAC_FU_VOLUME:
                 {
                     struct cntrl_cur_lay2 *volume = req->buf;
+                    short act_volume = 0;
 
                     cur_volume = volume->wCUR;
-
+                    act_volume = playback_volume_convert(cur_volume);
                     if (our_callback_ops.callback_ops.volume_callback)
-                        our_callback_ops.callback_ops.volume_callback(UAC2_CONTROL_DOWNSTREAM, cur_volume);
-                    DBG ("set volume : %d\n", cur_volume);
+                        our_callback_ops.callback_ops.volume_callback(UAC2_CONTROL_DOWNSTREAM, act_volume);
+                    DBG ("set volume : %d\n", act_volume);
                 }
                 break;
             case UAC_FU_MUTE:

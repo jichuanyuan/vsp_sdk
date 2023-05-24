@@ -1185,6 +1185,7 @@ static void parse_uac_mode_hid_msg(void)
 
 #if 1
 static int uac_audio_in_period_time;
+static int uac_audio_in_irq_multiple = 1;
 
 static int uac_audio_in_prepare(void)
 {
@@ -1193,18 +1194,27 @@ static int uac_audio_in_prepare(void)
 
     // round up
     pcm_value = (pcm_value + (AUDIO_IN_PCM_ALIGN_SIZE - 1)) / AUDIO_IN_PCM_ALIGN_SIZE * AUDIO_IN_PCM_ALIGN_SIZE;
-    if (pcm_value % (VSP_SAMPLE_RATE / 1000)) {
-        printf("[ERROR] uac audio in prepare failed\n");
-        return -1;
-    }
+    while (1) {
+        if (uac_audio_in_irq_multiple * pcm_value % (VSP_SAMPLE_RATE / 1000) == 0)
+            break;
 
-    uac_audio_in_period_time = pcm_value / (VSP_SAMPLE_RATE / 1000);
+        uac_audio_in_irq_multiple++;
+   }
+
+    uac_audio_in_period_time = uac_audio_in_irq_multiple * pcm_value / (VSP_SAMPLE_RATE / 1000);
     return 0;
 }
 
 static int uac_audio_in_interrupt_follow(void)
 {
-    uac_cs_sof_put_data(uac_audio_in_period_time, 1);
+    static int irq_count = 0;
+
+    irq_count++;
+    if (irq_count == uac_audio_in_irq_multiple) {
+        uac_cs_sof_put_data(uac_audio_in_period_time, 1);
+        irq_count = 0;
+    }
+
     return 0;
 }
 #else

@@ -9,7 +9,9 @@
 #ifndef __UAC2_CORE_H__
 #define __UAC2_CORE_H__
 
+
 // uac buff manage
+unsigned int get_w_ptr(void);
 unsigned int set_w_ptr(unsigned int offset);
 unsigned int get_next_buff(void);
 
@@ -21,6 +23,11 @@ enum uac_clock_sync_policy {
     UAC_CLOCK_SYNC_THROUGH_CAPTURE,
     UAC_CLOCK_SYNC_THROUGH_SOF,
     UAC_CLOCK_SYNC_THROUGH_PLAYBACK_WITH_AUDIOOUT_RUNNING, // uac 占用 audio play 的单个通道，且依赖 audio play 一直运行才能做时钟同步
+};
+
+enum uac_playback_policy {
+    UAC_CORE_PLAYBACK_PTR_RESET_WHEN_START = 0,
+    UAC_CORE_PLAYBACK_PTR_CONTINUE_WHEN_START,
 };
 
 #define PLAYBACK_DEFAULT_DROP_PKT_TIME_MS 100
@@ -58,6 +65,8 @@ typedef struct uac_core_config {
     unsigned int  capture_sample_rate;
     unsigned int  capture_channel_num;
     unsigned int  capture_bitwidth;
+
+    enum uac_playback_policy playback_policy;
 } uac_core_config_t;
 
 struct downstream_fifo_info {
@@ -67,6 +76,8 @@ struct downstream_fifo_info {
 
 
 typedef int (*playback_cbk_t)(unsigned int w_ptr);
+typedef int (*playback_lost_pkt_cbk_t)(unsigned int num);
+typedef int (*playback_first_pkt_cbk_t)(void);
 
 struct uac_core_data_update_info {
     unsigned int version;
@@ -77,6 +88,8 @@ struct uac_core_data_update_info {
 
 struct uac_core_data_update_cbk {
     playback_cbk_t playback;
+    playback_lost_pkt_cbk_t lost_pkt;
+    playback_first_pkt_cbk_t first_pkt;
 };
 
 /*

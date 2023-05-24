@@ -164,14 +164,14 @@ int AudioOutBoardInit()
     regs->audio_play_dac_lowpower_para.value  = _dac_lowpower_para.value;
     regs->audio_play_dac_highpower_para.value = _dac_highpower_para.value;
 
-    GpioSetDirection(32, GPIO_DIRECTION_INPUT);
+//    GpioSetDirection(32, GPIO_DIRECTION_INPUT);
     mdelay(20); // Turn on the mute circuit to prevent popping
 
     AudioOutAutoMuteDAC(0);
     AudioOutSetupDAC();
 
-    GpioSetDirection(32, GPIO_DIRECTION_OUTPUT);
-    GpioSetLevel(32, GPIO_LEVEL_HIGH);
+//    GpioSetDirection(32, GPIO_DIRECTION_OUTPUT);
+//    GpioSetLevel(32, GPIO_LEVEL_HIGH);
     mdelay(100);// Turn off the mute circuit
 
     return 0;

@@ -1,7 +1,7 @@
 /*
  * This file is part of the EasyFlash Library.
  *
- * Copyright (c) 2019, Armink, <armink.ztl@gmail.com>
+ * Copyright (c) 2019-2020, Armink, <armink.ztl@gmail.com>
  *
  * Permission is hereby granted, free of charge, to any person obtaining
  * a copy of this software and associated documentation files (the
@@ -34,8 +34,8 @@ extern "C" {
 #endif
 
 /* EasyFlash software version number */
-#define EF_SW_VERSION                  "4.0.99"
-#define EF_SW_VERSION_NUM              0x40099
+#define EF_SW_VERSION                  "4.1.99"
+#define EF_SW_VERSION_NUM              0x40199
 
 /*
  * ENV version number defined by user.
@@ -47,7 +47,7 @@ extern "C" {
 
 /* the ENV max name length must less then it */
 #ifndef EF_ENV_NAME_MAX
-#define EF_ENV_NAME_MAX                32
+#define EF_ENV_NAME_MAX                          32
 #endif
 
 /* EasyFlash debug print function. Must be implement by user. */
@@ -57,11 +57,7 @@ extern "C" {
 #define EF_DEBUG(...)
 #endif
 /* EasyFlash routine print function. Must be implement by user. */
-#ifdef PRINT_INFO
 #define EF_INFO(...)  ef_log_info(__VA_ARGS__)
-#else
-#define EF_INFO(...)
-#endif
 /* EasyFlash assert for developer. */
 #define EF_ASSERT(EXPR)                                                       \
 if (!(EXPR))                                                                  \

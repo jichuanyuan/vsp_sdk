@@ -10,25 +10,50 @@
 
 include ../.config
 
-AR              = xt-ar
-CC              = xt-xcc
-CPP             = xt-xc++
-OBJDUMP         = xt-objdump --disassemble
-READELF         = xt-readelf -a
-DUMPELF         = xt-dumpelf
-STRIP           = xt-strip
-GENLDSCRIPTS    = xt-genldscripts
+#=================================================================================#
+# ENV Configurations
+
+ifeq ($(CONFIG_GXHifi4_170719A_G1708), y)
+CONFIG_DSP_CORE_CONFIG="GXHifi4_170719A_G1708"
+XPLORER_VERSION="RG-2017.8-linux"
+endif
+
+ifeq ($(CONFIG_GXHifi4_220409A_RI2108_XC), y)
+CONFIG_DSP_CORE_CONFIG="GXHifi4_220409A_RI2108_XC"
+XPLORER_VERSION="RI-2021.8-linux"
+endif
+
+XTENSA          = $(CONFIG_DSP_TOOLCHAIN_PATH)
+XTENSA_CORE     = $(CONFIG_DSP_CORE_CONFIG)
+XTENSA_SYSTEM   = $(XTENSA)/XtDevTools/install/builds/$(XPLORER_VERSION)/$(XTENSA_CORE)/config
+XTENSA_BIN      = $(XTENSA)/XtDevTools/install/tools/$(XPLORER_VERSION)/XtensaTools/bin
+
+#=================================================================================#
+# Toolchain Configurations
+AR              = $(XTENSA_BIN)/xt-ar
+
+#$(subst FROM, TO, TEXT)，即将字符串TEXT中的子串FROM变为TO。
+ifeq ($(CONFIG_GXHifi4_170719A_G1708), y)
+CC              = $(subst ",, $(XTENSA_BIN)/xt-xcc)
+CPP             = $(subst ",, $(XTENSA_BIN)/xt-xc++)
+endif
+
+ifeq ($(CONFIG_GXHifi4_220409A_RI2108_XC), y)
+CC              = $(subst ",, $(XTENSA_BIN)/xt-clang)
+CPP             = $(subst ",, $(XTENSA_BIN)/xt-clang++)
+endif
+
+OBJDUMP         = $(subst ",, $(XTENSA_BIN)/xt-objdump --disassemble)
+READELF         = $(subst ",, $(XTENSA_BIN)/xt-readelf -a)
+DUMPELF         = $(subst ",, $(XTENSA_BIN)/xt-dumpelf)
+STRIP           = $(subst ",, $(XTENSA_BIN)/xt-strip)
+GENLDSCRIPTS    = $(subst ",, $(XTENSA_BIN)/xt-genldscripts)
 
 RM              = rm -f
 SHELL           = /bin/bash
 
 #=================================================================================#
 # Flags Configurations
-
-XTENSA          = $(CONFIG_DSP_TOOLCHAIN_PATH)
-
-XTENSA_CORE     = $(CONFIG_DSP_CORE_CONFIG)
-XTENSA_SYSTEM   = $(XTENSA)/XtDevTools/install/builds/RG-2017.8-linux/$(XTENSA_CORE)/config
 
 ifeq ($(CONFIG_DSP_ENABLE_XIP), y)
 FLASH_MAP       := "./../mcu/boards/$(CONFIG_BOARD_VENDOR)/$(CONFIG_BOARD_MODEL)/flash_map.json"
@@ -46,8 +71,18 @@ LSP_FLAGS       = -mlsp=./output/lsp
 
 CORE_FLAGS      = --xtensa-system=$(XTENSA_SYSTEM) --xtensa-core=$(XTENSA_CORE)
 LDFLAGS         = $(CORE_FLAGS) $(LSP_FLAGS) -lstdc++ -lreftb -Wl,-gc-sections
-CFLAGS          = $(CORE_FLAGS) -std=gnu99 -Wall -ffunction-sections -mlongcalls -mcoproc
-CPPFLAGS        = $(CORE_FLAGS) -std=gnu++98 -Wall -ffunction-sections -fexceptions -mlongcalls -mcoproc
+CFLAGS          = $(CORE_FLAGS)  -Wall -ffunction-sections -mlongcalls -mcoproc
+CPPFLAGS        = $(CORE_FLAGS)  -Wall -ffunction-sections -fexceptions -mlongcalls -mcoproc
+
+ifeq ($(CONFIG_GXHifi4_170719A_G1708), y)
+CFLAGS         += -std=gnu99
+CPPFLAGS       += -std=gnu++98
+endif
+
+ifeq ($(CONFIG_GXHifi4_220409A_RI2108_XC), y)
+CFLAGS         += -std=c11
+CPPFLAGS       += -std=c++11
+endif
 
 # The git version of dsp
 DSP_VERSION     = `git describe --tags`
@@ -172,42 +207,51 @@ prepare:
 	@$(CC) $(LSP_CPP_FLAGS) -o output/lsp/memmap.xmm output/lsp/memmap.xmm.h
 	@$(GENLDSCRIPTS) $(CORE_FLAGS) -b ./output/lsp
 
+# notdir 去除路径，只保留文件名
 output/dsp.elf: $(all_objs) output/lsp/memmap.xmm
-	@echo "[$(CC) Linking $@]"
+	@echo "[$(notdir $(CC)) Linking $@]"
 	@$(CPP) -o $@ $(all_objs) $(LDFLAGS) -Wl,-Map -Wl,$@.map
 	@size $@
 
 output/dsp.dump.txt: output/dsp.elf
+	@echo "[$(notdir $(OBJDUMP)) objdumping $@]"
 	@$(OBJDUMP) $(CORE_FLAGS) -S $^ > $@
 
+ifeq ($(CONFIG_GXHifi4_170719A_G1708), y)
 output/dsp.info.txt: output/dsp.elf
 	@$(READELF) $^ > $@
+endif
+
+ifeq ($(CONFIG_GXHifi4_220409A_RI2108_XC), y)
+output/dsp.info.txt: output/dsp.elf
+	@$(READELF) $(CORE_FLAGS) $^ > $@
+endif
 
 output/dsp_ptcm.h: output/dsp.elf
-	@echo "[$(DUMPELF) Dumping $@]"
+	@echo "[$(notdir $(DUMPELF)) Dumping $@]"
 	@$(DUMPELF) --base=$(CONFIG_DSP_PTCM_BASE) --size=$(CONFIG_DSP_PTCM_SIZE) $(DUMPELF_FLAGS) --full $^ > $@.txt
 	@sed -e '1iconst long long dsp_ptcm[] = {' -e 's/^/0x/' -e 's/$$/,/' -e '$$a};' -e '/@/d' $@.txt > $@
 
 output/dsp_dtcm.h: output/dsp.elf
-	@echo "[$(DUMPELF) Dumping $@]"
+	@echo "[$(notdir $(DUMPELF)) Dumping $@]"
 	@$(DUMPELF) --base=$(CONFIG_DSP_DTCM_BASE) --size=$(CONFIG_DSP_DTCM_SIZE) $(DUMPELF_FLAGS) --full $^ > $@.txt
 	@sed -e '1iconst long long dsp_dtcm[] = {' -e 's/^/0x/' -e 's/$$/,/' -e '$$a};' -e '/@/d' $@.txt > $@
 
 output/dsp_sram.h: output/dsp.elf
-	@echo "[$(DUMPELF) Dumping $@]"
+	@echo "[$(notdir $(DUMPELF)) Dumping $@]"
 	@$(DUMPELF) --base=$(DSP_SRAM_BASE) --size=$(DSP_SRAM_SIZE) $(DUMPELF_FLAGS) --sparse  $^ > $@.txt
 	@sed -e '1iconst long long dsp_sram[] = {' -e 's/^/0x/' -e 's/$$/,/' -e '$$a};' -e '/@/d' $@.txt > $@
 
 ifeq ($(CONFIG_DSP_ENABLE_XIP), y)
 output/dsp_xip.h: output/dsp.elf
-	@echo "[$(DUMPELF) Dumping $@]"
+	@echo "[$(notdir $(DUMPELF)) Dumping $@]"
 	@$(DUMPELF) --base=$(DSP_XIP_BASE) --size=$(DSP_XIP_SIZE) $(DUMPELF_FLAGS) --sparse  $^ > $@.txt
 	@sed -e '1ilong long dsp_xip[] = {' -e 's/^/0x/' -e 's/$$/,/' -e '$$a};' -e '/@/d' $@.txt > $@
 endif
 
 ifeq ($(CONFIG_DSP_ENABLE_DDR), y)
 output/dsp_ddr.h: output/dsp.elf
-	@echo "[$(DUMPELF) Dumping $@]"
+	@echo "[$(notdir $(DUMPELF)) Dumping $@]"
 	@$(DUMPELF) --base=$(DSP_DDR_BASE) --size=$(DSP_DDR_SIZE) $(DUMPELF_FLAGS) --sparse  $^ > $@.txt
 	@sed -e '1ilong long dsp_ddr[] = {' -e 's/^/0x/' -e 's/$$/,/' -e '$$a};' -e '/@/d' $@.txt > $@
 endif
@@ -244,33 +288,33 @@ endif
 # Common Build Rules
 
 %.d:%.cpp
-	@echo [$(CPP) creating $@]
+	@echo [$(notdir $(CPP)) creating $@]
 	@$(CPP) $(CPPFLAGS) -M $< > $@.$$$$;\
 		sed 's,\(.*\)\.o[ :]*,$(shell dirname $@)/\1.o $@ : ,g' <$@.$$$$ > $@;\
 		$(RM) $@.$$$$
 
 %.d:%.cc
-	@echo [$(CPP) creating $@]
+	@echo [$(notdir $(CPP)) creating $@]
 	@$(CPP) $(CPPFLAGS) -M $< > $@.$$$$;\
 		sed 's,\(.*\)\.o[ :]*,$(shell dirname $@)/\1.o $@ : ,g' <$@.$$$$ > $@;\
 		$(RM) $@.$$$$
 
 %.d:%.c
-	@echo [$(CC) creating $@]
+	@echo [$(notdir $(CC)) creating $@]
 	@$(CC) $(CFLAGS) -M $< > $@.$$$$;\
 		sed 's,\(.*\)\.o[ :]*,$(shell dirname $@)/\1.o $@ : ,g' <$@.$$$$ > $@;\
 		$(RM) $@.$$$$
 
 %.o:%.cpp
-	@echo [$(CPP) compiling $@]
+	@echo [$(notdir $(CPP)) compiling $@]
 	@$(CPP) $(CPPFLAGS) -c $< -o $@
 
 %.o:%.cc
-	@echo [$(CPP) compiling $@]
+	@echo [$(notdir $(CPP)) compiling $@]
 	@$(CPP) $(CPPFLAGS) -c $< -o $@
 
 %.o:%.c
-	@echo [$(CC) compiling $@]
+	@echo [$(notdir $(CC)) compiling $@]
 	@$(CC) $(CFLAGS) -c $< -o $@
 
 clean:

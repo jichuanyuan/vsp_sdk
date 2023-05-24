@@ -35,10 +35,10 @@ static const PADMUX_PAD_CONFIG _pad_configs[] = {
 //  { 7, 4},  // SDBGTMS     | DDBGTMS     | SDA1        | PCM1INBCLK | PD1PORT07
     { 8, 2},  // SDBGTCK     | DDBGTCK     | SDA1        | PCM1INLRCK | PD1PORT08
     { 9, 2},  // SDBGTRST    | DDBGTRST    | SCL1        | PCM1INDAT0 | PD1PORT09
-    {10, 1},  // PCM0OUTMCLK | DUARTTX     | SDA0        | SPI1SCK    | PD1PORT14
-//  {11, 3},  // PCM0OUTAT0  | SPI1MOSI    | SCL0        | PD1PORT15
-//  {12, 2},  // PCM0OUTLRCK | SPI1CSn     | PD1PORT16
-//  {13, 2},  // PCM0OUTBCLK | SPI1MISO    | PD1PORT17
+    {10, 1},  // PCMOUTMCLK  | DUARTTX     | SDA0        | SPI1SCK    | PD1PORT14
+//  {11, 3},  // PCMOUTDAT0  | SPI1MOSI    | SCL0        | PD1PORT15
+//  {12, 2},  // PCMOUTLRCK  | SPI1CSn     | PD1PORT16
+//  {13, 2},  // PCMOUTBCLK  | SPI1MISO    | PD1PORT17
     {14, 0},  // SPI0WP      | SDA1        | PD1PORT28
     {15, 0},  // SPI0HOLD    | SCL1        | PD1PORT29
 //  {16, 2},  // PCM0INDAT0  | IR          | PD1PORT31

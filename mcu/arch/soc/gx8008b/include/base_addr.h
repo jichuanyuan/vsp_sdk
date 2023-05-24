@@ -158,8 +158,8 @@
 //=================================================================================================
 // Address Offset
 
-#define MCU_TO_DEV(x) ((unsigned int)x >= 0x40000000 ?\
-        (void *)((unsigned int)x - 0x40000000) : (void *)((unsigned int)x - 0x20000000))
-#define DEV_TO_MCU(x) ((void *)((unsigned int)x + 0x40000000))
+#define MCU_TO_DEV(x) ((unsigned int)(x) >= 0x40000000 ?\
+        (void *)((unsigned int)(x) - 0x40000000) : (void *)((unsigned int)(x) - 0x20000000))
+#define DEV_TO_MCU(x) ((void *)((unsigned int)(x) + 0x40000000))
 
 #endif

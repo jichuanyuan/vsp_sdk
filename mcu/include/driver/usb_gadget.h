@@ -56,7 +56,7 @@ enum notify_status_type {
 typedef int (*UAC2_NOTIFY_CALLBACK)(enum notify_status_type type, unsigned int state);
 typedef unsigned int (*UAC2_AOUTGETSDCADDR_CALLBACK)(void);
 
-typedef int (*UAC2_VOLUME_CALLBACK)(enum UAC2_CONTROL_DIRECTION dir, unsigned int volume);
+typedef int (*UAC2_VOLUME_CALLBACK)(enum UAC2_CONTROL_DIRECTION dir, int volume);
 typedef int (*UAC2_MUTE_CALLBACK)(enum UAC2_CONTROL_DIRECTION dir, int mute);
 typedef int (*UAC2_AUTO_GAIN_CONTROL_CALLBACK)(enum UAC2_CONTROL_DIRECTION dir, int open);
 typedef int (*UAC2_BASS_BOOST_CALLBACK)(enum UAC2_CONTROL_DIRECTION dir, int open);

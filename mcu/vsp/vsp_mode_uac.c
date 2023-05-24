@@ -41,6 +41,7 @@
 #include "common/vsp_led_player.h"
 #include "common/vsp_vpa.h"
 #include "common/vsp_plc_event.h"
+#include "common/vsp_helper.h"
 
 #include "vsp_mode.h"
 #include "vsp_buffer.h"
@@ -131,16 +132,8 @@ typedef struct {
 
 //=================================================================================================
 
-#ifdef CONFIG_VSP_UAC_MODE_ENABLE_PLAYBACK
-# ifdef CONFIG_VSP_UAC_MODE_GET_PLAYBACK_DATA_EXTERNAL // 在应用或其他地方获取playback数据，需要使用乒乓buffer
-#ifdef CONFIG_BOARD_GX8008C_ACM_BOARD_1_0V // // 针对亚马逊ACM认证，使用ACM开发板，通过认证后再删除 http://git.nationalchip.com/redmine/issues/325743
-# define AUDIO_BUFF_STORE_TIME_MS (VSP_FRAME_LENGTH * CONFIG_VSP_FRAME_NUM_PER_CONTEXT * CONFIG_VSP_SRAM_CONTEXT_NUM)
-#else
-# define AUDIO_BUFF_STORE_TIME_MS (VSP_FRAME_LENGTH * CONFIG_VSP_FRAME_NUM_PER_CONTEXT * 2)
-#endif
-# else
-# define AUDIO_BUFF_STORE_TIME_MS CONFIG_VSP_UAC_MODE_PLAYBACK_AUDIO_BUFF_STORE_TIME_MS //ms
-# endif
+#ifdef CONFIG_VSP_UAC_MODE_PLAYBACK_AUDIO_BUFF_CUSTOM_BUFFER
+#define AUDIO_BUFF_STORE_TIME_MS CONFIG_VSP_UAC_MODE_PLAYBACK_AUDIO_BUFF_STORE_TIME_MS //ms
 #define AUDIO_OUT_BUFFER_SIZE (VSP_UAC_MODE_PLAYBACK_SAMPLE_RATE / 1000 * CONFIG_VSP_UAC_MODE_PLAYBACK_CHANNEL_NUMBER * (CONFIG_VSP_UAC_MODE_PLAYBACK_BIT_WIDTH / 8) * AUDIO_BUFF_STORE_TIME_MS)
 #else
 #define AUDIO_OUT_BUFFER_SIZE (8192)
@@ -199,15 +192,6 @@ static void _UacSubModeVadProce(void)
 
             s_uac_state.hid_key[2] = 0x00;
             HidWrite(s_uac_state.hid_handle, (unsigned char *)s_uac_state.hid_key, 8);
-
-#ifdef CONFIG_VPA_ENABLE_ALEXA_AFE
-            // send Enter
-            s_uac_state.hid_key[2] = 0x28;
-            HidWrite(s_uac_state.hid_handle, (unsigned char *)s_uac_state.hid_key, 8);
-            s_uac_state.hid_key[2] = 0x00;
-            HidWrite(s_uac_state.hid_handle, (unsigned char *)s_uac_state.hid_key, 8);
-#endif
-
             break;
         }
     }
@@ -231,6 +215,14 @@ static void _UacSubModeKwsProce(void)
 
                 s_uac_state.hid_key[2] = 0x00;
                 HidWrite(s_uac_state.hid_handle, (unsigned char *)s_uac_state.hid_key, 8);
+
+#ifdef CONFIG_VPA_OLAB_ALEXA
+                // send Enter
+                s_uac_state.hid_key[2] = 0x28;
+                HidWrite(s_uac_state.hid_handle, (unsigned char *)s_uac_state.hid_key, 8);
+                s_uac_state.hid_key[2] = 0x00;
+                HidWrite(s_uac_state.hid_handle, (unsigned char *)s_uac_state.hid_key, 8);
+#endif
                 break;
             }
         }
@@ -268,7 +260,6 @@ static int _UacMuteButtonCallback(unsigned int port, void *pdata)
 #endif
 
 //=================================================================================================
-
 #ifndef CONFIG_VSP_UAC_WITHOUT_DSP
 static int _UacDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
 {
@@ -282,6 +273,26 @@ static int _UacDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
             plc_event.event_id = DSP_PROCESS_DONE_EVENT_ID;
             plc_event.ctx_index = context->ctx_index;
             VspTriggerPlcEvent(plc_event); // Notify to send wav to bluetooth
+#endif
+
+#if defined (CONFIG_VSP_UAC_MODE_ENABLE_AUDIO_OUT) && !defined (CONFIG_VSP_UAC_MODE_AUDIO_OUT_SOURCE_FROM_CUSTOM) && !defined (CONFIG_VSP_UAC_MODE_AUDIO_OUT_SOURCE_FROM_NULL)
+            VSP_CONTEXT_HEADER *ctx_header = VspGetSRAMContextHeader();
+#ifdef CONFIG_VSP_UAC_MODE_AUDIO_OUT_SOURCE_FROM_SPK
+            void *play_addr = (void *)((unsigned int)VspProcessGetSpkFrame(context, 0, 0) - (unsigned int)ctx_header->spk_buffer);
+#elif defined(CONFIG_VSP_UAC_MODE_AUDIO_OUT_SOURCE_FROM_RX)
+            void *play_addr = (void *)((unsigned int)VspProcessGetRxFrame(context, 0, 0) - (unsigned int)ctx_header->rx_buffer);
+#elif defined(CONFIG_VSP_UAC_MODE_AUDIO_OUT_SOURCE_FROM_MIC)
+            unsigned int channel = CONFIG_VSP_UAC_MODE_AUDIO_OUT_SOURCE_FROM_MIC_CHANNEL;
+            void *play_addr = (void *)((unsigned int)VspProcessGetMicFrame(context, channel, 0) - (unsigned int)ctx_header->mic_buffer);
+#elif defined(CONFIG_VSP_UAC_MODE_AUDIO_OUT_SOURCE_FROM_OUTPUT)
+            unsigned int channel = CONFIG_VSP_UAC_MODE_AUDIO_OUT_SOURCE_FROM_OUTPUT_CHANNEL;
+            void *play_addr = (void *)((unsigned int)VspProcessGetOutFrame(context, channel, 0) - (unsigned int)ctx_header->ctx_buffer);
+#endif
+            int play_size = VSP_SAMPLES_PER_CONTEXT * sizeof(SAMPLE) / 8 * 8;
+
+#define CONTEXT_NUM_SKIP_AT_START (3000 / (VSP_FRAME_LENGTH * CONFIG_VSP_FRAME_NUM_PER_CONTEXT)) // Skip for 3000 milliseconds after startup
+            if(context->ctx_index >= CONTEXT_NUM_SKIP_AT_START)
+                AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, play_addr, play_size);
 #endif
 
             if (!s_uac_state.mute_enable) {
@@ -330,16 +341,6 @@ static int _UacDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
     return 0;
 }
 #endif
-
-//=================================================================================================
-
-static int _UacUsbAudioPlayCallback(unsigned int read_addr, unsigned int size)
-{
-#ifdef CONFIG_VSP_UAC_MODE_PLAYBACK_THROUGH_AUDIOOUT
-    AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, (SAMPLE *)read_addr, size);
-#endif
-    return 0;
-}
 
 //-------------------------------------------------------------------------------------------------
 
@@ -545,14 +546,8 @@ static void _UacStatusInfoTranslate(VSP_IOC_UAC_INFO *info)
 }
 #endif
 
-static int _UacVolumeCtrlCallback(enum UAC2_CONTROL_DIRECTION dir, unsigned int volume)
+static int _UacVolumeCtrlCallback(enum UAC2_CONTROL_DIRECTION dir, int volume)
 {
-#ifdef CONFIG_BOARD_GX8008C_ACM_BOARD_1_0V
-    return 0; // 针对亚马逊ACM认证，使用ACM开发板，我们不希望电脑可以控制设备播放的音量。
-              // 音量控制由外接的ANKER音箱加减调整。认证完成后，这段代码可以删除掉。
-              // 加在这里是为了避免出认证固件的时候忘记同步修改这处代码，导致认证测试出问题
-#endif
-
     switch (dir) {
         case UAC2_CONTROL_DOWNSTREAM:
 #ifdef CONFIG_VSP_UAC_MODE_PRODUCE_UAC_DOWNSTREAM_CONTROL_MSG
@@ -1362,7 +1357,6 @@ static int _UacModeTask(void)
         gx_enable_irq();
     }
 #endif
-
     // uac clock sync policy
     uac_core_task();
 
@@ -1413,10 +1407,10 @@ static int _UacModeTask(void)
 
 static int _UacAudioInRecordCallback(int frame_index, void *priv)
 {
-    if (frame_index > CONFIG_VSP_UAC_CONTEXT_OFFSET_BETWEEN_MIC_AND_REF) {
+    if (frame_index >= CONFIG_VSP_UAC_CONTEXT_OFFSET_BETWEEN_MIC_AND_REF) {
         VSP_CONTEXT *ctx_addr;
         unsigned int ctx_size;
-        unsigned context_index = frame_index - (CONFIG_VSP_UAC_CONTEXT_OFFSET_BETWEEN_MIC_AND_REF + 1);
+        unsigned context_index = frame_index - (CONFIG_VSP_UAC_CONTEXT_OFFSET_BETWEEN_MIC_AND_REF);
 
 #ifdef CONFIG_VSP_UAC_WORKS_ON_SRAM
         VspGetSRAMContext(context_index, &ctx_addr, &ctx_size);
@@ -1449,7 +1443,7 @@ static int _UacAudioInRecordCallback(int frame_index, void *priv)
         }
 #endif
 
-        AudioBuffProduceNotify(s_uac_state.audio_in_handle, 1);
+        AudioBuffProduceNotify(s_uac_state.audio_in_handle, 0);
 
         mcu_send_cmd_count++;
 #else
@@ -1472,7 +1466,7 @@ static int _UacAudioInRecordCallback(int frame_index, void *priv)
         message.process.context_size = ctx_size;
         DspPostVspMessage((unsigned int *)&message, message.header.size + 1);
 
-        AudioBuffProduceNotify(s_uac_state.audio_in_handle, 1);
+        AudioBuffProduceNotify(s_uac_state.audio_in_handle, 0);
 #endif
 
     }
@@ -1480,7 +1474,7 @@ static int _UacAudioInRecordCallback(int frame_index, void *priv)
     return 0;
 }
 
-#ifdef CONFIG_VSP_UAC_MODE_ENABLE_PLAYBACK
+#ifdef CONFIG_VSP_UAC_MODE_PLAYBACK_AUDIO_BUFF_CUSTOM_BUFFER
 static void _UacAudioBuffInit(AUDIO_OUT_BUFFER_CONFIG *config)
 {
     if (!config) {
@@ -1554,8 +1548,16 @@ static void _UacConfig(uac_core_config_t *config, UAC2_CHANNEL_CONFIG *playback,
 
     aout_buff_len                = config->aout_buff_len;
 #else
+# ifdef CONFIG_VSP_UAC_MODE_PLAYBACK_AUDIO_BUFF_RX_BUFFER
+    VSP_CONTEXT_HEADER *ctx_header = VspGetSRAMContextHeader();
+    config->aout_buff            = DEV_TO_MCU(ctx_header->rx_buffer);
+    config->aout_buff_len        = ctx_header->rx_buffer_size;
+    config->playback_policy      = UAC_CORE_PLAYBACK_PTR_CONTINUE_WHEN_START;
+# elif defined(CONFIG_VSP_UAC_MODE_PLAYBACK_AUDIO_BUFF_CUSTOM_BUFFER)
     config->aout_buff            = s_audio_out_buffer;
     config->aout_buff_len        = AUDIO_OUT_BUFFER_SIZE;
+    config->playback_policy      = UAC_CORE_PLAYBACK_PTR_RESET_WHEN_START;
+# endif
 #endif
 
     config->playback_pkt_drop_time_ms = PLAYBACK_DEFAULT_DROP_PKT_TIME_MS;
@@ -1579,8 +1581,86 @@ static void _UacConfig(uac_core_config_t *config, UAC2_CHANNEL_CONFIG *playback,
     return ;
 }
 
-//=================================================================================================
+//============================================================================
+#ifdef CONFIG_VSP_UAC_MODE_PLAYBACK_AUDIO_BUFF_RX_BUFFER
+void _playback_wtr_sync_audioin(void)
+{
+#define PCM_SIZE_1MS    (sizeof(SAMPLE) * VSP_SAMPLE_RATE / 1000)
+    VSP_CONTEXT_HEADER *ctx_header = VspGetSRAMContextHeader();
+    unsigned int rx_buffer_size = ctx_header->rx_buffer_size;
+    unsigned int current_mic_offset = AudioInGetMicSdcAddr();
+    unsigned int audioin_pcm_size = AudioInGetFramePcmNum() * sizeof(SAMPLE);
+    unsigned int gap_mic_between_and_w_ptr_ms = PCM_SIZE_1MS * CONFIG_VSP_UAC_MODE_RX_BUFFER_GAP_BETWEEN_MIC_AND_PALYBACK_MS;
+    unsigned int size_between_mic_and_ref = CONFIG_VSP_UAC_CONTEXT_OFFSET_BETWEEN_MIC_AND_REF * VSP_SAMPLES_PER_CONTEXT * sizeof(SAMPLE);
+    unsigned int w_ptr = (current_mic_offset + audioin_pcm_size + gap_mic_between_and_w_ptr_ms - size_between_mic_and_ref + rx_buffer_size) % rx_buffer_size;
+    set_w_ptr(w_ptr);
+}
 
+static int _uac_playback_lost_pkt_cbk(unsigned int num)
+{
+    _playback_wtr_sync_audioin();
+    return 0;
+}
+
+static int _uac_playback_first_pkt_cbk(void)
+{
+    _playback_wtr_sync_audioin();
+    return 0;
+}
+#endif
+
+#ifdef CONFIG_VSP_UAC_MODE_ENABLE_AUDIO_OUT
+static int _UacAudioOutInit(void)
+{
+    // Initialize AudioOut
+#if defined(CONFIG_VSP_UAC_MODE_AUDIO_OUT_SOURCE_FROM_CUSTOM)
+    AUDIO_OUT_BUFFER_CONFIG buffer_config;
+    _UacAudioBuffInit(&buffer_config);
+    AudioOutInit(NULL, &buffer_config);
+#elif defined(CONFIG_VSP_UAC_MODE_AUDIO_OUT_SOURCE_FROM_NULL)
+    AudioOutInit(NULL, NULL);
+#else
+    AUDIO_OUT_BUFFER_CONFIG buffer_config;
+    memset((void *)&buffer_config, 0, sizeof(AUDIO_OUT_BUFFER_CONFIG));
+
+#if defined (CONFIG_VSP_UAC_MODE_AUDIO_OUT_SAMPLE_RATE_8K)
+    buffer_config.sample_rate = AUDIO_OUT_SAMPLE_RATE_8000;
+#elif defined (CONFIG_VSP_UAC_MODE_AUDIO_OUT_SAMPLE_RATE_16K)
+    buffer_config.sample_rate = AUDIO_OUT_SAMPLE_RATE_16000;
+#elif defined (CONFIG_VSP_UAC_MODE_AUDIO_OUT_SAMPLE_RATE_32K)
+    buffer_config.sample_rate = AUDIO_OUT_SAMPLE_RATE_32000;
+#elif defined (CONFIG_VSP_UAC_MODE_AUDIO_OUT_SAMPLE_RATE_48K)
+    buffer_config.sample_rate = AUDIO_OUT_SAMPLE_RATE_48000;
+#endif
+
+#if defined (CONFIG_VSP_UAC_MODE_AUDIO_OUT_CHANNEL_TYPE_MONO)
+    buffer_config.channel_type = AUDIO_OUT_CHANNEL_MONO;
+#elif defined (CONFIG_VSP_UAC_MODE_AUDIO_OUT_CHANNEL_TYPE_STEREO)
+    buffer_config.channel_type = AUDIO_OUT_CHANNEL_STEREO;
+#endif
+
+    VSP_CONTEXT_HEADER *ctx_header = VspGetSRAMContextHeader();
+
+#if defined (CONFIG_VSP_UAC_MODE_AUDIO_OUT_SOURCE_FROM_RX)
+    buffer_config.buffer_addr = (const short *) ctx_header->rx_buffer;
+    buffer_config.buffer_size = (ctx_header->rx_buffer_size + 1023) / 1024 * 1024;
+#elif defined (CONFIG_VSP_UAC_MODE_AUDIO_OUT_SOURCE_FROM_SPK)
+    buffer_config.buffer_addr = (const short *) ctx_header->spk_buffer;
+    buffer_config.buffer_size = (ctx_header->spk_buffer_size + 1023) / 1024 * 1024;
+#elif defined (CONFIG_VSP_UAC_MODE_AUDIO_OUT_SOURCE_FROM_MIC)
+    buffer_config.buffer_addr = (const short *) ctx_header->mic_buffer;
+    buffer_config.buffer_size = (ctx_header->mic_buffer_size + 1023) / 1024 * 1024;
+#elif defined (CONFIG_VSP_UAC_MODE_AUDIO_OUT_SOURCE_FROM_OUTPUT)
+    buffer_config.buffer_addr = (const short *) ctx_header->ctx_buffer;
+    buffer_config.buffer_size = (ctx_header->ctx_size * ctx_header->ctx_num + 1023) / 1024 * 1024;
+#endif
+
+    AudioOutInit(NULL, &buffer_config);
+#endif
+    return 0;
+}
+#endif
+//=================================================================================================
 #ifdef CONFIG_VSP_UAC_MODE_ENABLE_UPGRADE
 static u8 xfer_buff[64];
 #endif
@@ -1633,18 +1713,16 @@ static int _UacModeInit(VSP_MODE_TYPE prev_mode)
     VspInitDDRBuffer();
 #endif
 
-    // UAC Buffer Initialization
-    // Audio Play <- UAC Output, 2 Channels
-    s_uac_state.audio_out_handle = AudioBuffMngrInit(s_audio_out_buffer, AUDIO_OUT_BUFFER_SIZE, 1, 16);
-    AudioBuffConsumerRegister(s_uac_state.audio_out_handle, (RD_CALLBACK)_UacUsbAudioPlayCallback);
-    s_uac2_callback.aout_buff_handle = s_uac_state.audio_out_handle;
+#ifdef CONFIG_VSP_UAC_MODE_PLAYBACK_AUDIO_BUFF_RX_BUFFER
+    struct uac_core_data_update_cbk cbk;
+    memset(&cbk, 0, sizeof(struct uac_core_data_update_cbk));
+    cbk.lost_pkt = _uac_playback_lost_pkt_cbk;
+    cbk.first_pkt = _uac_playback_first_pkt_cbk;
+    uac_core_data_update_callback_register(&cbk);
+#endif
 
-#ifdef CONFIG_VSP_UAC_MODE_ENABLE_PLAYBACK
-# ifdef CONFIG_VSP_UAC_MODE_PLAYBACK_THROUGH_AUDIOOUT
-    AUDIO_OUT_BUFFER_CONFIG buffer_config;
-    _UacAudioBuffInit(&buffer_config);
-    AudioOutInit(NULL, &buffer_config);
-# endif
+#ifdef CONFIG_VSP_UAC_MODE_ENABLE_AUDIO_OUT
+    _UacAudioOutInit();
 #endif
 
     // Audio Out -> UAC Input
@@ -1878,7 +1956,7 @@ static void _UacUpdateUI(void)
         s_uac_sub_mode_list[s_uac_state.sub_mode_last_index].proce();
 }
 
-#ifdef CONFIG_VSP_UAC_MODE_PLAYBACK_THROUGH_AUDIOOUT
+#ifdef CONFIG_VSP_UAC_MODE_AUDIO_OUT_SOURCE_FROM_CUSTOM
 static int do_play;
 
 static int playback_cbk(unsigned int w_ptr)
@@ -1916,15 +1994,16 @@ static int playback_cbk(unsigned int w_ptr)
 
     return 0;
 }
-#endif //CONFIG_VSP_UAC_MODE_PLAYBACK_THROUGH_AUDIOOUT
+#endif //CONFIG_VSP_UAC_MODE_AUDIO_OUT_SOURCE_FROM_CUSTOM
 
 static void _UacPlay(int changed, int enable)
 {
 #define DEBUG_UAC_PLAY_BUFFER_INFO
 
-#ifdef CONFIG_VSP_UAC_MODE_PLAYBACK_THROUGH_AUDIOOUT
+#ifdef CONFIG_VSP_UAC_MODE_AUDIO_OUT_SOURCE_FROM_CUSTOM
     static int start;
     struct uac_core_data_update_cbk cbk;
+    memset(&cbk, 0, sizeof(struct uac_core_data_update_cbk));
 #ifdef DEBUG_UAC_PLAY_BUFFER_INFO
     struct downstream_fifo_info info;
     static uint32_t t_b;
@@ -2023,6 +2102,46 @@ static void _UacHidMessage(void)
 
     return ;
 }
+#elif defined CONFIG_MCU_UDC_HID_PROTOCOL_NONE
+#define HID_MAX_PACKET_SIZE 64
+#define HID_RECV_REPORT_ID 0xF2
+#define HID_SEND_REPORT_ID 0xF1
+
+void printBytes(const unsigned char* data, size_t size) {
+    for (size_t i = 0; i < size; i++) {
+        printf("%02X ", data[i]);
+        if ((i + 1) % 16 == 0) {
+            printf("\n");
+        }
+    }
+    printf("\n");
+}
+
+static void _UacHidMessage(void)
+{
+    unsigned char hid_buff[HID_MAX_PACKET_SIZE];
+    int ret, left;
+    char recv_c;
+
+    memset(hid_buff, 0, sizeof(hid_buff));
+    ret = HidRead(s_uac_state.hid_handle, hid_buff, 1);
+    if (ret > 0) {
+        // decoder report id
+        if (hid_buff[0] == HID_RECV_REPORT_ID) {
+                ret = HidRead(s_uac_state.hid_handle, &hid_buff[1], HID_MAX_PACKET_SIZE - 1);
+                if (ret != left)
+                    printf("hid read failed, ret : %d, left : %d\n", ret, left);
+
+                printBytes(hid_buff, ret);
+
+                hid_buff[0] = HID_SEND_REPORT_ID;
+                ret = HidWrite(s_uac_state.hid_handle, hid_buff, sizeof(hid_buff));
+                if (ret != sizeof(hid_buff))
+                    printf("hid write failed, ret : %d, left : %d\n", ret, sizeof(hid_buff));
+        }
+    }
+    return ;
+}
 #endif
 
 static void _UacModeTick(void)
@@ -2085,7 +2204,7 @@ static void _UacModeTick(void)
 
     _UacModeTask();
 
-#ifdef CONFIG_MCU_UDC_HID_PROTOCOL_GENERIC_VOLUME_CONTROL_WITH_OTA
+#if defined(CONFIG_MCU_UDC_HID_PROTOCOL_GENERIC_VOLUME_CONTROL_WITH_OTA) || defined (CONFIG_MCU_UDC_HID_PROTOCOL_NONE)
     _UacHidMessage();
 #endif
 }

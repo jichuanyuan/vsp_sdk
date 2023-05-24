@@ -74,9 +74,9 @@ static const PADMUX_PAD_CONFIG _pad_configs[] = {
     { 2, 0},  //*UART0RX    | PD1PORT02 |
     { 3, 0},  //*UART0TX    | PD1PORT03 |
   //{ 4, 1},  //*OTPAVDDEN  | PD1PORT04 |
-  //{ 5, 3},  // SDBGTDI    | DDBGTDI   | SNDBGTDI    |*PD1PORT05
-  //{ 6, 3},  // SDBGTDO    | DDBGTDO   | SNDBGTDO    |*PD1PORT06
-  //{ 7, 4},  // SDBGTMS    | DDBGTMS   | SNDBGTMS    | PCM1INBCLK |*PD1PORT07
+    { 5, 3},  // SDBGTDI    | DDBGTDI   | SNDBGTDI    |*PD1PORT05
+    { 6, 3},  // SDBGTDO    | DDBGTDO   | SNDBGTDO    |*PD1PORT06
+    { 7, 4},  // SDBGTMS    | DDBGTMS   | SNDBGTMS    | PCM1INBCLK |*PD1PORT07
   //{ 8, 4},  //*SDBGTCK    | DDBGTCK   | SNDBGTCK    | PCM1INLRCK | PD1PORT08
   //{ 9, 4},  //*SDBGTRST   | DDBGTRST  | SNBGTRST    | PCM1INDAT0 | PD1PORT09
     {14, 1},  //*PCMOUTMCLK | DUARTTX   | SNUARTTX    | PD1PORT14
@@ -109,9 +109,9 @@ static const PADMUX_PAD_CONFIG _pad_configs[] = {
     {16, 0},  //*PCMOUTLRCK | PD1PORT16
     {17, 0},  //*PCMOUTBCLK | PD1PORT17
   //{28, 1},  // SDA1       |*PD1PORT28
-  //{29, 1},  // SCL1       |*PD1PORT29
-  //{31, 2},  // PCM0INDAT0 | PDMDAT2   |*PD1PORT31
-  //{32, 2},  // PCM0INMCLK | PDMDAT1   |*PD1PORT32
+    {29, 1},  // SCL1       |*PD1PORT29
+    {31, 2},  // PCM0INDAT0 | PDMDAT2   |*PD1PORT31
+    {32, 2},  // PCM0INMCLK | PDMDAT1   |*PD1PORT32
   //{33, 1},  // PCM0INLRCK | PDMDAT0   | PCM0OUTLRCK |*PD1PORT33
   //{34, 1},  // PCM0INBCLK | PDMCLK    | PCM0OUTBCLK |*PD1PORT34
 };
@@ -193,9 +193,9 @@ int LedSetPixel(unsigned int index, LED_PIXEL pixel)
     switch (index)
     {
         case 0:
-            GpioSetLevel(UAC_LED_PORT_R, !pixel.bits.r);
-            GpioSetLevel(UAC_LED_PORT_B, !pixel.bits.b);
-            GpioSetLevel(UAC_LED_PORT_G, !pixel.bits.g);
+            GpioEnablePWM(UAC_LED_PORT_R, 25500, (unsigned int)(100 * (0xff - (pixel.bits.r ? pixel.bits.r : -1))) >> 8);
+            GpioEnablePWM(UAC_LED_PORT_G, 25500, (unsigned int)(100 * (0xff - (pixel.bits.g ? pixel.bits.g : -1))) >> 8);
+            GpioEnablePWM(UAC_LED_PORT_B, 25500, (unsigned int)(100 * (0xff - (pixel.bits.b ? pixel.bits.b : -1))) >> 8);
             break;
         default:
             break;
@@ -206,15 +206,13 @@ int LedSetPixel(unsigned int index, LED_PIXEL pixel)
 
 int LedFlush(void)
 {
-
     return 0;
 }
 
 int LedDone(void)
 {
-    GpioSetLevel(UAC_LED_PORT_R, GPIO_LEVEL_HIGH);
-    GpioSetLevel(UAC_LED_PORT_G, GPIO_LEVEL_HIGH);
-    GpioSetLevel(UAC_LED_PORT_B, GPIO_LEVEL_HIGH);
-
+    GpioDisablePWM(UAC_LED_PORT_R);
+    GpioDisablePWM(UAC_LED_PORT_G);
+    GpioDisablePWM(UAC_LED_PORT_B);
     return 0;
 }

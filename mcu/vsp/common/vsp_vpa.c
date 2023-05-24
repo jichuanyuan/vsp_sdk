@@ -146,6 +146,7 @@ static int _DspInitializeCallback(volatile VSP_MSG_DSP_MCU *response, void *priv
 
 int VspInitializeVpa(VSP_CONTEXT_HEADER *ctx_header, DSP_VSP_CALLBACK callback, void *priv)
 {
+    _VspPostOtpKey();
 #ifdef CONFIG_VSP_VPA_NEED_SNPU
     if (SnpuInit())
         return -1;
@@ -168,7 +169,6 @@ int VspInitializeVpa(VSP_CONTEXT_HEADER *ctx_header, DSP_VSP_CALLBACK callback, 
 
     s_dsp_callback = callback;
     DspSetVspCallback(_DspDefaultCallback, priv);
-    _VspPostOtpKey();
 
     return 0;
 }

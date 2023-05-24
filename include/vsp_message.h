@@ -103,6 +103,7 @@ typedef enum {
     VSP_MODE_UAC,
     VSP_MODE_FACTORY,
     VSP_MODE_PLC,
+    VSP_MODE_OTP,
     VSP_MODE_CODEC
 } VSP_MODE_TYPE;
 
@@ -161,7 +162,7 @@ typedef struct {                    // 7 x 32bits
 typedef struct {                    // 7 x 32bits
     void *mic_buffer;
     void *ref_buffer;
-    void *spk_buffer;
+    void *rx_buffer;
     void *ctx_buffer;
     void *ctx_header;
     void *log_buffer;
@@ -232,7 +233,7 @@ typedef struct {                    // 7 x 32bits
 
     unsigned mic_num:4;                 // 1 -   8 channels
     unsigned ref_num:4;                 // 0 -   2 channels
-    unsigned spk_num:2;                 // 0 -   2 channels
+    unsigned rx_num:2;                  // 0 -   2 channels
     unsigned out_interlaced:1;          // 1: interlace, 0: non-interlace
     unsigned out_num:5;                 // 0 - 31 channels
     unsigned frame_length:6;            // 10ms, 16ms

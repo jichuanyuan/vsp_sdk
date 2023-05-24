@@ -652,11 +652,13 @@ static struct flash_dev * sflash_init(struct spi_device *spi_device)
 static sflash_otp sflash_otp_data[] = {
 	/* winbond */
 	{"w25q32",     0xef4016, 0x001000, 0x001000, 256,  3, },
+	{"w25q32j",    0xef6016, 0x001000, 0x001000, 256,  3, },
 	{"w25q64",     0xef4017, 0x001000, 0x001000, 256,  3, },
 	{"w25q128",    0xef4018, 0x001000, 0x001000, 256,  3, },
 	{"w25q256",    0xef4019, 0x001000, 0x001000, 256,  3, },
 	/* gd */
 	{"gd25q32c",   0xc84016, 0x001000, 0x001000, 1024, 3, },//support gd25q32c,not support gd25q32b
+	{"gd25wq32e",  0xc86516, 0x001000, 0x001000, 1024, 3, },
 	{"gd25q64c",   0xc84017, 0x001000, 0x001000, 1024, 3, },//support gd25q64c,not support gd25q64b
 	{"gd25q128c",  0xc84018, 0x001000, 0x001000, 256,  3, },//support gd25q128c,not support gd25q128b
 	/* mxic */
@@ -677,7 +679,13 @@ static sflash_otp sflash_otp_data[] = {
 	{"ic25lp064",  0x9d6017, 0x000000, 0x001000, 256,  4, },
 
 	/* ucun */
-	{"uc25hq32",    0xb36016, 0x001000, 0x001000, 1024,  3, },
+	{"uc25hq32",   0xb36016, 0x001000, 0x001000, 1024,  3, },
+
+	/* puya */
+	{"p25q32l",    0x856016, 0x001000, 0x001000, 1024,  3, },
+
+	/* zbit */
+	{"zb25lq32b",  0x5e5016, 0x001000, 0x001000, 1024,  3, },
 
 
 };

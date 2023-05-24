@@ -62,7 +62,7 @@ int VspQueueIsFull(VSP_QUEUE *queue)
 }
 
 #ifdef __VSP_QUEUE_SUPPORT_BUFFER__
-int VspQueuePutBuffer(VSP_QUEUE *queue, const unsigned int *buffer, const int count)
+int VspQueuePutBuffer(VSP_QUEUE *queue, const unsigned char *buffer, const int count)
 {
     if (VspQueueGetFreeSize(queue) < count * queue->member_size)
         return 0;
@@ -82,7 +82,7 @@ int VspQueuePutBuffer(VSP_QUEUE *queue, const unsigned int *buffer, const int co
     return count * queue->member_size;
 }
 
-int VspQueueGetBuffer(VSP_QUEUE *queue, unsigned int *buffer, int count)
+int VspQueueGetBuffer(VSP_QUEUE *queue, unsigned char *buffer, int count)
 {
     if (VspQueueGetDataSize(queue) < count * queue->member_size)
         return 0;

@@ -155,6 +155,8 @@ endif
 
 # EXTERN_ADC
 include drivers/extern_adc/Makefile
+# EXTERN_DAC
+include drivers/extern_dac/Makefile
 
 # Debug
 ifeq ($(CONFIG_MCU_ENABLE_DEBUG), y)

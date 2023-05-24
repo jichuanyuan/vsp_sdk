@@ -24,6 +24,184 @@ endchoice
 source "mcu/arch/Kconfig"
 source "mcu/boards/Kconfig"
 
+
+#---------------------------------------------------------------------------------#
+comment ""
+menu "Frequence settings"
+
+choice
+    prompt "XTAL Frequence:"
+    default XTAL_FREQUENCE_12M if GX8010NRE || GX8008B
+
+#    config XTAL_FREQUENCE_6_144M
+#        bool "6.144MHz"
+#        depends on (GX8010NRE || GX8008B)
+
+	config XTAL_FREQUENCE_12M
+        bool "12MHz"
+        depends on (GX8010NRE || GX8008B)
+
+    config XTAL_FREQUENCE_12_288M
+        bool "12.288MHz"
+        depends on (GX8010NRE || GX8008B)
+
+    config XTAL_FREQUENCE_24_576M
+        bool "24.576MHz"
+        depends on (GX8010NRE || GX8008B)
+
+endchoice
+
+
+choice
+    prompt "PLL DTO Frequence:"
+    default PLL_FREQUENCE_1200M if GX8010NRE || GX8008B
+
+    config PLL_FREQUENCE_1200M
+        bool "1.2GHz"
+        depends on (GX8010NRE || GX8008B) && (XTAL_FREQUENCE_12M)
+
+    config PLL_FREQUENCE_1228_8M
+        bool "1228.8MHz"
+        depends on (GX8010NRE || GX8008B) && (XTAL_FREQUENCE_6_144M || XTAL_FREQUENCE_12_288M || XTAL_FREQUENCE_24_576M)
+
+    config PLL_FREQUENCE_786_432M
+        bool "786.432Hz"
+        depends on (GX8010NRE || GX8008B) && (XTAL_FREQUENCE_6_144M || XTAL_FREQUENCE_12_288M || XTAL_FREQUENCE_24_576M)
+
+    config PLL_FREQUENCE_600M
+        bool "600MHz"
+        depends on (GX8010NRE || GX8008B) && (XTAL_FREQUENCE_12M)
+
+    config PLL_FREQUENCE_408M
+        bool "408MHz"
+        depends on (GX8010NRE || GX8008B) && (XTAL_FREQUENCE_12M)
+
+    config PLL_FREQUENCE_300M
+        bool "300MHz"
+        depends on (GX8010NRE || GX8008B) && (XTAL_FREQUENCE_12M)
+
+    config PLL_FREQUENCE_201M
+        bool "201MHz"
+        depends on (GX8010NRE || GX8008B) && (XTAL_FREQUENCE_12M)
+
+    config PLL_FREQUENCE_102M
+        bool "102MHz"
+        depends on (GX8010NRE || GX8008B) && (XTAL_FREQUENCE_12M)
+
+    config PLL_FREQUENCE_90M
+        bool "90MHz"
+        depends on (GX8010NRE || GX8008B) && (XTAL_FREQUENCE_12M)
+endchoice
+
+choice
+    prompt "PLL AUDIO Frequence:"
+    default AUDIO_FREQUENCE_761_856M if GX8010NRE || GX8008B
+
+    config AUDIO_FREQUENCE_761_856M
+        bool "761.856Hz"
+        depends on (GX8010NRE || GX8008B) && (XTAL_FREQUENCE_6_144M || XTAL_FREQUENCE_12M || XTAL_FREQUENCE_12_288M || XTAL_FREQUENCE_24_576M)
+endchoice
+
+choice
+    prompt "MCU Work Frequence:"
+    default MCU_FREQUENCE_150M if GX8010NRE || GX8008B
+
+    config MCU_FREQUENCE_50M
+        bool "50MHz"
+        depends on (GX8010NRE || GX8008B) && (BOARD_GX8008C_WUKONG_PRIME_1V || BOARD_GX8008C_WUKONG_PRIME_1_4V) && (PLL_FREQUENCE_1200M || PLL_FREQUENCE_1228_8M || PLL_FREQUENCE_786_432M || PLL_FREQUENCE_408M || PLL_FREQUENCE_300M || PLL_FREQUENCE_102M)
+
+    config MCU_FREQUENCE_100M
+        bool "100MHz"
+        depends on ((GX8010NRE || GX8008B) && (PLL_FREQUENCE_1200M || PLL_FREQUENCE_1228_8M || PLL_FREQUENCE_786_432M || PLL_FREQUENCE_600M || PLL_FREQUENCE_408M || PLL_FREQUENCE_300M || PLL_FREQUENCE_201M))
+
+    config MCU_FREQUENCE_150M
+        bool "150MHz"
+        depends on ((GX8010NRE || GX8008B) && (PLL_FREQUENCE_1200M || PLL_FREQUENCE_1228_8M || PLL_FREQUENCE_786_432M || PLL_FREQUENCE_600M || PLL_FREQUENCE_408M || PLL_FREQUENCE_300M))
+
+endchoice
+
+choice
+    prompt "DSP Work Frequence:"
+    default DSP_FREQUENCE_400M if GX8010NRE || GX8008B
+
+    config DSP_FREQUENCE_390M
+        bool "390MHz"
+        depends on GX8010NRE || GX8008B && (PLL_FREQUENCE_1228_8M || PLL_FREQUENCE_786_432M)
+
+#    config DSP_FREQUENCE_50M
+#        bool "50MHz"
+#        depends on (GX8010NRE || GX8008B) && (BOARD_GX8008C_WUKONG_PRIME_1V || BOARD_GX8008C_WUKONG_PRIME_1_4V) && (PLL_FREQUENCE_1200M || PLL_FREQUENCE_1228_8M || PLL_FREQUENCE_786_432M || PLL_FREQUENCE_408M || PLL_FREQUENCE_300M || PLL_FREQUENCE_102M)
+
+#    config DSP_FREQUENCE_100M
+#        bool "100MHz"
+#        depends on (GX8010NRE || GX8008B) && (PLL_FREQUENCE_1200M || PLL_FREQUENCE_1228_8M || PLL_FREQUENCE_786_432M || PLL_FREQUENCE_600M || PLL_FREQUENCE_408M || PLL_FREQUENCE_300M || PLL_FREQUENCE_201M)
+
+#    config DSP_FREQUENCE_150M
+#        bool "150MHz"
+#        depends on (GX8010NRE || GX8008B) && (PLL_FREQUENCE_1200M || PLL_FREQUENCE_1228_8M || PLL_FREQUENCE_786_432M || PLL_FREQUENCE_600M || PLL_FREQUENCE_408M || PLL_FREQUENCE_300M)
+
+    config DSP_FREQUENCE_200M
+        bool "200MHz"
+        depends on GX8010NRE || GX8008B && (PLL_FREQUENCE_1200M || PLL_FREQUENCE_1228_8M || PLL_FREQUENCE_786_432M || PLL_FREQUENCE_600M || PLL_FREQUENCE_408M)
+
+    config DSP_FREQUENCE_300M
+        bool "300MHz"
+        depends on GX8010NRE || GX8008B && (PLL_FREQUENCE_1200M || PLL_FREQUENCE_1228_8M || PLL_FREQUENCE_786_432M || PLL_FREQUENCE_600M)
+
+    config DSP_FREQUENCE_400M
+        bool "400MHz"
+        depends on GX8010NRE || GX8008B && (PLL_FREQUENCE_1200M)
+
+    config DSP_FREQUENCE_516M
+        bool "516MHz"
+        depends on GX8010NRE || GX8008B && (PLL_FREQUENCE_1228_8M || PLL_FREQUENCE_1200M)
+endchoice
+
+choice
+    prompt "SRAM Work Frequence:"
+    default SRAM_FREQUENCE_150M if GX8010NRE || GX8008B
+
+    config SRAM_FREQUENCE_50M
+        bool "50MHz"
+        depends on (GX8010NRE || GX8008B) && (BOARD_GX8008C_WUKONG_PRIME_1V || BOARD_GX8008C_WUKONG_PRIME_1_4V) && (PLL_FREQUENCE_1200M || PLL_FREQUENCE_1228_8M || PLL_FREQUENCE_786_432M || PLL_FREQUENCE_600M || PLL_FREQUENCE_408M || PLL_FREQUENCE_300M || PLL_FREQUENCE_201M)
+
+    config SRAM_FREQUENCE_100M
+        bool "100MHz"
+        depends on (GX8010NRE || GX8008B) && (PLL_FREQUENCE_1200M || PLL_FREQUENCE_1228_8M || PLL_FREQUENCE_786_432M || PLL_FREQUENCE_600M || PLL_FREQUENCE_408M || PLL_FREQUENCE_300M || PLL_FREQUENCE_201M)
+
+    config SRAM_FREQUENCE_150M
+        bool "150MHz"
+        depends on (GX8010NRE || GX8008B) && (PLL_FREQUENCE_1200M || PLL_FREQUENCE_1228_8M || PLL_FREQUENCE_786_432M || PLL_FREQUENCE_600M || PLL_FREQUENCE_408M || PLL_FREQUENCE_300M)
+
+    config SRAM_FREQUENCE_300M
+        bool "300MHz"
+        depends on GX8010NRE || GX8008B && (PLL_FREQUENCE_1200M || PLL_FREQUENCE_1228_8M || PLL_FREQUENCE_786_432M || PLL_FREQUENCE_600M)
+endchoice
+
+choice
+    prompt "FLASH Work Frequence:"
+    default FLASH_FREQUENCE_200M if GX8010NRE || GX8008B
+
+    config FLASH_FREQUENCE_50M
+        bool "50MHz"
+        depends on (GX8010NRE || GX8008B) && (BOARD_GX8008C_WUKONG_PRIME_1V || BOARD_GX8008C_WUKONG_PRIME_1_4V) && (PLL_FREQUENCE_1200M || PLL_FREQUENCE_1228_8M || PLL_FREQUENCE_786_432M || PLL_FREQUENCE_600M || PLL_FREQUENCE_408M || PLL_FREQUENCE_300M || PLL_FREQUENCE_201M)
+
+    config FLASH_FREQUENCE_100M
+        bool "100MHz"
+        depends on (GX8010NRE || GX8008B) && (PLL_FREQUENCE_1200M || PLL_FREQUENCE_1228_8M || PLL_FREQUENCE_786_432M || PLL_FREQUENCE_600M || PLL_FREQUENCE_408M || PLL_FREQUENCE_300M || PLL_FREQUENCE_201M)
+
+    config FLASH_FREQUENCE_150M
+        bool "150MHz"
+        depends on (GX8010NRE || GX8008B) && (PLL_FREQUENCE_1200M || PLL_FREQUENCE_1228_8M || PLL_FREQUENCE_786_432M || PLL_FREQUENCE_600M || PLL_FREQUENCE_408M || PLL_FREQUENCE_300M)
+
+    config FLASH_FREQUENCE_200M
+        bool "200MHz"
+        depends on GX8010NRE || GX8008B && (PLL_FREQUENCE_1200M || PLL_FREQUENCE_1228_8M || PLL_FREQUENCE_786_432M || PLL_FREQUENCE_600M || PLL_FREQUENCE_408M)
+endchoice
+
+
+endmenu
+
 #---------------------------------------------------------------------------------#
 # Processors related settings
 comment ""
@@ -53,9 +231,14 @@ config VSP_REF_NUM
     range 1 2
     default 2
 
-config VSP_SPK_NUM
-    int "SPK Channel Number"
+config VSP_RX_NUM
+    int "RX  Channel Number"
     range 0 2
+    default 0
+
+config VSP_SPK_NUM
+    int "SPK Channel Number (Audio Out)"
+    range 0 128
     default 0
 
 config VSP_OUT_NUM

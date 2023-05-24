@@ -21,7 +21,7 @@
 int OwlKwsInitSnpuTask(SNPU_TASK *snpu_task)
 {
 #ifdef CONFIG_VSP_VPA_EXAMPLE_ENABLE_KWS
-    if (sizeof(struct kws_in_out) != CONFIG_VSP_VPA_SNPU_BUFFER_SIZE * sizeof(SNPU_FLOAT)) {
+    if (sizeof(struct kws_in_out) != CONFIG_VPA_SNPU_BUFFER_SIZE * sizeof(SNPU_FLOAT)) {
         printf(LOG_TAG"Wrong KWS Model I/O Configuration!\n");
         return -1;
     }

@@ -183,6 +183,7 @@ static struct usb_descriptor_header *hidg_fs_descriptors[] = {
     NULL,
 };
 
+#if 0
 #define CT_FUNC_HID_IDX    0
 
 static struct usb_string ct_func_string_defs[] = {
@@ -199,6 +200,7 @@ static struct usb_gadget_strings *ct_func_strings[] = {
     &ct_func_string_table,
     NULL,
 };
+#endif
 
 #ifdef CONFIG_MCU_UDC_ENABLE_UAC2
 extern struct uac_internal_callbacks our_callback_ops;
@@ -226,21 +228,27 @@ static struct hidg_func_descriptor our_hid_data = {
     .protocol            = 0, /* Keyboard */
     //.protocol        = 0, /* NULL */
     .report_length        = 64,
-    .report_desc_length  = 28,
+    .report_desc_length  = 38,
     .report_desc         = {
-		0x06, 0x00, 0xFF,   /*  Usage Page (FF00h),         */
-		0x09, 0x00,         /*  Usage (00h),                */
-		0xA1, 0x01,         /*  Collection (Application),   */
-			0x06, 0x00, 0xFF,   /*      Usage Page (FF00h),     */
-			0x09, 0x00,         /*      Usage (00h),            */
-			0x15, 0x00,         /*      Logical Minimum (0),    */
-			0x26, 0xFF, 0x00,   /*      Logical Maximum (255),  */
-			0x75, 0x08,         /*      Report Size (8),        */
-			0x95, 0x40,         /*      Report Count (64),      */
-			0x81, 0x02,         /*      Input (Variable),       */
-			0x09, 0x00,         /*      Usage (00h),            */
-			0x91, 0x02,         /*      Output (Variable),      */
-		0xC0                /*  End Collection              */
+		0x06, 0x00, 0xff, //Usage Page (Vendor Defined Page1)
+		0x09, 0x01, //Usage (Vendor Usage1)
+		0xa1, 0x00, //Collection(Phsical)
+			0x85, 0xF1, //Report ID(0xF1)
+			0x75, 0x08, //Report Size(8)
+			0x95, 0x3f, //Report Count (63)
+			0x26, 0xff, 0x00, //Logical Maximum (255)
+			0x15, 0x00, //Logical Minimum (0)
+			0x09, 0x00, //Usage (Undefined)
+			0x81, 0x22, //Input (Data,Var,Abs,NWrp,Lin,NPrf,NNul,NVol,Bit)
+
+			0x85, 0xF2, //Report ID(0xF2)
+			0x95, 0x3f, //Report Count(63)
+			0x75, 0x08, //Report Size(8)
+			0x15, 0x00, //Logical Minimum (0)
+			0x26, 0xff, 0x00, //Logical Maximum (255)
+			0x09, 0x00, //Usage (Undefined)
+			0x91, 0x22, //Output (Data,Var,Abs,NWrp,Lin,NPrf,NNul,NVol,Bit)
+		0xc0,
     }
 };
 #elif defined CONFIG_MCU_UDC_HID_PROTOCOL_GENERIC_VOLUME_CONTROL
@@ -268,7 +276,6 @@ static struct hidg_func_descriptor our_hid_data = {
 		0xC0,           /*  End Collection                  */
 	}
 };
-
 #elif defined CONFIG_MCU_UDC_HID_PROTOCOL_GENERIC_VOLUME_CONTROL_WITH_OTA
 static struct hidg_func_descriptor our_hid_data = {
     .subclass            = 0, /* No subclass */
@@ -314,7 +321,6 @@ static struct hidg_func_descriptor our_hid_data = {
 		0xc0,
 	}
 };
-
 #elif defined CONFIG_MCU_UDC_HID_PROTOCOL_TEAMS
 static struct hidg_func_descriptor our_hid_data = {
     .subclass            = 0, /* No subclass */
@@ -1266,9 +1272,10 @@ static int hidg_bind(struct usb_configuration *c, struct usb_function *f)
 {
     struct usb_ep        *ep;
     struct f_hidg        *hidg = func_to_hidg(f);
-    struct usb_string    *us;
     int            status;
 
+#if 0
+    struct usb_string    *us;
     /* maybe allocate device-global string IDs, and patch descriptors */
     us = usb_gstrings_attach(c->cdev, ct_func_strings,
             ARRAY_SIZE(ct_func_string_defs));
@@ -1277,6 +1284,7 @@ static int hidg_bind(struct usb_configuration *c, struct usb_function *f)
 
 
     hidg_interface_desc.iInterface = us[CT_FUNC_HID_IDX].id;
+#endif
 
     /* allocate instance-specific interface IDs, and patch descriptors */
     status = usb_interface_id(c, f);

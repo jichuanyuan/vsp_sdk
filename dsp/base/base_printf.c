@@ -38,8 +38,12 @@ void DspUartInit()
     DspWriteReg(UART_REG_BASE + 0x0c, 100000000 / 16 / 115200);
 #elif defined(CONFIG_DSP_FREQUENCE_297M)
     DspWriteReg(UART_REG_BASE + 0x0c, 297000000 / 16 / 115200);
+#elif defined(CONFIG_DSP_FREQUENCE_300M)
+    DspWriteReg(UART_REG_BASE + 0x0c, 300000000 / 16 / 115200);
 #elif defined(CONFIG_DSP_FREQUENCE_396M)
     DspWriteReg(UART_REG_BASE + 0x0c, 396000000 / 16 / 115200);
+#elif defined(CONFIG_DSP_FREQUENCE_390M)
+    DspWriteReg(UART_REG_BASE + 0x0c, 390000000 / 16 / 115200);
 #elif defined(CONFIG_DSP_FREQUENCE_400M)
     DspWriteReg(UART_REG_BASE + 0x0c, 400000000 / 16 / 115200);
 #elif defined(CONFIG_DSP_FREQUENCE_516M)

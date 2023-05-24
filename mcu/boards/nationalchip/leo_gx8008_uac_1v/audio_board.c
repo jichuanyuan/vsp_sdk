@@ -119,15 +119,19 @@ int AudioInBoardInit()
     AudioInSetMicEnable(0xff);
     AudioInSetMicGain(30);
 
-#if 0
     // Set Audio REF (Internal Loop)
-    AudioInSetRefSource(AUDIO_IN_REF_SOURCE_INTERNAL_LOOP, 0, 1);
-#else
+#if defined(CONFIG_BOARD_GX8008_NRE_UAC_1V5)
     AudioInSetRefSource(AUDIO_IN_REF_SOURCE_AMIC, 3, 4);
+#else
+    AudioInSetRefSource(AUDIO_IN_REF_SOURCE_INTERNAL_LOOP, 0, 1);
 #endif
 
     AudioInSetRefEnable(0xff);
+#if defined(CONFIG_BOARD_GX8008_NRE_UAC_1V5)
     AudioInSetRefGain(15);
+#else
+    AudioInSetRefGain(0);
+#endif
 
     return 0;
 }

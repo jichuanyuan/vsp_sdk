@@ -37,6 +37,10 @@
 
 #define LOG_TAG "[MAIN]"
 
+#ifdef CONFIG_MCU_ENABLE_EASY_LOGGER
+#include "common/vsp_easylog.h"
+#endif
+
 //=================================================================================================
 static void _SystemInit(void)
 {
@@ -48,6 +52,9 @@ static void _SystemInit(void)
     DelayInit();
 
     GsOpen();
+#ifdef CONFIG_MCU_ENABLE_EASY_LOGGER
+    easylog_init();
+#endif
 
     // Print out system information
     printf("Voice Signal Preprocess\n");
@@ -71,10 +78,10 @@ static void _SystemInit(void)
     printf("PUBLIC ID: %016llx\n", public_id);
     OtpDone();
 
-    // 
+    //
     TimerInit(10);
     CpuWatchdogInit();
-    
+
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -87,6 +94,9 @@ static void _SystemDone(void)
     BoardDone();
     gx_disable_all_interrupt();
     CacheDone();
+#ifdef CONFIG_MCU_ENABLE_EASY_LOGGER
+    easylog_deinit();
+#endif
 }
 
 //=================================================================================================
@@ -107,7 +117,7 @@ static void _VspProcessHelloRequest(volatile VSP_MSG_CPU_MCU *request)
 
         response.mcu_info.mic_num = ddr_buffer_spec->mic_num;
         response.mcu_info.ref_num = ddr_buffer_spec->ref_num;
-        response.mcu_info.spk_num = ddr_buffer_spec->spk_num;
+        response.mcu_info.rx_num  = ddr_buffer_spec->rx_num;
         response.mcu_info.out_num = ddr_buffer_spec->out_num;
 #ifdef CONFIG_VSP_OUT_INTERLACED
         response.mcu_info.out_interlaced = 1;

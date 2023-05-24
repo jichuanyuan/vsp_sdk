@@ -411,7 +411,7 @@ int HookProcessInit(void)
 
     AudioOutInit(NULL, &buffer_config);
     AudioOutSetStoreMode(AUDIO_OUT_STORE_UNINTERLACED);
-//    AudioOutSetVolume(AUDIO_OUT_ROUTE_BUFFER, 16);
+    AudioOutSetVolume(AUDIO_OUT_ROUTE_BUFFER, 0);
 #else
     buffer_config.buffer_addr = (const short *)((unsigned int)s_audio_out_buffer - 0x40000000);
     buffer_config.buffer_size = AUDIO_OUT_BUFFER_SIZE / _CHANNEL_NUMBER; //此处应是单个声道对应的buffer长度

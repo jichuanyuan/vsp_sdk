@@ -61,15 +61,15 @@ static FILE* _WriteWaveHeader(const char *path,
     FILE* file = fopen(path, "wb");
     if (file == NULL)
         return NULL;
-    
+
     RIFF_HEADER     riff_header;
     WAVE_FORMAT     wave_format;
     WAVE_DATA_INFO  wave_data_info;
-    
+
     riff_header.riff_id     = 0x46464952ul;
     riff_header.riff_size   = (sample_num * channel_num * SAMPLE_BITS / 8 + sizeof(wave_format) + 8);
     riff_header.riff_format = 0x45564157ul;
-    
+
     wave_format.format_id   = 0x20746D66ul;
     wave_format.format_size = sizeof(wave_format) - 8;
     wave_format.format_tag  = 1;
@@ -78,7 +78,7 @@ static FILE* _WriteWaveHeader(const char *path,
     wave_format.bytes_rate  = sample_rate * channel_num * SAMPLE_BITS / 8;
     wave_format.block_align = channel_num * SAMPLE_BITS / 8;
     wave_format.bits        = SAMPLE_BITS;
-    
+
     wave_data_info.data_tag = 0x61746164ul;
 
     unsigned long long data_size = sample_num / 8 * channel_num * SAMPLE_BITS;
@@ -88,11 +88,11 @@ static FILE* _WriteWaveHeader(const char *path,
     }
 
     wave_data_info.data_size= data_size;
-    
+
     fwrite(&riff_header, sizeof(riff_header), 1, file);
     fwrite(&wave_format, sizeof(wave_format), 1, file);
     fwrite(&wave_data_info, sizeof(wave_data_info), 1, file);
-    
+
     return file;
 }
 
@@ -119,7 +119,7 @@ unsigned int extra_enable       = 0;
 unsigned int vad_kws_enable     = 0;
 unsigned int mic_channel_enable = 1;
 unsigned int ref_channel_enable = 1;
-unsigned int spk_channel_enable = 0;
+unsigned int rx_channel_enable = 0;
 unsigned int out_channel_enable = 1;
 int option_return_on_error      = 0;
 int option_silence              = 0;
@@ -131,7 +131,7 @@ static const char *option_string = "d:m:sefipMROvh?";
 int main(int argc, char **argv)
 {
     int result;
-    
+
     // Get option value from command line
     int opt;
     while((opt = getopt(argc, argv, option_string)) != -1)
@@ -167,7 +167,7 @@ int main(int argc, char **argv)
                 vad_kws_enable = 1;
                 break;
             case 'p':
-                spk_channel_enable = 1;
+                rx_channel_enable = 1;
                 break;
             case 'M':
                 mic_channel_enable = 0;
@@ -190,7 +190,7 @@ int main(int argc, char **argv)
                        "    -e                     : Enable dumping EXTRA buffer\n"
                        "    -f                     : Enable dumping FEATURE buffer\n"
                        "    -i                     : Enable dumping VAD and KWS as a channel\n"
-                       "    -p                     : Enable dumping SPK channel\n"
+                       "    -p                     : Enable dumping RX channel\n"
                        "    -M                     : Disable dumping MIC channels\n"
                        "    -R                     : Disable dumping REF channels\n"
                        "    -O                     : Disable dumping OUT channels\n");
@@ -229,14 +229,14 @@ int main(int argc, char **argv)
 
         free(opt_str);
     }
-    
+
     // Open Device
     int vsp_fd = open(VSP_DEV_PATH, O_RDONLY);
     if (vsp_fd < 0) {
         fprintf (stderr, "Failed to open VSP device!\n");
         return vsp_fd;
     }
-    
+
     // Get Context size
     VSP_IOC_INFO info;
     result = ioctl(vsp_fd, VSP_IOC_GET_INFO, &info);
@@ -260,8 +260,8 @@ int main(int argc, char **argv)
     if (ref_channel_enable) {
         channel_num += info.ref_num;
     }
-    if (spk_channel_enable) {
-        channel_num += info.spk_num;
+    if (rx_channel_enable) {
+        channel_num += info.rx_num;
     }
     if (out_channel_enable) {
         channel_num += info.out_num;
@@ -303,10 +303,10 @@ int main(int argc, char **argv)
 
     unsigned int frame_num = (option_duration + info.frame_length - 1) / info.frame_length;
     unsigned int context_num = (frame_num + info.frame_num - 1) / info.frame_num;
-    
+
     unsigned int data_size = buffer_size * context_num;
     unsigned int header_size = sizeof(RIFF_HEADER) + sizeof(WAVE_FORMAT) + sizeof(WAVE_DATA_INFO);
-    
+
     printf("==========================================================\n");
     printf(" Message Version:               %x\n", info.msg_version);
     printf(" Kernel's IOC Version:          %x\n", info.ioc_version);
@@ -314,7 +314,7 @@ int main(int argc, char **argv)
     printf(" Sample Rate:                   %d (Hz)\n", info.sample_rate);
     printf(" MIC Channel Number:            %d (channels)\n", info.mic_num);
     printf(" REF Channel Number:            %d (channels)\n", info.ref_num);
-    printf(" SPK Channel Number:            %d (channels)\n", info.spk_num);
+    printf(" RX Channel Number:             %d (channels)\n", info.rx_num);
     printf(" OUT Channel Number:            %d (channels)\n", info.out_num);
     printf(" OUT Interlaced:                %d\n", info.out_interlaced);
     printf(" Audio Frame Length:            %d (ms)\n", info.frame_length);
@@ -341,7 +341,7 @@ int main(int argc, char **argv)
     printf("==========================================================\n");
 
     FILE *output_file = NULL;
-    if (mic_channel_enable || ref_channel_enable || spk_channel_enable || out_channel_enable || vad_kws_enable) {
+    if (mic_channel_enable || ref_channel_enable || rx_channel_enable || out_channel_enable || vad_kws_enable) {
         output_file = _WriteWaveHeader(option_output_wave_path, channel_num, info.sample_rate, (unsigned long long)channel_size * context_num);
         if (output_file == NULL) {
             fprintf (stderr, "Failed to create output file:%s!\n", option_output_wave_path);
@@ -376,7 +376,7 @@ int main(int argc, char **argv)
             return -1;
         }
     }
-    
+
     // Prepare Context
     VSP_IOC_CONTEXT context;
     memset(&context, 0, sizeof(context));
@@ -392,16 +392,16 @@ int main(int argc, char **argv)
             context.ref_buffer[i].size = channel_size * sizeof(short);
         }
     }
-    if (spk_channel_enable) {
-        for (int i = 0; i < info.spk_num; i++) {
-            context.spk_buffer[i].addr = context_buffer + \
+    if (rx_channel_enable) {
+        for (int i = 0; i < info.rx_num; i++) {
+            context.rx_buffer[i].addr = context_buffer + \
                                          ((mic_channel_enable ? info.mic_num : 0) + (ref_channel_enable ? info.ref_num : 0) + i) * channel_size;
-            context.spk_buffer[i].size = channel_size * sizeof(short);
+            context.rx_buffer[i].size = channel_size * sizeof(short);
         }
     }
     if (out_channel_enable) {
         context.out_buffer.addr = context_buffer + \
-                                    ((mic_channel_enable ? info.mic_num : 0) + (ref_channel_enable ? info.ref_num : 0) + (spk_channel_enable ? info.spk_num : 0)) * channel_size;
+                                    ((mic_channel_enable ? info.mic_num : 0) + (ref_channel_enable ? info.ref_num : 0) + (rx_channel_enable ? info.rx_num : 0)) * channel_size;
         context.out_buffer.size = info.out_num * channel_size * sizeof(short);
     }
     if (features_enable) {
@@ -450,10 +450,10 @@ int main(int argc, char **argv)
                 for (int k = 0; k < info.ref_num; k++)
                     fwrite(context.ref_buffer[k].addr + j * sizeof(short), sizeof(short), 1, output_file);
             }
-            // Speak
-            if (spk_channel_enable) {
-                for (int k = 0; k < info.spk_num; k++)
-                    fwrite(context.spk_buffer[k].addr + j * sizeof(short), sizeof(short), 1, output_file);
+            // Rx
+            if (rx_channel_enable) {
+                for (int k = 0; k < info.rx_num; k++)
+                    fwrite(context.rx_buffer[k].addr + j * sizeof(short), sizeof(short), 1, output_file);
             }
             // Output
             if (out_channel_enable) {
@@ -500,6 +500,6 @@ int main(int argc, char **argv)
 
     close(vsp_fd);
     fclose(output_file);
-    
+
     return 0;
 }

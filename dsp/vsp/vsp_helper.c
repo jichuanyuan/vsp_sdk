@@ -10,11 +10,14 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 #include <xtensa/config/core.h>
 
 #include <vsp/vsp_helper.h>
 
 #include <base/base_printf.h>
+// #include <hifi4/NatureDSP_types.h>
+// #include <hifi4/NatureDSP_Signal.h>
 
 int VspProcessInvalidateMicBuffer(VSP_CONTEXT *context)
 {
@@ -26,7 +29,7 @@ int VspProcessInvalidateMicBuffer(VSP_CONTEXT *context)
     int current_frame_index         = context->frame_index % frame_num_per_channel;
 
     for (int i = 0; i < ctx_header->mic_num; i++) {
-        void *mic_buffer = (void *)ctx_header->mic_buffer + i * frame_length_per_channel + current_frame_index * frame_length;
+        void *mic_buffer = (void *)((char *)ctx_header->mic_buffer + i * frame_length_per_channel + current_frame_index * frame_length);
         xthal_dcache_region_invalidate(mic_buffer, frame_num_per_context * frame_length);
     }
 
@@ -43,7 +46,7 @@ int VspProcessWritebackMicBuffer(VSP_CONTEXT *context)
     int current_frame_index         = context->frame_index % frame_num_per_channel;
 
     for (int i = 0; i < ctx_header->mic_num; i++) {
-        void *mic_buffer = (void *)ctx_header->mic_buffer + i * frame_length_per_channel + current_frame_index * frame_length;
+        void *mic_buffer = (void *)((char *)ctx_header->mic_buffer + i * frame_length_per_channel + current_frame_index * frame_length);
         xthal_dcache_region_writeback(mic_buffer, frame_num_per_context * frame_length);
     }
 
@@ -60,7 +63,7 @@ int VspProcessInvalidateRefBuffer(VSP_CONTEXT *context)
     int current_frame_index         = context->frame_index % frame_num_per_channel;
 
     for (int i = 0; i < ctx_header->ref_num; i++) {
-        void *ref_buffer = (void *)ctx_header->ref_buffer + i * frame_length_per_channel + current_frame_index * frame_length;
+        void *ref_buffer = (void *)((char *)ctx_header->ref_buffer + i * frame_length_per_channel + current_frame_index * frame_length);
         xthal_dcache_region_invalidate(ref_buffer, frame_num_per_context * frame_length);
     }
 
@@ -69,11 +72,10 @@ int VspProcessInvalidateRefBuffer(VSP_CONTEXT *context)
 
 int VspProcessWritebackRefBuffer(VSP_CONTEXT *context)
 {
-
     return 0;
 }
 
-int VspProcessInvalidateSpkBuffer(VSP_CONTEXT *context)
+int VspProcessInvalidateRxBuffer(VSP_CONTEXT *context)
 {
     VSP_CONTEXT_HEADER *ctx_header  = context->ctx_header;
     int frame_num_per_context       = ctx_header->frame_num_per_context;
@@ -82,22 +84,16 @@ int VspProcessInvalidateSpkBuffer(VSP_CONTEXT *context)
     int frame_length_per_channel    = frame_length * frame_num_per_channel;
     int current_frame_index         = context->frame_index % frame_num_per_channel;
 
-    for (int i = 0; i < ctx_header->spk_num; i++) {
-        void *spk_buffer = (void *)ctx_header->spk_buffer + i * frame_length_per_channel + current_frame_index * frame_length;
-        xthal_dcache_region_invalidate(spk_buffer, frame_num_per_context * frame_length);
+    for (int i = 0; i < ctx_header->rx_num; i++) {
+        void *rx_buffer = (void *)((char *)ctx_header->rx_buffer + i * frame_length_per_channel + current_frame_index * frame_length);
+        xthal_dcache_region_invalidate(rx_buffer, frame_num_per_context * frame_length);
     }
-    xthal_dcache_region_invalidate(ctx_header->spk_buffer, ctx_header->spk_buffer_size);
+    //xthal_dcache_region_invalidate(ctx_header->rx_buffer, ctx_header->rx_buffer_size);
 
     return 0;
 }
 
-int VspProcessWritebackSpkBuffer(VSP_CONTEXT *context)
-{
-
-    return 0;
-}
-
-short * VspProcessGetMicFrame(VSP_CONTEXT *context, unsigned int channel_num, unsigned int frame_index)
+short * VspProcessGetMicFrame(VSP_CONTEXT *context, unsigned int channel_num, int frame_index)
 {
     VSP_CONTEXT_HEADER *ctx_header  = context->ctx_header;
     int frame_length                = ctx_header->frame_length * ctx_header->sample_rate / 1000;
@@ -112,7 +108,7 @@ short * VspProcessGetMicFrame(VSP_CONTEXT *context, unsigned int channel_num, un
     return mic_frame_buffer;
 }
 
-short * VspProcessGetRefFrame(VSP_CONTEXT *context, unsigned int channel_num, unsigned int frame_index)
+short * VspProcessGetRefFrame(VSP_CONTEXT *context, unsigned int channel_num, int frame_index)
 {
     VSP_CONTEXT_HEADER *ctx_header  = context->ctx_header;
     int frame_length                = ctx_header->frame_length * ctx_header->sample_rate / 1000;
@@ -127,7 +123,7 @@ short * VspProcessGetRefFrame(VSP_CONTEXT *context, unsigned int channel_num, un
     return ref_frame_buffer;
 }
 
-short * VspProcessGetOutFrame(VSP_CONTEXT *context, unsigned int channel_num, unsigned int frame_index)
+short * VspProcessGetOutFrame(VSP_CONTEXT *context, unsigned int channel_num, int frame_index)
 {
     VSP_CONTEXT_HEADER *ctx_header  = context->ctx_header;
     int frame_length                = ctx_header->frame_length * ctx_header->sample_rate / 1000;
@@ -140,7 +136,22 @@ short * VspProcessGetOutFrame(VSP_CONTEXT *context, unsigned int channel_num, un
     return out_frame_buffer;
 }
 
-short * VspProcessGetSpkFrame(VSP_CONTEXT *context, unsigned int channel_num, unsigned int frame_index)
+short * VspProcessGetRxFrame(VSP_CONTEXT *context, unsigned int channel_num, int frame_index)
+{
+    VSP_CONTEXT_HEADER *ctx_header  = context->ctx_header;
+    int frame_length                = ctx_header->frame_length * ctx_header->sample_rate / 1000;
+    int frame_num_per_channel       = ctx_header->frame_num_per_channel;
+    int frame_length_per_channel    = frame_length * frame_num_per_channel;
+    int current_frame_index         = context->frame_index % frame_num_per_channel;
+    short *rx_frame_buffer         = NULL;
+
+    if (current_frame_index + frame_index < 0) return NULL;
+    rx_frame_buffer = ctx_header->rx_buffer + channel_num * frame_length_per_channel + (current_frame_index + frame_index) * frame_length;
+
+    return rx_frame_buffer;
+}
+
+short * VspProcessGetSpkFrame(VSP_CONTEXT *context, unsigned int channel_num, int frame_index)
 {
     VSP_CONTEXT_HEADER *ctx_header  = context->ctx_header;
     int frame_length                = ctx_header->frame_length * ctx_header->sample_rate / 1000;
@@ -231,20 +242,20 @@ int VspCopyRefChannelToOut(VSP_CONTEXT *context, int src_ref_index, int dst_out_
     return 0;
 }
 
-int VspCopySpkChannelToOut(VSP_CONTEXT *context, int src_spk_index, int dst_out_index)
+int VspCopyRxChannelToOut(VSP_CONTEXT *context, int src_rx_index, int dst_out_index)
 {
     VSP_CONTEXT_HEADER *ctx_header = context->ctx_header;
 
     SAMPLE *src_data = NULL;
     SAMPLE *dst_data = NULL;
-    int spk_num = ctx_header->spk_num;
+    int rx_num = ctx_header->rx_num;
     int out_num = ctx_header->out_num;
     int frame_sample_num            = ctx_header->frame_length * ctx_header->sample_rate / 1000;
     int context_sample_num          = frame_sample_num * ctx_header->frame_num_per_context;
     int context_sample_length       = context_sample_num * sizeof(SAMPLE);
 
-    if(src_spk_index < spk_num)
-        src_data = VspProcessGetSpkFrame(context, src_spk_index, 0);
+    if(src_rx_index < rx_num)
+        src_data = VspProcessGetRxFrame(context, src_rx_index, 0);
     else
         return -1;
 
@@ -292,6 +303,33 @@ int VspCopyOutChannelToOut(VSP_CONTEXT *context, int src_out_index, int dst_out_
     return 0;
 }
 
+int VspCopyOutChannelToSpk(VSP_CONTEXT *context, int src_out_index)
+{
+    VSP_CONTEXT_HEADER *ctx_header = context->ctx_header;
+
+    SAMPLE *src_data = NULL;
+    SAMPLE *dst_data = NULL;
+    int out_num = ctx_header->out_num;
+    int frame_sample_num            = ctx_header->frame_length * ctx_header->sample_rate / 1000;
+    int context_sample_num          = frame_sample_num * ctx_header->frame_num_per_context;
+    int context_sample_length       = context_sample_num * sizeof(SAMPLE);
+
+    if (src_out_index < out_num)
+        src_data = context->out_buffer + (context_sample_num * src_out_index);
+    else
+        return -1;
+
+    dst_data = VspProcessGetSpkFrame(context, 0, 0);
+
+    if (!(src_data || dst_data))
+        return -1;
+
+    memcpy(dst_data, src_data, context_sample_length);
+    xthal_dcache_region_writeback(dst_data, context_sample_length);
+
+    return 0;
+}
+
 //=================================================================================================
 
 int VspCopyChannelData(VSP_CONTEXT *context, int src_ch_index, int dst_ch_index)
@@ -320,13 +358,13 @@ int VspCopyChannelData(VSP_CONTEXT *context, int src_ch_index, int dst_ch_index)
     else
         dst_ch_index -= ch_num;
 
-    ch_num = ctx_header->spk_num;
+    ch_num = ctx_header->rx_num;
     if (src_ch_index < ch_num && !src_data)
-        src_data = VspProcessGetSpkFrame(context, src_ch_index, 0);
+        src_data = VspProcessGetRxFrame(context, src_ch_index, 0);
     else
         src_ch_index -= ch_num;
     if (dst_ch_index < ch_num && !dst_data)
-        dst_data = VspProcessGetSpkFrame(context, dst_ch_index, 0);
+        dst_data = VspProcessGetRxFrame(context, dst_ch_index, 0);
     else
         dst_ch_index -= ch_num;
 
@@ -378,13 +416,13 @@ int VspSwapChannelData(VSP_CONTEXT *context, int src_ch_index, int dst_ch_index)
     else
         dst_ch_index -= ch_num;
 
-    ch_num = ctx_header->spk_num;
+    ch_num = ctx_header->rx_num;
     if (src_ch_index < ch_num && !src_data)
-        src_data = VspProcessGetSpkFrame(context, src_ch_index, 0);
+        src_data = VspProcessGetRxFrame(context, src_ch_index, 0);
     else
         src_ch_index -= ch_num;
     if (dst_ch_index < ch_num && !dst_data)
-        dst_data = VspProcessGetSpkFrame(context, dst_ch_index, 0);
+        dst_data = VspProcessGetRxFrame(context, dst_ch_index, 0);
     else
         dst_ch_index -= ch_num;
 
@@ -436,9 +474,8 @@ int VspSwapChannelData(VSP_CONTEXT *context, int src_ch_index, int dst_ch_index)
 int VspSetChannelData(VSP_CONTEXT *context, int src_ch_index, char data)
 {
     VSP_CONTEXT_HEADER *ctx_header  = context->ctx_header;
-
     SAMPLE *src_data = NULL;
-    // SAMPLE *dst_data = NULL;
+
     int ch_num = ctx_header->mic_num;
     if (src_ch_index < ch_num && !src_data)
         src_data = VspProcessGetMicFrame(context, src_ch_index, 0);
@@ -451,7 +488,7 @@ int VspSetChannelData(VSP_CONTEXT *context, int src_ch_index, char data)
     else
         src_ch_index -= ch_num;
 
-    ch_num = ctx_header->spk_num;
+    ch_num = ctx_header->rx_num;
     if (src_ch_index < ch_num && !src_data)
         src_data = VspProcessGetRefFrame(context, src_ch_index, 0);
     else
@@ -478,7 +515,7 @@ int VspSetChannelData(VSP_CONTEXT *context, int src_ch_index, char data)
 
 //=================================================================================================
 
-int VSPDoOutputInterlaced(VSP_CONTEXT *context, int skip_channel_num)
+int VSPDoOutputInterlaced(VSP_CONTEXT *context)
 {
     VSP_CONTEXT_HEADER *ctx_header  = context->ctx_header;
 
@@ -487,17 +524,14 @@ int VSPDoOutputInterlaced(VSP_CONTEXT *context, int skip_channel_num)
     int context_sample_num          = frame_sample_num * ctx_header->frame_num_per_context;
 
     // Channel Number
-    int output_channel_num          = CONFIG_VSP_OUT_NUM - skip_channel_num; // 最后一个通道不作处理
-    // int expected_channel_num        = CONFIG_VSP_OUT_INTERLACED_NUM;
-    int expected_channel_num        = CONFIG_VSP_OUT_INTERLACED_NUM > output_channel_num ? output_channel_num : CONFIG_VSP_OUT_INTERLACED_NUM;
+    int interlaced_channel_num          = CONFIG_VSP_OUT_INTERLACED_NUM;
 
     // Buffer
-    short *input_buffer[CONFIG_VSP_OUT_NUM]          = {NULL};
+    short *input_buffer[CONFIG_VSP_OUT_NUM] = {NULL};
     short temp_buffer[CONFIG_VSP_OUT_NUM][context_sample_num];
 
-    for (int i = 0; i < expected_channel_num; i++) {
+    for (int i = 0; i < interlaced_channel_num; i++) {
         input_buffer[i] = context->out_buffer + i * context_sample_num;
-        // xthal_dcache_region_invalidate(input_buffer[i], context_sample_num * sizeof(SAMPLE));
         memcpy(temp_buffer[i], input_buffer[i], context_sample_num * sizeof(SAMPLE));
         input_buffer[i] = temp_buffer[i];
     }
@@ -506,14 +540,39 @@ int VSPDoOutputInterlaced(VSP_CONTEXT *context, int skip_channel_num)
     if (ctx_header->out_interlaced) {
         // Interlace copy
         for (int j = 0; j < context_sample_num; j++) {
-            for (int k = 0; k < expected_channel_num; k++) {
+            for (int k = 0; k < interlaced_channel_num; k++) {
                 *out_buffer = *input_buffer[k];
                 out_buffer++;
                 input_buffer[k]++;
             }
         }
     }
-    xthal_dcache_region_writeback(context->out_buffer, expected_channel_num * context_sample_num * sizeof(short));
+    xthal_dcache_region_writeback(context->out_buffer, interlaced_channel_num * context_sample_num * sizeof(short));
+    return 0;
+}
+
+int VSPDoSetOutputGain(VSP_CONTEXT *context, unsigned int channel_index, int gain_dB)
+{
+    if (gain_dB == 0) return 0;
+
+    VSP_CONTEXT_HEADER *ctx_header  = context->ctx_header;
+
+    int frame_sample_num            = ctx_header->frame_length * ctx_header->sample_rate / 1000;
+    int context_sample_num          = frame_sample_num * ctx_header->frame_num_per_context;
+
+    short *out_buffer               = context->out_buffer + context_sample_num * channel_index;
+    float linear_gain               = powf(10.f, gain_dB / 20.f);
+
+    for (int i = 0; i < context_sample_num; i++) {
+        float amplitude = (float)out_buffer[i] / 32768.f * linear_gain;
+        if (amplitude > 1.f)
+            amplitude = 1.f;
+        if (amplitude < -1.f)
+            amplitude = -1.f;
+        amplitude *= 32768.f;
+        out_buffer[i] = (SAMPLE)amplitude;
+    }
+
     return 0;
 }
 

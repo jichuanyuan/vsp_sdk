@@ -26,7 +26,9 @@
  * Created on: 2015-01-16
  */
 
+#include <autoconf.h>
 #include <easyflash.h>
+#include <stdio.h>
 //#include <stdarg.h>
 #include <driver/irq.h>
 #include <driver/spi_flash.h>
@@ -34,10 +36,10 @@
 #define LOG_TAG "[EasyFlash] "
 /* default environment variables set for user */
 static const ef_env default_env_set[] = {
-//    {"test",     "Hello World!", 0},
-//    {"username", "armin", 0},
-//    {"password", "123", 0},
-//    {"vendor", "NationalChip", 0},
+    {"test",     "Hello World!", 0},
+    {"username", "armin",        0},
+    {"password", "123",          0},
+    {"vendor",   "NationalChip", 0},
 };
 
 /**
@@ -54,7 +56,7 @@ EfErrCode ef_port_init(ef_env const **default_env, size_t *default_env_size) {
     *default_env = default_env_set;
     *default_env_size = sizeof(default_env_set) / sizeof(default_env_set[0]);
 
-
+    /* You can add your code under here. */
     if (SpiFlashInitPure(NULL, 0) != 0) {
         printf(LOG_TAG"Flash init error!\n");
         result = EF_ENV_INIT_FAILED;
@@ -77,12 +79,8 @@ EfErrCode ef_port_read(uint32_t addr, uint32_t *buf, size_t size) {
     EfErrCode result = EF_NO_ERR;
 
     /* You can add your code under here. */
-    if (SpiFlashInitPure(NULL, 0) != 0) {
-        printf(LOG_TAG"Flash init error!\n");
-        result = EF_ENV_INIT_FAILED;
-    }
-
     SpiFlashReadPure(addr, (unsigned char *)buf, size);
+
     return result;
 }
 
@@ -103,14 +101,11 @@ EfErrCode ef_port_erase(uint32_t addr, size_t size) {
     EF_ASSERT(addr % EF_ERASE_MIN_SIZE == 0);
 
     /* You can add your code under here. */
-    if (SpiFlashInitPure(NULL, 0) != 0) {
-        printf(LOG_TAG"Flash init error!\n");
-        result = EF_ENV_INIT_FAILED;
-    }
     SpiFlashErase(addr, size);
 
     return result;
 }
+
 /**
  * Write data to flash.
  * @note This operation's units is word.
@@ -126,12 +121,7 @@ EfErrCode ef_port_write(uint32_t addr, const uint32_t *buf, size_t size) {
     EfErrCode result = EF_NO_ERR;
 
     /* You can add your code under here. */
-    if (SpiFlashInitPure(NULL, 0) != 0) {
-        printf(LOG_TAG"Flash init error!\n");
-        result = EF_ENV_INIT_FAILED;
-    }
     SpiFlashWrite(addr, (unsigned char *)buf, size);
-
 
     return result;
 }
@@ -189,8 +179,9 @@ static void gs_puts(const char *str)
  *
  */
 void ef_log_debug(const char *file, const long line, const char *format, ...) {
+
 #ifdef PRINT_DEBUG
-#ifdef CONFIG_MCU_ENABLE_PRINTF
+# ifdef CONFIG_MCU_ENABLE_PRINTF
     char buf[PRINTF_BUFF_SIZE];
 
     va_list args;
@@ -203,15 +194,15 @@ void ef_log_debug(const char *file, const long line, const char *format, ...) {
     vsprintf(buf, format, args);
     va_end(args);
 
-#ifdef CONFIG_MCU_ENABLE_UART_PRINTF
+#  ifdef CONFIG_MCU_ENABLE_UART_PRINTF
     puts(buf);
-#endif
+#  endif
 
-#ifdef CONFIG_MCU_ENABLE_USB_PRINTF
+#  ifdef CONFIG_MCU_ENABLE_USB_PRINTF
     gs_puts(buf);
-#endif
+#  endif
 
-#endif
+# endif
 #endif
 
 }
@@ -223,9 +214,9 @@ void ef_log_debug(const char *file, const long line, const char *format, ...) {
  * @param ... args
  */
 void ef_log_info(const char *format, ...) {
-#ifdef PRINT_DEBUG
 
-#ifdef CONFIG_MCU_ENABLE_PRINTF
+#ifdef PRINT_DEBUG
+# ifdef CONFIG_MCU_ENABLE_PRINTF
     char buf[PRINTF_BUFF_SIZE];
 
     va_list args;
@@ -237,17 +228,19 @@ void ef_log_info(const char *format, ...) {
     vsprintf(buf, format, args);
     va_end(args);
 
-#ifdef CONFIG_MCU_ENABLE_UART_PRINTF
+#  ifdef CONFIG_MCU_ENABLE_UART_PRINTF
     puts(buf);
-#endif
+#  endif
 
-#ifdef CONFIG_MCU_ENABLE_USB_PRINTF
+#  ifdef CONFIG_MCU_ENABLE_USB_PRINTF
     gs_puts(buf);
+#  endif
+
+# endif
 #endif
 
-#endif
-#endif
 }
+
 /**
  * This function is print flash non-package info.
  *
@@ -255,9 +248,8 @@ void ef_log_info(const char *format, ...) {
  * @param ... args
  */
 void ef_print(const char *format, ...) {
-#ifdef PRINT_DEBUG
 
-#ifdef CONFIG_MCU_ENABLE_PRINTF
+# ifdef CONFIG_MCU_ENABLE_PRINTF
     char buf[PRINTF_BUFF_SIZE];
 
     va_list args;
@@ -269,14 +261,14 @@ void ef_print(const char *format, ...) {
     vsprintf(buf, format, args);
     va_end(args);
 
-#ifdef CONFIG_MCU_ENABLE_UART_PRINTF
+#  ifdef CONFIG_MCU_ENABLE_UART_PRINTF
     puts(buf);
-#endif
+#  endif
 
-#ifdef CONFIG_MCU_ENABLE_USB_PRINTF
+#  ifdef CONFIG_MCU_ENABLE_USB_PRINTF
     gs_puts(buf);
-#endif
+#  endif
 
-#endif
-#endif
+# endif
+
 }

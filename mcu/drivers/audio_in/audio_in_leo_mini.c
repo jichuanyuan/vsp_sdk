@@ -102,12 +102,6 @@ static void _AudioInReset(void) {
     regs->avad_ctrl.bits.avad_soft_rstn = 1;
 }
 
-int AudioInGetRefSdcAddr(void)
-{
-    volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
-    return regs->echo_sdc_addr.value ;
-}
-
 //-------------------------------------------------------------------------------------------------
 static int _AudioInISR(int irq, void *pdata)
 {
@@ -1103,4 +1097,22 @@ int AudioInSetChannelPGA(unsigned int adc, unsigned char pga_gain)
     // printf("2 %08x, %08x, %08x\n",regs->adc_bias_gain.value,regs->adc_pga_gain.value,regs->adc_pga_pd.value );
 
     return 0;
+}
+
+unsigned int AudioInGetMicSdcAddr(void)
+{
+    volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
+    return regs->pcm_sdc_addr.value;
+}
+
+unsigned int AudioInGetRefSdcAddr(void)
+{
+    volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
+    return regs->echo_sdc_addr.value;
+}
+
+unsigned int AudioInGetFramePcmNum(void)
+{
+    volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
+    return regs->pcm_num.value;
 }

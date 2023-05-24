@@ -87,6 +87,14 @@ ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_HID_DEMO_V1_0) ,y)
 hook_objs = vsp/hook/vsp_hook_hid_demo.o
 endif
 
+ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_DOA_LED_V1_0) ,y)
+hook_objs = vsp/hook/vsp_hook_doa_led.o
+endif
+
+ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_SPI_CODEC_V1_0) ,y)
+hook_objs = vsp/hook/vsp_hook_spi_codec_v1_0.o
+endif
+
 ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_SPI_DEMO_V1_0) ,y)
 hook_objs = vsp/hook/vsp_hook_spi_demo.o
 endif
@@ -103,5 +111,25 @@ ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_KOKI_DOA) ,y)
 hook_objs = vsp/hook/vsp_hook_koki_doa.o
 endif
 
--include vsp/hook/*/Makefile
+ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_PDU_DEMO_V1_0) ,y)
+hook_objs = vsp/hook/vsp_hook_pdu.o
+endif
 
+ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_EASY_LOGGER_DEMO_V1_0), y)
+hook_objs = vsp/hook/vsp_hook_easylogger.o
+endif
+
+ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_SWEEPER_LED_V1_0) ,y)
+hook_objs = vsp/hook/vsp_hook_sweeper_led.o
+endif
+
+ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_SRP_BUTTON_DEMO_V1_0) ,y)
+hook_objs = vsp/hook/vsp_hook_srp_button_demo.o
+endif
+
+ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_IR_COMMUNICATION_DEMO_V1_0) , y)
+hook_objs = vsp/hook/vsp_hook_ir_communication.o
+endif
+
+-include vsp/hook/*/Makefile
+-include vsp/hook/others/nationalchip_alexa_hook/Makefile

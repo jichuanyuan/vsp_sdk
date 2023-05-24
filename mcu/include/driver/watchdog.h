@@ -15,4 +15,5 @@ void WatchdogInit(uint16_t reset_timeout_ms,
 void WatchdogPing(void);
 void WatchdogDone(void);
 void Reboot(void);
+
 #endif  /* __WATCHDOG_H__ */

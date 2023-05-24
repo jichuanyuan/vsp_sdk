@@ -411,6 +411,23 @@ size_t ef_log_get_used_size(void) {
 }
 
 /**
+ * Get log flash total size.
+ *
+ * @return log flash total size. @note NOT contain sector headers
+ */
+size_t ef_log_get_total_size(void) {
+    size_t header_total_num = 0;
+    /* must be call this function after initialize OK */
+    if (!init_ok) {
+        return 0;
+    }
+
+    header_total_num = LOG_AREA_SIZE / EF_ERASE_MIN_SIZE;
+
+    return LOG_AREA_SIZE - header_total_num * LOG_SECTOR_HEADER_SIZE;
+}
+
+/**
  * Sequential reading log data. It will ignore sector headers.
  *
  * @param addr address
@@ -422,23 +439,25 @@ size_t ef_log_get_used_size(void) {
 static EfErrCode log_seq_read(uint32_t addr, uint32_t *log, size_t size) {
     EfErrCode result = EF_NO_ERR;
     size_t read_size = 0, read_size_temp = 0;
+    uint32_t start_read_addr = addr;
 
     while (size) {
         /* move to sector data address */
-        if ((addr + read_size) % EF_ERASE_MIN_SIZE == 0) {
-            addr += LOG_SECTOR_HEADER_SIZE;
+        if (start_read_addr % EF_ERASE_MIN_SIZE == 0) {
+            start_read_addr += LOG_SECTOR_HEADER_SIZE;
         }
         /* calculate current sector last data size */
-        read_size_temp = EF_ERASE_MIN_SIZE - (addr % EF_ERASE_MIN_SIZE);
+        read_size_temp = EF_ERASE_MIN_SIZE - (start_read_addr % EF_ERASE_MIN_SIZE);
         if (size < read_size_temp) {
             read_size_temp = size;
         }
-        result = ef_port_read(addr + read_size, log + read_size / 4, read_size_temp);
+        result = ef_port_read(start_read_addr, log + read_size / 4, read_size_temp);
         if (result != EF_NO_ERR) {
             return result;
         }
         read_size += read_size_temp;
         size -= read_size_temp;
+        start_read_addr += read_size_temp;
     }
 
     return result;
@@ -463,8 +482,7 @@ static uint32_t log_index2addr(size_t index) {
         if (log_start_addr + index + header_total_offset < log_area_start_addr + LOG_AREA_SIZE) {
             return log_start_addr + index + header_total_offset;
         } else {
-            return log_start_addr + index + header_total_offset - LOG_AREA_SIZE;
-
+            return (log_start_addr + index + header_total_offset) - LOG_AREA_SIZE;
         }
     }
 }
@@ -485,13 +503,24 @@ EfErrCode ef_log_read(size_t index, uint32_t *log, size_t size) {
     size_t cur_using_size = ef_log_get_used_size();
     size_t read_size_temp = 0;
     size_t header_total_num = 0;
+    size_t read_start_addr = log_index2addr(index);
 
     if (!size) {
         return result;
     }
 
-    EF_ASSERT(size % 4 == 0);
-    EF_ASSERT(index < cur_using_size);
+    if (size % 4 != 0) {
+        EF_DEBUG("Error: size must be word aligned.\n");
+        return EF_READ_ERR;
+    }
+    if (index > cur_using_size) {
+        EF_DEBUG("Error: index out of ranges, current using size is %d\n", cur_using_size);
+        return EF_READ_ERR;
+    }
+    if ((read_start_addr < log_area_start_addr) || (read_start_addr > (log_area_start_addr + LOG_AREA_SIZE))) {
+        EF_DEBUG("Error: The start read address range should be in the set log area.\n");
+        return EF_READ_ERR;
+    }
 
     if (index + size > cur_using_size) {
         EF_DEBUG("Warning: Log read size out of bound. Cut read size.\n");
@@ -503,9 +532,9 @@ EfErrCode ef_log_read(size_t index, uint32_t *log, size_t size) {
     }
 
     if (log_start_addr < log_end_addr) {
-        log_seq_read(log_index2addr(index), log, size);
+        log_seq_read(read_start_addr, log, size);
     } else {
-        if (log_index2addr(index) + size <= log_area_start_addr + LOG_AREA_SIZE) {
+        if ((read_start_addr > log_start_addr) && (read_start_addr + size <= log_area_start_addr + LOG_AREA_SIZE)) {
             /*                          Flash log area
              *                         |--------------|
              * log_area_start_addr --> |##############|
@@ -523,8 +552,8 @@ EfErrCode ef_log_read(size_t index, uint32_t *log, size_t size) {
              *
              * read from (log_start_addr + log_index2addr(index)) to (log_start_addr + index + log_index2addr(index))
              */
-            result = log_seq_read(log_index2addr(index), log, size);
-        } else if (log_index2addr(index) < log_area_start_addr + LOG_AREA_SIZE) {
+            result = log_seq_read(read_start_addr, log, size);
+        } else if ((read_start_addr > log_start_addr) && (read_start_addr + size > log_area_start_addr + LOG_AREA_SIZE)) {
             /*                          Flash log area
              *                         |--------------|
              * log_area_start_addr --> |**************| <-- read end
@@ -543,11 +572,11 @@ EfErrCode ef_log_read(size_t index, uint32_t *log, size_t size) {
              * step1: read from (log_start_addr + log_index2addr(index)) to flash log area end address
              * step2: read from flash log area start address to read size's end address
              */
-            read_size_temp = (log_area_start_addr + LOG_AREA_SIZE) - log_index2addr(index);
+            read_size_temp = (log_area_start_addr + LOG_AREA_SIZE) - read_start_addr;
             header_total_num = read_size_temp / EF_ERASE_MIN_SIZE;
             /* Minus some ignored bytes */
             read_size_temp -= header_total_num * LOG_SECTOR_HEADER_SIZE;
-            result = log_seq_read(log_index2addr(index), log, read_size_temp);
+            result = log_seq_read(read_start_addr, log, read_size_temp);
             if (result == EF_NO_ERR) {
                 result = log_seq_read(log_area_start_addr, log + read_size_temp / 4, size - read_size_temp);
             }
@@ -568,7 +597,7 @@ EfErrCode ef_log_read(size_t index, uint32_t *log, size_t size) {
              *                         |--------------|
              * read from (log_start_addr + log_index2addr(index) - LOG_AREA_SIZE) to read size's end address
              */
-            result = log_seq_read(log_index2addr(index) - LOG_AREA_SIZE, log, size);
+            result = log_seq_read(read_start_addr, log, size);
         }
     }
 

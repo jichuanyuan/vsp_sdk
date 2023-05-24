@@ -71,6 +71,16 @@ const AUDIO_IN_AVAD_FRAME_INFO _avad_frame_info = {
 
 const AUDIO_IN_CHANNEL_SEL _channel_sel = {
     .bits = {
+#if CONFIG_MIC_ARRAY_MIC_NUM == 2
+        .channel_0_sel = 3,
+        .channel_1_sel = 4,
+        .channel_2_sel = 0xf,
+        .channel_3_sel = 0xf,
+        .channel_4_sel = 0xf,
+        .channel_5_sel = 0xf,
+        .channel_6_sel = 0xf,
+        .channel_7_sel = 0xf,
+#else
         .channel_0_sel = 3,
         .channel_1_sel = 4,
         .channel_2_sel = 5,
@@ -79,6 +89,8 @@ const AUDIO_IN_CHANNEL_SEL _channel_sel = {
         .channel_5_sel = 0xf,
         .channel_6_sel = 0xf,
         .channel_7_sel = 0xf,
+#endif
+
     }
 };
 

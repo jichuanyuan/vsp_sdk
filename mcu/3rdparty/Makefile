@@ -1,6 +1,6 @@
 #
 # Voice Signal Preprocess
-# Copyright (C) 2001-2020 NationalChip Co., Ltd
+# Copyright (C) 2001-2022 NationalChip Co., Ltd
 # ALL RIGHTS RESERVED!
 #
 # Makefile: drivers/ source list
@@ -27,14 +27,16 @@ INCLUDE_DIR   += $(LIBMAD_PRE)
 
 ifeq ($(CONFIG_MCU_ENABLE_EASY_FLASH), y)
 EASYFLASH_PRE  = 3rdparty/easyflash
-3rdparty_objs += $(EASYFLASH_PRE)/src/easyflash.o
-3rdparty_objs += $(EASYFLASH_PRE)/src/ef_env.o
-3rdparty_objs += $(EASYFLASH_PRE)/src/ef_env_legacy.o
-3rdparty_objs += $(EASYFLASH_PRE)/src/ef_env_legacy_wl.o
-#3rdparty_objs += $(EASYFLASH_PRE)/src/ef_iap.o
-#3rdparty_objs += $(EASYFLASH_PRE)/src/ef_log.o
-3rdparty_objs += $(EASYFLASH_PRE)/src/ef_utils.o
 3rdparty_objs += $(EASYFLASH_PRE)/port/ef_port.o
+3rdparty_objs += $(EASYFLASH_PRE)/src/easyflash.o
+3rdparty_objs += $(EASYFLASH_PRE)/src/ef_utils.o
+3rdparty_objs += $(EASYFLASH_PRE)/src/ef_env.o
+# 3rdparty_objs += $(EASYFLASH_PRE)/src/ef_env_legacy.o
+# 3rdparty_objs += $(EASYFLASH_PRE)/src/ef_env_legacy_wl.o
+# 3rdparty_objs += $(EASYFLASH_PRE)/src/ef_iap.o
+ifeq ($(CONFIG_ENABLE_EF_USING_LOG), y)
+3rdparty_objs += $(EASYFLASH_PRE)/src/ef_log.o
+endif
 endif
 
 # ArcLib hb1688
@@ -52,3 +54,14 @@ INCLUDE_DIR         += $(MULTIBUTTON_PRE)
 3rdparty_objs       += $(MULTIBUTTON_PRE)/multi_button.o
 endif
 
+# easylogger
+ifeq ($(CONFIG_MCU_ENABLE_EASY_LOGGER), y)
+EASYLOGGER_PRE = 3rdparty/easylogger
+3rdparty_objs += $(EASYLOGGER_PRE)/port/elog_port.o
+3rdparty_objs += $(EASYLOGGER_PRE)/src/elog.o
+3rdparty_objs += $(EASYLOGGER_PRE)/src/elog_utils.o
+# 3rdparty_objs += $(EASYLOGGER_PRE)/src/elog_async.o
+# 3rdparty_objs += $(EASYLOGGER_PRE)/src/elog_buf.o
+3rdparty_objs += $(EASYLOGGER_PRE)/plugins/flash/elog_flash.o
+3rdparty_objs += $(EASYLOGGER_PRE)/plugins/flash/elog_flash_port.o
+endif

@@ -18,8 +18,16 @@
  */
 #define CONFIG_BOARD_PATH           boards/nationalchip/leo_mini_gx8008c_wukong_prime_1v
 
+#if defined(CONFIG_DSP_FREQUENCE_400M) || defined(CONFIG_DSP_FREQUENCE_512M)
 #define CONFIG_DW_UART0_CLK         192000000
 #define CONFIG_DW_UART1_CLK         192000000
+#elif defined(CONFIG_DSP_FREQUENCE_300M) || defined(CONFIG_DSP_FREQUENCE_200M) || defined(CONFIG_DSP_FREQUENCE_150M)
+#define CONFIG_DW_UART0_CLK         58982400
+#define CONFIG_DW_UART1_CLK         58982400
+#else
+#define CONFIG_DW_UART0_CLK         44236800
+#define CONFIG_DW_UART1_CLK         44236800
+#endif
 
 #if defined(CONFIG_DSP_FREQUENCE_400M) || defined(CONFIG_DSP_FREQUENCE_512M)
 # define CONFIG_SPL_DESIGNWARE_UART_CLKDIV 16  /* (CONFIG_DW_UART_CLK + (8 * baudrate)) / (16 * baudrate) */
@@ -35,11 +43,23 @@
 /* SPI FLASH */
 #if defined(CONFIG_DSP_FREQUENCE_400M) || defined(CONFIG_DSP_FREQUENCE_512M)
 #define CONFIG_FLASH_SPI_CLK_SRC        200000000    /* 200MHz */
+#elif  defined(CONFIG_DSP_FREQUENCE_300M) || defined(CONFIG_DSP_FREQUENCE_200M)
+#define CONFIG_FLASH_SPI_CLK_SRC        150000000    /* 150MHz */
+#elif defined(CONFIG_DSP_FREQUENCE_150M)
+#define CONFIG_FLASH_SPI_CLK_SRC        100000000    /* 100MHz */
 #else
-#define CONFIG_FLASH_SPI_CLK_SRC        150000000    /* 200MHz */
+#define CONFIG_FLASH_SPI_CLK_SRC        50000000    /* 50MHz */
 #endif
+
 #define CONFIG_SF_DEFAULT_CLKDIV        2            /* 分频数必须为偶数且非0 */
+
+
+#if defined(CONFIG_DSP_FREQUENCE_150M) || defined(CONFIG_DSP_FREQUENCE_100M) || defined(CONFIG_DSP_FREQUENCE_50M)
+#define CONFIG_SF_SAMPLE_DELAY          1
+#else
 #define CONFIG_SF_SAMPLE_DELAY          2
+#endif
+
 #define CONFIG_SF_DEFAULT_SPEED         (CONFIG_FLASH_SPI_CLK_SRC / CONFIG_SF_DEFAULT_CLKDIV)
 
 #define CONFIG_SF_DEFAULT_CS            0

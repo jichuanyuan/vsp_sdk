@@ -41,6 +41,10 @@ int HookEventResponse(PLC_EVENT plc_event)
     unsigned int ctx_size;
     unsigned int index = plc_event.ctx_index;
     VspGetSRAMContext(index, &ctx_buffer, &ctx_size);
+
+    // printf(LOG_TAG"doa %d\r\n", ctx_buffer->direction);
+
+#ifdef CONFIG_VSP_VPA_OLAB_KOKI
     int vad = *((int *)DEV_TO_MCU(ctx_buffer->ext_buffer));
 
     if (ctx_buffer->direction != g_doa && vad > VAD_THRESHOLD) {
@@ -58,9 +62,35 @@ int HookEventResponse(PLC_EVENT plc_event)
         printf(LOG_TAG"vad: %d doa: %d\r\n", vad, g_doa);
     }
     g_vad = vad;
+#endif
+
+#ifdef CONFIG_VPA_OLAB_TIGER
+    int vad = ctx_buffer->vad;
+
+    if ((ctx_buffer->direction < 85) && (ctx_buffer->direction != 1000)) {
+        ctx_buffer->direction = ctx_buffer->direction - 10;
+    }
+    // else if ((ctx_buffer->direction > 90) && (ctx_buffer->direction != 1000)) {
+    //     ctx_buffer->direction = ctx_buffer->direction + 10;
+    // }
+
+    if (ctx_buffer->direction != g_doa && vad == 1) {
+        g_doa = ctx_buffer->direction;
+        char tx_buf[50] = {0};
+        sprintf(tx_buf, "vad: %d doa: %d\r\n", vad, g_doa);
+        UartSyncSendBuffer(UART_PORT0, tx_buf, sizeof(tx_buf));
+        printf(LOG_TAG"vad: %d doa: %d\r\n", vad, g_doa);
+    } else if (vad == 0 && g_vad == 1) {
+        g_doa = 1000;
+        char tx_buf[50] = {0};
+        sprintf(tx_buf, "vad: %d doa: %d\r\n", vad, g_doa);
+        UartSyncSendBuffer(UART_PORT0, tx_buf, sizeof(tx_buf));
+        printf(LOG_TAG"vad: %d doa: %d\r\n", vad, g_doa);
+    }
+    g_vad = vad;
+#endif
 
     return 0;
 }
 
 int HookProcessTick(void) { return 0;}
-

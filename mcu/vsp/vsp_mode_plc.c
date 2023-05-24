@@ -171,6 +171,7 @@ static const VSP_UAC_HID_KWS_TABLE s_uac_hid_kws_table[] = {
 #define AUDIO_IN_PCM_ALIGN_SIZE 64
 
 static int uac_audio_in_period_time;
+static int uac_audio_in_irq_multiple = 1;
 
 static int uac_audio_in_prepare(void)
 {
@@ -179,18 +180,27 @@ static int uac_audio_in_prepare(void)
 
     // round up
     pcm_value = (pcm_value + (AUDIO_IN_PCM_ALIGN_SIZE - 1)) / AUDIO_IN_PCM_ALIGN_SIZE * AUDIO_IN_PCM_ALIGN_SIZE;
-    if (pcm_value % (VSP_SAMPLE_RATE / 1000)) {
-        printf("[ERROR] uac audio in prepare failed\n");
-        return -1;
+    while (1) {
+        if (uac_audio_in_irq_multiple * pcm_value % (VSP_SAMPLE_RATE / 1000) == 0)
+            break;
+
+        uac_audio_in_irq_multiple++;
     }
 
-    uac_audio_in_period_time = pcm_value / (VSP_SAMPLE_RATE / 1000);
+    uac_audio_in_period_time = uac_audio_in_irq_multiple * pcm_value / (VSP_SAMPLE_RATE / 1000);
     return 0;
 }
 
 static int uac_audio_in_interrupt_follow(void)
 {
-    uac_cs_sof_put_data(uac_audio_in_period_time, 1);
+    static int irq_count = 0;
+
+    irq_count++;
+    if (irq_count == uac_audio_in_irq_multiple) {
+        uac_cs_sof_put_data(uac_audio_in_period_time, 1);
+        irq_count = 0;
+    }
+
     return 0;
 }
 
@@ -328,20 +338,21 @@ static int _PlcDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
 
 #ifdef CONFIG_VSP_PLC_MODE_ENABLE_CODEC_OUT_I2S
             VSP_CONTEXT_HEADER *ctx_header = VspGetSRAMContextHeader();
-            int frame_length       = ctx_header->frame_length * ctx_header->sample_rate / 1000;
-            int context_sample_num = frame_length * ctx_header->frame_num_per_context;
-#if defined CONFIG_VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_MIC0
-            int context_num_per_channel = ctx_header->frame_num_per_channel / ctx_header->frame_num_per_context;
-            int current_context_index = context->ctx_index % context_num_per_channel;
-            unsigned int current_mic_addr = (unsigned int)(ctx_header->mic_buffer + context_sample_num * current_context_index);
-            void *play_addr = (void *)(current_mic_addr - (unsigned int)ctx_header->mic_buffer);
-#elif defined CONFIG_VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_OUTPUT
-            void *play_addr = (void *)((unsigned int)(context->out_buffer + context_sample_num * \
-                CONFIG_VSP_PLC_MODE_CODEC_OUTPUT_CHANNEL_NUM) - (unsigned int)ctx_header->ctx_buffer);
-#endif
-            int   play_size = (ctx_header->out_buffer_size / ctx_header->out_num) / 8 * 8;
 
-            AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, play_addr, play_size);
+#if defined(CONFIG_VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_MIC)
+            unsigned int channel = CONFIG_VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_MIC_CHANNEL;
+            void *play_addr = (void *)((unsigned int)VspProcessGetMicFrame(context, channel, 0) - (unsigned int)ctx_header->mic_buffer);
+#elif defined(CONFIG_VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_SPK)
+            void *play_addr = (void *)((unsigned int)VspProcessGetSpkFrame(context, 0, 0) - (unsigned int)ctx_header->spk_buffer);
+#elif defined(CONFIG_VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_OUTPUT)
+            unsigned int channel = CONFIG_VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_OUTPUT_CHANNEL;
+            void *play_addr = (void *)((unsigned int)VspProcessGetOutFrame(context, channel, 0) - (unsigned int)ctx_header->ctx_buffer);
+#endif
+            int play_size = VSP_SAMPLES_PER_CONTEXT * sizeof(SAMPLE) / 8 * 8;
+
+#define CONTEXT_NUM_SKIP_AT_START (3000 / (VSP_FRAME_LENGTH * CONFIG_VSP_FRAME_NUM_PER_CONTEXT)) // Skip for 3000 milliseconds after startup
+            if(context->ctx_index >= CONTEXT_NUM_SKIP_AT_START)
+                AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, play_addr, play_size);
 #endif
 
 #ifdef CONFIG_VSP_PLC_WORKS_ON_SRAM
@@ -583,6 +594,7 @@ static int _PlcAudioInRecordCallback(int frame_index, void *priv)
 #endif
     return 0;
 }
+
 //=================================================================================================
 
 #ifdef CONFIG_VSP_PLC_MODE_ENABLE_WATCHDOG
@@ -716,12 +728,15 @@ static int _CodecInit(void)
     buffer_config.channel_type = AUDIO_OUT_CHANNEL_MONO;
 
     VSP_CONTEXT_HEADER *ctx_header = VspGetSRAMContextHeader();
-#if defined CONFIG_VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_MIC0
+#if defined CONFIG_VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_MIC
     buffer_config.buffer_addr = (const short *) ctx_header->mic_buffer;
     buffer_config.buffer_size = (ctx_header->mic_buffer_size + 1023) / 1024 * 1024;
 #elif defined CONFIG_VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_OUTPUT
     buffer_config.buffer_addr = (const short *) ctx_header->ctx_buffer;
     buffer_config.buffer_size = (ctx_header->ctx_size * ctx_header->ctx_num + 1023) / 1024 * 1024;
+#elif defined CONFIG_VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_SPK
+    buffer_config.buffer_addr = (const short *) ctx_header->spk_buffer;
+    buffer_config.buffer_size = (ctx_header->spk_buffer_size + 1023) / 1024 * 1024;
 #endif
 #define _BUFFER_CONFIG_ &buffer_config
 #else
@@ -1002,6 +1017,7 @@ static void _UacUpdateUI(void)
     if (s_uac_sub_mode_list[s_uac_state.sub_mode_last_index].proce)
         s_uac_sub_mode_list[s_uac_state.sub_mode_last_index].proce();
 }
+
 
 #ifdef CONFIG_MCU_UDC_HID_PROTOCOL_GENERIC_VOLUME_CONTROL_WITH_OTA
 #define HID_PRIVATE_REPORT_ID 0xF2

@@ -28,8 +28,8 @@ int VspQueueIsFull(VSP_QUEUE *queue);
 
 #ifdef __VSP_QUEUE_SUPPORT_BUFFER__
 
-int VspQueuePutBuffer(VSP_QUEUE *queue, const unsigned int *buffer, const int size);
-int VspQueueGetBuffer(VSP_QUEUE *queue, unsigned int *buffer, const int size);
+int VspQueuePutBuffer(VSP_QUEUE *queue, const unsigned char *buffer, const int size);
+int VspQueueGetBuffer(VSP_QUEUE *queue, unsigned char *buffer, const int size);
 int VspQueuePeekBuffer(VSP_QUEUE *queue, unsigned int *buffer, const int size);
 
 int VspQueueGetFreeSize(VSP_QUEUE *queue);

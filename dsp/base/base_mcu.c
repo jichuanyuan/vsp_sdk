@@ -16,6 +16,7 @@
 
 #include <base_addr.h>
 #include <mcu_regs.h>
+#include <autoconf.h>
 
 static const unsigned int s_try_times = 40000; // 0.04Mcycles == 100 us
 
@@ -26,12 +27,21 @@ IRAM0_TEXT_ATTR void McuSetVspCallback(MCU_VSP_CALLBACK callback)
 
 IRAM0_TEXT_ATTR void McuEnableVspCallback(int enable)
 {
+#if defined CONFIG_GXHifi4_170719A_G1708 
     if (enable) {
         // Register the task message interrupt handler and enable the interrupt
         _xtos_ints_on (1 << VSP_FLAG_IRQ_NUM);
     } else {
         _xtos_ints_off(1 << VSP_FLAG_IRQ_NUM);
     }
+#elif defined CONFIG_GXHifi4_220409A_RI2108_XC
+    if (enable) {
+        // Register the task message interrupt handler and enable the interrupt
+        xtos_interrupt_enable (VSP_FLAG_IRQ_NUM);
+    } else {
+        xtos_interrupt_disable(VSP_FLAG_IRQ_NUM);
+    }
+#endif
 }
 
 IRAM0_TEXT_ATTR int McuPostVspMessage(const unsigned *buffer, const unsigned int size)

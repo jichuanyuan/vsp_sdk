@@ -85,11 +85,6 @@ static void _AudioInReset(void) {
     regs->avad_ctrl.bits.avad_soft_rstn = 1;
 }
 
-int AudioInGetRefSdcAddr(void)
-{
-    return -1;
-}
-
 //-------------------------------------------------------------------------------------------------
 
 static int _AudioInISR(int irq, void *pdata)
@@ -1043,4 +1038,22 @@ int AudioInGetMicOverflow(void)
 {
     volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
     return regs->agc_state.bits.filter_overflow;
+}
+
+unsigned int AudioInGetMicSdcAddr(void)
+{
+    volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
+    return regs->pcm_sdc_addr.value;
+}
+
+unsigned int AudioInGetRefSdcAddr(void)
+{
+    volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
+    return regs->pcm_sdc_addr.value;
+}
+
+unsigned int AudioInGetFramePcmNum(void)
+{
+    volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
+    return regs->pcm_num.value;
 }

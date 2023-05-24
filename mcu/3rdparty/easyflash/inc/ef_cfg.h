@@ -29,8 +29,12 @@
 #ifndef EF_CFG_H_
 #define EF_CFG_H_
 
+#include <autoconf.h>
+
 /* using ENV function, default is NG (Next Generation) mode start from V4.0 */
-#define EF_USING_ENV
+#ifdef CONFIG_ENABLE_EF_USING_ENV
+# define EF_USING_ENV
+#endif
 
 #ifdef EF_USING_ENV
 /* Auto update ENV to latest default when current ENV version number is changed. */
@@ -39,26 +43,30 @@
  * ENV version number defined by user.
  * Please change it when your firmware add a new ENV to default_env_set.
  */
-#define EF_ENV_VER_NUM              233           /* @note you must define it for a value, such as 0 */
+#define EF_ENV_VER_NUM                  (233) /* @note you must define it for a value, such as 0 */
 
-/* MCU Endian Configuration, default is Little Endian Order.*/
-//#define EF_BIG_ENDIAN
+/* MCU Endian Configuration, default is Little Endian Order. */
+/* #define EF_BIG_ENDIAN  */
 
 #endif /* EF_USING_ENV */
 
 /* using IAP function */
-/* #define EF_USING_IAP */
+// #define EF_USING_IAP
 
 /* using save log function */
-/* #define EF_USING_LOG */
+#ifdef CONFIG_ENABLE_EF_USING_LOG
+# define EF_USING_LOG
+#endif
 
 /* The minimum size of flash erasure. May be a flash sector size. */
-#define EF_ERASE_MIN_SIZE           (65536)  /* @note you must define it for a value */
+#define EF_ERASE_MIN_SIZE               (32768) /* @note you must define it for a value */
 
 /* the flash write granularity, unit: bit
  * only support 1(nor flash)/ 8(stm32f4)/ 32(stm32f1) */
-#define EF_WRITE_GRAN               (8)      /* @note you must define it for a value */
+#define EF_WRITE_GRAN                   8   /* @note you must define it for a value */
 
+/* The size of read_env and continue_ff_addr function used*/
+#define EF_READ_BUF_SIZE                32  /* @default 32, Larger numbers can improve first-time speed of alloc_env but require more stack space*/
 /*
  *
  * This all Backup Area Flash storage index. All used flash area configure is under here.
@@ -81,17 +89,51 @@
  */
 
 /* backup area start address */
-#define EF_START_ADDR               USER_STORAGE_OFFSET     /* @note you must define it for a value */
+#define EF_START_ADDR                   (USER_STORAGE_OFFSET) /* @note you must define it for a value */
+
+/* flash_map.json 文件中定义的 user_storage 大小，有几个 EF_ERASE_MIN_SIZE */
+#define MAX_FLASH_SECTOR_NUM            ((PROXY_OFFSET - USER_STORAGE_OFFSET) / EF_ERASE_MIN_SIZE)
+
+/* 确保 flash_map.json 文件中定义的 user_storage 段大小符合程序运行需求 */
+/* 确保 配置菜单 中设置的分区数符合程序运行需求 且 不大于  user_storage 段大小 */
+#if defined CONFIG_ENABLE_EF_USING_ENV && defined CONFIG_ENABLE_EF_USING_LOG
+# if (MAX_FLASH_SECTOR_NUM < 4)
+#  error "Increase the size of the "user_storage" field in the "flash_map.json" file."
+# endif
+# if ((CONFIG_ENV_AREA_SECTOR_NUM + CONFIG_LOG_AREA_SECTOR_NUM) > MAX_FLASH_SECTOR_NUM)
+#  error "The length of the set log area exceeds the size of available space."
+# endif
+#elif defined CONFIG_ENABLE_EF_USING_ENV
+# if (MAX_FLASH_SECTOR_NUM < 2)
+#  error "Increase the size of the "user_storage" field in the "flash_map.json" file."
+# endif
+# if (CONFIG_ENV_AREA_SECTOR_NUM > MAX_FLASH_SECTOR_NUM)
+#  error "The length of the set log area exceeds the size of available space."
+# endif
+#elif defined CONFIG_ENABLE_EF_USING_LOG
+# if (MAX_FLASH_SECTOR_NUM < 2)
+#  error "Increase the size of the "user_storage" field in the "flash_map.json" file."
+# endif
+# if (CONFIG_LOG_AREA_SECTOR_NUM > MAX_FLASH_SECTOR_NUM)
+#  error "The length of the set log area exceeds the size of available space."
+# endif
+#endif
 
 /* ENV area size. It's at least one empty sector for GC. So it's definition must more then or equal 2 flash sector size. */
-#define ENV_AREA_SIZE               (PROXY_OFFSET - USER_STORAGE_OFFSET) /* @note you must define it for a value if you used ENV */
+#ifdef CONFIG_ENABLE_EF_USING_ENV
+# define ENV_AREA_SIZE                   (EF_ERASE_MIN_SIZE * CONFIG_ENV_AREA_SECTOR_NUM)
+#else
+# define ENV_AREA_SIZE                   (0)
+#endif
 
 /* saved log area size */
-#define LOG_AREA_SIZE               (0)                     /* @note you must define it for a value if you used log */
+#ifdef CONFIG_ENABLE_EF_USING_LOG
+# define LOG_AREA_SIZE                   (EF_ERASE_MIN_SIZE * CONFIG_LOG_AREA_SECTOR_NUM)
+#else
+# define LOG_AREA_SIZE                   (0)
+#endif
 
 /* print debug information of flash */
-//#define PRINT_DEBUG
+// #define PRINT_DEBUG
 
-/* print information of flash */
-//#define PRINT_INFO
 #endif /* EF_CFG_H_ */

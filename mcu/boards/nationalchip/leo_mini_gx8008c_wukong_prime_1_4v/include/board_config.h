@@ -18,49 +18,21 @@
  */
 #define CONFIG_BOARD_PATH           boards/nationalchip/leo_mini_gx8008c_wukong_prime_1_4v
 
-#if defined(CONFIG_DSP_FREQUENCE_400M) || defined(CONFIG_DSP_FREQUENCE_512M)
 #define CONFIG_DW_UART0_CLK         192000000
 #define CONFIG_DW_UART1_CLK         192000000
-#elif defined(CONFIG_DSP_FREQUENCE_300M) || defined(CONFIG_DSP_FREQUENCE_200M) || defined(CONFIG_DSP_FREQUENCE_150M)
-#define CONFIG_DW_UART0_CLK         58982400
-#define CONFIG_DW_UART1_CLK         58982400
-#else
-#define CONFIG_DW_UART0_CLK         44236800
-#define CONFIG_DW_UART1_CLK         44236800
-#endif
 
-#if defined(CONFIG_DSP_FREQUENCE_400M) || defined(CONFIG_DSP_FREQUENCE_512M)
-# define CONFIG_SPL_DESIGNWARE_UART_CLKDIV 16  /* (CONFIG_DW_UART_CLK + (8 * baudrate)) / (16 * baudrate) */
-#else
-# define CONFIG_SPL_DESIGNWARE_UART_CLKDIV 4   /* (CONFIG_DW_UART_CLK + (8 * baudrate)) / (16 * baudrate) */
-#endif
+# define CONFIG_SPL_DESIGNWARE_UART_CLKDIV ((CONFIG_DW_UART1_CLK + (8 * 115200)) / (16 * 115200)) // stage1 打印控制
+#define CONFIG_SPL_DESIGNWARE_UART_CLKDLF ((unsigned int)(((CONFIG_DW_UART1_CLK % (16 * 115200) * 1.0) / (16 * 115200) * (1 << 4))))
 
-#define CONFIG_SPL_DESIGNWARE_UART_CLKDLF 0  /* (CONFIG_DW_UART_CLK % (16 * baudrate) * 1.0) / (16 * baudrate) * (1 << 4) */
 #define CONFIG_SERIAL_PORT          1
 #define CONFIG_SERIAL_BAUD_RATE     115200
 #define CONFIG_PROXY_SERIAL_BAUD_RATE 614400
 
 /* SPI FLASH */
-#if defined(CONFIG_DSP_FREQUENCE_400M) || defined(CONFIG_DSP_FREQUENCE_512M)
-#define CONFIG_FLASH_SPI_CLK_SRC        200000000    /* 200MHz */
-#elif  defined(CONFIG_DSP_FREQUENCE_300M) || defined(CONFIG_DSP_FREQUENCE_200M)
-#define CONFIG_FLASH_SPI_CLK_SRC        150000000    /* 150MHz */
-#elif defined(CONFIG_DSP_FREQUENCE_150M)
-#define CONFIG_FLASH_SPI_CLK_SRC        100000000    /* 100MHz */
-#else
-#define CONFIG_FLASH_SPI_CLK_SRC        50000000    /* 50MHz */
-#endif
-
+#define CONFIG_FLASH_SPI_CLK_SRC        _FLASH_FREQ_ /* 50MHz */
 #define CONFIG_SF_DEFAULT_CLKDIV        2            /* 分频数必须为偶数且非0 */
-
-
-#if defined(CONFIG_DSP_FREQUENCE_150M) || defined(CONFIG_DSP_FREQUENCE_100M) || defined(CONFIG_DSP_FREQUENCE_50M)
-#define CONFIG_SF_SAMPLE_DELAY          1
-#else
-#define CONFIG_SF_SAMPLE_DELAY          2
-#endif
-
 #define CONFIG_SF_DEFAULT_SPEED         (CONFIG_FLASH_SPI_CLK_SRC / CONFIG_SF_DEFAULT_CLKDIV)
+#define CONFIG_SF_SAMPLE_DELAY          (CONFIG_FLASH_SPI_CLK_SRC <= 150000000 ? 1 : 2)
 
 #define CONFIG_SF_DEFAULT_CS            0
 #define CONFIG_SF_DEFAULT_MODE          0
@@ -74,6 +46,78 @@
 #define CONFIG_BOARD_GPIO_MUTE_SPK  32     // 用于关闭扬声器驱动电路
 #define CONFIG_BOARD_GPIO_MUTE_SPK_LEVEL 0 // 0: 低电平静音, 1: 高电平静音
 
-#define CONFIG_BOARD_GPIO_MUTE_BTN  0
-#define CONFIG_BOARD_WAKEUP_GPIO    2
+
+/*Frequence Settings*/
+
+
+#define _GET_DTO(freq) (((freq) > ((_PLL_FREQ_)/2)) ? -1 : (unsigned int)(((unsigned long long)(freq) * (1<<30) + _PLL_FREQ_/2) / _PLL_FREQ_))
+
+#ifdef CONFIG_MCU_FREQUENCE_150M
+# define _MCU_FREQ_ (150000000)
+#elif (defined CONFIG_MCU_FREQUENCE_100M)
+# define _MCU_FREQ_ (100000000)
+#elif (defined CONFIG_MCU_FREQUENCE_50M)
+# define _MCU_FREQ_ (50000000)
+#else
+# define _MCU_FREQ_ (150000000)
+#endif
+
+#ifdef CONFIG_DSP_FREQUENCE_400M
+# define _DSP_FREQ_ (400000000)
+#elif (defined CONFIG_DSP_FREQUENCE_516M)
+# define _DSP_FREQ_ (516000000)
+#elif (defined CONFIG_DSP_FREQUENCE_390M)
+# define _DSP_FREQ_ (390000000)
+#elif (defined CONFIG_DSP_FREQUENCE_300M)
+# define _DSP_FREQ_ (300000000)
+#elif (defined CONFIG_DSP_FREQUENCE_200M)
+# define _DSP_FREQ_ (200000000)
+#elif (defined CONFIG_DSP_FREQUENCE_150M)
+# define _DSP_FREQ_ (150000000)
+#elif (defined CONFIG_DSP_FREQUENCE_100M)
+# define _DSP_FREQ_ (100000000)
+#elif (defined CONFIG_DSP_FREQUENCE_50M)
+# define _DSP_FREQ_ (50000000)
+#else
+# define _DSP_FREQ_ (400000000)
+#endif
+
+#ifdef CONFIG_SRAME_FREQUENCE_150M
+# define _SRAM_FREQ_ (150000000)
+#elif (defined CONFIG_SRAME_FREQUENCE_300M)
+# define _SRAM_FREQ_ (300000000)
+#elif (defined CONFIG_SRAME_FREQUENCE_100M)
+# define _SRAM_FREQ_ (100000000)
+#elif (defined CONFIG_SRAME_FREQUENCE_50M)
+# define _SRAM_FREQ_ (50000000)
+#else
+# define _SRAM_FREQ_ (150000000)
+#endif
+
+#ifdef CONFIG_FLASHE_FREQUENCE_200M
+# define _FLASH_FREQ_ (200000000)
+#elif (defined CONFIG_FLASHE_FREQUENCE_150M)
+# define _FLASH_FREQ_ (150000000)
+#elif (defined CONFIG_FLASHE_FREQUENCE_100M)
+# define _FLASH_FREQ_ (100000000)
+#elif (defined CONFIG_FLASHE_FREQUENCE_50M)
+# define _FLASH_FREQ_ (50000000)
+#else
+# define _FLASH_FREQ_ (200000000)
+#endif
+
+#if 0
+#if     ((((_MCU_FREQ_) * (1<<30)) % _PLL_FREQ_) != 0)
+#  error "set not supported value to MCU Frequence!"
+#endif
+
+#if     ((((_DSP_FREQ_) * (1<<30)) % _PLL_FREQ_) != 0)
+//#  error "set not supported value to DSP Frequence!"
+#endif
+
+#if     ((((_SRAM_FREQ_) * (1<<30)) % _PLL_FREQ_) != 0)
+#  error "set not supported value to SRAM Frequence!"
+#endif
+#endif
+
 #endif    /* __BOARD_CONFIG_H__ */

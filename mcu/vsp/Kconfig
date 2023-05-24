@@ -27,6 +27,10 @@ config VSP_INIT_WORKMODE_PLC
     bool "PLC"
     depends on VSP_HAS_PLC_MODE
 
+config VSP_INIT_WORKMODE_OTP
+    bool "OTP"
+    depends on VSP_HAS_OTP_MODE
+
 config VSP_INIT_WORKMODE_FACTORY
     bool "FACTORY"
     depends on VSP_HAS_FACTORY_MODE
@@ -300,92 +304,7 @@ if VSP_HAS_UAC_MODE
             default n
     endif
 
-    config VSP_UAC_MODE_ENABLE_PLAYBACK
-        bool "Enable UAC Playback"
-        select  MCU_UDC_UAC2_ENABLE_PLAYBACK if VSP_UAC_VERSION_2
-        select  MCU_UDC_UAC1_ENABLE_PLAYBACK if VSP_UAC_VERSION_1
-        default y
-
-    if VSP_UAC_MODE_ENABLE_PLAYBACK && VSP_UAC_WORKS_ON_LINUX
-        config VSP_UAC_MODE_ENABLE_PLAYBACK_FORWARD_CPU
-            bool "Enable FORWARD UAC PLAYBACK DATA TO CPU"
-            default n
-    endif
-
-    if VSP_UAC_MODE_ENABLE_PLAYBACK
-        choice
-            prompt "Playback Sample Rate :"
-            default VSP_UAC_MODE_PLAYBACK_SAMPLE_RATE_48K
-
-            config VSP_UAC_MODE_PLAYBACK_SAMPLE_RATE_8K
-                bool "8KHz"
-
-            config VSP_UAC_MODE_PLAYBACK_SAMPLE_RATE_16K
-                bool "16KHz"
-
-            config VSP_UAC_MODE_PLAYBACK_SAMPLE_RATE_32K
-                bool "32KHz"
-
-            config VSP_UAC_MODE_PLAYBACK_SAMPLE_RATE_48K
-                bool "48KHz"
-        endchoice
-
-        config VSP_UAC_MODE_PLAYBACK_CHANNEL_NUMBER
-            int "Playback Channel Number"
-            default 2
-
-        config MCU_UDC_UAC2_PLAYBACK_CHANNEL
-            default VSP_UAC_MODE_PLAYBACK_CHANNEL_NUMBER
-
-        choice
-            prompt "Playback Terminal Type"
-            default MCU_UDC_UAC2_PLAYBACK_TERMINAL_TYPE_301
-
-            config MCU_UDC_UAC2_PLAYBACK_TERMINAL_TYPE_301
-               bool "Speaker"
-            config MCU_UDC_UAC2_PLAYBACK_TERMINAL_TYPE_302
-               bool "Headphones"
-            config MCU_UDC_UAC2_PLAYBACK_TERMINAL_TYPE_405
-               bool "Echo-canceling speakerphone"
-        endchoice
-
-        if MCU_UDC_UAC2_PLAYBACK_TERMINAL_TYPE_301
-            config MCU_UDC_UAC2_PLAYBACK_TERMINAL_TYPE
-                default 0x301
-        endif
-
-        if MCU_UDC_UAC2_PLAYBACK_TERMINAL_TYPE_302
-            config MCU_UDC_UAC2_PLAYBACK_TERMINAL_TYPE
-                default 0x302
-        endif
-
-        if MCU_UDC_UAC2_PLAYBACK_TERMINAL_TYPE_405
-            config MCU_UDC_UAC2_PLAYBACK_TERMINAL_TYPE
-                default 0x405
-        endif
-
-        config VSP_UAC_MODE_PLAYBACK_BIT_WIDTH
-            int "Playback Sample Bit Width"
-            default 16
-
-        config VSP_UAC_MODE_GET_PLAYBACK_DATA_EXTERNAL
-            bool "Enable get playback data at APP or other"
-            default y
-
-        if !VSP_UAC_MODE_GET_PLAYBACK_DATA_EXTERNAL
-            config VSP_UAC_MODE_PLAYBACK_AUDIO_BUFF_STORE_TIME_MS
-                int "Audio buff store time ms"
-                default 50
-        endif
-
-        config VSP_UAC_MODE_PLAYBACK_THROUGH_AUDIOOUT
-            bool "Play by Audio out"
-            default y
-
-
-    endif
-
-    config VSP_UAC_MODE_ENABLE_CAPTURE
+    menuconfig VSP_UAC_MODE_ENABLE_CAPTURE
         bool "Enable UAC Capture"
         select  MCU_UDC_UAC2_ENABLE_CAPTURE if VSP_UAC_VERSION_2
         select  MCU_UDC_UAC1_ENABLE_CAPTURE if VSP_UAC_VERSION_1
@@ -465,6 +384,182 @@ if VSP_HAS_UAC_MODE
                   When the number of available contexts is greater than or equal to this value, uac starts to send data in the context
         endif
 
+    endif
+
+    menuconfig VSP_UAC_MODE_ENABLE_PLAYBACK
+        bool "Enable UAC Playback"
+        select  MCU_UDC_UAC2_ENABLE_PLAYBACK if VSP_UAC_VERSION_2
+        select  MCU_UDC_UAC1_ENABLE_PLAYBACK if VSP_UAC_VERSION_1
+        default y
+
+    if VSP_UAC_MODE_ENABLE_PLAYBACK && VSP_UAC_WORKS_ON_LINUX
+        config VSP_UAC_MODE_ENABLE_PLAYBACK_FORWARD_CPU
+            bool "Enable FORWARD UAC PLAYBACK DATA TO CPU"
+            default n
+    endif
+
+    if VSP_UAC_MODE_ENABLE_PLAYBACK
+        choice
+            prompt "Playback Sample Rate :"
+            default VSP_UAC_MODE_PLAYBACK_SAMPLE_RATE_48K
+
+            config VSP_UAC_MODE_PLAYBACK_SAMPLE_RATE_8K
+                bool "8KHz"
+
+            config VSP_UAC_MODE_PLAYBACK_SAMPLE_RATE_16K
+                bool "16KHz"
+
+            config VSP_UAC_MODE_PLAYBACK_SAMPLE_RATE_32K
+                bool "32KHz"
+
+            config VSP_UAC_MODE_PLAYBACK_SAMPLE_RATE_48K
+                bool "48KHz"
+        endchoice
+
+        config VSP_UAC_MODE_PLAYBACK_CHANNEL_NUMBER
+            int "Playback Channel Number"
+            default 2
+
+        config MCU_UDC_UAC2_PLAYBACK_CHANNEL
+            default VSP_UAC_MODE_PLAYBACK_CHANNEL_NUMBER
+
+        choice
+            prompt "Playback Terminal Type"
+            default MCU_UDC_UAC2_PLAYBACK_TERMINAL_TYPE_301
+
+            config MCU_UDC_UAC2_PLAYBACK_TERMINAL_TYPE_301
+               bool "Speaker"
+            config MCU_UDC_UAC2_PLAYBACK_TERMINAL_TYPE_302
+               bool "Headphones"
+            config MCU_UDC_UAC2_PLAYBACK_TERMINAL_TYPE_405
+               bool "Echo-canceling speakerphone"
+        endchoice
+
+        if MCU_UDC_UAC2_PLAYBACK_TERMINAL_TYPE_301
+            config MCU_UDC_UAC2_PLAYBACK_TERMINAL_TYPE
+                default 0x301
+        endif
+
+        if MCU_UDC_UAC2_PLAYBACK_TERMINAL_TYPE_302
+            config MCU_UDC_UAC2_PLAYBACK_TERMINAL_TYPE
+                default 0x302
+        endif
+
+        if MCU_UDC_UAC2_PLAYBACK_TERMINAL_TYPE_405
+            config MCU_UDC_UAC2_PLAYBACK_TERMINAL_TYPE
+                default 0x405
+        endif
+
+        config VSP_UAC_MODE_PLAYBACK_BIT_WIDTH
+            int "Playback Sample Bit Width"
+            default 16
+
+        choice
+            prompt "Playback Store Buff Type"
+            default VSP_UAC_MODE_PLAYBACK_AUDIO_BUFF_CUSTOM_BUFFER
+
+            config VSP_UAC_MODE_PLAYBACK_AUDIO_BUFF_CUSTOM_BUFFER
+               bool "Custom (old)"
+            config VSP_UAC_MODE_PLAYBACK_AUDIO_BUFF_RX_BUFFER
+               bool "Rx Buff er (just mono)"
+        endchoice
+
+        if VSP_UAC_MODE_PLAYBACK_AUDIO_BUFF_RX_BUFFER
+            if VSP_RX_NUM = 0
+                comment "[ERROR] The VSP_RX_NUM cannot be 0."
+                comment ""
+            endif
+
+            config VSP_UAC_MODE_RX_BUFFER_GAP_BETWEEN_MIC_AND_PALYBACK_MS
+               int "Gap Between Mic And Playback (unit of ms)"
+               default 1
+               range 0  100
+        endif
+
+        if VSP_UAC_MODE_PLAYBACK_AUDIO_BUFF_CUSTOM_BUFFER
+            config VSP_UAC_MODE_PLAYBACK_AUDIO_BUFF_STORE_TIME_MS
+                int "Audio buff store time ms"
+                default 50
+        endif
+
+    endif
+
+    menuconfig VSP_UAC_MODE_ENABLE_AUDIO_OUT
+        bool "Enable Audio Out"
+        default y
+
+    if VSP_UAC_MODE_ENABLE_AUDIO_OUT
+        choice
+            prompt "Source Select:"
+            default VSP_UAC_MODE_AUDIO_OUT_SOURCE_FROM_CUSTOM
+
+            config VSP_UAC_MODE_AUDIO_OUT_SOURCE_FROM_CUSTOM
+                depends on VSP_UAC_MODE_PLAYBACK_AUDIO_BUFF_CUSTOM_BUFFER
+                bool "Custom (UAC Playback)"
+
+            config VSP_UAC_MODE_AUDIO_OUT_SOURCE_FROM_SPK
+                depends on VSP_SPK_NUM != 0
+                bool "SPK"
+
+            config VSP_UAC_MODE_AUDIO_OUT_SOURCE_FROM_RX
+                depends on VSP_RX_NUM != 0
+                bool "RX (UAC Playback)"
+
+            config VSP_UAC_MODE_AUDIO_OUT_SOURCE_FROM_OUTPUT
+                depends on VSP_OUT_NUM != 0
+                bool "OUTPUT"
+
+            config VSP_UAC_MODE_AUDIO_OUT_SOURCE_FROM_MIC
+                depends on MIC_ARRAY_MIC_NUM != 0
+                bool "MIC"
+
+            config VSP_UAC_MODE_AUDIO_OUT_SOURCE_FROM_NULL
+                bool "NULL"
+
+        endchoice
+
+        if VSP_UAC_MODE_AUDIO_OUT_SOURCE_FROM_MIC
+            config VSP_UAC_MODE_AUDIO_OUT_SOURCE_FROM_MIC_CHANNEL
+                int "MIC Channel:"
+                default 0
+                range 0 MIC_ARRAY_MIC_NUM
+        endif
+
+        if VSP_UAC_MODE_AUDIO_OUT_SOURCE_FROM_OUTPUT
+            config VSP_UAC_MODE_AUDIO_OUT_SOURCE_FROM_OUTPUT_CHANNEL
+                int "Output Channel:"
+                default 0
+                range 0 VSP_OUT_NUM
+        endif
+
+        choice
+            prompt "Sample Rate:"
+            default VSP_UAC_MODE_AUDIO_OUT_SAMPLE_RATE_16K
+            depends on !VSP_UAC_MODE_AUDIO_OUT_SOURCE_FROM_CUSTOM && !VSP_UAC_MODE_AUDIO_OUT_SOURCE_FROM_NULL
+
+            config VSP_UAC_MODE_AUDIO_OUT_SAMPLE_RATE_8K
+                bool "8KHz"
+
+            config VSP_UAC_MODE_AUDIO_OUT_SAMPLE_RATE_16K
+                bool "16KHz"
+
+            config VSP_UAC_MODE_AUDIO_OUT_SAMPLE_RATE_32K
+                bool "32KHz"
+
+            config VSP_UAC_MODE_AUDIO_OUT_SAMPLE_RATE_48K
+                bool "48KHz"
+        endchoice
+
+        choice
+            prompt "Channel Type:"
+            default VSP_UAC_MODE_AUDIO_OUT_CHANNEL_TYPE_MONO
+            depends on !VSP_UAC_MODE_AUDIO_OUT_SOURCE_FROM_CUSTOM && !VSP_UAC_MODE_AUDIO_OUT_SOURCE_FROM_NULL
+
+            config VSP_UAC_MODE_AUDIO_OUT_CHANNEL_TYPE_MONO
+                bool "Mono"
+            config VSP_UAC_MODE_AUDIO_OUT_CHANNEL_TYPE_STEREO
+                bool "Stereo"
+        endchoice
     endif
 
     # hide
@@ -651,14 +746,24 @@ if VSP_HAS_PLC_MODE
                 config VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_OUTPUT
                     bool "OUTPUT"
 
-                config VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_MIC0
-                    bool "MIC0"
+                config VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_MIC
+                    bool "MIC"
+
+                config VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_SPK
+                    bool "SPK"
             endchoice
         endif
 
+        if VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_MIC
+            config VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_MIC_CHANNEL
+                int "MIC Channel:"
+                default 0
+                range 0 MIC_ARRAY_MIC_NUM
+        endif
+
         if VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_OUTPUT
-            config VSP_PLC_MODE_CODEC_OUTPUT_CHANNEL_NUM
-                int "Output Channel Number Select:"
+            config VSP_PLC_MODE_CODEC_OUT_I2S_SOURCE_FROM_OUTPUT_CHANNEL
+                int "Output Channel:"
                 default 0
                 range 0 VSP_OUT_NUM
         endif
@@ -739,6 +844,19 @@ if VSP_HAS_PLC_MODE
         help
             Serial Number
 
+    config MCU_USB_VID
+        hex "Vendor id"
+        default 0x1d6b
+        help
+          usb vendor id
+
+    config MCU_USB_PID
+        hex "Product id"
+        default 0xa4a6 if VSP_UAC_VERSION_2
+        default 0xa4a7 if VSP_UAC_VERSION_1
+        help
+          usb vendor id
+
     if !VSP_PLC_MODE_ENABLE_STANDBY
         config VSP_PLC_MODE_ENABLE_SEND_HID
             bool "Enable Send Hid"
@@ -758,6 +876,10 @@ if VSP_HAS_PLC_MODE
                     config VSP_PLC_MODE_HID_PROTOCOL_GENERIC_VOLUME_CONTROL
                         bool "Generic Volume Control"
                         select MCU_UDC_HID_PROTOCOL_GENERIC_VOLUME_CONTROL
+
+                    config VSP_PLC_MODE_HID_PROTOCOL_GENERIC_VOLUME_CONTROL_WITH_OTA
+                        bool "Generic Volume Control + OTA"
+                        select MCU_UDC_HID_PROTOCOL_GENERIC_VOLUME_CONTROL_WITH_OTA
 
                     config VSP_PLC_MODE_HID_PROTOCOL_NONE
                         bool "No Protocol(naked data)"
@@ -981,6 +1103,13 @@ endif
 
 #--------------------------------------------#
 
+menuconfig VSP_HAS_OTP_MODE
+    bool "Has OTP workmode"
+    default n
+    help
+      If you need OTP workmode, say Y here!
+
+#--------------------------------------------#
 endmenu # "VSP workmode settings"
 
 comment ""

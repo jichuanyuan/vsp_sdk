@@ -20,9 +20,9 @@ typedef struct {
 void VspQueueInit(VSP_QUEUE *queue, unsigned int *buffer, const int size);
 int VspQueuePut(VSP_QUEUE *queue, const unsigned int value);
 int VspQueueGet(VSP_QUEUE *queue, unsigned int *value);
-inline int VspQueueGetCapacity(VSP_QUEUE *queue);
-inline int VspQueueIsEmpty(VSP_QUEUE *queue);
-inline int VspQueueIsFull(VSP_QUEUE *queue);
+int VspQueueGetCapacity(VSP_QUEUE *queue);
+int VspQueueIsEmpty(VSP_QUEUE *queue);
+int VspQueueIsFull(VSP_QUEUE *queue);
 
 #ifdef __VSP_QUEUE_SUPPORT_BUFFER__
 
@@ -30,8 +30,8 @@ int VspQueuePutBuffer(VSP_QUEUE *queue, const unsigned int *buffer, const int si
 int VspQueueGetBuffer(VSP_QUEUE *queue, unsigned int *buffer, const int size);
 int VspQueuePeekBuffer(VSP_QUEUE *queue, unsigned int *buffer, const int size);
 
-inline int VspQueueGetFreeSize(VSP_QUEUE *queue);
-inline int VspQueueGetDataSize(VSP_QUEUE *queue);
+int VspQueueGetFreeSize(VSP_QUEUE *queue);
+int VspQueueGetDataSize(VSP_QUEUE *queue);
 
 #endif
 

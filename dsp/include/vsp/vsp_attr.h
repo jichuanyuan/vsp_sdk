@@ -24,8 +24,13 @@
 #define SRAM_DATA_ATTR     __attribute__((section(".sram.data")))
 #define SRAM_RODATA_ATTR   __attribute__((section(".sram.rodata")))
 
+#ifdef CONFIG_DSP_ENABLE_XIP
 #define XIP_TEXT_ATTR      __attribute__((section(".xip.text")))
 #define XIP_RODATA_ATTR    __attribute__((section(".xip.rodata")))
+#else
+#define XIP_TEXT_ATTR
+#define XIP_RODATA_ATTR
+#endif
 
 #define DDR_TEXT_ATTR      __attribute__((section(".ddr.text")))
 #define DDR_BSS_ATTR       __attribute__((section(".ddr.bss")))

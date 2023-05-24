@@ -13,6 +13,10 @@
 
 #ifdef CONFIG_DSP_ENABLE_PRINTF
 
+#ifdef __cplusplus
+extern "C"{
+#endif
+
 # ifdef CONFIG_DSP_ENABLE_UART_PRINTF
 
 void DspUartInit();
@@ -52,6 +56,10 @@ void DspHostPrintf(char *fmt, ...);
 #  endif
 
 # endif
+
+#ifdef __cplusplus
+}
+#endif
 
 #else
 

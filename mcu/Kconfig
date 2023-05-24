@@ -73,7 +73,7 @@ config MCU_ENABLE_SPI_DMA_FOR_FLASH
     help
       speed up FLASH read or write operations
 
-   config MCU_ENABLE_SPI_NOR_USE_4K_SECTORS
+    config MCU_ENABLE_SPI_NOR_USE_4K_SECTORS
        bool "Use small 4096 B erase for SPI Flash Driver"
        default n
        help
@@ -98,15 +98,72 @@ choice
           select data frame format just according to Flash chip capability
 
 endchoice
-endif
+endif # GX8008B
 
-config MCU_ENABLE_EASY_FLASH
+menuconfig MCU_ENABLE_EASY_FLASH
     bool "Enable EasyFlash (a key-value database)"
     default n
     help
       https://github.com/armink/EasyFlash
-comment ""
 
+    config ENABLE_EF_USING_ENV
+        bool "Enable EasyFlash using ENV"
+        default n
+        depends on MCU_ENABLE_EASY_FLASH
+
+    config ENV_AREA_SECTOR_NUM
+        int "Set env area size(unit: 32K)"
+        default 2
+        range 2 27
+        depends on MCU_ENABLE_EASY_FLASH && ENABLE_EF_USING_ENV
+
+    config ENABLE_EF_USING_LOG
+        bool "Enable EasyFlash using LOG"
+        default n
+        depends on MCU_ENABLE_EASY_FLASH
+
+    config LOG_AREA_SECTOR_NUM
+        int "Set log area size(unit: 32K)"
+        default 2
+        range 2 27
+        depends on MCU_ENABLE_EASY_FLASH && ENABLE_EF_USING_LOG
+
+menuconfig MCU_ENABLE_EASY_LOGGER
+    bool "Enable EasyLogger"
+    default n
+    select MCU_ENABLE_EASY_FLASH
+    select ENABLE_EF_USING_LOG
+    help
+      https://github.com/armink/EasyLogger
+
+    config ELOG_LINE_BUF_SIZE
+        int "Set buffer size for every line's log"
+        default 1024
+        range 128 1024
+        depends on MCU_ENABLE_EASY_LOGGER
+        help
+          1. 'elog_raw()' when output, the length is equal to the length of the passed parameter.
+          2. 'elog_output()' output, according to 'level' (initialization can set its output information format),
+             its output length can be up to [97 + line number bits] Byte(enable color) or [85 + line number bits] (not enable color)
+          3. According to 1,2, you can set the minimum value to 98,
+             but with the printing information, set the minimum value to 128.
+
+    config ENABLE_ELOG_COLOR
+        bool "Enable ELOG color"
+        default n
+        depends on MCU_ENABLE_EASY_LOGGER
+
+    config ENABLE_ELOG_FLASH_USING_BUF_MODE
+        bool "EasyLogger flash log plugin's using buffer mode"
+        default y
+        depends on MCU_ENABLE_EASY_LOGGER && ENABLE_EF_USING_LOG
+
+    config ELOG_FLASH_BUF_SIZE
+        int "Set flash buf size"
+        default 1024
+        depends on MCU_ENABLE_EASY_LOGGER && ENABLE_ELOG_FLASH_USING_BUF_MODE
+
+comment ""
 config MCU_MAIN_STACK_SIZE
     int "MAIN Stack Size (KBytes)"
     default 2

@@ -208,4 +208,49 @@ menu "VSP Basic Functions settings"
                 default y
         endif
 
-endmenu # "VSP Basic Functions settings"
+    menuconfig VSP_PDU_FUNCTION_ENABLE
+        bool "Enable PDU Function"
+        default n
+
+        config VSP_PDU_RECV_USE_QUEUE_ENABLE
+                depends on VSP_PDU_FUNCTION_ENABLE
+                bool "Recv pdu data use queue"
+                default n
+
+    menuconfig VSP_CACHE_WAKEUP_AUDIO_ENABLE
+        bool "Enable Cache Wakeup Audio Function"
+        default n
+
+        if VSP_CACHE_WAKEUP_AUDIO_ENABLE
+            config VSP_WAKEUP_AUDIO_DATA_LEN
+            int "Cache WakeUp Audio Data len( 32kb == 1s )"
+                default 30
+            choice
+                prompt "Send WakeUp Audio By"
+                config UART0_SEND_WAKEUP_AUDIO
+                    bool "UART0"
+
+                config UART1_SEND_WAKEUP_AUDIO
+                    bool "UART1"
+
+                config SPI_SEND_WAKEUP_AUDIO
+                    bool "SPI"
+            endchoice
+
+            config VSP_UART_SEND_BAUDRATE
+                depends on UART0_SEND_WAKEUP_AUDIO || UART1_SEND_WAKEUP_AUDIO
+                int "Baudrate"
+                default 1500000
+            comment ""
+        endif
+
+    menuconfig VSP_IR_COMMUNICATION_FUNCTION_ENABLE
+        bool "Enable IR communication Function"
+        default n
+
+        config VSP_IR_NEC_DECODER
+                depends on VSP_IR_COMMUNICATION_FUNCTION_ENABLE
+                bool "IR is decoded using NEC"
+                default y
+
+endmenu

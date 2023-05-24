@@ -191,8 +191,9 @@ static void _VspDspCyclesInit(unsigned int context_duration)
     s_dsp_cycles.min_cycles = s_dsp_cycles.ctx_cycles;
     s_dsp_cycles.cur_cycles = 0;
 }
-
 #endif
+
+int __attribute__((weak)) VspProcessNoisy (VSP_CONTEXT *context) {return 0;}
 
 static int _VspProcess(VSP_PROCESS_TYPE type, VSP_CONTEXT *context, unsigned int size)
 {
@@ -221,6 +222,10 @@ static int _VspProcess(VSP_PROCESS_TYPE type, VSP_CONTEXT *context, unsigned int
             break;
         case VSP_PROCESS_TEST:
             result = VspProcessTest(context);
+            break;
+        case VSP_PROCESS_NOISY:
+            result = VspProcessNoisy(context);
+            break;
 #ifdef CONFIG_VSP_ENABLE_MODEM
         case VSP_PROCESS_MODEM:
             result = VspProcessModem(context);

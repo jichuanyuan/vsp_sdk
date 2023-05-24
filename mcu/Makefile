@@ -115,6 +115,12 @@ INCLUDE_DIR    += base/include
 ifeq ($(CONFIG_MCU_ENABLE_EASY_FLASH), y)
 INCLUDE_DIR    += 3rdparty/easyflash/inc
 endif
+
+ifeq ($(CONFIG_MCU_ENABLE_EASY_LOGGER), y)
+INCLUDE_DIR    += 3rdparty/easylogger/inc
+INCLUDE_DIR    += 3rdparty/easylogger/plugins/flash
+endif
+
 ifeq ($(CONFIG_MCU_LINK_DSP_FIRMWARE), y)
 INCLUDE_DIR    += ../output
 endif
@@ -146,7 +152,7 @@ include 3rdparty/Makefile
 
 lib_objs        = $(dev_objs) $(base_objs) $(boot_objs) $(3rdparty_objs)
 
-all_objs        = $(lib_objs) $(vsp_objs) $(snpu_objs) $(otp_objs) $(uac_objs)
+all_objs        = $(vsp_objs) $(uac_objs) $(lib_objs) $(otp_objs) $(snpu_objs)
 all_deps        = $(subst .o,.d,$(all_objs))
 
 #=================================================================================#

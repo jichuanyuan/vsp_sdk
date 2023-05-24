@@ -1393,7 +1393,6 @@ static int f_audio_bind(struct usb_configuration *c, struct usb_function *f)
 {
 	struct usb_composite_dev *cdev = c->cdev;
 	struct f_audio		*audio = func_to_audio(f);
-	struct usb_string	*us;
 	int			status;
 	struct f_uac1_opts	*audio_opts;
 
@@ -1420,13 +1419,15 @@ static int f_audio_bind(struct usb_configuration *c, struct usb_function *f)
 	memset (ds_req_buff, 0x0, sizeof(ds_req_buff[0]));
 	memset (us_req_buff, 0x0, sizeof(us_req_buff[0]));
 
+#if 0
+	struct usb_string	*us;
+
 	us = usb_gstrings_attach(cdev, uac1_strings, ARRAY_SIZE(strings_uac1));
 	if (!us)
 		return -EINVAL;
 
 	ac_interface_desc.iInterface = us[STR_AC_IF].id;
 
-#if 0
 #ifdef CONFIG_MCU_UDC_UAC1_ENABLE_PLAYBACK
 	input_terminal_desc.iTerminal = us[STR_INPUT_TERMINAL].id;
 	input_terminal_desc.iChannelNames = us[STR_INPUT_TERMINAL_CH_NAMES].id;

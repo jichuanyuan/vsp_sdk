@@ -61,13 +61,15 @@ typedef int SAMPLE;
 #endif
 
 // size of a channel and a frame
-#define VSP_FRAME_SIZE      (VSP_SAMPLE_RATE * VSP_FRAME_LENGTH / 1000 )  // sample number
+#define VSP_FRAME_SIZE              (VSP_SAMPLE_RATE * VSP_FRAME_LENGTH / 1000 )  // sample number
+#define VSP_SAMPLES_PER_CONTEXT     (VSP_FRAME_SIZE * CONFIG_VSP_FRAME_NUM_PER_CONTEXT)  // sample number
 
 //=================================================================================================
 
 typedef struct {
     unsigned int        mic_num;                // channel number
     unsigned int        ref_num;                // channel number
+    unsigned int        rx_num;                 // channel number
     unsigned int        spk_num;                // channel number
     unsigned int        out_num;                // channel number
 
@@ -119,7 +121,7 @@ int VspGetSRAMContext(unsigned int index, VSP_CONTEXT **pp_context, unsigned int
 
 int VspGetSRAMAudioRefConfig(AUDIO_REF_CONFIG *config);
 
-SAMPLE * VspGetSRAMOutPutAddr(void);     // output buffer first pointer, get first context, and return 
+SAMPLE * VspGetSRAMOutPutAddr(void);     // output buffer first pointer, get first context, and return
 unsigned int VspGetSRAMMicBufferLength(void);   // mic buffer length
 unsigned int VspGetSRAMBufferLength(void);  // sizeof context buffer
 
@@ -130,11 +132,12 @@ unsigned int VspGetSRAMBufferLength(void);  // sizeof context buffer
 typedef struct {
     SAMPLE              *mic_buffer;
     SAMPLE              *ref_buffer;
+    SAMPLE              *rx_buffer;
     SAMPLE              *spk_buffer;
-    VSP_CONTEXT_BUFFER *ctx_buffer;
-    char               *log_buffer;
-    VSP_CONTEXT_HEADER *ctx_header;
-    void               *tmp_buffer;
+    VSP_CONTEXT_BUFFER  *ctx_buffer;
+    char                *log_buffer;
+    VSP_CONTEXT_HEADER  *ctx_header;
+    void                *tmp_buffer;
     unsigned int        total_size;
 } VSP_BUFFER_CONFIG;
 

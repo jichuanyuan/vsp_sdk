@@ -37,8 +37,9 @@ static int _DoBypassCopy(VSP_CONTEXT *context)
     int current_frame_index         = context->frame_index % ctx_header->frame_num_per_channel;
 
     // Channel Number
-    int input_channel_num           = ctx_header->mic_num + ctx_header->ref_num + ctx_header->spk_num;
+    int input_channel_num           = ctx_header->mic_num + ctx_header->ref_num + ctx_header->rx_num;
     int output_channel_num          = ctx_header->out_num;
+    int output_interlaced_num       = CONFIG_VSP_OUT_INTERLACED_NUM;
     int copy_channel_num            = input_channel_num < output_channel_num ? input_channel_num : output_channel_num;
 
     // Buffer
@@ -53,20 +54,18 @@ static int _DoBypassCopy(VSP_CONTEXT *context)
     if (ctx_header->out_interlaced) {
         // Interlace copy
         for (int j = 0; j < context_sample_num; j++) {
-            for (int k = 0; k < output_channel_num; k++) {
+            for (int k = 0; k < output_interlaced_num; k++) {
                 if (k < copy_channel_num) {
                     *out_buffer = *input_buffer[k];
                     out_buffer++;
                     input_buffer[k]++;
-                }
-                else {
+                } else {
                     *out_buffer = 0;
                     out_buffer++;
                 }
             }
         }
-    }
-    else {
+    } else {
         // Direct copy
         for (int k = 0; k < copy_channel_num; k++ ) {
 #ifdef CONFIG_VSP_VPA_BYPASS_ENABLE_ADPCM_ENCODE

@@ -50,7 +50,7 @@ typedef struct {
     unsigned int    sample_rate;
     unsigned int    mic_num;
     unsigned int    ref_num;
-    unsigned int    spk_num;
+    unsigned int    rx_num;
     unsigned int    out_num;
     unsigned int    out_interlaced;
     unsigned int    frame_length;
@@ -88,7 +88,7 @@ typedef struct {
     VSP_IOC_BUFFER  out_buffer;             /* only 1 channel */
     VSP_IOC_BUFFER  mic_buffer[8];          /* max 8 channel */
     VSP_IOC_BUFFER  ref_buffer[2];          /* max 2 channel */
-    VSP_IOC_BUFFER  spk_buffer[2];          /* max 2 channel */
+    VSP_IOC_BUFFER  rx_buffer[2];           /* max 2 channel */
     VSP_IOC_BUFFER  ext_buffer;
 } VSP_IOC_CONTEXT;
 

@@ -25,6 +25,7 @@ NORFLASH_INFO_T spinor_list[] = {
 	{"gd25ve16c",  0x00c84215,   0x200000,   DUAL_READ | QUAD_READ },
 	/* gd25q32 32 MBit devices.*/
 	{"gd25q32",    0x00c84016,   0x400000,   DUAL_READ | QUAD_READ },
+	{"gd25wq32e",  0x00c86516,   0x400000,   DUAL_READ | QUAD_READ },
 	/* gd25q64 64 MBit devices. */
 	{"gd25q64",    0x00c84017,   0x800000,  DUAL_READ | QUAD_READ },
 	/* gd25q128 128 MBit devices.*/
@@ -49,6 +50,7 @@ NORFLASH_INFO_T spinor_list[] = {
 	{"w25q16",     0x00ef4015,   0x200000,   DUAL_READ | QUAD_READ },
 	/* w25q32bv /W25Q32 32 MBit devices. */
 	{"w25q32",     0x00ef4016,   0x400000,   DUAL_READ | QUAD_READ },
+	{"w25q32j",    0x00ef6016,   0x400000,   DUAL_READ | QUAD_READ },
 	/* w25q64bv /W25Q64 64 MBit devices. */
 	{"w25q64",     0x00ef4017,   0x800000,  DUAL_READ | QUAD_READ },
 	/* w25q128bv /W25Q128 128 MBit devices. */
@@ -100,7 +102,8 @@ NORFLASH_INFO_T spinor_list[] = {
 	/* ZB25VQ32B 16Mbit devices.*/
 	{"zb25vq16a",  0x005e6015,   0x200000,   DUAL_READ | QUAD_READ },
 	/* ZB25VQ32B 32Mbit devices.*/
-	{"zb25vq32b",  0x005e4016,   0x400000,   DUAL_READ | QUAD_READ },
+	{"zb25vq32b/d", 0x005e4016,  0x400000,   DUAL_READ | QUAD_READ },
+	{"zb25lq32b",  0x005e5016,  0x400000,   DUAL_READ | QUAD_READ },
 	/* ZB25VQ64  64Mbit devices.*/
 	{"zb25vq64a",  0x005e4017,   0x800000,   DUAL_READ | QUAD_READ },
 
@@ -114,7 +117,7 @@ NORFLASH_INFO_T spinor_list[] = {
 	/* P25Q16SH 16 MBit devices. */
 	{"P25Q16SH",    0x00856015,   0x200000,  DUAL_READ | QUAD_READ},
 	/* P25Q32SH 32 MBit devices. */
-	{"P25Q32SH",   0x00856016,   0x400000,   DUAL_READ | QUAD_READ},
+	{"P25Q32SH/L",  0x00856016,   0x400000,  DUAL_READ | QUAD_READ},
 	/* PY25Q128HA 128 MBit devices. */
 	{"PY25Q128HA", 0x00852018,   0x1000000,  DUAL_READ | QUAD_READ},
 

@@ -7,8 +7,8 @@
 #include "aw882xx.h"
 
 #define aw_magic_splice(interface)  aw882xx##_##interface
-#if (aw_magic_splice(auto_match) == aw882xx_auto_match)
-#endif
+// #if (aw_magic_splice(auto_match) == aw882xx_auto_match)
+// #endif
 
 
 struct aw_debug_attr aw_debug_attr = {

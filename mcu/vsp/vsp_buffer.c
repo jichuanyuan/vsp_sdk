@@ -42,8 +42,15 @@ static SAMPLE s_mic_buffer[VSP_FRAME_SIZE * CONFIG_VSP_SRAM_FRAME_NUM_PER_CHANNE
 static SAMPLE s_ref_buffer[VSP_FRAME_SIZE * CONFIG_VSP_SRAM_FRAME_NUM_PER_CHANNEL * CONFIG_VSP_REF_NUM] __attribute__((aligned(8)));
 #endif
 
+// Rx Receive Buffer in SRAM
+#if (CONFIG_VSP_RX_NUM > 0)
+static SAMPLE s_rx_buffer[VSP_FRAME_SIZE * CONFIG_VSP_SRAM_FRAME_NUM_PER_CHANNEL * CONFIG_VSP_RX_NUM] __attribute__((aligned(8)));
+#else
+static SAMPLE *s_rx_buffer = NULL;
+#endif
+
 #if (CONFIG_VSP_SPK_NUM > 0)
-// SPK Input Buffer in SRAM
+// SPK Output Buffer in SRAM
 static SAMPLE s_spk_buffer[VSP_FRAME_SIZE * CONFIG_VSP_SRAM_FRAME_NUM_PER_CHANNEL * CONFIG_VSP_SPK_NUM] __attribute__((aligned(8)));
 #else
 static SAMPLE *s_spk_buffer = NULL;
@@ -68,6 +75,9 @@ static const VSP_BUFFER_SPEC sc_sram_buffer_spec = {
 #else
     .ref_num = 0,
 #endif
+
+    .rx_num = CONFIG_VSP_RX_NUM,
+
     .spk_num = CONFIG_VSP_SPK_NUM,
 
     .frame_length = VSP_FRAME_LENGTH,
@@ -126,6 +136,10 @@ int VspInitSRAMBuffer(void)
     s_context_header.ref_buffer = NULL;    // NULL
     s_context_header.ref_buffer_size = 0;
 #endif
+
+    s_context_header.rx_num = CONFIG_VSP_RX_NUM;
+    s_context_header.rx_buffer = CONFIG_VSP_RX_NUM ? (SAMPLE *)MCU_TO_DEV(s_rx_buffer) : NULL;
+    s_context_header.rx_buffer_size = CONFIG_VSP_RX_NUM ? sizeof(s_rx_buffer) : 0;
 
     s_context_header.spk_num = CONFIG_VSP_SPK_NUM;
     s_context_header.spk_buffer = CONFIG_VSP_SPK_NUM ? (SAMPLE *)MCU_TO_DEV(s_spk_buffer) : NULL;
@@ -275,7 +289,7 @@ unsigned int VspGetSRAMBufferLength(void)
 }
 #endif
 
-#endif  // defined(CONFIG_VSP_BUFFER_HAS_SRAM_MIC) || defined(CONFIG_VSP_BUFFER_HAS_SRAM_REF) @ Line 22
+#endif  // defined(CONFIG_VSP_BUFFER_HAS_SRAM_MIC) || defined(CONFIG_VSP_BUFFER_HAS_SRAM_REF) @ Line 20
 
 //=================================================================================================
 // For ACTIVE/BYPASS/FEED/UAC Linux|DDR modes
@@ -293,6 +307,7 @@ static VSP_BUFFER_CONFIG s_ddr_buffer_info = {0};
 static const VSP_BUFFER_SPEC sc_ddr_buffer_spec = {
     .mic_num = CONFIG_MIC_ARRAY_MIC_NUM,
     .ref_num = CONFIG_VSP_REF_NUM,
+    .rx_num  = CONFIG_VSP_RX_NUM,
     .spk_num = CONFIG_VSP_SPK_NUM,
     .out_num = CONFIG_VSP_OUT_NUM,
     .frame_length = VSP_FRAME_LENGTH,
@@ -315,16 +330,20 @@ static const unsigned int sc_ddr_channel_size = VSP_FRAME_LENGTH * CONFIG_VSP_DD
 
 int VspSetDDRBuffer(const VSP_BUFFER_CONFIG *config)
 {
-    unsigned int total_size = sc_ddr_channel_size * (sc_ddr_buffer_spec.mic_num + sc_ddr_buffer_spec.ref_num + sc_ddr_buffer_spec.spk_num);
+    unsigned int total_size = sc_ddr_channel_size * (sc_ddr_buffer_spec.mic_num + sc_ddr_buffer_spec.ref_num + sc_ddr_buffer_spec.rx_num + sc_ddr_buffer_spec.spk_num);
     total_size += sc_ddr_buffer_spec.context_size * sc_ddr_buffer_spec.context_num;
     total_size += sizeof(VSP_CONTEXT_HEADER) + sc_ddr_buffer_spec.log_buffer_size;
     total_size += sc_ddr_buffer_spec.tmp_buffer_size;
 
-    if (total_size != config->total_size) { printf(LOG_TAG"Buffer size doesn't match! We need %d, but %d provided! \n", total_size, config->total_size); return -1; }
+    if (total_size != config->total_size) {
+        printf(LOG_TAG"Buffer size doesn't match! We need %d, but %d provided! \n", total_size, config->total_size);
+        return -1;
+    }
 
     // Save configuration
     s_ddr_buffer_info.mic_buffer    = DEV_TO_MCU(config->mic_buffer);
     s_ddr_buffer_info.ref_buffer    = DEV_TO_MCU(config->ref_buffer);
+    s_ddr_buffer_info.rx_buffer     = DEV_TO_MCU(config->rx_buffer);
     s_ddr_buffer_info.spk_buffer    = DEV_TO_MCU(config->spk_buffer);
     s_ddr_buffer_info.ctx_buffer    = DEV_TO_MCU(config->ctx_buffer);
     s_ddr_buffer_info.log_buffer    = DEV_TO_MCU(config->log_buffer);
@@ -339,6 +358,7 @@ int VspSetStaticDDRBuffer(unsigned int start_addr)
 {
     unsigned int mic_buffer_size = sc_ddr_channel_size * sc_ddr_buffer_spec.mic_num;
     unsigned int ref_buffer_size = sc_ddr_channel_size * sc_ddr_buffer_spec.ref_num;
+    unsigned int rx_buffer_size  = sc_ddr_channel_size * sc_ddr_buffer_spec.rx_num;
     unsigned int spk_buffer_size = sc_ddr_channel_size * sc_ddr_buffer_spec.spk_num;
     unsigned int ctx_buffer_size = sc_ddr_buffer_spec.context_size * sc_ddr_buffer_spec.context_num;
     unsigned int log_buffer_size = sc_ddr_buffer_spec.log_buffer_size;
@@ -348,12 +368,13 @@ int VspSetStaticDDRBuffer(unsigned int start_addr)
     VSP_BUFFER_CONFIG config;
     config.mic_buffer = (void *)start_addr;
     config.ref_buffer = (void *)((unsigned int)config.mic_buffer + mic_buffer_size);
-    config.spk_buffer = (void *)((unsigned int)config.ref_buffer + ref_buffer_size);
+    config.rx_buffer  = (void *)((unsigned int)config.ref_buffer + ref_buffer_size);
+    config.spk_buffer = (void *)((unsigned int)config.rx_buffer  + rx_buffer_size);
     config.ctx_buffer = (void *)((unsigned int)config.spk_buffer + spk_buffer_size);
     config.log_buffer = (void *)((unsigned int)config.ctx_buffer + ctx_buffer_size);
     config.ctx_header = (void *)((unsigned int)config.log_buffer + log_buffer_size);
     config.tmp_buffer = (void *)((unsigned int)config.ctx_header + ctx_header_size);
-    config.total_size = mic_buffer_size + ref_buffer_size + spk_buffer_size + ctx_buffer_size + log_buffer_size + ctx_header_size + tmp_buffer_size;
+    config.total_size = mic_buffer_size + ref_buffer_size + rx_buffer_size + spk_buffer_size + ctx_buffer_size + log_buffer_size + ctx_header_size + tmp_buffer_size;
 
     return VspSetDDRBuffer(&config);
 }
@@ -379,6 +400,7 @@ int VspInitDDRBuffer(void)
     ctx_header->version = VSP_CONTEXT_VERSION;
     ctx_header->mic_num = sc_ddr_buffer_spec.mic_num;
     ctx_header->ref_num = sc_ddr_buffer_spec.ref_num;
+    ctx_header->rx_num  = sc_ddr_buffer_spec.rx_num;
     ctx_header->spk_num = sc_ddr_buffer_spec.spk_num;
     ctx_header->out_num = sc_ddr_buffer_spec.out_num;
 
@@ -423,12 +445,15 @@ int VspInitDDRBuffer(void)
     ctx_header->ref_buffer = MCU_TO_DEV(s_ddr_buffer_info.ref_buffer);
     ctx_header->ref_buffer_size = sc_ddr_channel_size * sc_ddr_buffer_spec.ref_num;
 
+    ctx_header->rx_buffer = MCU_TO_DEV(s_ddr_buffer_info.rx_buffer);
+    ctx_header->rx_buffer_size = sc_ddr_channel_size * sc_ddr_buffer_spec.rx_num;
+
     ctx_header->spk_buffer = MCU_TO_DEV(s_ddr_buffer_info.spk_buffer);
     ctx_header->spk_buffer_size = sc_ddr_channel_size * sc_ddr_buffer_spec.spk_num;
 
     ctx_header->tmp_buffer = MCU_TO_DEV(s_ddr_buffer_info.tmp_buffer);
     ctx_header->tmp_buffer_size = sc_ddr_buffer_spec.tmp_buffer_size;
-    
+
     return 0;
 }
 
@@ -450,7 +475,7 @@ int VspGetDDRAudioInConfig(AUDIO_IN_CONFIG *config)
     config->record_callback = NULL;
     config->avad_callback = NULL;
     config->intr_follow = NULL;
-    
+
     return 0;
 }
 
@@ -466,7 +491,7 @@ int VspGetDDRAudioRefConfig(AUDIO_REF_CONFIG *config)
     config->channel_size = sc_ddr_channel_size;
     config->channel_num = sc_ddr_buffer_spec.ref_num;
     config->sample_rate = sc_ddr_buffer_spec.sample_rate;
-    
+
     return 0;
 }
 
@@ -499,7 +524,7 @@ int VspGetDDRContext(unsigned int index, VSP_CONTEXT **context, unsigned int *si
 #endif
     *context = &context_buffer->context;
     *size = sizeof(VSP_CONTEXT_BUFFER);
-    
+
     return 0;
 }
 

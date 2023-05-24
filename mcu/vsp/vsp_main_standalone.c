@@ -29,6 +29,8 @@
 #include <driver/imageinfo.h>
 #include <vsp_message.h>
 
+#include <board_config.h>
+
 #include "vsp_mode.h"
 #include "vsp_buffer.h"
 #include "vsp_upgrade.h"
@@ -37,6 +39,10 @@
 #include "common/uart_message_v2.h"
 
 #define LOG_TAG "[MAIN]"
+
+#ifdef CONFIG_MCU_ENABLE_EASY_LOGGER
+#include "common/vsp_easylog.h"
+#endif
 
 //=================================================================================================
 static void _SystemInit(void)
@@ -49,6 +55,10 @@ static void _SystemInit(void)
     DelayInit();
 
     GsOpen();
+
+#ifdef CONFIG_MCU_ENABLE_EASY_LOGGER
+    easylog_init();
+#endif
 
     // Print out system information
     printf("Voice Signal Preprocess\n");
@@ -71,12 +81,22 @@ static void _SystemInit(void)
     printf("PUBLIC ID:  [%016llx]\n", public_id);
     OtpDone();
 
+#if ((defined _XTAL_FREQ_) && (defined _PLL_FREQ_) && (defined _MCU_FREQ_) && (defined _DSP_FREQ_) && (defined _SRAM_FREQ_) && (defined _FLASH_FREQ_))
+    printf("====================================================\n");
+    printf("XTAL  Freq: %dHz\n", _XTAL_FREQ_);
+    printf("PLL   Freq: %dHz\n", _PLL_FREQ_);
+    printf("MCU   Freq: %dHz\n", _MCU_FREQ_);
+    printf("DSP   Freq: %dHz\n", _DSP_FREQ_);
+    printf("SRAM  Freq: %dHz\n", _SRAM_FREQ_);
+    printf("FLASH Freq: %dHz\n", _FLASH_FREQ_);
+    printf("====================================================\n");
+#endif
     // ImageInfoInit(IMAGE_INFO_OFFSET); //这个基本没有用过，在这里有1s的耗时，对启动时间有影响
 
 #ifdef CONFIG_GX8008B
     dw_dmac_init();
 #endif
-    TimerInit(10);
+    TimerInit(100);
 
 #ifndef CONFIG_MCU_UDC_ENABLED
     UdcDisable();
@@ -98,6 +118,9 @@ static void _SystemDone(void)
     TimerDone();
     BoardDone();
     gx_disable_all_interrupt();
+#ifdef CONFIG_MCU_ENABLE_EASY_LOGGER
+    easylog_deinit();
+#endif
 }
 
 //=================================================================================================
@@ -148,6 +171,8 @@ int main(int argc, char **argv)
     VspInitMode(VSP_MODE_PLC);
 #elif defined(CONFIG_VSP_INIT_WORKMODE_FACTORY)
     VspInitMode(VSP_MODE_FACTORY);
+#elif defined(CONFIG_VSP_INIT_WORKMODE_OTP)
+    VspInitMode(VSP_MODE_OTP);
 #else
     VspInitMode(VSP_MODE_IDLE);
 #endif

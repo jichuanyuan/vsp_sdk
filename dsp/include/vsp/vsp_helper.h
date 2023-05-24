@@ -17,13 +17,14 @@ int VspProcessWritebackMicBuffer(VSP_CONTEXT *context);
 int VspProcessInvalidateRefBuffer(VSP_CONTEXT *context);
 int VspProcessWritebackRefBuffer(VSP_CONTEXT *context);
 
-int VspProcessInvalidateSpkBuffer(VSP_CONTEXT *context);
-int VspProcessWritebackSpkBuffer(VSP_CONTEXT *context);
+int VspProcessInvalidateRxBuffer(VSP_CONTEXT *context);
+int VspProcessWritebackRxBuffer(VSP_CONTEXT *context);
 
-short * VspProcessGetMicFrame(VSP_CONTEXT *context, unsigned int channel_num, unsigned int frame_index);
-short * VspProcessGetRefFrame(VSP_CONTEXT *context, unsigned int channel_num, unsigned int frame_index);
-short * VspProcessGetOutFrame(VSP_CONTEXT *context, unsigned int channel_num, unsigned int frame_index);
-short * VspProcessGetSpkFrame(VSP_CONTEXT *context, unsigned int channel_num, unsigned int frame_index);
+short * VspProcessGetMicFrame(VSP_CONTEXT *context, unsigned int channel_num, int frame_index);
+short * VspProcessGetRefFrame(VSP_CONTEXT *context, unsigned int channel_num, int frame_index);
+short * VspProcessGetRxFrame(VSP_CONTEXT *context, unsigned int channel_num, int frame_index);
+short * VspProcessGetOutFrame(VSP_CONTEXT *context, unsigned int channel_num, int frame_index);
+short * VspProcessGetSpkFrame(VSP_CONTEXT *context, unsigned int channel_num, int frame_index);
 
 VSP_CONTEXT * VspProcessGetContext(const VSP_CONTEXT *context, unsigned int index);
 
@@ -31,25 +32,27 @@ VSP_CONTEXT * VspProcessGetContext(const VSP_CONTEXT *context, unsigned int inde
 
 #define CIB_MIC0 (0)
 #define CIB_REF0 (0)
-#define CIB_SPK0 (0)
+#define CIB_RX0  (0)
 #define CIB_OUT0 (0)
 
 int VspCopyMicChannelToOut(VSP_CONTEXT *context, int src_mic_index, int dst_out_index);
 int VspCopyRefChannelToOut(VSP_CONTEXT *context, int src_ref_index, int dst_out_index);
-int VspCopySpkChannelToOut(VSP_CONTEXT *context, int src_spk_index, int dst_out_index);
+int VspCopyRxChannelToOut(VSP_CONTEXT *context, int src_spk_index, int dst_out_index);
 int VspCopyOutChannelToOut(VSP_CONTEXT *context, int src_out_index, int dst_out_index);
+int VspCopyOutChannelToSpk(VSP_CONTEXT *context, int src_out_index);
+
 
 // ===============================================================================================
 
 #define    CIB_MIC (0)
 #define    CIB_REF (CONFIG_MIC_ARRAY_MIC_NUM)
-#define    CIB_SPK (CONFIG_MIC_ARRAY_MIC_NUM + CONFIG_VSP_REF_NUM)
-#define    CIB_OUT (CONFIG_MIC_ARRAY_MIC_NUM + CONFIG_VSP_REF_NUM + CONFIG_VSP_SPK_NUM)
+#define    CIB_RX  (CONFIG_MIC_ARRAY_MIC_NUM + CONFIG_VSP_REF_NUM)
+#define    CIB_OUT (CONFIG_MIC_ARRAY_MIC_NUM + CONFIG_VSP_REF_NUM + CONFIG_VSP_RX_NUM)
 
 // CHANNEL_INDEX_BASE;
 /*
- *  src_ch_index 和 dst_ch_index 从 0 开始，依次是 mic、ref、spk、output
- *  VspCopyChannelData(context, CIB_SPK + 0, CIB_OUT + 1); // 拷贝spk0 到 out1
+ *  src_ch_index 和 dst_ch_index 从 0 开始，依次是 mic、ref、rx、output
+ *  VspCopyChannelData(context, CIB_RX + 0, CIB_OUT + 1); // 拷贝rx0 到 out1
  */
 int VspCopyChannelData(VSP_CONTEXT *context, int src_ch_index, int dst_ch_index);
 int VspSwapChannelData(VSP_CONTEXT *context, int src_ch_index, int dst_ch_index);
@@ -57,13 +60,15 @@ int VspSetChannelData(VSP_CONTEXT *context, int src_ch_index, char data);
 
 // ===============================================================================================
 
-int VSPDoOutputInterlaced(VSP_CONTEXT *context, int skip_channel_num);
+int VSPDoOutputInterlaced(VSP_CONTEXT *context);
+int VSPDoSetOutputGain(VSP_CONTEXT *context, unsigned int channel_index, int gain_dB);
 
 // ===============================================================================================
 
 int VspProcessFilterDC(VSP_CONTEXT *context);
 int VspProcessFilterDCFloat(VSP_CONTEXT *context);
 int VspProcessFilterLowFreFloat(VSP_CONTEXT *context);
+int VspProcessFilterLowFreFloatII(VSP_CONTEXT *context);
 
 void * VspMalloc();
 void VspFree();

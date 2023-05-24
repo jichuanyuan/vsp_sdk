@@ -54,4 +54,7 @@ vsp_mode_$(CONFIG_VSP_HAS_UAC_MODE)     += vsp/vsp_uac_fifo_manager.o
 
 vsp_mode_$(CONFIG_VSP_HAS_FACTORY_MODE) += vsp/vsp_mode_factory.o
 
+vsp_mode_$(CONFIG_VSP_HAS_OTP_MODE)     += vsp/vsp_mode_otp.o
+
+
 vsp_objs += $(vsp_mode_y)

@@ -203,7 +203,6 @@ void BoardResume(void)
 // LED
 int LedInit(void)
 {
-    return 0;
     // GpioSetDirection(UAC_LED_PORT_R, GPIO_DIRECTION_OUTPUT);
     GpioSetDirection(UAC_LED_PORT_G, GPIO_DIRECTION_OUTPUT);
     GpioSetDirection(UAC_LED_PORT_B, GPIO_DIRECTION_OUTPUT);
@@ -216,7 +215,6 @@ int LedInit(void)
 
 int LedSetPixel(unsigned int index, LED_PIXEL pixel)
 {
-    return 0;
     switch (index)
     {
         case 0:
@@ -237,7 +235,6 @@ int LedFlush(void)
 
 int LedDone(void)
 {
-    return 0;
     // GpioSetLevel(UAC_LED_PORT_R, GPIO_LEVEL_HIGH);
     GpioSetLevel(UAC_LED_PORT_G, GPIO_LEVEL_HIGH);
     GpioSetLevel(UAC_LED_PORT_B, GPIO_LEVEL_HIGH);
