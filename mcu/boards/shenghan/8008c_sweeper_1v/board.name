@@ -1,0 +1,3 @@
+config BOARD_VENDOR_SHENGHAN_SWEEPER_1V
+    bool "Sweeper Board V1"
+    depends on GX8008B && BOARD_VENDOR_SHENGHAN
