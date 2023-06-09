@@ -1,0 +1,3 @@
+config BOARD_GX8008_WUKONG_1V
+    bool "GX8008 Wukong Device Board V1"
+    depends on GX8010NRE && BOARD_VENDOR_NATIONALCHIP

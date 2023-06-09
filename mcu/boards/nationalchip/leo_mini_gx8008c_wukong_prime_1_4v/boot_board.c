@@ -143,7 +143,11 @@ static struct pll_dto {
 	{5  , _GET_DTO(_DSP_FREQ_)                  , 1 << 16} ,  // DSP           390MHz
 	{6  , _GET_DTO(150000000)                   , 1 <<  5} ,  // Secure        150MHz
 	{7  , _GET_DTO(12288000)                    , 1 <<  9} ,  // Audio play    12.288MHz
+#if (_PLL_FREQ_ < 700000000)                                                      //
+	{8  , _GET_DTO(49152000)                    , 1 << 29} ,  // Audio in      24.576MHz
+#else                                                          //
 	{8  , _GET_DTO(24576000)                    , 1 << 29} ,  // Audio in      24.576MHz
+#endif                                                         //
 	{9  , _GET_DTO(_SRAM_FREQ_)                 , 1 << 10} ,  // sram          300MHz
 	{10 , _GET_DTO(_FLASH_FREQ_)                , 1 << 17} ,  // spi_flash     200MHz
 	{11 , _GET_DTO(CONFIG_GENERAL_SPI_CLK_SRC)  , 1 << 18} ,  // spi_master    200MHz

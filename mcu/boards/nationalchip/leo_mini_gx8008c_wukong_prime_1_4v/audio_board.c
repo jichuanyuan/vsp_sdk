@@ -133,6 +133,7 @@ int AudioInBoardInit()
     regs->adc_ldo_pd.value      = 0x00000000;
     regs->adc_ldo_set.bits.bandgap_pd  = 0x0;
     regs->adc_ldo_set.bits.ldo_voltage = 0x4;
+    mdelay(60);
 #endif
 
 #ifdef CONFIG_BOARD_ANALOG_VAD

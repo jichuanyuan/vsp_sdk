@@ -185,7 +185,7 @@ static int uac_audio_in_prepare(void)
             break;
 
         uac_audio_in_irq_multiple++;
-    }
+   }
 
     uac_audio_in_period_time = uac_audio_in_irq_multiple * pcm_value / (VSP_SAMPLE_RATE / 1000);
     return 0;
@@ -758,31 +758,30 @@ static int _CodecInit(void)
 }
 
 //=================================================================================================
-#ifdef CONFIG_VSP_PLC_MODE_WAKEUP_GPIO
+#ifdef CONFIG_VSP_PLC_MODE_STANDBY_GPIO
 static int _ButtonGpioCallbackStandby(unsigned int port, void *pdata)
 {
+    printf("Gpio Standby CB\n");
     VspStandbyStateSet(VSP_STANDBY_STATE_WAIT);
-    GpioDisableTrigger(CONFIG_VSP_PLC_MODE_WAKEUP_GPIO_PORT);
+    GpioDisableTrigger(CONFIG_VSP_PLC_MODE_STANDBY_GPIO_PORT);
     return 0;
 }
-
+#endif
+#ifdef CONFIG_VSP_PLC_MODE_WAKEUP_GPIO
 static int _ButtonGpioCallbackWakeup(unsigned int port, void *pdata)
 {
+    printf("Gpio Wake up CB");
     VspStandbyStateSet(VSP_STANDBY_STATE_AVAD);
     GpioDisableTrigger(CONFIG_VSP_PLC_MODE_WAKEUP_GPIO_PORT);
-
-    if (GpioEnableTrigger(CONFIG_VSP_PLC_MODE_WAKEUP_GPIO_PORT, GPIO_TRIGGER_EDGE_FALLING, _ButtonGpioCallbackStandby, NULL)) {
-        printf(LOG_TAG"GpioEnableTrigger Failed !\n");
-        return -1;
-    }
 
     return 0;
 }
 #endif
 
-#ifdef CONFIG_VSP_PLC_MODE_ENABLE_STANDBY
+#ifdef CONFIG_VSP_PLC_MODE_WAKEUP_AVAD
 static int _StandbyAudioInAvadCallback(uint8_t state, void *priv)
 {
+    printf("Audio In Digital VAD\n");
     VspStandbyStateSet(VSP_STANDBY_STATE_AVAD);
     return 0;
 }
@@ -800,7 +799,9 @@ static int _StandbyInitAudioIn(void)
     }
     return 0;
 }
+#endif
 
+#ifdef CONFIG_VSP_PLC_MODE_ENABLE_STANDBY
 static int _PlcModeSuspend(void)
 {
 #ifdef CONFIG_VSP_PLC_MODE_ENABLE_WATCHDOG
@@ -813,7 +814,12 @@ static int _PlcModeSuspend(void)
     AudioInDone();
     VspSuspendVpa();
 
+#ifdef CONFIG_VSP_PLC_MODE_STANDBY_GPIO
+    GpioDisableTrigger(CONFIG_VSP_PLC_MODE_STANDBY_GPIO_PORT);
+#endif
+#ifdef CONFIG_VSP_PLC_MODE_WAKEUP_AVAD
     _StandbyInitAudioIn();
+#endif
 #ifdef CONFIG_VSP_PLC_MODE_WAKEUP_GPIO
     if (GpioEnableTrigger(CONFIG_VSP_PLC_MODE_WAKEUP_GPIO_PORT, GPIO_TRIGGER_EDGE_FALLING, _ButtonGpioCallbackWakeup, NULL)) {
         printf(LOG_TAG"GpioEnableTrigger Failed !\n");
@@ -825,6 +831,22 @@ static int _PlcModeSuspend(void)
 
 static int _PlcModeResume(void)
 {
+    AUDIO_IN_CONFIG audio_in_config;
+    VspGetSRAMAudioInConfig(&audio_in_config);
+    audio_in_config.record_callback = _PlcAudioInRecordCallback;
+    audio_in_config.avad_callback = NULL;
+    audio_in_config.intr_follow = uac_audio_in_interrupt_follow;
+    if (AudioInInit(&audio_in_config, 0)) {
+        printf(LOG_TAG"Failed to initialize the Audio In Device!\n");
+        return -1;
+    }
+
+#ifdef CONFIG_VSP_PLC_MODE_STANDBY_GPIO
+    if (GpioEnableTrigger(CONFIG_VSP_PLC_MODE_STANDBY_GPIO_PORT, GPIO_TRIGGER_EDGE_FALLING, _ButtonGpioCallbackStandby, NULL)) {
+        printf(LOG_TAG"GpioEnableTrigger Failed !\n");
+        return -1;
+    }
+#endif
     gx_disable_irq();
     _UacInit();
     gx_enable_irq();
@@ -942,6 +964,14 @@ static int _PlcModeInit(VSP_MODE_TYPE prev_mode)
 
     // Start UAC
     _UacInit();
+
+
+#ifdef CONFIG_VSP_PLC_MODE_STANDBY_GPIO
+    if (GpioEnableTrigger(CONFIG_VSP_PLC_MODE_STANDBY_GPIO_PORT, GPIO_TRIGGER_EDGE_FALLING, _ButtonGpioCallbackStandby, NULL)) {
+        printf(LOG_TAG"GpioEnableTrigger Failed !\n");
+        return -1;
+    }
+#endif
     printf(LOG_TAG"Init PLC mode done with %d ms\n", get_time_ms() - start);
     return 0;
 }

@@ -794,17 +794,26 @@ if VSP_HAS_PLC_MODE
 
     if VSP_PLC_MODE_ENABLE_STANDBY
         config VSP_PLC_MODE_WAKEUP_AVAD
-            bool "Standby by AVAD"
+            bool "WakeUp by AVAD"
             select VSP_STANDBY_WAKEUP_AVAD_FUNCTION_ENABLE
-            depends on BOARD_ANALOG_VAD
+            depends on BOARD_DIGITAL_VAD
 
         config VSP_PLC_MODE_WAKEUP_GPIO
-            bool "Standby by GPIO"
+            bool "WakeUp by GPIO"
             select VSP_STANDBY_WAKEUP_GPIO_FUNCTION_ENABLE
 
         if VSP_PLC_MODE_WAKEUP_GPIO
             config VSP_PLC_MODE_WAKEUP_GPIO_PORT
                 int "Wakeup gpio port"
+                default 0
+        endif
+
+        config VSP_PLC_MODE_STANDBY_GPIO
+            bool "Standby by GPIO"
+
+        if VSP_PLC_MODE_STANDBY_GPIO
+            config VSP_PLC_MODE_STANDBY_GPIO_PORT
+                int "Standby gpio port"
                 default 0
         endif
     endif
