@@ -165,6 +165,11 @@ menu "VSP Customize Functions Settings"
             help
                 "Detail:"
 
+        config VSP_CUSTOMIZE_FUNCTION_VOICE_PLAY_DEMO_V1_0
+            bool "v1.0 for voice demo demo"
+            help
+                "Detail:"
+
         source "mcu/vsp/hook/*/hook.name"
         source "mcu/vsp/hook/others/nationalchip_alexa_hook/hook.name"
 

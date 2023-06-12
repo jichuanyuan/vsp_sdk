@@ -131,5 +131,9 @@ ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_IR_COMMUNICATION_DEMO_V1_0) , y)
 hook_objs = vsp/hook/vsp_hook_ir_communication.o
 endif
 
+ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_VOICE_PLAY_DEMO_V1_0) , y)
+hook_objs = vsp/hook/vsp_hook_voice_play_demo_v1_0.o
+endif
+
 -include vsp/hook/*/Makefile
 -include vsp/hook/others/nationalchip_alexa_hook/Makefile
