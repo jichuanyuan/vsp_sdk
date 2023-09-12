@@ -169,7 +169,11 @@ build: lib/libsnpu.a
 endif
 
 ifneq ($(CONFIG_MCU_ENABLE_JTAG_DEBUG), y)
+ifeq ($(CONFIG_MCU_ENABLE_BOOT_TOOL), y)
+build: output/mcu.boot
+else
 build: output/mcu.bin
+endif
 endif
 
 build: export
@@ -213,6 +217,19 @@ endif
 #---------------------------------------------------------------------------------#
 BOOTLOADER_MAGIC_NAND='BB55BB55'
 BOOTLOADER_MAGIC_NOR='AA55AA55'
+BOOTLOADER_MAGIC_UART='08800101'
+LONG=$(INT)$(INT)
+INT='00000000'
+CHAR='00'
+CONFIG_BOOT_DELAY=0
+CONFIG_BOOT_HEADER_SERIAL_BAUD_RATE=7
+CONFIG_STAGE1_SRAM_SIZE=0x8000
+TMP=$(shell printf "%04x" $(CONFIG_BOOT_DELAY))
+BOOT_DELAY=$(shell echo $(TMP) | cut -b 3-4)$(shell echo $(TMP) | cut -b 1-2)
+BOOT_HEAD_SERIAL_BAUD_RATE=$(shell printf "%02x" $(CONFIG_BOOT_HEADER_SERIAL_BAUD_RATE))
+BOOT_HEAD_STAGE1_SIZE=$(shell printf "%08x" $(CONFIG_STAGE1_SRAM_SIZE))
+BOOT_HEAD_UART=$(BOOTLOADER_MAGIC_UART)$(BOOT_DELAY)$(BOOT_HEAD_SERIAL_BAUD_RATE)$(CHAR)$(BOOT_HEAD_STAGE1_SIZE)$(INT)$(LONG)$(LONG)
+PATCH_BOOT_STAGE2_CMD=0xffff0001
 
 ifeq ($(CONFIG_GX8008B), y)
     SOC_STAGE1_SIZE=0x4000
@@ -230,8 +247,27 @@ define CREATE_MCU
 	@mkdir -p output/$1
 	@sed '1i$2' output/TEMP_FILE1 > output/TEMP_FILE2
 	@xxd -r -c4 -p output/TEMP_FILE2 > tmp.bin
-	@./loader_write tmp.bin output/$1/$4 $(SOC_STAGE1_SIZE) $3
+	@./loader_write tmp.bin output/$1/$4 4 $(SOC_STAGE1_SIZE) $3
 	@rm -rf tmp.bin loader_write
+endef
+
+# 生成经过CRC校验的boot文件
+# $1 name (boot)
+# $2 boot_head
+# S3 header_len
+# $4 stage1备份的数量
+# $5 目标文件的名称
+define CREATE_BOOT
+	@gcc scripts/loader_write.c -o loader_write
+	@mkdir -p output/$1
+	@xxd -r -c4 -p output/TEMP_FILE1 > tmp.bin
+	@./loader_write tmp.bin output/TEMP_FILE2 $3 $(CONFIG_STAGE1_SRAM_SIZE) $4
+	@xxd -c4 -p output/TEMP_FILE2 > output/TEMP_FILE3
+	@sed '1i$2' output/TEMP_FILE3 > output/TEMP_FILE4
+	@xxd -r -c4 -p output/TEMP_FILE4 > output/$1/$5
+	@gcc scripts/patch_boot.c -o patch_boot
+	@./patch_boot output/$1/$5 $(PATCH_BOOT_STAGE2_CMD)
+	rm patch_boot tmp.bin loader_write
 endef
 
 output/mcu.bin: output/mcu.elf
@@ -252,10 +288,21 @@ output/mcu.info.txt: output/mcu.elf
 	@echo [$(READELF) dump sections $^]
 	@$(READELF) $^ > $@
 
+output/mcu.boot: output/mcu.elf
+	@echo [$(OBJCOPY) dump $@]
+	@$(OBJCOPY) -O binary --remove-section=.dummy_for_stage1_text_place_hold --remove-section=.dummy_for_stage2_text_place_hold $< $@
+	@xxd -c4 -p $@ > output/TEMP_FILE1
+	@$(call CREATE_BOOT,"boot",$(BOOT_HEAD_UART),0,1,"mcu.boot")
+	@rm -rf output/TEMP_FILE* $@
+
 ifeq ($(CONFIG_MCU_ENABLE_JTAG_DEBUG), y)
 export: output/mcu.elf
 else
+ifeq ($(CONFIG_MCU_ENABLE_BOOT_TOOL), y)
+export: output/mcu.elf output/boot/mcu.boot
+else
 export: output/mcu.elf output/spi_nor/mcu_nor.bin output/spi_nand/mcu_nand.bin output/main/mcu_main.bin output/main/mcu_main.h
+endif
 endif
 	@echo "[Exporting $^]"
 	@cp -f $^ ../output

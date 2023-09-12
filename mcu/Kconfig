@@ -205,6 +205,19 @@ comment ""
 
 source "mcu/boot/Kconfig"
 
+config MCU_ENABLE_SPL_INTC
+    bool
+    default n
+
+config MCU_ENABLE_BOOT_TOOL
+    bool "Enable BOOT TOOL(boot from usb/uart)"
+    depends on GX8008B
+    select MCU_ENABLE_SPL_INTC
+    select MCU_UDC_ENABLED
+    default n
+    help
+      make .boot file for bootx
+
 comment ""
 
 config MCU_ENABLE_XIP

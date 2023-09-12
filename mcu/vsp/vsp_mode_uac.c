@@ -276,7 +276,12 @@ static int _UacDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
 #endif
 
 #if defined (CONFIG_VSP_UAC_MODE_ENABLE_AUDIO_OUT) && !defined (CONFIG_VSP_UAC_MODE_AUDIO_OUT_SOURCE_FROM_CUSTOM) && !defined (CONFIG_VSP_UAC_MODE_AUDIO_OUT_SOURCE_FROM_NULL)
+#ifdef CONFIG_VSP_UAC_WORKS_ON_SRAM
             VSP_CONTEXT_HEADER *ctx_header = VspGetSRAMContextHeader();
+#else
+            VSP_CONTEXT_HEADER *ctx_header = VspGetDDRContextHeader();
+#endif
+
 #ifdef CONFIG_VSP_UAC_MODE_AUDIO_OUT_SOURCE_FROM_SPK
             void *play_addr = (void *)((unsigned int)VspProcessGetSpkFrame(context, 0, 0) - (unsigned int)ctx_header->spk_buffer);
 #elif defined(CONFIG_VSP_UAC_MODE_AUDIO_OUT_SOURCE_FROM_RX)
@@ -288,7 +293,22 @@ static int _UacDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
             unsigned int channel = CONFIG_VSP_UAC_MODE_AUDIO_OUT_SOURCE_FROM_OUTPUT_CHANNEL;
             void *play_addr = (void *)((unsigned int)VspProcessGetOutFrame(context, channel, 0) - (unsigned int)ctx_header->ctx_buffer);
 #endif
-            int play_size = VSP_SAMPLES_PER_CONTEXT * sizeof(SAMPLE) / 8 * 8;
+
+#ifdef CONFIG_VSP_UAC_MODE_AUDIO_OUT_SAMPLE_RATE_48K
+            int play_size = 48000 * ctx_header->frame_num_per_context * ctx_header->frame_length / 1000 * sizeof(SAMPLE);
+#elif defined(CONFIG_VSP_UAC_MODE_AUDIO_OUT_SAMPLE_RATE_32K)
+            int play_size = 32000 * ctx_header->frame_num_per_context * ctx_header->frame_length / 1000 * sizeof(SAMPLE);
+#elif defined(CONFIG_VSP_UAC_MODE_AUDIO_OUT_SAMPLE_RATE_16K)
+            int play_size = 16000 * ctx_header->frame_num_per_context * ctx_header->frame_length / 1000 * sizeof(SAMPLE);
+#elif defined(CONFIG_VSP_UAC_MODE_AUDIO_OUT_SAMPLE_RATE_8K)
+            int play_size = 8000 * ctx_header->frame_num_per_context * ctx_header->frame_length / 1000 * sizeof(SAMPLE);
+#endif
+
+#if defined(CONFIG_VSP_UAC_MODE_AUDIO_OUT_CHANNEL_TYPE_STEREO)
+            play_size = play_size * 2 / 8 * 8;
+#elif defined(CONFIG_VSP_UAC_MODE_AUDIO_OUT_CHANNEL_TYPE_MONO)
+            play_size = play_size / 8 * 8;
+#endif
 
 #define CONTEXT_NUM_SKIP_AT_START (3000 / (VSP_FRAME_LENGTH * CONFIG_VSP_FRAME_NUM_PER_CONTEXT)) // Skip for 3000 milliseconds after startup
             if(context->ctx_index >= CONTEXT_NUM_SKIP_AT_START)
@@ -1549,7 +1569,11 @@ static void _UacConfig(uac_core_config_t *config, UAC2_CHANNEL_CONFIG *playback,
     aout_buff_len                = config->aout_buff_len;
 #else
 # ifdef CONFIG_VSP_UAC_MODE_PLAYBACK_AUDIO_BUFF_RX_BUFFER
+#ifdef CONFIG_VSP_UAC_WORKS_ON_SRAM
     VSP_CONTEXT_HEADER *ctx_header = VspGetSRAMContextHeader();
+#else
+    VSP_CONTEXT_HEADER *ctx_header = VspGetDDRContextHeader();
+#endif
     config->aout_buff            = DEV_TO_MCU(ctx_header->rx_buffer);
     config->aout_buff_len        = ctx_header->rx_buffer_size;
     config->playback_policy      = UAC_CORE_PLAYBACK_PTR_CONTINUE_WHEN_START;
@@ -1586,13 +1610,22 @@ static void _UacConfig(uac_core_config_t *config, UAC2_CHANNEL_CONFIG *playback,
 void _playback_wtr_sync_audioin(void)
 {
 #define PCM_SIZE_1MS    (sizeof(SAMPLE) * VSP_SAMPLE_RATE / 1000)
+    AUDIO_IN_CONFIG audio_in_config;
+#ifdef CONFIG_VSP_UAC_WORKS_ON_SRAM
+    VspGetSRAMAudioInConfig(&audio_in_config);
     VSP_CONTEXT_HEADER *ctx_header = VspGetSRAMContextHeader();
+#else
+    VspGetDDRAudioInConfig(&audio_in_config);
+    VSP_CONTEXT_HEADER *ctx_header = VspGetDDRContextHeader();
+#endif
     unsigned int rx_buffer_size = ctx_header->rx_buffer_size;
+    unsigned int rx_and_mic_buffer_ratio = ctx_header->rx_buffer_size / audio_in_config.channel_size;
     unsigned int current_mic_offset = AudioInGetMicSdcAddr();
     unsigned int audioin_pcm_size = AudioInGetFramePcmNum() * sizeof(SAMPLE);
     unsigned int gap_mic_between_and_w_ptr_ms = PCM_SIZE_1MS * CONFIG_VSP_UAC_MODE_RX_BUFFER_GAP_BETWEEN_MIC_AND_PALYBACK_MS;
     unsigned int size_between_mic_and_ref = CONFIG_VSP_UAC_CONTEXT_OFFSET_BETWEEN_MIC_AND_REF * VSP_SAMPLES_PER_CONTEXT * sizeof(SAMPLE);
     unsigned int w_ptr = (current_mic_offset + audioin_pcm_size + gap_mic_between_and_w_ptr_ms - size_between_mic_and_ref + rx_buffer_size) % rx_buffer_size;
+    w_ptr *= rx_and_mic_buffer_ratio;
     set_w_ptr(w_ptr);
 }
 
@@ -1639,7 +1672,11 @@ static int _UacAudioOutInit(void)
     buffer_config.channel_type = AUDIO_OUT_CHANNEL_STEREO;
 #endif
 
+#ifdef CONFIG_VSP_UAC_WORKS_ON_SRAM
     VSP_CONTEXT_HEADER *ctx_header = VspGetSRAMContextHeader();
+#else
+    VSP_CONTEXT_HEADER *ctx_header = VspGetDDRContextHeader();
+#endif
 
 #if defined (CONFIG_VSP_UAC_MODE_AUDIO_OUT_SOURCE_FROM_RX)
     buffer_config.buffer_addr = (const short *) ctx_header->rx_buffer;

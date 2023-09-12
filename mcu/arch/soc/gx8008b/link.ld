@@ -17,6 +17,12 @@
 #define STAGE2_XIP_TEXT    *(.xip.text*)
 #define STAGE2_XIP_RODATA  *(.xip.rodata*)
 
+#ifdef CONFIG_MCU_ENABLE_BOOT_TOOL
+#define BOOT_HEADER 0
+#else
+#define BOOT_HEADER 4
+#endif
+
 #ifdef CONFIG_MCU_ENABLE_JTAG_DEBUG
 # define STAGE1_SRAM_TEXT_LMA
 # define STAGE1_SRAM_DATA_LMA
@@ -27,13 +33,13 @@
 # define STAGE1_SRAM_TEXT_LMA  AT(0)
 # define STAGE1_SRAM_DATA_LMA  AT(SIZEOF(.stage1_sram_text))
 # ifdef CONFIG_MCU_ENABLE_XIP
-#  define STAGE2_XIP_TEXT_LMA  AT(LENGTH(stage1_dram)-4)
-#  define STAGE2_SRAM_TEXT_LMA AT(LENGTH(stage1_dram)-4+SIZEOF(.stage2_xip_text))
-#  define STAGE2_SRAM_DATA_LMA AT(LENGTH(stage1_dram)-4+SIZEOF(.stage2_xip_text)+SIZEOF(.stage2_sram_text))
+#  define STAGE2_XIP_TEXT_LMA  AT(LENGTH(stage1_dram)-BOOT_HEADER)
+#  define STAGE2_SRAM_TEXT_LMA AT(LENGTH(stage1_dram)-BOOT_HEADER+SIZEOF(.stage2_xip_text))
+#  define STAGE2_SRAM_DATA_LMA AT(LENGTH(stage1_dram)-BOOT_HEADER+SIZEOF(.stage2_xip_text)+SIZEOF(.stage2_sram_text))
 # else
 #  define STAGE2_XIP_TEXT_LMA
-#  define STAGE2_SRAM_TEXT_LMA AT(LENGTH(stage1_dram)-4)
-#  define STAGE2_SRAM_DATA_LMA AT(LENGTH(stage1_dram)-4+SIZEOF(.stage2_sram_text))
+#  define STAGE2_SRAM_TEXT_LMA AT(LENGTH(stage1_dram)-BOOT_HEADER)
+#  define STAGE2_SRAM_DATA_LMA AT(LENGTH(stage1_dram)-BOOT_HEADER+SIZEOF(.stage2_sram_text))
 # endif
 #endif
 
@@ -58,9 +64,49 @@ SECTIONS
         boot/boot_*.o(.text*)
         CONFIG_BOARD_PATH/boot_board.o(.text*)
 
+#ifdef CONFIG_MCU_ENABLE_BOOT_TOOL
+        base/src/ctype.o(.text*)
+        base/src/string.o(.text*)
+        base/src/string.o(.sram.text*)
+        base/src/div64.o(.text*)
+        base/src/vsprintf.o(.text*)
+        base/src/litelibc.o(.text*)
+
+        drivers/counter/counter_delay.o(.text*)
+        drivers/counter/counter_timer.o(.text*)
+        drivers/intc/drv_intc.o(.text*)
+        drivers/intc/drv_intc.o(.sram.text*)
+        drivers/udc/core/udc_eva.o(.text*)
+        drivers/udc/udc_comdev_config.o(.text*)
+        drivers/udc/usbboot/usbboot.o(.text*)
+        drivers/clock/clock.o(.text*)
+# ifdef CONFIG_MCU_BUILD_SCHEMA_OPTIMIZED_SIZE
+        *_csky_case_uqi.o(.text*)
+        *_csky_case_uhi.o(.text*)
+# endif
+#endif
+
         arch/mcu/csky/ck802/boot.o(.rodata*)
         boot/boot_*.o(.rodata*)
         CONFIG_BOARD_PATH/boot_board.o(.rodata*)
+
+
+#ifdef CONFIG_MCU_ENABLE_BOOT_TOOL
+        base/src/ctype.o(.rodata*)
+        base/src/string.o(.rodata*)
+        base/src/div64.o(.rodata*)
+        base/src/vsprintf.o(.rodata*)
+        base/src/litelibc.o(.rodata*)
+
+        drivers/counter/counter_delay.o(.rodata*)
+        drivers/counter/counter_timer.o(.rodata*)
+        drivers/intc/drv_intc.o(.rodata*)
+        drivers/udc/core/udc_eva.o(.rodata*)
+        drivers/udc/udc_comdev_config.o(.rodata*)
+        drivers/udc/usbboot/usbboot.o(.rodata*)
+        drivers/clock/clock.o(.rodata*)
+#endif
+
         . = ALIGN(4);
         _stage1_sram_end_text = .;
     } > stage1_iram
@@ -77,6 +123,23 @@ SECTIONS
         arch/mcu/csky/ck802/boot.o(.data*)
         boot/boot_*.o(.data*)
         CONFIG_BOARD_PATH/boot_board.o(.data*)
+
+#ifdef CONFIG_MCU_ENABLE_BOOT_TOOL
+        base/src/ctype.o(.data*)
+        base/src/string.o(.data*)
+        base/src/div64.o(.data*)
+        base/src/vsprintf.o(.data*)
+        base/src/litelibc.o(.data*)
+
+        drivers/counter/counter_delay.o(.data*)
+        drivers/counter/counter_timer.o(.data*)
+        drivers/intc/drv_intc.o(.data*)
+        drivers/udc/core/udc_eva.o(.data*)
+        drivers/udc/udc_comdev_config.o(.data*)
+        drivers/udc/usbboot/usbboot.o(.data*)
+        drivers/clock/clock.o(.data*)
+#endif
+
         . = ALIGN(4);
         _stage1_sram_end_data_ = .;
     } > stage1_dram

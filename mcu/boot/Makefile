@@ -13,6 +13,7 @@ boot_objs += boot/boot_padmux.o
 boot_objs += boot/boot_gpio.o
 boot_objs += boot/boot_spi_nor.o
 boot_objs += boot/boot_delay.o
+boot_objs += boot/boot_usb.o
 
 ifeq ($(CONFIG_GX8008B), y)
     boot_objs += boot/boot_flash_spi.o

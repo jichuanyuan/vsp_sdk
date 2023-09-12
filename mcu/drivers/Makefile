@@ -130,6 +130,7 @@ dev_objs += drivers/udc/acm/f_acm.o
 dev_objs += drivers/udc/ms/ms_gx.o
 dev_objs += drivers/udc/naked/pseudo_msg.o
 dev_objs += drivers/udc/naked/crc32.o
+dev_objs += drivers/udc/usbboot/usbboot.o
 ## udc like serial
 dev_objs += drivers/udc/ls/ls.o
 ## udc

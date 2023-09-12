@@ -30,7 +30,7 @@ XTENSA_BIN      = $(XTENSA)/XtDevTools/install/tools/$(XPLORER_VERSION)/XtensaTo
 
 #=================================================================================#
 # Toolchain Configurations
-AR              = $(XTENSA_BIN)/xt-ar
+AR              = $(subst ",, $(XTENSA_BIN)/xt-ar)
 
 #$(subst FROM, TO, TEXT)，即将字符串TEXT中的子串FROM变为TO。
 ifeq ($(CONFIG_GXHifi4_170719A_G1708), y)

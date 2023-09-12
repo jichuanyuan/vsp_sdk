@@ -177,7 +177,6 @@ static int uac_audio_in_prepare(void)
 {
     volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
     unsigned int pcm_value = regs->pcm_num.value;
-
     // round up
     pcm_value = (pcm_value + (AUDIO_IN_PCM_ALIGN_SIZE - 1)) / AUDIO_IN_PCM_ALIGN_SIZE * AUDIO_IN_PCM_ALIGN_SIZE;
     while (1) {
@@ -753,6 +752,7 @@ static int _CodecInit(void)
 #define _PCM1IN_CONFIG_ NULL
 #endif
     AudioOutInit(_PCM1IN_CONFIG_, _BUFFER_CONFIG_);
+    AudioOutSetVolume(AUDIO_OUT_ROUTE_BUFFER, 0);
 #endif
     return 0;
 }

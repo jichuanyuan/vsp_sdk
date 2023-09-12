@@ -33,6 +33,9 @@
 #define     MCU_REG_BASE_UART0       0xa0308000
 #define     MCU_REG_BASE_UART1       0xa0309000
 #define     MCU_REG_BASE_CONFIG      0xa030a000
+#define     MCU_REG_BASE_WDT_REG0    0xa030a100
+#define     MCU_REG_BASE_WDT_REG1    0xa030a104
+#define     MCU_REG_BASE_WDT_REG2    0xa030a108
 #define     MCU_REG_BASE_AOUT_CODEC  0xa030a1a4
 #define     MCU_REG_BASE_INTC_SHARED 0xa030a208
 #define     MCU_REG_BASE_WAKE_SOURCE 0xa030a210

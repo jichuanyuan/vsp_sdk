@@ -459,9 +459,9 @@ if VSP_HAS_UAC_MODE
             default VSP_UAC_MODE_PLAYBACK_AUDIO_BUFF_CUSTOM_BUFFER
 
             config VSP_UAC_MODE_PLAYBACK_AUDIO_BUFF_CUSTOM_BUFFER
-               bool "Custom (old)"
+               bool "Custom"
             config VSP_UAC_MODE_PLAYBACK_AUDIO_BUFF_RX_BUFFER
-               bool "Rx Buff er (just mono)"
+               bool "Rx Buffer"
         endchoice
 
         if VSP_UAC_MODE_PLAYBACK_AUDIO_BUFF_RX_BUFFER
@@ -472,7 +472,7 @@ if VSP_HAS_UAC_MODE
 
             config VSP_UAC_MODE_RX_BUFFER_GAP_BETWEEN_MIC_AND_PALYBACK_MS
                int "Gap Between Mic And Playback (unit of ms)"
-               default 1
+               default 10
                range 0  100
         endif
 
@@ -486,7 +486,7 @@ if VSP_HAS_UAC_MODE
 
     menuconfig VSP_UAC_MODE_ENABLE_AUDIO_OUT
         bool "Enable Audio Out"
-        default y
+        default n
 
     if VSP_UAC_MODE_ENABLE_AUDIO_OUT
         choice

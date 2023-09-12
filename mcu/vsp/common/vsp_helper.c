@@ -58,12 +58,12 @@ short * VspProcessGetRxFrame(VSP_CONTEXT *context, unsigned int channel_num, int
     VSP_CONTEXT_HEADER *ctx_header  =  VspGetSRAMContextHeader();
     int frame_length                = ctx_header->frame_length * ctx_header->sample_rate / 1000;
     int frame_num_per_channel       = ctx_header->frame_num_per_channel;
-    int frame_length_per_channel    = frame_length * frame_num_per_channel;
+    // int frame_length_per_channel    = frame_length * frame_num_per_channel;
     int current_frame_index         = context->frame_index % frame_num_per_channel;
     short *rx_frame_buffer          = NULL;
 
     if (current_frame_index + frame_index < 0) return NULL;
-    rx_frame_buffer = ctx_header->rx_buffer + channel_num * frame_length_per_channel + (current_frame_index + frame_index) * frame_length;
+    rx_frame_buffer = ctx_header->rx_buffer + (current_frame_index + frame_index) * ctx_header->rx_num * frame_length;
 
     return rx_frame_buffer;
 }
@@ -73,12 +73,12 @@ short * VspProcessGetSpkFrame(VSP_CONTEXT *context, unsigned int channel_num, in
     VSP_CONTEXT_HEADER *ctx_header  =  VspGetSRAMContextHeader();
     int frame_length                = ctx_header->frame_length * ctx_header->sample_rate / 1000;
     int frame_num_per_channel       = ctx_header->frame_num_per_channel;
-    int frame_length_per_channel    = frame_length * frame_num_per_channel;
+    // int frame_length_per_channel    = frame_length * frame_num_per_channel;
     int current_frame_index         = context->frame_index % frame_num_per_channel;
     short *spk_frame_buffer         = NULL;
 
     if (current_frame_index + frame_index < 0) return NULL;
-    spk_frame_buffer = ctx_header->spk_buffer + channel_num * frame_length_per_channel + (current_frame_index + frame_index) * frame_length;
+    spk_frame_buffer = ctx_header->spk_buffer + (current_frame_index + frame_index) * ctx_header->spk_num  * frame_length;
 
     return spk_frame_buffer;
 }

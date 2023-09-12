@@ -13,7 +13,7 @@
 #include <string.h>
 #include <board_config.h>
 #include <multi_button.h>
-
+#include <driver/audio_out.h>
 #define LOG_TAG "[HOOK]"
 
 
@@ -23,6 +23,27 @@
 #define BUTTON_SWITCH_MODE 0
 //=================================================================================================
 // Hook Event Process
+void SrpLedOn(void)
+{
+    GpioSetLevel(5, GPIO_LEVEL_LOW);
+    GpioSetLevel(6, GPIO_LEVEL_LOW);
+    GpioSetLevel(7, GPIO_LEVEL_LOW);
+}
+
+void SrpLedOff(void)
+{
+    GpioSetLevel(5, GPIO_LEVEL_HIGH);
+    GpioSetLevel(6, GPIO_LEVEL_HIGH);
+    GpioSetLevel(7, GPIO_LEVEL_HIGH);
+}
+
+void SrpLedInit(void)
+{
+    GpioSetDirection(5, GPIO_DIRECTION_OUTPUT);
+    GpioSetDirection(6, GPIO_DIRECTION_OUTPUT);
+    GpioSetDirection(7, GPIO_DIRECTION_OUTPUT);
+}
+
 static struct Button switch_mode;
 
 static uint8_t _ReadSwitchModeGpio(void)
@@ -31,7 +52,8 @@ static uint8_t _ReadSwitchModeGpio(void)
 }
 
 
-int flag = 0x55;
+static int flag = 0x55;
+static int aout_vol = 1;
 void _ButtonSwitchModeCallback(void* btn)
 {
     VSP_MSG_MCU_DSP message;
@@ -41,7 +63,16 @@ void _ButtonSwitchModeCallback(void* btn)
     message.header.size  = sizeof(VMB_MD_SET_PARAM) / sizeof(unsigned int);
     message.set_param.param_addr = (void *)MCU_TO_DEV(&flag);
     message.set_param.param_size = sizeof(flag);
-
+    if(aout_vol) {
+        printf("no algorithm\n");
+        // AudioOutSetVolume(AUDIO_OUT_ROUTE_BUFFER, 0);
+        SrpLedOff();
+    } else {
+        printf("srp algorithm\n");
+        SrpLedOn();
+        // AudioOutSetVolume(AUDIO_OUT_ROUTE_BUFFER, 0);
+    }
+    aout_vol ^= 1;
     DspPostVspMessage((unsigned int *)&message, message.header.size + 1);
 }
 
@@ -53,9 +84,10 @@ static void multi_button_init(void)
     button_start(&switch_mode);
 }
 
-
 int HookProcessInit(void) {
     multi_button_init();
+    SrpLedInit();
+    SrpLedOn();
     return 0;
 }
 

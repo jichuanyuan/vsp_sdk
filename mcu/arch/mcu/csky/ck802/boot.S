@@ -32,17 +32,19 @@ boot_abs_start:
     mtcr    r3, vbr
 
 # Boot should have its seperated bss section
-#   lrw     r5, _end_boot_bss_
-#   lrw     r6, _start_boot_bss_
-#   cmphs   r6, r5
-#   bt      boot_stack_set
-#   xor     r4, r4
+#ifdef CONFIG_MCU_ENABLE_BOOT_TOOL
+   lrw     r5, _end_bss_
+   lrw     r6, _start_bss_
+   cmphs   r6, r5
+   bt      boot_stack_set
+   xor     r4, r4
 
-#clear_bss:
-#   st      r4, (r6)
-#   addi    r6, 4
-#   cmphs   r6, r5
-#   bf      clear_bss               # if (r6<r5)
+clear_bss:
+   st      r4, (r6)
+   addi    r6, 4
+   cmphs   r6, r5
+   bf      clear_bss               # if (r6<r5)
+#endif
 
 boot_stack_set:
     lrw     r3, CONFIG_STAGE1_STACK
@@ -90,7 +92,7 @@ boot_abs_restart:
 .endm
 
 vec80:                      # tcim
-#if 0 //CONFIG_GX_INTC
+#ifdef CONFIG_MCU_ENABLE_SPL_INTC
     push_stack
     bsr     gx_irq_handler /* exception   VSR.*/
     pop_stack
@@ -100,7 +102,7 @@ vec80:                      # tcim
 #endif
 
 vec84:
-#if 0 //def CONFIG_GX_INTC
+#ifdef CONFIG_MCU_ENABLE_SPL_INTC
     push_stack
     bsr     gx_fiq_handler/* exception   VSR.*/
     pop_stack

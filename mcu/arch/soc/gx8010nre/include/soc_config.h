@@ -40,8 +40,70 @@
 /*
  * Clock Configuration
  */
-#define CONFIG_DTO_INPUT               1200000000
-#define CONFIG_APB2_CLK                12000000
+#ifdef CONFIG_XTAL_FREQUENCE_24_576M
+# define _XTAL_FREQ_ (24576000)
+#elif (defined CONFIG_XTAL_FREQUENCE_12M)
+# define _XTAL_FREQ_ (12000000)
+#elif (defined CONFIG_XTAL_FREQUENCE_12_288M)
+# define _XTAL_FREQ_ (12288000)
+#elif (defined CONFIG_XTAL_FREQUENCE_6_144M)
+# define _XTAL_FREQ_ (6144000)
+#endif
+
+#ifdef CONFIG_PLL_FREQUENCE_2457_6M
+# define _PLL_FREQ_ (0)
+#elif (defined CONFIG_PLL_FREQUENCE_1200M)
+# define _PLL_FREQ_ (1200000000)
+#elif (defined CONFIG_PLL_FREQUENCE_1228_8M)
+# define _PLL_FREQ_ (1228800000)
+#elif (defined CONFIG_PLL_FREQUENCE_786_432M)
+# define _PLL_FREQ_ (786432000)
+#elif (defined CONFIG_PLL_FREQUENCE_761_856M)
+# define _PLL_FREQ_ (761856000)
+#elif (defined CONFIG_PLL_FREQUENCE_600M)
+    #if (defined CONFIG_XTAL_FREQUENCE_12M)
+        # define _PLL_FREQ_ (600000000)
+    #else
+        # define _PLL_FREQ_ (602112000)
+    #endif
+#elif (defined CONFIG_PLL_FREQUENCE_408M)
+    #if (defined CONFIG_XTAL_FREQUENCE_12M)
+        # define _PLL_FREQ_ (408000000)
+    #elif (defined CONFIG_XTAL_FREQUENCE_24_576M)
+        # define _PLL_FREQ_ (409600000)
+    #else
+        # define _PLL_FREQ_ (405504000)
+    #endif
+#elif (defined CONFIG_PLL_FREQUENCE_300M)
+    #if (defined CONFIG_XTAL_FREQUENCE_12M)
+        # define _PLL_FREQ_ (300000000)
+    #else
+        # define _PLL_FREQ_ (301056000)
+    #endif
+#elif (defined CONFIG_PLL_FREQUENCE_201M)
+    #if (defined CONFIG_XTAL_FREQUENCE_12M)
+        # define _PLL_FREQ_ (201000000)
+    #else
+        # define _PLL_FREQ_ (202752000)
+    #endif
+#elif (defined CONFIG_PLL_FREQUENCE_102M)
+    #if (defined CONFIG_XTAL_FREQUENCE_12M)
+        # define _PLL_FREQ_ (102000000)
+    #else
+        # define _PLL_FREQ_ (102912000)
+    #endif
+#elif (defined CONFIG_PLL_FREQUENCE_90M)
+    #if (defined CONFIG_XTAL_FREQUENCE_12M)
+        # define _PLL_FREQ_ (90000000)
+    #else
+        # define _PLL_FREQ_ (90624000)
+    #endif
+#else
+# define _PLL_FREQ_ (1200000000)
+#endif
+
+#define CONFIG_DTO_INPUT               _PLL_FREQ_
+#define CONFIG_APB2_CLK                _XTAL_FREQ_
 #define CONFIG_GPIO_CLK                150000000
 #define CONFIG_WDT_SYS_CLK             CONFIG_APB2_CLK
 

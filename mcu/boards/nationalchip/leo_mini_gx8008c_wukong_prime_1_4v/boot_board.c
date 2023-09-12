@@ -19,7 +19,6 @@
 #define   PLL_ARM_CONFIG_BASE      0xcc
 #define   CONFIG_CLOCK_DIV_CONFIG  0x24
 #define   CONFIG_CLOCK_DIV_CONFIG2 0x178
-#define   CONFIG_CLOCK_DIV_CONFIG  0x24
 #define   ROM_GETCH_VARIABLE_ADDR  0xa0103adc
 #define   USB_CONFIG4              0x110
 
@@ -168,7 +167,11 @@ void gx_setup_pll_full_controller(void)
     }
 
     //clock audio in select MUX
+#if _XTAL_FREQ_ ==12000000 // 时钟源来自晶振时，audio pll 的时钟源选DTO，可提高ADC精度
     *(volatile unsigned int*)(CONFIG_BASE+CONFIG_SOURCE_SEL) |=  (1<<31);
+#else // 时钟源来自其他模块时，audio pll 选相同时钟源，保持同步
+    *(volatile unsigned int*)(CONFIG_BASE+CONFIG_SOURCE_SEL) &=  ~(1<<31);
+#endif
 
 	if (((*(volatile unsigned int*)(CONFIG_BASE + PLL_AUDIO_CONFIG_BASE) >> 14) & 0x1) == 0)
 		*(volatile unsigned int*)(CONFIG_BASE+CONFIG_SOURCE_SEL) |=  (1<<26);  //选择时钟来自audio PLL

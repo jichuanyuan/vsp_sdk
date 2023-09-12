@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <common.h>
 
+#include <base_addr.h>
 #include <driver/clock.h>
 #include <driver/irq.h>
 #include <driver/multicore_lock.h>
@@ -34,6 +35,10 @@
 
 void ClockInit(void)
 {
+#ifdef CONFIG_MCU_ENABLE_BOOT_TOOL
+    return ;
+#endif
+
     *(volatile unsigned int *)(CONFIG_BASE + SRAM_CLK_GATE) = 0x01;
     *(volatile unsigned int *)(CONFIG_BASE + MCU_CLK_GATE) = MCU_IDLE_CLK_GATE;
     ClockDisable(CLOCK_MODULES);
@@ -74,6 +79,7 @@ typedef struct {
     unsigned int pll_audio_m;
 
     unsigned int audio_in_div;
+    unsigned int wakeup_source;
 }CLOCK_INFO;
 
 static void _ClockPllConfig(unsigned int pll, unsigned int od, unsigned int n, unsigned int m)
@@ -107,6 +113,7 @@ static int _ClockWakeupHandler(int status, void *pdata)
 {
     unsigned int config_pll_in;
     CLOCK_INFO *clock_info = (CLOCK_INFO *)pdata;
+    clock_info->wakeup_source = status;
 
     *(volatile unsigned int *)(CONFIG_BASE + CLK_CONFIG_PLL_DTO) &= ~(1 << 14);
     while(1) {
@@ -177,5 +184,5 @@ WAKEUP_SOURCE ClockSleep(WAKEUP_SOURCE wakeup_source)
 
     gx_request_wake(wakeup_source, _ClockWakeupHandler, &clock_info);
 
-    return wakeup_source;
+    return (WAKEUP_SOURCE)(clock_info.wakeup_source);
 }

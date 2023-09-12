@@ -150,10 +150,6 @@ int VspStackInit(void)
 
 int main(int argc, char **argv)
 {
-    /* clear BSS section */
-    extern int _start_bss_ , _end_bss_;
-    memset(&_start_bss_, 0, (uint32_t)&_end_bss_ - (uint32_t)&_start_bss_);
-
 #ifdef CONFIG_MCU_ENABLE_STACK_MONITORING
     VspStackInit();
 #endif

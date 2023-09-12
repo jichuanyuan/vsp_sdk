@@ -18,10 +18,10 @@
  */
 #define CONFIG_BOARD_PATH           boards/nationalchip/leo_mini_gx8008c_wukong_prime_1_4v
 
-#define CONFIG_DW_UART0_CLK         192000000
-#define CONFIG_DW_UART1_CLK         192000000
+#define CONFIG_DW_UART0_CLK         ((_PLL_FREQ_ > 700000000) ? 192000000 : (_PLL_FREQ_ > 200000000 ? 58982400 : 44236800))
+#define CONFIG_DW_UART1_CLK         ((_PLL_FREQ_ > 700000000) ? 192000000 : (_PLL_FREQ_ > 200000000 ? 58982400 : 44236800))
 
-# define CONFIG_SPL_DESIGNWARE_UART_CLKDIV ((CONFIG_DW_UART1_CLK + (8 * 115200)) / (16 * 115200)) // stage1 打印控制
+#define CONFIG_SPL_DESIGNWARE_UART_CLKDIV ((CONFIG_DW_UART1_CLK + (8 * 115200)) / (16 * 115200)) // stage1 打印控制
 #define CONFIG_SPL_DESIGNWARE_UART_CLKDLF ((unsigned int)(((CONFIG_DW_UART1_CLK % (16 * 115200) * 1.0) / (16 * 115200) * (1 << 4))))
 
 #define CONFIG_SERIAL_PORT          1
@@ -32,13 +32,18 @@
 #define CONFIG_FLASH_SPI_CLK_SRC        _FLASH_FREQ_ /* 50MHz */
 #define CONFIG_SF_DEFAULT_CLKDIV        2            /* 分频数必须为偶数且非0 */
 #define CONFIG_SF_DEFAULT_SPEED         (CONFIG_FLASH_SPI_CLK_SRC / CONFIG_SF_DEFAULT_CLKDIV)
+
+#ifdef CONFIG_XTAL_FREQUENCE_12M
+#define CONFIG_SF_SAMPLE_DELAY          1
+#else
 #define CONFIG_SF_SAMPLE_DELAY          (CONFIG_FLASH_SPI_CLK_SRC <= 150000000 ? 1 : 2)
+#endif
 
 #define CONFIG_SF_DEFAULT_CS            0
 #define CONFIG_SF_DEFAULT_MODE          0
 
 /*GENERAL_SPI*/
-#define CONFIG_GENERAL_SPI_CLK_SRC      200000000
+#define CONFIG_GENERAL_SPI_CLK_SRC      ((_PLL_FREQ_ > 400000000) ? 200000000 : (_PLL_FREQ_ > 200000000 ? 100000000 : (_PLL_FREQ_ / 2)))
 #define CONFIG_GENERAL_SPI_BUS_SN       0
 
 /* GPIO Settings */
@@ -59,7 +64,7 @@
 #elif (defined CONFIG_MCU_FREQUENCE_50M)
 # define _MCU_FREQ_ (50000000)
 #else
-# define _MCU_FREQ_ (150000000)
+# error "MCU Frequence Is Error !!!"
 #endif
 
 #ifdef CONFIG_DSP_FREQUENCE_400M
@@ -79,7 +84,7 @@
 #elif (defined CONFIG_DSP_FREQUENCE_50M)
 # define _DSP_FREQ_ (50000000)
 #else
-# define _DSP_FREQ_ (400000000)
+# error "DSP Frequence Is Error !!!"
 #endif
 
 #ifdef CONFIG_SRAM_FREQUENCE_150M
@@ -91,19 +96,19 @@
 #elif (defined CONFIG_SRAM_FREQUENCE_50M)
 # define _SRAM_FREQ_ (50000000)
 #else
-# define _SRAM_FREQ_ (150000000)
+# error "Sram Frequence Is Error !!!"
 #endif
 
-#ifdef CONFIG_FLASHE_FREQUENCE_200M
+#ifdef CONFIG_FLASH_FREQUENCE_200M
 # define _FLASH_FREQ_ (200000000)
-#elif (defined CONFIG_FLASHE_FREQUENCE_150M)
+#elif (defined CONFIG_FLASH_FREQUENCE_150M)
 # define _FLASH_FREQ_ (150000000)
-#elif (defined CONFIG_FLASHE_FREQUENCE_100M)
+#elif (defined CONFIG_FLASH_FREQUENCE_100M)
 # define _FLASH_FREQ_ (100000000)
-#elif (defined CONFIG_FLASHE_FREQUENCE_50M)
+#elif (defined CONFIG_FLASH_FREQUENCE_50M)
 # define _FLASH_FREQ_ (50000000)
 #else
-# define _FLASH_FREQ_ (200000000)
+# error "Flash Frequence Is Error !!!"
 #endif
 
 #if 0

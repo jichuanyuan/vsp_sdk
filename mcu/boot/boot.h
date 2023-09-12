@@ -58,5 +58,6 @@ int BootLoadUartImage(void);
 int BootLoadRamImage(void);
 int BootLoadSpiNorImage(void);
 int BootLoadSpiNandImage(void);
+int BootLoadUsbImage(void);
 
 #endif  /* __BOOT_H__ */

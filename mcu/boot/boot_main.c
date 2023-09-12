@@ -17,6 +17,9 @@ BOOT_INFO boot_info;
 static BOOT_DEVICE _BootDevice(void)
 {
     volatile BOOT_MODE *mode = (volatile BOOT_MODE *)MISC_REG_BOOT_MODE;
+#ifdef CONFIG_GX8008B
+    unsigned int usb_boot_reg_addr = MCU_REG_BASE_WDT_REG0;
+#endif
 
     if(mode->flash_boot == BOOT_MODE_SPI_NAND)
         return BOOT_DEVICE_SPINAND;
@@ -31,10 +34,19 @@ static BOOT_DEVICE _BootDevice(void)
         boot_info.info.uart.uart_boot_port = mode->uart_boot_port;
 #endif
         return BOOT_DEVICE_UART;
-    } else if(mode->usb_boot == BOOT_MODE_USB_HIGH)
+    } else if(mode->usb_boot == BOOT_MODE_USB_HIGH) {
+#ifdef CONFIG_GX8008B
+        if (*(volatile unsigned int *)usb_boot_reg_addr)
+            *(volatile unsigned int *)usb_boot_reg_addr = 0;
+#endif
         return BOOT_DEVICE_USB_HIGH;
-    else if(mode->usb_boot == BOOT_MODE_USB_FULL)
+    } else if(mode->usb_boot == BOOT_MODE_USB_FULL) {
+#ifdef CONFIG_GX8008B
+        if (*(volatile unsigned int *)usb_boot_reg_addr)
+            *(volatile unsigned int *)usb_boot_reg_addr = 0;
+#endif
         return BOOT_DEVICE_USB_FULL;
+    }
     return -1;
 }
 #endif
@@ -67,6 +79,12 @@ void BootMain(void)
             break;
         case BOOT_DEVICE_UART:
             BootLoadUartImage();
+            break;
+        case BOOT_DEVICE_USB_HIGH:
+        case BOOT_DEVICE_USB_FULL:
+#ifdef CONFIG_MCU_ENABLE_BOOT_TOOL
+            BootLoadUsbImage();
+#endif
             break;
         default:
             break;

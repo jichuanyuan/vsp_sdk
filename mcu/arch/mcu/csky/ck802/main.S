@@ -33,6 +33,7 @@ main_abs_start:
     lrw     r3, MainEntry           # Initialize the Vector Base Register (VBR)
     mtcr    r3, vbr
 
+#ifndef CONFIG_MCU_ENABLE_BOOT_TOOL
     # Clear bss
     lrw     r5, _end_bss_
     lrw     r6, _start_bss_
@@ -45,6 +46,7 @@ clear_bss:
     addi    r6, 4
     cmphs   r6, r5
     bf      clear_bss               # if (r6<r5)
+#endif
 
 main_stack_set:
     lrw     r3, CONFIG_STAGE2_STACK

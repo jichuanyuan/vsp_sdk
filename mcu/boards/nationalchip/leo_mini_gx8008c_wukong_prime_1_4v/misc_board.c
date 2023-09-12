@@ -16,6 +16,7 @@
 #include <driver/padmux.h>
 #include <driver/gpio.h>
 #include <driver/uart.h>
+#include <driver/console.h>
 
 //=================================================================================================
 // GPIO For LED
@@ -56,7 +57,12 @@ static int _BoardPadmuxSet(int pin_id, int function)
         int pad_function = PadMuxGetFunction(_pad_configs[i].pad_id);
         if (pin_id == _pad_configs[i].pad_id)
             if (pad_function != _pad_configs[i].pad_function) {
-                printf("pin %d function conflict !\n", pin_id);
+                PadMuxSetFunction(1, 0);
+                PadMuxSetFunction(2, 0);
+                PadMuxSetFunction(3, 0);
+                PadMuxSetFunction(4, 0);
+                ConsoleInit();
+                printf("\npin %d function conflict!\n", pin_id);
                 return -1;
             }
     }
@@ -136,7 +142,8 @@ void BoardSetUserPinMux(void)
         PadMuxSetFunction(2, 0);
         PadMuxSetFunction(3, 0);
         PadMuxSetFunction(4, 0);
-        printf("!!!pin set error!\n Please check Board Options!!!");
+        ConsoleInit();
+        printf("\n!!!pin set error!\nPlease check Board Options!!!");
         while(1);
     }
 
@@ -152,10 +159,16 @@ void BoardInit(void)
 
     for (int i = 0; i < table_size; i++) {
         int pad_function = PadMuxGetFunction(_pad_configs[i].pad_id);
-        if (pad_function != _pad_configs[i].pad_function)
+        if (pad_function != _pad_configs[i].pad_function) {
+            PadMuxSetFunction(1, 0);
+            PadMuxSetFunction(2, 0);
+            PadMuxSetFunction(3, 0);
+            PadMuxSetFunction(4, 0);
+            ConsoleInit();
             printf("Fail to setup Pad %d, should be %d, but %d!\n",
                    _pad_configs[i].pad_id,
                    _pad_configs[i].pad_function, pad_function);
+        }
     }
 
     for (int i = (sizeof(s_gpio_port) - 1); i >= 0 ; --i) {

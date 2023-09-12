@@ -111,15 +111,24 @@ NORFLASH_INFO_T spinor_list[] = {
 	{"zd25q16b",   0x00ba6015,   0x200000,   DUAL_READ | QUAD_READ },
 
 	/*--- ucun ---*/
+	{"uc25wq80",   0x00b36014,   0x100000,   DUAL_READ | QUAD_READ },
 	{"uc25hq32",   0x00b36016,   0x400000,   DUAL_READ | QUAD_READ },
 
 	/*--- P25xx spi flash, puya ---*/
 	/* P25Q16SH 16 MBit devices. */
-	{"P25Q16SH",    0x00856015,   0x200000,  DUAL_READ | QUAD_READ},
+	{"p25q16sh",    0x00856015,   0x200000,  DUAL_READ | QUAD_READ},
 	/* P25Q32SH 32 MBit devices. */
-	{"P25Q32SH/L",  0x00856016,   0x400000,  DUAL_READ | QUAD_READ},
+	{"p25q32sh/l",  0x00856016,   0x400000,  DUAL_READ | QUAD_READ},
+	{"p25q64sh",   0x00856017,   0x800000,   DUAL_READ | QUAD_READ},
 	/* PY25Q128HA 128 MBit devices. */
-	{"PY25Q128HA", 0x00852018,   0x1000000,  DUAL_READ | QUAD_READ},
+	{"py25q128ha", 0x00852018,   0x1000000,  DUAL_READ | QUAD_READ},
+
+	/*--- fudan ---*/
+	{"fm25q64a",   0x00a14017,   0x800000,   DUAL_READ | QUAD_READ },
+
+	/* gt */
+	{"gt25q80a",   0x00c46014,   0x100000,   DUAL_READ | QUAD_READ },
+	{"gt25q32a",   0x00c46016,   0x400000,   DUAL_READ | QUAD_READ },
 
 	{NULL,         0x00,         0x00,       0 },            //end
 };

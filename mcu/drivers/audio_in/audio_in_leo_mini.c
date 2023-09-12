@@ -510,7 +510,8 @@ unsigned int AudioInGetAgcEnergy(void)
 unsigned char AudioInGetMicEnable(void)
 {
     volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
-    return regs->source_ctrl.bits.channel_work_en >> (8 - CONFIG_MIC_ARRAY_MIC_NUM);
+    // return regs->source_ctrl.bits.channel_work_en >> (8 - CONFIG_MIC_ARRAY_MIC_NUM);
+    return regs->source_ctrl.bits.channel_work_en;
 }
 
 int AudioInSetMicEnable(unsigned char mask)

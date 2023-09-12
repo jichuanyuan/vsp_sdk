@@ -3997,6 +3997,10 @@ static void evaudc_handle_resume(struct evausb_udc *udc)
     udc_status = UDC_STATUS_RESUME;
 }
 
+#ifdef CONFIG_MCU_ENABLE_BOOT_TOOL
+extern int  need_printf, need_sof;
+#endif
+
 /**
  * evaudc_startup_handler - The usb device controller interrupt handler.
  * @udc: pointer to the udc structure.
@@ -4010,6 +4014,9 @@ static void evaudc_startup_handler(struct evausb_udc *udc, u32 intrstatus)
 
     if (intrstatus & EVAUSB_STATUS_URESIEIRQ_MASK) {
 
+#ifdef CONFIG_MCU_ENABLE_BOOT_TOOL
+        if (need_printf)
+#endif
         printf("Reset\n");
 
         if (do_adjust_freq) {
@@ -4045,6 +4052,9 @@ static void evaudc_startup_handler(struct evausb_udc *udc, u32 intrstatus)
     }
     if (intrstatus & EVAUSB_STATUS_SUSPIEIRQ_MASK) {
 
+#ifdef CONFIG_MCU_ENABLE_BOOT_TOOL
+        if (need_printf)
+#endif
         printf("Suspend\n");
 #if defined(CONFIG_MCU_UDC_ENABLE_UAC2) || defined(CONFIG_MCU_UDC_ENABLE_UAC1)
         our_callback_ops.state &= ~(1<<UAC2_CONNECT_STATE_BIT);
@@ -4841,7 +4851,7 @@ int evaudc_irq(int irq, void *_udc)
                 }
             }
         }
-#if 1
+
         for (index = 1; index < EVAUSB_MAX_ENDPOINTS; index++) {
             epx_irq_in = (usb_intr &(EVAUSB_STATUS_EP1_IN_IRQ_MASK <<(index - 1))) ;
             epx_irq_out = (usb_intr &(EVAUSB_STATUS_EP1_OUT_IRQ_MASK <<(index - 1)));
@@ -4857,12 +4867,15 @@ int evaudc_irq(int irq, void *_udc)
                   usb_intr);*/
             }
         }
-#endif
     }
 
     if (intrstatus & EVAUSB_STATUS_SOFIEIRQ_MASK) {
         //clear the interrupt
         udc->write_fn(udc->addr,PING_USB_IRQ_REG_ADDR,EVAUSB_STATUS_SOFIEIRQ_MASK);
+
+#ifdef CONFIG_MCU_ENABLE_BOOT_TOOL
+        if (need_sof) {
+#endif
 
 #ifdef CONFIG_MCU_UDC_ENABLE_CLOCK_SYNC_BY_SOF
 extern int uac_cs_sof_get_data(void);
@@ -4920,6 +4933,10 @@ extern int uac_cs_sof_get_data(void);
                 }
             }
         }
+
+#ifdef CONFIG_MCU_ENABLE_BOOT_TOOL
+        }
+#endif
     }
 
     return 0;
@@ -4932,7 +4949,7 @@ extern int uac_cs_sof_get_data(void);
  * Return: 0 for success and error value on failure
  */
 
-int evaudc_hw_init(void)
+int evaudc_hw_init(enum udc_speed speed)
 {
     struct evausb_udc *udc;
     int ret;
@@ -4951,11 +4968,10 @@ int evaudc_hw_init(void)
 
     /* Setup gadget structure */
     udc->gadget.ops = &evausb_udc_ops;
-#ifdef CONFIG_MCU_UDC_WORK_IN_FULL_SPEED
-    udc->gadget.max_speed = USB_SPEED_FULL;
-#else
-    udc->gadget.max_speed = USB_SPEED_HIGH;
-#endif
+    if (speed == UDC_SPEED_HIGH)
+        udc->gadget.max_speed = USB_SPEED_HIGH;
+    else
+        udc->gadget.max_speed = USB_SPEED_FULL;
     udc->gadget.speed = USB_SPEED_UNKNOWN;
     udc->gadget.ep0 = &udc->ep0.ep_usb;
     udc->gadget.name = driver_name;
@@ -5158,7 +5174,7 @@ int UdcInit(enum udc_speed speed)
     usb_pll_en_set();
     udc_cold_reset_release();
 
-    return evaudc_hw_init();
+    return evaudc_hw_init(speed);
 }
 
 int UdcDone(void)
@@ -5212,6 +5228,15 @@ int UdcDisable(void)
         evaudc_suspend_usbphy();
 
     ClockDisable(CLOCK_UDC);
+
+    return 0;
+}
+
+int UdcOpenIntr(void)
+{
+    gx_unmask_irq(IRQ_USB_SLAVE_USB);
+    gx_unmask_irq(IRQ_USB_SLAVE_DMA);
+    gx_unmask_irq(IRQ_USB_SLAVE_WU);
 
     return 0;
 }

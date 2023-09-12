@@ -1,0 +1,49 @@
+#
+# Voice Signal Preprocess
+# Copyright (C) 2001-2023 NationalChip Co., Ltd
+# ALL RIGHTS RESERVED!
+#
+# Kconfig: Kconfig in dsp/vpa/example_lib
+#
+#=================================================================================#
+
+if VSP_VPA_EXAMPLE_LIB
+
+config VSP_VPA_KWS_VALUE
+   default 100
+
+config VSP_VPA_SRAM_SIZE_KB
+   default 1280
+
+menu "Example_Lib Settings"
+
+config VSP_VPA_ENABLE_TX_EXAMPLE
+    bool "Enable Tx Process Example"
+    default y
+
+config VSP_VPA_ENABLE_RX_EXAMPLE
+    bool "Enable Rx Process Example"
+    default n
+
+comment ""
+config VSP_VPA_ENABLE_OUTPUT_MIC_REF_RX_DATA
+    bool "Enable Output Mic Ref Rx Data"
+    default n
+
+config VSP_VPA_COPY_OUTPUT_CHANNEL_TO_SPK
+    bool "Enable Copy Output Channel To Spk"
+    default n
+config VSP_VPA_COPY_OUTPUT_CHANNEL_TO_SPK_INDEX_L
+    depends on VSP_VPA_COPY_OUTPUT_CHANNEL_TO_SPK
+    int "L Channel Index"
+    default 0
+    range 0 VSP_OUT_NUM
+config VSP_VPA_COPY_OUTPUT_CHANNEL_TO_SPK_INDEX_R
+    depends on VSP_VPA_COPY_OUTPUT_CHANNEL_TO_SPK
+    int "R Channel Index (If SPK_NUM = 1, please ignore this.)"
+    default 0
+    range 0 VSP_OUT_NUM
+
+endmenu
+
+endif

@@ -22,6 +22,9 @@
 #include <driver/otp.h>
 #include <driver/irq.h>
 #include <driver/uart.h>
+#include <driver/usbboot.h>
+#include <driver/usb_gadget.h>
+#include <driver/udc.h>
 
 #include <vsp_param.h>
 #include <vsp_firmware.h>
@@ -282,6 +285,76 @@ static int _VspUartRecvImage(unsigned char *buf, unsigned int len)
     }
 }
 
+static int _VspLoadVpaFromUSB(void)
+{
+#define CONFIG_TOTAL_SRAM_SIZE 0x180000
+#define CONFIG_BOOT_TOOL_USBSLAVE_BUFF_SIZE  4096
+    VSP_FIRMWARE_DSP_HEADER dsp_header;
+    unsigned char str[256];
+    unsigned int in_buf, out_buf;
+
+    /* 注意： 这里配置的 buff 是 Sram 的最后的 CONFIG_BOOT_TOOL_USBSLAVE_BUFF_SIZE * 2 个字节的内存 */
+    in_buf  = CONFIG_STAGE1_DRAM_BASE + CONFIG_TOTAL_SRAM_SIZE - (CONFIG_BOOT_TOOL_USBSLAVE_BUFF_SIZE * 2);
+    out_buf = CONFIG_STAGE1_DRAM_BASE + CONFIG_TOTAL_SRAM_SIZE - CONFIG_BOOT_TOOL_USBSLAVE_BUFF_SIZE;
+    usbslave_fsg_init(CONFIG_BOOT_TOOL_USBSLAVE_BUFF_SIZE, (void *)in_buf, CONFIG_BOOT_TOOL_USBSLAVE_BUFF_SIZE, (void *)out_buf);
+
+    UdcOpenIntr();
+    memset(str, 0, sizeof(str));
+    memcpy(str, "boot>", 5);
+    usbslave_write(str, sizeof(str));
+
+    // Init dsp
+    DspInit();
+
+    usbslave_read((unsigned char *)&dsp_header, sizeof(VSP_FIRMWARE_DSP_HEADER));
+    if (dsp_header.message_version != VSP_MESSAGE_VERSION_BTW_MCU_DSP)
+    {
+        printf(LOG_TAG"The VPA is not compatiale with us!\n");
+        return -1;
+    }
+    if ((unsigned int)DEV_TO_MCU(dsp_header.sram_base) < CONFIG_DSP_SRAM_BASE) {
+        printf("DSP SRAM section is in MCU region: %08X\n", DEV_TO_MCU(dsp_header.sram_base));
+        return -1;
+    }
+
+    // Load ptcm from uart
+    void *ptcm_buffer = DEV_TO_MCU(dsp_header.sram_base);
+    usbslave_read((unsigned char *)ptcm_buffer, dsp_header.ptcm_size);
+    DspLoadPTCMSection(ptcm_buffer, dsp_header.ptcm_size);
+    memset(str, 0, sizeof(str));
+    memcpy(str, "PTCM", 4);
+    usbslave_write(str, sizeof(str));
+    printf("load ptcm done\n");
+
+    // Load dtcm from uart
+    void *dtcm_buffer = DEV_TO_MCU(dsp_header.sram_base);
+    usbslave_read((unsigned char *)dtcm_buffer, dsp_header.dtcm_size);
+    DspLoadDTCMSection(dtcm_buffer, dsp_header.dtcm_size);
+    memset(str, 0, sizeof(str));
+    memcpy(str, "DTCM", 4);
+    usbslave_write(str, sizeof(str));
+    printf("load dtcm done\n");
+
+    // Load sram from uart
+    void *sram_buffer = DEV_TO_MCU(dsp_header.sram_base);
+
+    usbslave_read((unsigned char *)sram_buffer, dsp_header.sram_size);
+    memset(str, 0, sizeof(str));
+    memcpy(str, "SRAM", 4);
+    usbslave_write(str, sizeof(str));
+    printf("load sram done\n");
+
+    UsbslaveDownloaderDone();
+
+
+    // Run dsp
+    DspRun();
+
+    _VspDumpFirmwareDspHeader(dsp_header);
+
+    return 0;
+}
+
 static int _VspLoadVpaFromUart(void)
 {
     VSP_FIRMWARE_DSP_HEADER dsp_header;
@@ -418,6 +491,8 @@ int VspLoadVpa(unsigned int offset, void *dma_buffer, unsigned int dma_size)
         serial_port = mode->uart_boot_port;
 #endif
         return _VspLoadVpaFromUart(); // Load VPA from Uart
+    } else if (mode->usb_boot == BOOT_MODE_USB_HIGH || mode->usb_boot == BOOT_MODE_USB_FULL) {
+        return _VspLoadVpaFromUSB();
     } else {
         return _VspLoadVpaFromFlash(offset, dma_buffer, dma_size); // Load VPA from Flash
     }

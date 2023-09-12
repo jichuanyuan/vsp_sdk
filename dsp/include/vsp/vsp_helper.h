@@ -39,8 +39,9 @@ int VspCopyMicChannelToOut(VSP_CONTEXT *context, int src_mic_index, int dst_out_
 int VspCopyRefChannelToOut(VSP_CONTEXT *context, int src_ref_index, int dst_out_index);
 int VspCopyRxChannelToOut(VSP_CONTEXT *context, int src_spk_index, int dst_out_index);
 int VspCopyOutChannelToOut(VSP_CONTEXT *context, int src_out_index, int dst_out_index);
-int VspCopyOutChannelToSpk(VSP_CONTEXT *context, int src_out_index);
+int VspCopyMicRefRxChannelToOut(VSP_CONTEXT *context, int dst_out_index);
 
+int VspCopyOutChannelToSpk(VSP_CONTEXT *context, int src_out_index_l, int src_out_index_r);
 
 // ===============================================================================================
 

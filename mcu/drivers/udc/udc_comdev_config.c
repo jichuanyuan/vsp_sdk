@@ -25,6 +25,7 @@
 #include "include/ms.h"
 #include "include/usbls.h"
 #include "include/uac1.h"
+#include "include/usbboot.h"
 
 #define UDC_TAG "[UDC] "
 #define ERR(fmt, ...) printf (UDC_TAG "ERR : " fmt, ##__VA_ARGS__)
@@ -50,6 +51,10 @@
 #endif
 
 #endif //CONFIG_MCU_USB_VID
+
+#ifdef CONFIG_MCU_ENABLE_BOOT_TOOL
+int  need_printf, need_sof;
+#endif
 
 static struct usb_device_descriptor device_desc = {
     .bLength            =  sizeof device_desc,
@@ -319,6 +324,10 @@ int UsbCompositeInit(const UAC2_CHANNEL_CONFIG *audio_in_config,
 {
     int ret = 0;
 
+#ifdef CONFIG_MCU_ENABLE_BOOT_TOOL
+    need_printf = need_sof = 1;
+#endif
+
 #ifndef CONFIG_MCU_UDC_ENABLED
     return 0;
 #endif
@@ -527,12 +536,20 @@ static struct usb_gadget_strings *downloader_comdev_strings[] = {
 
 static int comdev_do_downloader_config(struct usb_configuration *c)
 {
-#ifdef CONFIG_MCU_UDC_ENABLE_NAKED_IN_CONFIG2
     int status = 0;
 
+#ifdef CONFIG_MCU_ENABLE_BOOT_TOOL
+    status = UsbBootConfig(c);
+    if (status < 0) {
+        ERR ("%s, usb boot config failed\n", __func__);
+        return status;
+    }
+#endif
+
+#ifdef CONFIG_MCU_UDC_ENABLE_NAKED_IN_CONFIG2
     status = NakedDoConfig(c);
     if (status < 0) {
-        ERR ("%s, priv msg config failed\n", __func__);
+        ERR ("%s, naked config failed\n", __func__);
         return status;
     }
 #endif
@@ -563,6 +580,14 @@ static int downloader_udc_comdev_bind(struct usb_composite_dev *cdev)
 
     DBG("%s, version: %s\n", DOWNLOADER_DRIVER_DESC, DOWNLOADER_DRIVER_VERSION);
 
+#ifdef CONFIG_MCU_ENABLE_BOOT_TOOL
+    status = UsbBootBind(cdev);
+    if (status < 0) {
+        ERR ("%s, usb boot bind failed\n", __func__);
+        goto usbboot_fail;
+    }
+#endif
+
 #ifdef CONFIG_MCU_UDC_ENABLE_NAKED_IN_CONFIG2
     status = NakedBind(cdev);
     if (status < 0) {
@@ -583,11 +608,19 @@ fail:
 naked_fail:
 #endif
 
+#ifdef CONFIG_MCU_ENABLE_BOOT_TOOL
+    UsbBootUnbind(cdev);
+usbboot_fail:
+#endif
     return status;
 }
 
 static int downloader_udc_comdev_unbind(struct usb_composite_dev *cdev)
 {
+#ifdef CONFIG_MCU_ENABLE_BOOT_TOOL
+    UsbBootUnbind(cdev);
+#endif
+
 #ifdef CONFIG_MCU_UDC_ENABLE_NAKED_IN_CONFIG2
     NakedUnbind(cdev);
 #endif
@@ -623,21 +656,28 @@ int UsbslaveDownloaderInit(void)
     return 0;
 #endif
 
-#if 0
-    downloader_strings_dev[USB_GADGET_MANUFACTURER_IDX].s = device_description->manufacturer_name;
-    downloader_strings_dev[USB_GADGET_PRODUCT_IDX].s = device_description->product_name;
-    downloader_strings_dev[USB_GADGET_SERIAL_IDX].s = device_description->serial_number;
-#endif
-
 #ifdef CONFIG_MCU_UDC_ENABLED
+#ifdef CONFIG_MCU_ENABLE_BOOT_TOOL
+    need_printf = need_sof = 0;
+    ret = UdcInit(UDC_SPEED_HIGH);
+#else
  #ifdef CONFIG_MCU_UDC_WORK_IN_FULL_SPEED
     ret = UdcInit(UDC_SPEED_FULL);
  #else
     ret = UdcInit(UDC_SPEED_HIGH);
  #endif
+#endif
     if (ret != 0) {
         ERR ("%s, udc init failed\n", __func__);
         return ret;
+    }
+#endif
+
+#ifdef CONFIG_MCU_ENABLE_BOOT_TOOL
+    ret = UsbBootInit();
+    if (ret < 0) {
+        ERR ("%s, usb boot init failed\n", __func__);
+        goto usbboot_fail;
     }
 #endif
 
@@ -662,6 +702,12 @@ init_fail:
     NakedDone();
 naked_fail:
 #endif
+
+#ifdef CONFIG_MCU_ENABLE_BOOT_TOOL
+    UsbBootDone();
+usbboot_fail:
+#endif
+
 #ifdef CONFIG_MCU_UDC_ENABLED
     UdcDone();
 #endif
@@ -677,6 +723,11 @@ int UsbslaveDownloaderDone(void)
 #endif
 
     downloader_udc_comdev_cleanup();
+
+#ifdef CONFIG_MCU_ENABLE_BOOT_TOOL
+    NakedDone();
+#endif
+
 #ifdef CONFIG_MCU_UDC_ENABLE_NAKED_IN_CONFIG2
     NakedDone();
 #endif

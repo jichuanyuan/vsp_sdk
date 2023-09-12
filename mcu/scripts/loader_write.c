@@ -82,19 +82,20 @@ static unsigned long simple_strtoul(const char *cp,char **endp,unsigned int base
 
 static void help(void)
 {
-	printf("./loader_write.elf inputfile outputfile stage1_size stage1_copy_count\n\n");
+	printf("./loader_write.elf inputfile outputfile head_size stage1_size stage1_copy_count\n\n");
 }
 
 int main(int argc, char* argv[])
 {
 	int stage1_size;
 	int stage1_copy_count;
+	int header_size;
 	int ret, i;
 	unsigned int crc_res;
 	unsigned char *buf;
 	FILE *file_r, *file_w;
 
-	if (argc < 5) {
+	if (argc < 6) {
 		help();
 		goto exit;
 	}
@@ -106,14 +107,15 @@ int main(int argc, char* argv[])
 	}
 
 	file_w = fopen( argv[2], "w+");
-	if (file_r == 0) {
+	if (file_w == 0) {
 		printf("file_w open err.\n");
 		fclose(file_r);
 		goto exit;
 	}
 
-	stage1_size = simple_strtoul((const char *)argv[3], NULL, 10);
-	stage1_copy_count = simple_strtoul((const char *)argv[4], NULL, 10);
+	header_size = simple_strtoul((const char *)argv[3], NULL, 10);
+	stage1_size = simple_strtoul((const char *)argv[4], NULL, 10);
+	stage1_copy_count = simple_strtoul((const char *)argv[5], NULL, 10);
 
 	buf = malloc(stage1_size);
 	memset(buf, 0xff, stage1_size);
@@ -124,7 +126,7 @@ int main(int argc, char* argv[])
 		goto close;
 	}
 
-	crc_res = CRC32(buf + 4, stage1_size - 8);
+	crc_res = CRC32(buf + header_size, stage1_size - 4 - header_size);
 	*(unsigned int *)(buf + stage1_size - 4) = crc_res;
 
 	for(i = 0; i < stage1_copy_count; i++) {

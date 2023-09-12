@@ -19,4 +19,7 @@ int UdcDone(void);
 // Minimize udc power consumption when UDC is not used
 int UdcDisable(void);
 
+// unmask udc irq
+int UdcOpenIntr(void);
+
 #endif /* __UDC_H__ */
