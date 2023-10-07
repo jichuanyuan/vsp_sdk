@@ -2086,9 +2086,9 @@ static void _UacPlay(int changed, int enable)
     }
 #endif
 }
-
-#ifdef CONFIG_MCU_UDC_HID_PROTOCOL_GENERIC_VOLUME_CONTROL_WITH_OTA
-#define HID_PRIVATE_REPORT_ID 0xF2
+#ifdef CONFIG_VSP_UAC_HID_MESSAGE 
+# ifdef CONFIG_MCU_UDC_HID_PROTOCOL_GENERIC_VOLUME_CONTROL_WITH_OTA
+# define HID_PRIVATE_REPORT_ID 0xF2
 typedef enum {
     REPORT_FORMAT_TYPE_UNUSED  = 0,
     REPORT_FORMAT_TYPE_HELLO   = 1,
@@ -2139,10 +2139,10 @@ static void _UacHidMessage(void)
 
     return ;
 }
-#elif defined CONFIG_MCU_UDC_HID_PROTOCOL_NONE
-#define HID_MAX_PACKET_SIZE 64
-#define HID_RECV_REPORT_ID 0xF2
-#define HID_SEND_REPORT_ID 0xF1
+# elif defined CONFIG_MCU_UDC_HID_PROTOCOL_NONE
+# define HID_MAX_PACKET_SIZE 64
+# define HID_RECV_REPORT_ID 0xF2
+# define HID_SEND_REPORT_ID 0xF1
 
 void printBytes(const unsigned char* data, size_t size) {
     for (size_t i = 0; i < size; i++) {
@@ -2179,6 +2179,7 @@ static void _UacHidMessage(void)
     }
     return ;
 }
+# endif
 #endif
 
 static void _UacModeTick(void)
@@ -2241,7 +2242,7 @@ static void _UacModeTick(void)
 
     _UacModeTask();
 
-#if defined(CONFIG_MCU_UDC_HID_PROTOCOL_GENERIC_VOLUME_CONTROL_WITH_OTA) || defined (CONFIG_MCU_UDC_HID_PROTOCOL_NONE)
+#if defined (CONFIG_VSP_UAC_HID_MESSAGE) && (defined(CONFIG_MCU_UDC_HID_PROTOCOL_GENERIC_VOLUME_CONTROL_WITH_OTA) || defined (CONFIG_MCU_UDC_HID_PROTOCOL_NONE))
     _UacHidMessage();
 #endif
 }

@@ -107,7 +107,7 @@ int main(int argc, char **argv)
         }
 
         ret = read(fd, buf, sizeof(buf));
-        puts(buf);
+        puts(&buf[1]);
         if (ret != sizeof(buf)) {
             printf ("read failed, ret : %d\n", ret);
             break;
@@ -136,7 +136,7 @@ static int write_func(int fd, unsigned char *data, unsigned int size)
         return -1;
     }
 
-    buff[0] = 0; // will be ignored in hid driver
+    buff[0] = 0xF2; // will be ignored in hid driver
     memcpy(&buff[1], data, size);
 
     ret = write(fd, buff, send_len);

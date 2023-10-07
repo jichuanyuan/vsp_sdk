@@ -1,0 +1,3 @@
+config VSP_VPA_BYPASS_BIN_20231007_V1
+    bool "231007 v1"
+

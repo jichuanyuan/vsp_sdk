@@ -138,7 +138,7 @@ void uac_core_playback_stop_callback(void);
 void uac_core_capture_start_callback(void);
 void uac_core_capture_stop_callback(void);
 
-int uac_cs_sof_put_data(uint32_t time_ms, int update); // called in audio in interrupt
+int uac_cs_sof_put_data(unsigned int time_ms, int update); // called in audio in interrupt
 int uac_cs_sof_get_data(void); // called in usb sof interrupt
 
 // uac upstream lost packet detect

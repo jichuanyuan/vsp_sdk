@@ -298,6 +298,11 @@ if VSP_HAS_UAC_MODE
                 select MCU_UDC_HID_PROTOCOL_TEAMS
         endchoice
 
+        if VSP_UAC_MODE_HID_PROTOCOL_GENERIC_VOLUME_CONTROL_WITH_OTA || VSP_UAC_MODE_HID_PROTOCOL_NONE
+            config VSP_UAC_HID_MESSAGE
+            bool "Enable UAC HID Message"
+        endif
+
         config VSP_UAC_MODE_ENABLE_HID_DOWNSTREAM
             bool "HID Enable Downstream"
             select MCU_UDC_HID_ENABLE_DOWNSTREAM
