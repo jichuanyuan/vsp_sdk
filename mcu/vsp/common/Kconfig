@@ -115,7 +115,11 @@ menu "VSP Basic Functions settings"
         endif
 
         config VSP_VOICE_PLAYER_WAV_FRAME_SIZE
-            int "Each frame size(Byte) for audio out, multiple of 1024! Generally do not have to modify it!"
+            int "WAV Each frame size(Byte) for audio out, multiple of 1024! Generally do not have to modify it!"
+            default 1024
+
+        config VSP_VOICE_PLAYER_MP3_FRAME_SIZE
+            int "MP3 Each frame size(Byte) for audio out, multiple of 1024! Generally do not have to modify it!"
             default 1024
     endif
 

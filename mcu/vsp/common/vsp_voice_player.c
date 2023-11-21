@@ -106,7 +106,7 @@ typedef struct
 #if (defined CONFIG_VSP_ENABLE_MP3_VOICE_PLAYER || defined CONFIG_VSP_ENABLE_ALL_TYPES_VOICE_PLAYER)
 //=================================================================================================
 // Decode MP3
-#define MP3_BUFFER_SIZE 4096
+#define MP3_BUFFER_SIZE CONFIG_VSP_VOICE_PLAYER_MP3_FRAME_SIZE
 #define PCM_BUFFER_SIZE CONFIG_VSP_VOICE_PLAYER_WAV_FRAME_SIZE
 typedef struct {
     unsigned char mp3_buffer[MP3_BUFFER_SIZE * 2] __attribute__((aligned(8)));

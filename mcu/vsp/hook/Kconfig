@@ -169,6 +169,11 @@ menu "VSP Customize Functions Settings"
             bool "v1.0 for voice demo demo"
             help
                 "Detail:"
+
+        config VSP_CUSTOMIZE_FUNCTION_VOICE_PLAY_DEMO_V2_0
+            bool "v2.0 for voice button demo"
+            help
+                "Detail:"
         
         config VSP_CUSTOMIZE_FUNCTION_GPIO_SIMULATION_UART_DEMO_V1_0
             bool "v1.0 for gpio simulation uart demo"
