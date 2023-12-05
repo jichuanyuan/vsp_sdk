@@ -35,7 +35,8 @@
 #define GX_CMD_RES            0xab      // release from deep power down
 #define GX_CMD_READID         0x9F      // read ID
 #define GX_CMD_READID_BAK     0x90      // read ID for WinBond
-#define GX_CMD_WREAR          0xC5      //Write Extended Address Register
+#define GX_CMD_WREAR          0xC5      // Write Extended Address Register
+#define GX_CMD_RUID           0x4B      // read unique id
 
 // dummy clock
 #define FAST_READ_DUMMY_CLOCK  8         //fast read dummy clock size

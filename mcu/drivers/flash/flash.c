@@ -214,6 +214,14 @@ int spi_flash_getsize(struct flash_dev *devp, enum spi_flash_info flash_info)
 		return -1;
 }
 
+int spi_flash_getuid(struct flash_dev *devp, unsigned char *buf, int buf_len, int *ret_len)
+{
+	if(devp->uid_read != NULL)
+		return devp->uid_read(buf, buf_len, ret_len);
+	else
+		return -1;
+}
+
 int spi_flash_write_protect_mode(struct flash_dev *devp)
 {
 	if(devp->write_protect_mode != NULL)
@@ -311,6 +319,22 @@ int spi_flash_otp_set_region(struct flash_dev *devp, unsigned int region)
 {
 	if(devp->otp_set_region != NULL)
 		return devp->otp_set_region(region);
+	else
+		return -1;
+}
+
+int spi_flash_otp_get_current_region(struct flash_dev *devp, unsigned int *region)
+{
+	if(devp->otp_get_current_region != NULL)
+		return devp->otp_get_current_region(region);
+	else
+		return -1;
+}
+
+int spi_flash_otp_get_region_size(struct flash_dev *devp, unsigned int *size)
+{
+	if(devp->otp_get_region_size != NULL)
+		return devp->otp_get_region_size(size);
 	else
 		return -1;
 }

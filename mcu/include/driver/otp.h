@@ -40,5 +40,9 @@ int OtpLock(void);
 int OtpGetLock(unsigned int *lock);
 
 // Section 5
+#define OTP_DSP_KEY_LENGTH (8)
+int OtpSetDspKey(unsigned int index, char *data, unsigned int length);
+// Attention: MCU does not have permission to view this section
+int OtpGetDspKey(unsigned int index, char *data, unsigned int length);
 
 #endif /* __OTP_H__ */

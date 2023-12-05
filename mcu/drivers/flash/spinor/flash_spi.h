@@ -170,7 +170,8 @@
 #define GX_CMD_RES            0xab      // release from deep power down
 #define GX_CMD_READID         0x9F      // read ID
 #define GX_CMD_READID_BAK     0x90      // read ID for WinBond
-#define GX_CMD_WREAR          0xC5      //Write Extended Address Register
+#define GX_CMD_WREAR          0xC5      // Write Extended Address Register
+#define GX_CMD_RUID           0x4B      // read unique id
 
 // dummy clock
 #define FAST_READ_DUMMY_CLOCK 8         //fast read dummy clock size
@@ -232,5 +233,15 @@ int xip_init(unsigned int cmd,  unsigned int cmd_len,  unsigned int cmd_mode,
 			unsigned int addr_len, unsigned int addr_mode,
 			unsigned int mode_code, unsigned int mode_code_enable,
 			unsigned int wait_cycles, unsigned int spi_mode);
+
+typedef struct sflash_otp{
+	char           *name;
+	unsigned int   jedec_id;
+	unsigned int   start_addr;
+	unsigned int   skip_addr;
+	unsigned int   region_size;
+	unsigned int   region_num;
+	unsigned int   flags;
+} sflash_otp;
 
 #endif /* __DRIVERS_FLASH_SPI_HEADER_H */

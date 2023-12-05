@@ -65,9 +65,12 @@ struct flash_dev {
 	int (*otp_read)(unsigned int addr, unsigned char* data, unsigned int len);
 	int (*otp_get_region)(unsigned int *region);
 	int (*otp_set_region)(unsigned int region);
+	int (*otp_get_current_region)(unsigned int *region);
+	int (*otp_get_region_size)(unsigned int *size);
 	int (*block_isbad)(unsigned int addr);
 	int (*block_markbad)(unsigned int addr);
 	int (*calc_phy_offset)(unsigned int start, unsigned int logic_offset, unsigned int *phy_offset);
+	int (*uid_read)(unsigned char *buf, int buf_len, int *ret_len);
 };
 
 /*
@@ -93,6 +96,7 @@ int spi_flash_readoob(struct flash_dev *devp, unsigned int addr, unsigned char *
 int spi_flash_writeoob(struct flash_dev *devp, unsigned int addr, unsigned char *data, unsigned int len);
 char * spi_flash_gettype(struct flash_dev *devp);
 int spi_flash_getsize(struct flash_dev *devp, enum spi_flash_info flash_info);
+int spi_flash_getuid(struct flash_dev *devp, unsigned char *buf, int buf_len, int *ret_len);
 int spi_flash_write_protect_mode(struct flash_dev *devp);
 int spi_flash_write_protect_status(struct flash_dev *devp);
 int spi_flash_write_protect_lock(struct flash_dev *devp, unsigned long addr);
@@ -106,6 +110,8 @@ int spi_flash_otp_write(struct flash_dev *devp, unsigned int addr, unsigned char
 int spi_flash_otp_read(struct flash_dev *devp, unsigned int addr, unsigned char* data, unsigned int len);
 int spi_flash_otp_get_region(struct flash_dev *devp, unsigned int *region);
 int spi_flash_otp_set_region(struct flash_dev *devp, unsigned int region);
+int spi_flash_otp_get_current_region(struct flash_dev *devp, unsigned int *region);
+int spi_flash_otp_get_region_size(struct flash_dev *devp, unsigned int *size);
 int spi_flash_calc_phy_offset(struct flash_dev *devp, unsigned int phy_start, unsigned int logic_offset, unsigned int *phy_offset);
 int spi_flash_logic_read(struct flash_dev *devp, unsigned int phy_start, unsigned int logic_offs, void *buf, unsigned int len);
 int spi_flash_logic_program(struct flash_dev *devp, unsigned int phy_start, unsigned int logic_offs, void *buf, unsigned int len);

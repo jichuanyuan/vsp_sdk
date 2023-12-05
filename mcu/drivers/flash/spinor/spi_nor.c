@@ -685,15 +685,60 @@ static sflash_otp sflash_otp_data[] = {
 	{"p25q32l",    0x856016, 0x001000, 0x001000, 1024,  3, },
 
 	/* zbit */
-	{"zb25lq32b",  0x5e5016, 0x001000, 0x001000, 1024,  3, },
-
-
+	{"zb25vq32d",  0x5e4016, 0x001000, 0x001000, 256,  3, },
 };
 
 #define SET_REGION_FLAGS(flags,num) ((flags)=((flags)&(~0x07))|(num))
 #define GET_REGION_FLAGS(flags)     ((flags)&0x07)
 #define JEDEC_MFR(_jedec_id)    ((_jedec_id) >> 16)
 #define ARRAY_SIZE(x) (sizeof(x) / sizeof((x)[0]))
+
+static int sflash_uid_read(unsigned char *buf, int buf_len, int *id_len)
+{
+	struct spi_flash *flash;
+	unsigned char cmd_dummy[5] = {0x00};
+	unsigned int cmd_dummy_len = 0;
+	int len = 0;
+
+	flash = &g_flash_info;
+
+	switch(JEDEC_MFR(flash->info->jedec_id))
+	{
+		case 0x5e: /* zb25vq32d */
+			// 1byte cmd(0x4B) + 4byte dummy + 16byte uniqueid
+			cmd_dummy[0] = 0x4B;
+			cmd_dummy_len = 5;
+			len = 16;
+			break;
+		case 0x0b: /* xtx */
+			/* xt25f32b */
+			if (flash->info->jedec_id == 0x0b4016) {
+				cmd_dummy[0] = 0x5A;
+				cmd_dummy[1] = 0x00;
+				cmd_dummy[2] = 0x01;
+				cmd_dummy[3] = 0x94;
+			}
+			cmd_dummy_len = 5;
+			len = 16;
+			break;
+		default:
+			return -1;
+	}
+
+	if (buf_len < len)
+		return -1;
+
+	xfer_cmd(&(xfer_cmd_t){
+			.cmd_len = cmd_dummy_len,
+			.cmd = {cmd_dummy[0], cmd_dummy[1], cmd_dummy[2], cmd_dummy[3], cmd_dummy[4]},
+			.xfer_len = len,
+			.rx = buf
+			});
+
+	*id_len = len;
+
+	return 0;
+}
 
 static int sflash_otp_probe(struct spi_flash *flash,unsigned int jedec_id)
 {
@@ -757,6 +802,7 @@ static int sflash_otp_lock(void)
 
 	switch(JEDEC_MFR(flash->info->jedec_id))
 	{
+		case 0x5e /* zb25vq32 */:
 		case 0xef /* winbond */:
 		case 0xe0 /* paragon */:
 			read_sr1(&status[0]);
@@ -827,6 +873,7 @@ static int sflash_otp_status(unsigned char *buf)
 
 	switch(JEDEC_MFR(flash->info->jedec_id))
 	{
+		case 0x5e /* zb25vq32 */:
 		case 0xef /* winbond */:
 		case 0xe0 /* paragon */:
 		case 0xb3 /* ucun */:
@@ -888,6 +935,7 @@ static int sflash_otp_erase(void)
 
 	switch(JEDEC_MFR(flash->info->jedec_id))
 	{
+		case 0x5e /* zb25vq32 */:
 		case 0xef /* winbond */:
 		case 0xe0 /* paragon */:
 		case 0xc8 /* gd */:
@@ -941,6 +989,7 @@ static int sflash_otp_write(unsigned int addr, unsigned char *buf, unsigned int 
 
 	switch(JEDEC_MFR(flash->info->jedec_id))
 	{
+		case 0x5e /* zb25vq32 */:
 		case 0xef /* winbond */:
 		case 0xe0 /* paragon */:
 		case 0xc8 /* gd */:
@@ -963,6 +1012,7 @@ static int sflash_otp_write(unsigned int addr, unsigned char *buf, unsigned int 
 
 	xfer.cmd_len = sflash_cmdsz(flash);
 	xfer.tx = buf;
+	xfer.rx = NULL;
 
 	/* Wait till previous write/erase is done. */
 	wait_till_ready();
@@ -1035,6 +1085,7 @@ static int sflash_otp_read(unsigned int addr, unsigned char *buf, unsigned int l
 
 	switch(JEDEC_MFR(flash->info->jedec_id))
 	{
+		case 0x5e /* zb25vq32 */:
 		case 0xef /* winbond */:
 		case 0xe0 /* paragon */:
 		case 0xc8 /* gd */:
@@ -1061,6 +1112,7 @@ static int sflash_otp_read(unsigned int addr, unsigned char *buf, unsigned int l
 
 	xfer.cmd_len = sflash_cmdsz(flash) + dummy;
 	xfer.rx = buf;
+	xfer.tx = NULL;
 	xfer.xfer_len = len;
 
 	/* Wait till previous write/erase is done. */
@@ -1094,6 +1146,22 @@ static int sflash_otp_set_region(unsigned int region)
 	return 0;
 }
 
+int sflash_otp_get_current_region(unsigned int *region)
+{
+	struct spi_flash *flash = &g_flash_info;
+	*region = GET_REGION_FLAGS(flash->otp.flags);
+
+	return 0;
+}
+
+int sflash_otp_get_region_size(unsigned int *size)
+{
+	struct spi_flash *flash = &g_flash_info;
+	*size = flash->otp.region_size;
+
+	return 0;
+}
+
 struct flash_dev spi_nor_flash_dev = {
 	.init                = sflash_init,
 	.readdata            = sflash_readdata,
@@ -1119,6 +1187,9 @@ struct flash_dev spi_nor_flash_dev = {
 	.otp_read            = sflash_otp_read,
 	.otp_write           = sflash_otp_write,
 	.otp_get_region      = sflash_otp_get_region,
-	.otp_set_region      = sflash_otp_set_region
+	.otp_set_region      = sflash_otp_set_region,
+	.otp_get_region_size = sflash_otp_get_region_size,
+	.otp_get_current_region = sflash_otp_get_current_region,
+	.uid_read            = sflash_uid_read
 };
 

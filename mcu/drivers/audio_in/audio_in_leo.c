@@ -292,6 +292,7 @@ int AudioInInit(const AUDIO_IN_CONFIG *config, int enable_avad)
     }
 
     // Setup ISR
+    mdelay(100); // 366477: audioin上电后有一个打开去DC滤波器产生的信号
     s_audio_in_state.record_callback = config->record_callback;
     s_audio_in_state.avad_callback = config->avad_callback;
     s_audio_in_state.agc_callback = NULL;

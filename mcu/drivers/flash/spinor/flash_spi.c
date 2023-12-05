@@ -35,9 +35,21 @@
 
 #define CMD_SIZE        6
 
+#define RECEIVE_FIFO_DEPTH   32      // leo_mini、grus fifo 深度
+
 #define SPI_CS_HIGH()  do {writel(0x03, FLASH_SPI_CS_REG);} while(0);
 #define SPI_CS_LOW()   do {writel(0x02, FLASH_SPI_CS_REG);} while(0);
 #define SPI_CS_HW()    do {writel(0x01, FLASH_SPI_CS_REG);} while(0);
+
+#define JEDEC_MFR(_jedec_id)    ((_jedec_id) >> 16)
+
+typedef struct sflash_otp_info{
+	unsigned int	start_addr;
+	unsigned int	skip_addr;
+	unsigned int	region_size;
+	unsigned int	region_num;
+	unsigned int	flags;
+}sflash_otp_info;
 
 struct spi_flash
 {
@@ -45,6 +57,7 @@ struct spi_flash
 	unsigned int  size;
 	unsigned int  addr_width;
 	NORFLASH_INFO_T   *info;
+	sflash_otp_info otp;
 	unsigned char command[CMD_SIZE];
 	int (*program_page)(unsigned int addr, const void *buf, unsigned int len);
 	int (*read_data)(unsigned int from, unsigned char *buf,unsigned int len);
@@ -137,6 +150,40 @@ static int sflash_read_reg(uint8_t cmd, void* reg_val, uint32_t len)
 }
 
 SECTION_SRAM_TEXT
+static int sflash_read_dummy_reg(uint8_t cmd, int dummy_len, void* reg_val, uint32_t len)
+{
+	uint32_t i, val;
+	uint8_t *p;
+
+	p = (uint8_t*)reg_val;
+	wait_bus_ready();
+	writel(0x00, SPIM_ENR);
+	writel(0x00, SPIM_DMACR);
+	writel(EEPROM_8BITS_MODE, SPIM_CTRLR0);
+	writel(len - 1, SPIM_CTRLR1);
+	writel(0x01, SPIM_SER);
+	writel(dummy_len << 16, SPIM_TXFTLR);
+	writel(0x00, SPIM_SPI_CTRL0);
+	writel(0x01, SPIM_ENR);
+
+	writel(cmd, SPIM_TXDR_LE);
+
+	for (i = 0; i < dummy_len; i++)
+		writel(0x00, SPIM_TXDR_LE);
+
+	for (i = 0; i < len; i++) {
+		do{
+			val = readl(SPIM_SR);
+		} while (!(val & SR_RF_NOT_EMPT));
+		p[i] = readl(SPIM_RXDR_LE);
+	}
+
+	wait_rx_done();
+
+	return 0;
+}
+
+SECTION_SRAM_TEXT
 static int sflash_write_reg(uint8_t cmd, const void* reg_val, uint32_t len)
 {
 	uint32_t i, val;
@@ -163,6 +210,112 @@ static int sflash_write_reg(uint8_t cmd, const void* reg_val, uint32_t len)
 	}
 
 	wait_tx_done();
+
+	return 0;
+}
+
+SECTION_SRAM_TEXT
+static int sflash_otpread_transfer(void *tx_buf, unsigned int tx_len, void *rx_buf, unsigned int rx_len)
+{
+	uint32_t i;
+	uint8_t val;
+
+	/* sanity checks */
+	if (!rx_len)
+		return 0;
+
+	wait_bus_ready();
+
+	writel(0x00, SPIM_ENR);
+	SPI_CS_LOW();
+	writel(0x00, SPIM_DMACR);
+	writel(0x00, SPIM_SER);
+
+	writel(STANDARD_TO_8BITS_MODE, SPIM_CTRLR0);
+	writel(tx_len - 1, SPIM_CTRLR1);
+	writel(0 << 16, SPIM_TXFTLR);
+	writel(0x0, SPIM_SPI_CTRL0);
+	writel(0x01, SPIM_ENR);
+
+	for (i = 0; i < tx_len; i++) {
+		while(!(readl(SPIM_SR) & SR_TF_NOT_FULL));
+		val = ((uint8_t*)tx_buf)[i];
+		writel(val, SPIM_TXDR_LE);
+	}
+	writel(0x01, SPIM_SER);
+
+	wait_tx_done();
+	writel(0x00, SPIM_ENR);
+	writel(0x00, SPIM_SER);
+	writel(STANDARD_RO_8BITS_MODE, SPIM_CTRLR0);
+	writel(rx_len-1, SPIM_CTRLR1);
+	writel(0 << 16, SPIM_TXFTLR);
+	writel(7, SPIM_DMARDLR);
+	writel(0x01, SPIM_DMACR);
+	writel(0x01, SPIM_ENR);
+
+	writel(0x01, SPIM_SER);
+	writel(0x00, SPIM_TXDR_LE);
+
+	for (i = 0; i < rx_len; i++) {
+		while(!(readl(SPIM_SR) & SR_RF_NOT_EMPT));
+		((uint8_t*)rx_buf)[i] = 0xff & readl(SPIM_RXDR_LE);
+	}
+
+	wait_rx_done();
+	writel(0x00,SPIM_ENR);
+	writel(0x00, SPIM_DMACR);
+	SPI_CS_HIGH();
+	SPI_CS_HW();
+	writel(0x01, SPIM_ENR);
+
+	return 0;
+}
+
+static int wait_till_ready(void);
+
+SECTION_SRAM_TEXT
+static int sflash_otpwrite_transfer(const void *buf1, unsigned int len1, const void *buf2, unsigned int len2)
+{
+	uint32_t i;
+	uint8_t val;
+
+	wait_bus_ready();
+
+	writel(0x00, SPIM_ENR);
+	SPI_CS_LOW();
+	writel(0x00, SPIM_DMACR);
+	writel(0x00, SPIM_SER);
+
+	writel(STANDARD_TO_8BITS_MODE, SPIM_CTRLR0);
+	writel(len2-1, SPIM_CTRLR1);
+	writel(0 << 16, SPIM_TXFTLR);
+	writel(0, SPIM_SPI_CTRL0);
+	writel(8, SPIM_DMATDLR);
+
+	writel(0x01, SPIM_ENR);
+
+	for (i = 0; i < len1; i++) {
+		while(!(readl(SPIM_SR) & SR_TF_NOT_FULL));
+		val = ((uint8_t*)buf1)[i];
+		writel(val, SPIM_TXDR_LE);
+	}
+
+	writel(0x01, SPIM_SER);
+
+	for (i = 0; i < len2; i++) {
+		while(!(readl(SPIM_SR) & SR_TF_NOT_FULL));
+		val = ((uint8_t*)buf2)[i];
+		writel(val, SPIM_TXDR_LE);
+	}
+
+	wait_tx_done();
+	writel(0x00, SPIM_ENR);
+	SPI_CS_HIGH();
+	SPI_CS_HW();
+	writel(0x01, SPIM_ENR);
+
+	wait_till_ready();
 
 	return 0;
 }
@@ -261,12 +414,6 @@ static int sflash_readid(int * jedec)
 	return 0;
 }
 
-#if defined(CONFIG_MCU_FLASH_SPI_QUAD) || defined(CONFIG_MCU_FLASH_SPI_AUTO)
-/*
- * Read the status register, returning its value in the location
- * Return the status register value.
- * Returns negative if error occurred.
- */
 SECTION_SRAM_TEXT
 static uint8_t read_sr2(void)
 {
@@ -277,6 +424,12 @@ static uint8_t read_sr2(void)
 	return status;
 }
 
+#if defined(CONFIG_MCU_FLASH_SPI_QUAD) || defined(CONFIG_MCU_FLASH_SPI_AUTO)
+/*
+ * Read the status register, returning its value in the location
+ * Return the status register value.
+ * Returns negative if error occurred.
+ */
 SECTION_SRAM_TEXT
 static uint8_t read_sr3(void)
 {
@@ -353,6 +506,9 @@ static int sflash_enable_quad(int id)
 	case 0x00c84215: /* GD25VE16C */
 	case 0x000b4015: /* XT25F16B */
 	case 0x00b36014: /* UC25WQ80 */
+	case 0x00ef4015: /* W25Q16BV */
+	case 0x000b4014: /* XT25F08B-S */
+	case 0x000b4016: /* XT25F32B-S */
 	case 0x000b4017: /* XT25F64B-S */
 		sflash_enable_quad_1();
 		break;
@@ -1435,6 +1591,7 @@ static int flash_spi_irq_handler(int irq, void *pdata)
 	return 0;
 }
 
+static int sflash_otp_probe(struct spi_flash *flash,unsigned int jedec_id);
 SECTION_SRAM_TEXT
 static struct flash_dev * sflash_init(struct spi_device *spi_device)
 {
@@ -1461,6 +1618,8 @@ static struct flash_dev * sflash_init(struct spi_device *spi_device)
 
 	if (sflash_detect(&g_flash_info) != 0)
 		return NULL;
+
+	sflash_otp_probe(&g_flash_info, g_flash_info.info->jedec_id);
 
 	writel(0x0, SPIM_ENR);
 	writel(spi_device->priv.baudr, SPIM_BAUDR);
@@ -1583,6 +1742,347 @@ int xip_init(unsigned int cmd,  unsigned int cmd_len,  unsigned int cmd_mode,
 	return 0;
 }
 
+int sflash_read_uid(unsigned char *buf, int buf_len, int *ret_len)
+{
+	struct spi_flash  *flash;
+	unsigned char cmd_dummy[5] = {0x00};
+	unsigned int cmd_dummy_len = 0;
+
+	flash = &g_flash_info;
+
+	if (buf_len >= 16)
+		*ret_len = 16;
+	else
+		*ret_len = buf_len;
+
+	switch(JEDEC_MFR(flash->info->jedec_id))
+	{
+		case 0x85: /* puya */
+		case 0x5e: /* zb */
+			return sflash_read_dummy_reg(GX_CMD_RUID, 4, buf, *ret_len);
+		case 0x0b: /* xtx */
+			if (flash->info->jedec_id == 0x0b4016) {
+				cmd_dummy[0] = 0x5A;
+				cmd_dummy[1] = 0x00;
+				cmd_dummy[2] = 0x01;
+				cmd_dummy[3] = 0x94;
+
+				cmd_dummy_len = 5;
+			}
+			break;
+		default:
+			return -1;
+	}
+
+	sflash_otpread_transfer(cmd_dummy, cmd_dummy_len, buf, buf_len);
+
+	return 0;
+}
+
+/***************************************** FLASH OTP *********************************************/
+static sflash_otp sflash_otp_data[] = {
+	/* puya */
+	{"p25q21l",    0x854012, 0x001000, 0x001000, 512, 3, },
+	{"p25q40l",    0x856013, 0x001000, 0x001000, 512, 3, },
+	{"p25q80l",    0x856014, 0x001000, 0x001000, 512, 3, },
+
+	/* zb */
+	{"zb25vq32d",  0x5e4016, 0x001000, 0x001000, 256, 3, },
+};
+
+#define SET_REGION_FLAGS(flags,num) ((flags)=((flags)&(~0x07))|(num))
+#define GET_REGION_FLAGS(flags)     ((flags)&0x07)
+#define ARRAY_SIZE(x) (sizeof(x) / sizeof((x)[0]))
+
+static int sflash_otp_probe(struct spi_flash *flash,unsigned int jedec_id)
+{
+	struct sflash_otp *otp_ptr;
+	int count = 0;
+
+	for(count = 0, otp_ptr = sflash_otp_data; count < ARRAY_SIZE(sflash_otp_data); count++, otp_ptr++){
+		if(jedec_id == otp_ptr->jedec_id)
+			break;
+	}
+
+	if(count == ARRAY_SIZE(sflash_otp_data))
+		return 0;
+
+	flash->otp.start_addr  = otp_ptr->start_addr;
+	flash->otp.skip_addr   = otp_ptr->skip_addr;
+	flash->otp.region_size = otp_ptr->region_size;
+	flash->otp.region_num  = otp_ptr->region_num;
+	flash->otp.flags       = otp_ptr->flags;
+
+	return 0;
+}
+
+static int sflash_otp_entry(unsigned int on)
+{
+	struct spi_flash  *flash;
+
+	flash = &g_flash_info;
+
+	switch(JEDEC_MFR(flash->info->jedec_id))
+	{
+		default /* gd pm paragon issi */:
+			return 0;
+	}
+
+	return 0;
+}
+
+static int sflash_otp_write(unsigned int addr, unsigned char *buf, unsigned int len);
+static int sflash_otp_lock(void)
+{
+	struct spi_flash *flash;
+	uint8_t status[3];
+	int region;
+
+	flash = &g_flash_info;
+	region = GET_REGION_FLAGS(flash->otp.flags);
+
+	wait_till_ready();
+
+	switch(JEDEC_MFR(flash->info->jedec_id))
+	{
+		case 0x85 /* p25q* */:
+		case 0x5e /* zb */:
+			status[0] = read_sr1();
+			status[1] = read_sr2();
+			status[1] |= 1<<(3 + region);
+			write_sr(&status[0], 2, 1);
+			break;
+		default:
+			return -1;
+	}
+
+	return 0;
+}
+
+static int sflash_otp_read(unsigned int addr, unsigned char *buf, unsigned int len);
+static int sflash_otp_status(unsigned char *buf)
+{
+	struct spi_flash *flash;
+	unsigned char status[3];
+	unsigned int region;
+	unsigned char otp_lock = 0;
+
+	flash = &g_flash_info;
+	region = GET_REGION_FLAGS(flash->otp.flags);
+
+	wait_till_ready();
+
+	switch(JEDEC_MFR(flash->info->jedec_id))
+	{
+		case 0x85 /* p25q* */:
+		case 0x5e /* zb */:
+			status[0] = read_sr2();
+			otp_lock = (status[0] >> (3 + region)) & 0x01;
+			break;
+		default:
+			return -1;
+	}
+	*buf = otp_lock;
+
+	return 0;
+}
+
+static int sflash_otp_erase(void)
+{
+	struct spi_flash *flash;
+	unsigned int addr;
+	unsigned int region;
+
+	flash = &g_flash_info;
+	region = GET_REGION_FLAGS(flash->otp.flags);
+	addr = flash->otp.start_addr + (region * flash->otp.skip_addr);
+
+	switch(JEDEC_MFR(flash->info->jedec_id))
+	{
+		case 0x85 /* p25q */:
+		case 0x5e /* zb */:
+			flash->command[0] = 0x44;
+			break;
+		default:
+			return 0;
+	}
+
+	wait_till_ready();
+
+	/* set write enable ,the send erase cmd and addr*/
+	write_enable();
+	sflash_otp_entry(1);
+	sflash_addr2cmd(flash, addr, flash->command);
+	sflash_write_reg(flash->command[0], &(flash->command[1]), 3);
+	wait_till_ready();
+	sflash_otp_entry(0);
+	return 0;
+}
+
+static int sflash_otp_write(unsigned int addr, unsigned char *buf, unsigned int len)
+{
+	struct spi_flash *flash;
+	unsigned int retlen = 0;
+	unsigned int page_offset, page_size;
+	unsigned int region;
+	unsigned char cmd;
+
+	flash = &g_flash_info;
+	region = GET_REGION_FLAGS(flash->otp.flags);
+
+	if(!len)
+		return -1;
+
+	if((addr + len) > flash->otp.region_size)
+		return -1;
+
+	addr += flash->otp.start_addr + (region * flash->otp.skip_addr);
+
+	switch(JEDEC_MFR(flash->info->jedec_id))
+	{
+		case 0x85 /* p25q */:
+		case 0x5e /* zb */:
+			cmd = 0x42;
+			break;
+		default:
+			return -1;
+	}
+
+	/* Wait till previous write/erase is done. */
+	wait_till_ready();
+	sflash_otp_entry(1);
+	write_enable();
+
+	flash->command[0] = cmd;
+	sflash_addr2cmd(flash, addr, flash->command);
+
+	/*what page do we start write*/
+	page_offset = addr % GX_PAGESIZE;
+
+	/* all the write data in one page*/
+	if(page_offset + len <= GX_PAGESIZE){
+		sflash_otpwrite_transfer(flash->command, sflash_cmdsz(flash), buf, len);
+		retlen = len;
+	}
+	else{
+		unsigned int i;
+		/*write the remainder data on the first page*/
+		page_size = GX_PAGESIZE - page_offset;
+		sflash_otpwrite_transfer(flash->command, sflash_cmdsz(flash), buf, page_size);
+		retlen = page_size;
+
+		/* write everything in pagesize chunks*/
+		for(i = page_size; i < len; i += page_size){
+			page_size = len - i;
+			if(page_size > GX_PAGESIZE)
+				page_size = GX_PAGESIZE;
+
+			/* write next page to flash*/
+			sflash_addr2cmd(flash, addr + i, flash->command);
+
+			wait_till_ready();
+			write_enable();
+			sflash_otpwrite_transfer(flash->command, sflash_cmdsz(flash), buf + i, page_size);
+			if(retlen)
+				retlen += page_size;
+		}
+	}
+	wait_till_ready();
+	sflash_otp_entry(0);
+
+	return retlen;
+}
+
+static int sflash_otp_read(unsigned int addr, unsigned char *buf, unsigned int len)
+{
+	struct spi_flash *flash;
+	unsigned int retlen = 0;
+	unsigned int region;
+	unsigned char cmd;
+	unsigned char dummy;
+	unsigned int size;
+
+	flash = &g_flash_info;
+	region = GET_REGION_FLAGS(flash->otp.flags);
+
+	if(!len)
+		return -1;
+
+	if((addr + len) > flash->otp.region_size)
+		return -1;
+
+	addr += flash->otp.start_addr + (region * flash->otp.skip_addr);
+
+	switch(JEDEC_MFR(flash->info->jedec_id))
+	{
+		case 0x85 /* p25q */:
+		case 0x5e /* zb */:
+			cmd = 0x48;
+			dummy = 1;
+			break;
+
+		default :
+			return -1;
+	}
+
+	/* Wait till previous write/erase is done. */
+	wait_till_ready();
+	sflash_otp_entry(1);
+	flash->command[0] = cmd;
+	sflash_addr2cmd(flash, addr, flash->command);
+
+	while (len != 0) {
+		/* 每次读fifo深度，否则会接收fifo溢出 */
+		size = min(RECEIVE_FIFO_DEPTH, len);
+		sflash_otpread_transfer(flash->command, sflash_cmdsz(flash) + dummy, buf, size);
+		len -= size;
+		addr += size;
+		buf += size;
+		retlen += size;
+		sflash_addr2cmd(flash, addr, flash->command);
+	}
+
+	wait_till_ready();
+	sflash_otp_entry(0);
+
+	return retlen;
+}
+
+static int sflash_otp_get_region(unsigned int *region)
+{
+	struct spi_flash *flash = &g_flash_info;
+	*region = flash->otp.region_num;
+
+	return 0;
+}
+
+static int sflash_otp_set_region(unsigned int region)
+{
+	struct spi_flash *flash = &g_flash_info;
+	if(region >= 0 && region < flash->otp.region_num)
+		SET_REGION_FLAGS(flash->otp.flags, region);
+	else
+		return -1;
+
+	return 0;
+}
+
+int sflash_otp_get_current_region(unsigned int *region)
+{
+	struct spi_flash *flash = &g_flash_info;
+	*region = GET_REGION_FLAGS(flash->otp.flags);
+
+	return 0;
+}
+
+int sflash_otp_get_region_size(unsigned int *size)
+{
+	struct spi_flash *flash = &g_flash_info;
+	*size = flash->otp.region_size;
+
+	return 0;
+}
+
 SECTION_SRAM_RODATA
 struct flash_dev flash_spi_dev = {
 	.init                = sflash_init,
@@ -1603,12 +2103,15 @@ struct flash_dev flash_spi_dev = {
 	.pageprogram_yaffs2  = NULL,
 	.readoob             = NULL,
 	.writeoob            = NULL,
-	.otp_lock            = NULL,
-	.otp_status          = NULL,
-	.otp_erase           = NULL,
-	.otp_read            = NULL,
-	.otp_write           = NULL,
-	.otp_get_region      = NULL,
-	.otp_set_region      = NULL
+	.otp_lock            = sflash_otp_lock,
+	.otp_status          = sflash_otp_status,
+	.otp_erase           = sflash_otp_erase,
+	.otp_read            = sflash_otp_read,
+	.otp_write           = sflash_otp_write,
+	.otp_get_region      = sflash_otp_get_region,
+	.otp_set_region      = sflash_otp_set_region,
+	.otp_get_region_size = sflash_otp_get_region_size,
+	.otp_get_current_region = sflash_otp_get_current_region,
+	.uid_read            = sflash_read_uid
 };
 
