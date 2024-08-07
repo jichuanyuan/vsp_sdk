@@ -1,0 +1,2 @@
+config VSP_VPA_SED
+    bool "Sed [Source]"

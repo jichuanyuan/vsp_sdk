@@ -147,5 +147,9 @@ ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_GADGET_SERIAL_DEMO_V1_0) , y)
 hook_objs = vsp/hook/vsp_hook_USB_GS_demo.o
 endif
 
+ifeq ($(CONFIG_VSP_CUSTOMIZE_FUNCTION_SED_DEMO) , y)
+hook_objs = vsp/hook/vsp_hook_sed_demo.o
+endif
+
 -include vsp/hook/*/Makefile
 -include vsp/hook/others/nationalchip_alexa_hook/Makefile

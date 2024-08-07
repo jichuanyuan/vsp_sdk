@@ -1,0 +1,9 @@
+if VSP_VPA_SED
+
+config VSP_VPA_NEED_SNPU
+    default y
+
+config VPA_SNPU_BUFFER_SIZE
+    default 1024
+
+endif
