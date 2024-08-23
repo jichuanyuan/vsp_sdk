@@ -139,14 +139,16 @@ comment "-------------------------------------------------"
     config BOARD_REF_CHANNEL_0
         int "Ref Channel 0 Source"
         default 0
-        range 0 3
+        range 0 3 if BOARD_HAS_AMIC_REF || BOARD_HAS_DMIC_REF
+        range 0 1 if BOARD_HAS_INTERNAL_REF || BOARD_HAS_I2S_S_REF || BOARD_HAS_I2S_M_REF
         help
             (0, 1, 2, 3)->(ADC0/PDM0_0/I2S_OUT_L/I2S_IN_L, ADC1/PDM0_1/I2S_OUT_R/I2S_IN_R, ADC2/PDM1_0, ADC3/PDM1_1)
 
     config BOARD_REF_CHANNEL_1
         int "Ref Channel 1 Source"
         default 1
-        range 0 3
+        range 0 3 if BOARD_HAS_AMIC_REF || BOARD_HAS_DMIC_REF
+        range 0 1 if BOARD_HAS_INTERNAL_REF || BOARD_HAS_I2S_S_REF || BOARD_HAS_I2S_M_REF
         help
             (0, 1, 2, 3)->(ADC0/PDM0_0/I2S_OUT_L/I2S_IN_L, ADC1/PDM0_1/I2S_OUT_R/I2S_IN_R, ADC2/PDM1_0, ADC3/PDM1_1)
 

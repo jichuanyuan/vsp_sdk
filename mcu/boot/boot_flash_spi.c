@@ -418,6 +418,20 @@ static int sflash_enable_quad_1(void)
 	return 0;
 }
 
+/* MX25L6433F QE位在status1的bit6 */
+static int sflash_enable_quad_2(void)
+{
+	uint8_t status;
+	status = read_sr1();
+	if (status & 0x40)
+		return 0;
+	status |= 0x40;
+	write_sr(&status, 1, 1);
+	wait_till_ready();
+
+	return 0;
+}
+
 static int sflash_enable_hfm(void)
 {
 	uint8_t status = read_sr3();
@@ -439,6 +453,9 @@ static int sflash_enable_quad(int id)
 	case 0x000b4015: /* XT25F16B */
         case 0x00ba6015: /* zb25q16b */
 	case 0x00b36014: /* UC25WQ80 */
+	case 0x00ef4015: /* W25Q16BV */
+	case 0x000b4014: /* XT25F08B-S */
+	case 0x000b4016: /* XT25F32B-S */
 	case 0x000b4017: /* XT25F64B-S */
 		sflash_enable_quad_1();
 		break;
@@ -450,6 +467,9 @@ static int sflash_enable_quad(int id)
 	case 0x00684015: /* by25q16bs */
 		sflash_enable_quad_0();
 		sflash_enable_quad_1();
+		break;
+	case 0x00C22017: /* MX25L6433F */
+		sflash_enable_quad_2();
 		break;
 	default:
 		sflash_enable_quad_0();
@@ -486,15 +506,31 @@ static int sflash_init(void)
 
 #ifdef CONFIG_MCU_FLASH_SPI_QUAD
 	sflash_enable_quad(jedec);
-	spl_xip_init(0xeb, 8, 1,
-			24, 4,
-			0x00, 1,
-			4, 4);
+	if (jedec == 0xe53118) { /* lc25q4aa */
+		spl_xip_init(0xeb, 8, 1,
+				24, 4,
+				0x00, 1,
+				6, 4);
+	}
+	else {
+		spl_xip_init(0xeb, 8, 1,
+				24, 4,
+				0x00, 1,
+				4, 4);
+	}
 #else
-	spl_xip_init(0xbb, 8, 1,
-			24, 2,
-			0x00, 1,
-			0, 2);
+	if (jedec == 0xe53118) { /* lc25q4aa */
+		spl_xip_init(0xbb, 8, 1,
+				24, 2,
+				0x00, 1,
+				4, 2);
+	}
+	else {
+		spl_xip_init(0xbb, 8, 1,
+				24, 2,
+				0x00, 1,
+				0, 2);
+	}
 #endif
 
 	return 0;

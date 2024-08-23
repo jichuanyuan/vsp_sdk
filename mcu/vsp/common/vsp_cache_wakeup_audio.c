@@ -44,7 +44,7 @@ int _uartCallBack(int port, void *priv)
 
 void CacheBufferWrite(unsigned char *data, int len)
 {
-    memcpy((unsigned char *)audioData, audioData + len, WAKEUP_AUDIO_BUFFER_LEN - len);
+    memmove((unsigned char *)audioData, audioData + len, WAKEUP_AUDIO_BUFFER_LEN - len);
     memcpy((unsigned char *)audioData + WAKEUP_AUDIO_BUFFER_LEN - len, data, len);
 }
 

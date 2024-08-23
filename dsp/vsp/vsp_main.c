@@ -251,6 +251,10 @@ static int _VspProcess(VSP_PROCESS_TYPE type, VSP_CONTEXT *context, unsigned int
         printf("Context Load: %.2f%% < %.2f%% < %.2f%%\n", min_load, cur_load, max_load);
     }
 #endif
+
+#ifdef CONFIG_DSP_ENABLE_HEAP_MEMORY_MONITOR
+    VspHeapMonitorRun();
+#endif
     return result;
 }
 
@@ -261,6 +265,10 @@ int main(int argc, char **argv)
     // Clear BSS Section
     extern int _bss_start , _bss_end;
     memset(&_bss_start, 0, (unsigned int)&_bss_end - (unsigned int)&_bss_start);
+
+#ifdef CONFIG_DSP_ENABLE_HEAP_MEMORY_MONITOR
+    VspHeapMonitorInit();
+#endif
 
     DspLogInit();
 

@@ -101,6 +101,7 @@ DSP_FACTORY_FW_OFFSET       := $(shell ../scripts/decode_json.sh $(FLASH_MAP) "d
 PROXY_OFFSET                := $(shell ../scripts/decode_json.sh $(FLASH_MAP) "proxy")
 OEM_OFFSET                  := $(shell ../scripts/decode_json.sh $(FLASH_MAP) "oem")
 # Get offset from flash_map.json, this file is necessary for vsp.bin
+IS_INSIDE_WORK_TREE          = $(shell git rev-parse --is-inside-work-tree 2>/dev/null)
 
 vsp.bin: output/dsp.fw
 	@make -C ../tools/imageinfo mkimageinfo
@@ -145,9 +146,13 @@ vsp.bin: output/dsp.fw
 	@echo " ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ "
     endif
 	@cp vsp_zip_readme.md output/README.md
+    ifeq ($(IS_INSIDE_WORK_TREE), true)
 	@git rev-parse HEAD >> output/README.md
 	@echo "branch info:" >> output/README.md
 	@git branch -v | awk '/\*/' >> output/README.md
+    else
+	@echo "Unknown git repository, can not find git info." >> output/README.md
+    endif
 	@echo "pc info:" >> output/README.md
 	@echo $$USER >> output/README.md
 	@pwd >> output/README.md

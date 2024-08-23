@@ -301,6 +301,7 @@ if VSP_HAS_UAC_MODE
         if VSP_UAC_MODE_HID_PROTOCOL_GENERIC_VOLUME_CONTROL_WITH_OTA || VSP_UAC_MODE_HID_PROTOCOL_NONE
             config VSP_UAC_HID_MESSAGE
             bool "Enable UAC HID Message"
+            default y
         endif
 
         config VSP_UAC_MODE_ENABLE_HID_DOWNSTREAM
@@ -319,6 +320,9 @@ if VSP_HAS_UAC_MODE
         choice
             prompt "Capture Sample Rate :"
             default VSP_UAC_MODE_CAPTURE_SAMPLE_RATE_16K
+
+            config VSP_UAC_MODE_CAPTURE_SAMPLE_RATE_8K
+                bool "8KHz"
 
             config VSP_UAC_MODE_CAPTURE_SAMPLE_RATE_16K
                 bool "16KHz"
@@ -500,7 +504,7 @@ if VSP_HAS_UAC_MODE
 
             config VSP_UAC_MODE_AUDIO_OUT_SOURCE_FROM_CUSTOM
                 depends on VSP_UAC_MODE_PLAYBACK_AUDIO_BUFF_CUSTOM_BUFFER
-                bool "Custom (UAC Playback)"
+                bool "Custom"
 
             config VSP_UAC_MODE_AUDIO_OUT_SOURCE_FROM_SPK
                 depends on VSP_SPK_NUM != 0
@@ -508,7 +512,7 @@ if VSP_HAS_UAC_MODE
 
             config VSP_UAC_MODE_AUDIO_OUT_SOURCE_FROM_RX
                 depends on VSP_RX_NUM != 0
-                bool "RX (UAC Playback)"
+                bool "RX"
 
             config VSP_UAC_MODE_AUDIO_OUT_SOURCE_FROM_OUTPUT
                 depends on VSP_OUT_NUM != 0
@@ -921,6 +925,9 @@ if VSP_HAS_PLC_MODE
             choice
                 prompt "Capture Sample Rate :"
                 default VSP_PLC_MODE_CAPTURE_SAMPLE_RATE_16K
+
+                config VSP_PLC_MODE_CAPTURE_SAMPLE_RATE_8K
+                    bool "8KHz"
 
                 config VSP_PLC_MODE_CAPTURE_SAMPLE_RATE_16K
                     bool "16KHz"

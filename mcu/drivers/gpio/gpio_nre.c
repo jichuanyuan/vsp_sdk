@@ -412,3 +412,17 @@ int GpioDisablePWM(unsigned int port)
 {
     return _GpioEnablePWM(port, 0, 0, 0);
 }
+
+int GpioPWMOutputOpen(unsigned int port)
+{
+    volatile GPIO_REGS *regs = (volatile GPIO_REGS *)_GpioGetRegsBase(port);
+    regs->PWM_MUX |= 0x1 << port % 32;
+    return 0;
+}
+
+int GpioPWMOutputClose(unsigned int port)
+{
+    volatile GPIO_REGS *regs = (volatile GPIO_REGS *)_GpioGetRegsBase(port);
+    regs->PWM_MUX &= ~(1 << port % 32);
+    return 0;
+}

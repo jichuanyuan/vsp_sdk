@@ -130,5 +130,7 @@ NORFLASH_INFO_T spinor_list[] = {
 	{"gt25q80a",   0x00c46014,   0x100000,   DUAL_READ | QUAD_READ },
 	{"gt25q32a",   0x00c46016,   0x400000,   DUAL_READ | QUAD_READ },
 
+	/*--- lc ---*/
+	{"lc25q4aa",   0x00e53118,   0x1000000,  DUAL_READ | QUAD_READ },
 	{NULL,         0x00,         0x00,       0 },            //end
 };

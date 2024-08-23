@@ -257,22 +257,19 @@ static struct hidg_func_descriptor our_hid_data = {
     .protocol            = 0, /* Keyboard */
     //.protocol        = 0, /* NULL */
     .report_length        = 2,
-    .report_desc_length  = 29,
+    .report_desc_length  = 23,
 	.report_desc         = {
 		0x05, 0x0C, /*  Usage Page (Consumer),          */
 		0x09, 0x01, /*  Usage (Consumer Control),       */
 		0xA1, 0x01, /*  Collection (Application),       */
 			0x85, 0x01, /*      Report ID (1),              */
-			0x75, 0x01, /*      Report Size (1),            */
+			0x75, 0x08, /*      Report Size (8),            */
+			0x95, 0x01, /*      Report Count (1),           */
 			0x15, 0x00, /*      Logical Minimum (0),        */
-			0x25, 0x01, /*      Logical Maximum (1),        */
-			0x09, 0xE9, /*      Usage (Volume Inc),         */
-			0x09, 0xEA, /*      Usage (Volume Dec),         */
-			0x09, 0xE2, /*      Usage (Mute),               */
-			0x95, 0x03, /*      Report Count (3),           */
-			0x81, 0x06, /*      Input (Variable, Relative), */
-			0x95, 0x05, /*      Report Count (5),           */
-			0x81, 0x01, /*      Input (Constant),           */
+			0x25, 0xff, /*      Logical Maximum (-1),       */
+			0x19, 0x00, /*      Usage Minimum (00h),        */
+			0x29, 0xFF, /*      Usage Maximum (FFh),        */
+			0x81, 0x00, /*      Input (Absolute, Prefered), */
 		0xC0,           /*  End Collection                  */
 	}
 };
@@ -1591,15 +1588,16 @@ int HidClose(int handle)
 int HidWrite(int handle, unsigned char *buffer, unsigned int count)
 {
     struct f_hidg *hidg  = (struct f_hidg *)handle;
+    uint32_t irq_state;
     int ret = 0;
 
     if (!hidg || hidg->is_open == false)
         return -1;
 
     if (count) {
-        gx_disable_irq();
+        irq_state = gx_lock_irq_save();
         ret = circular_buf_put(&hidg->us_cb, buffer, count);
-        gx_enable_irq();
+        gx_unlock_irq_restore(irq_state);
     }
 
     hidwrite(hidg);
@@ -1611,15 +1609,16 @@ int HidRead(int handle, unsigned char *buffer, unsigned int count)
 {
 #ifdef CONFIG_MCU_UDC_HID_ENABLE_DOWNSTREAM
     struct f_hidg *hidg  = (struct f_hidg *)handle;
+    uint32_t irq_state;
     int ret = 0;
 
     if (!hidg || hidg->is_open == false)
         return -1;
 
     if (count) {
-        gx_disable_irq();
+        irq_state = gx_lock_irq_save();
         ret = hid_read_packet(hidg, buffer, count);
-        gx_enable_irq();
+        gx_unlock_irq_restore(irq_state);
     }
 
     return ret;

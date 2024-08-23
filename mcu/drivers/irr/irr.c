@@ -11,6 +11,7 @@
 #include <driver/gpio.h>
 #include <driver/irr.h>
 #include <driver/delay.h>
+#include <driver/irq.h>
 
 static struct {
     unsigned int port;
@@ -18,15 +19,16 @@ static struct {
     unsigned int duty;
 } s_irr_state = {0,};
 
-void IrrSendInit(unsigned int port, unsigned int carrier_frequency)
+void IrrSendInit(unsigned int port, unsigned int carrier_frequency, unsigned int duty)
 {
     s_irr_state.port = port;
     s_irr_state.carrier_frequency = carrier_frequency;
 
     if(s_irr_state.carrier_frequency){
-        s_irr_state.duty = 33;
+        s_irr_state.duty = duty;
         GpioSetDirection(s_irr_state.port, GPIO_DIRECTION_OUTPUT);
         GpioEnablePWM(s_irr_state.port, s_irr_state.carrier_frequency, s_irr_state.duty);
+        GpioPWMOutputClose(s_irr_state.port);
     }else{
         GpioSetDirection(s_irr_state.port, GPIO_DIRECTION_OUTPUT);
         GpioSetLevel(s_irr_state.port, GPIO_LEVEL_HIGH);
@@ -36,9 +38,9 @@ void IrrSendInit(unsigned int port, unsigned int carrier_frequency)
 static void _IrrSendStart(void)
 {
     if(s_irr_state.carrier_frequency){
-        GpioEnablePWM(s_irr_state.port, s_irr_state.carrier_frequency, s_irr_state.duty);
+        GpioPWMOutputOpen(s_irr_state.port);
         udelay(9000);
-        GpioDisablePWM(s_irr_state.port);
+        GpioPWMOutputClose(s_irr_state.port);
         udelay(4500);
     }else{
         GpioSetLevel(s_irr_state.port, GPIO_LEVEL_LOW);
@@ -51,24 +53,26 @@ static void _IrrSendStart(void)
 static void _IrrSendEnd(void)
 {
     if(s_irr_state.carrier_frequency){
-        GpioEnablePWM(s_irr_state.port, s_irr_state.carrier_frequency, s_irr_state.duty);
-        udelay(40580);
+        GpioPWMOutputOpen(s_irr_state.port);
+        udelay(560);
+        GpioPWMOutputClose(s_irr_state.port);
     }else{
         GpioSetLevel(s_irr_state.port, GPIO_LEVEL_LOW);
-        udelay(40580);
+        udelay(560);
+        GpioSetLevel(s_irr_state.port, GPIO_LEVEL_HIGH);
     }
 }
 
 void IrrSendRepeat(void)
 {
     if(s_irr_state.carrier_frequency){
-        GpioEnablePWM(s_irr_state.port, s_irr_state.carrier_frequency, s_irr_state.duty);
+        GpioPWMOutputOpen(s_irr_state.port);
         udelay(9000);
-        GpioDisablePWM(s_irr_state.port);
+        GpioPWMOutputClose(s_irr_state.port);
         udelay(2250);
-        GpioEnablePWM(s_irr_state.port, s_irr_state.carrier_frequency, s_irr_state.duty);
+        GpioPWMOutputOpen(s_irr_state.port);
         udelay(560);
-        GpioDisablePWM(s_irr_state.port);
+        GpioPWMOutputClose(s_irr_state.port);
         udelay(115310);
     }else{
         GpioSetLevel(s_irr_state.port, GPIO_LEVEL_LOW);
@@ -86,14 +90,14 @@ static void _IrrSendBit(unsigned char data)
 {
     if(s_irr_state.carrier_frequency){
         if (data){
-            GpioEnablePWM(s_irr_state.port, s_irr_state.carrier_frequency, s_irr_state.duty);
+            GpioPWMOutputOpen(s_irr_state.port);
             udelay(560);
-            GpioDisablePWM(s_irr_state.port);
+            GpioPWMOutputClose(s_irr_state.port);
             udelay(1690);
         }else{
-            GpioEnablePWM(s_irr_state.port, s_irr_state.carrier_frequency, s_irr_state.duty);
+            GpioPWMOutputOpen(s_irr_state.port);
             udelay(560);
-            GpioDisablePWM(s_irr_state.port);
+            GpioPWMOutputClose(s_irr_state.port);
             udelay(560);
         }
     }else{
@@ -123,11 +127,13 @@ void IrrSendCode(unsigned char addr, unsigned char code)
 {
     unsigned char addr_anti = ~addr;
     unsigned char code_anti = ~code;
+
+    gx_disable_irq();
     _IrrSendStart();
     _IrrSendByte(addr);
     _IrrSendByte(addr_anti);
     _IrrSendByte(code);
     _IrrSendByte(code_anti);
     _IrrSendEnd();
-    IrrSendRepeat();
+    gx_enable_irq();
 }

@@ -9,6 +9,7 @@
 #include <autoconf.h>
 #include <boot/boot_padmux.h>
 #include <boot/boot_gpio.h>
+#include "include/board_config.h"
 
 //#define ARM_CONFIG_BY_CK
 //#define MCU_OVER_CLOCK
@@ -84,10 +85,15 @@ void PLL_Config(unsigned int pll, unsigned int freq)
 void gx_setup_pll_mini_controller(void)
 {
     *(volatile unsigned int*)(CONFIG_BASE + CONFIG_SOURCE_SEL) = 0;
-    //PLL DTO
-    PLL_Config(CONFIG_BASE + PLL_DTO_CONFIG_BASE,   1200000000);// DTO:     1200M
-    // PLL config
-    PLL_Config(CONFIG_BASE + PLL_AUDIO_CONFIG_BASE, 516000000); // AUDIO:    516M
+    PLL_Config(CONFIG_BASE + PLL_DTO_CONFIG_BASE,   _PLL_FREQ_);
+
+    if (_PLL_FREQ_ < 700000000 )
+        // PLL Audio Disable
+        *(volatile unsigned int*)(CONFIG_BASE + PLL_AUDIO_CONFIG_BASE) |= (1<<14);
+    else
+        // PLL Audio Enable
+        PLL_Config(CONFIG_BASE + PLL_AUDIO_CONFIG_BASE, 516000000); // AUDIO:   516M
+        // PLL_Config(CONFIG_BASE + PLL_AUDIO_CONFIG_BASE, 761856000); // AUDIO:   761.856M
 }
 
 static struct pll_dto {
@@ -95,20 +101,18 @@ static struct pll_dto {
     unsigned int div;
     unsigned int value;
 } dto_table[] = {
-    {1, 0x07FFFFFF, 1      },  // MCU           150 MHz
-//  {2, 0x02E147AE, 1 <<  1},  // APB2_0      53.99 MHz
-//  {3, 0x0170A3D7, 1 <<  2},  // APB2_UART   26.99 MHz
-    {3, 0x0A3D70A4, 1 <<  2},  // APB2_UART     192 MHz */
-    {4, 0x08888889, 1 <<  3},  // SNPU          160 MHz
-#if defined(CONFIG_DSP_FREQUENCE_400M)
-    {5, 0x15555555, 1 << 16},  // DSP           400 MHz
+    {1  , _GET_DTO(_MCU_FREQ_)                  , 1      } ,  // SCPU 150MHz
+    {3  , _GET_DTO(CONFIG_DW_UART0_CLK)         , 1 <<  2} ,  // APB2_UART     192MHz
+    {4  , _GET_DTO(160000000)                   , 1 <<  3},   // SNPU          160 MHz
+    {5  , _GET_DTO(_DSP_FREQ_)                  , 1 << 16} ,  // DSP           390MHz
+    {6  , _GET_DTO(150000000)                   , 1 <<  5} ,  // Secure        150MHz
+    {7  , _GET_DTO(12288000)                    , 1 <<  9} ,  // Audio play    12.288MHz
+#if (_PLL_FREQ_ < 700000000)
+    {8  , _GET_DTO(49152000)                    , 1 <<  8} ,  // Audio in      49.152MHz
 #else
-    {5, 0x1B851EB8, 1 << 16},  // DSP           516 MHz
+    {8  , _GET_DTO(24576000)                    , 1 <<  8} ,  // Audio in      24.576MHz
 #endif
-    {6, 0x07FFFFFF, 1 <<  5},  // Secure     149.99 MHz
-    {7, 0x00A7C5AC, 1 <<  9},  // Audio SRL  12.288 MHz
-    {8, 0x014F8B59, 1 <<  8},  // Audio IN   24.576 MHz
-    {9, 0x0AAAAAAB, 1 << 10},  // SRAM          200 MHz
+    {9  , _GET_DTO(_SRAM_FREQ_)                 , 1 << 10} ,  // SRAM          300MHz
 };
 
 void gx_setup_pll_full_controller(void)

@@ -1612,7 +1612,7 @@ static int _UacModeInit(VSP_MODE_TYPE prev_mode)
     memset(&s_uac_state, 0, sizeof(s_uac_state));
 
 #ifdef CONFIG_VSP_UAC_MODE_ENABLE_IRR
-    IrrSendInit(CONFIG_BOARD_GPIO_IRR);
+    IrrSendInit(CONFIG_BOARD_GPIO_IRR, 38000, 33);
 #endif
 #ifdef CONFIG_VSP_UAC_MODE_ENABLE_MUTE_BTN
     if (GpioEnableTrigger(CONFIG_BOARD_GPIO_MUTE_BTN, GPIO_TRIGGER_EDGE_FALLING, _UacMuteButtonCallback, NULL)) {

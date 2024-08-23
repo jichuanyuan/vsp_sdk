@@ -178,6 +178,7 @@ static struct nand_id_index id_table[] = {
     {.id = 0xF2C8, .info = nand_info+1, .name = "GD5F2GQ4RAYIG"   },
     {.id = 0x51C8, .info = nand_info,   .name = "GD5F1GQ5UEYIG"   },
     {.id = 0x52C8, .info = nand_info+1, .name = "GD5F2GQ5UEYIG"   },
+    {.id = 0x92C8, .info = nand_info+1, .name = "GD5F2GM7UEYIG"   },
     /* TOSHIBA spi nand flash */
     {.id = 0xc298, .info = nand_info,   .name = "TC58CVG053HRA1G" },
     /* Micron spi nand flash */

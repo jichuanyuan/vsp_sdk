@@ -16,7 +16,7 @@ int VspDoTxExampleProc(VSP_CONTEXT *context, int *output_index);
 int VspDoRxExampleProc(VSP_CONTEXT *context, int *output_index);
 int VspDoExampleDone(void);
 
-int VSPDoOutputMicData(VSP_CONTEXT *context);
+int VspDoI2sOutput6Channel16kData(VSP_CONTEXT *context);
 
 #endif  /* __VSP_ALGORITHM_H__ */
 

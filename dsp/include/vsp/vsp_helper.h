@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2018 NationalChip Co., Ltd
+ * Copyright (C) 2001-2023 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * vsp_helper.h: Some helper function for process context
@@ -12,10 +12,14 @@
 #include <vsp_context.h>
 
 int VspProcessInvalidateMicBuffer(VSP_CONTEXT *context);
+int VspProcessInvalidateNextMicBuffer(VSP_CONTEXT *context);
 int VspProcessWritebackMicBuffer(VSP_CONTEXT *context);
+int VspProcessWritebackNextMicBuffer(VSP_CONTEXT *context);
 
 int VspProcessInvalidateRefBuffer(VSP_CONTEXT *context);
+int VspProcessInvalidateNextRefBuffer(VSP_CONTEXT *context);
 int VspProcessWritebackRefBuffer(VSP_CONTEXT *context);
+int VspProcessWritebackNextRefBuffer(VSP_CONTEXT *context);
 
 int VspProcessInvalidateRxBuffer(VSP_CONTEXT *context);
 int VspProcessWritebackRxBuffer(VSP_CONTEXT *context);
@@ -39,9 +43,39 @@ int VspCopyMicChannelToOut(VSP_CONTEXT *context, int src_mic_index, int dst_out_
 int VspCopyRefChannelToOut(VSP_CONTEXT *context, int src_ref_index, int dst_out_index);
 int VspCopyRxChannelToOut(VSP_CONTEXT *context, int src_spk_index, int dst_out_index);
 int VspCopyOutChannelToOut(VSP_CONTEXT *context, int src_out_index, int dst_out_index);
+
+/**
+ * Copies the microphone reference RX channel to the output.
+ *
+ * @param context The VSP context.
+ * @param dst_out_index The index of the destination output.
+ * @return  0 if successful, -1 otherwise.
+ */
 int VspCopyMicRefRxChannelToOut(VSP_CONTEXT *context, int dst_out_index);
 
+/**
+ * Copies the specified output channels to the speaker.
+ *
+ * @param context - The VSP context.
+ * @param src_out_index_l - The index of the left output channel to copy.
+ * @param src_out_index_r - The index of the right output channel to copy.
+ * @return  0 if successful, -1 otherwise.
+ */
 int VspCopyOutChannelToSpk(VSP_CONTEXT *context, int src_out_index_l, int src_out_index_r);
+
+/**
+ * Copies 6 channel 16k data to 2 channel 48k speaker.
+ *
+ * @param context The VSP_CONTEXT object.
+ * @param l0 The left channel 0 data.
+ * @param l1 The left channel 1 data.
+ * @param l2 The left channel 2 data.
+ * @param r0 The right channel 0 data.
+ * @param r1 The right channel 1 data.
+ * @param r2 The right channel 2 data.
+ * @return 0 if successful, -1 otherwise.
+ */
+int VspCopy6Channel16kDataTo2Channel48kSpk(VSP_CONTEXT *context, short *l0, short *l1, short *l2, short *r0, short *r1, short *r2);
 
 // ===============================================================================================
 
@@ -69,7 +103,7 @@ int VSPDoSetOutputGain(VSP_CONTEXT *context, unsigned int channel_index, int gai
 int VspProcessFilterDC(VSP_CONTEXT *context);
 int VspProcessFilterDCFloat(VSP_CONTEXT *context);
 int VspProcessFilterLowFreFloat(VSP_CONTEXT *context);
-int VspProcessFilterLowFreFloatII(VSP_CONTEXT *context);
+int VspProcessFilterLowFreFloatII(VSP_CONTEXT *context, int src_ch_index);
 
 void * VspMalloc();
 void VspFree();
@@ -81,5 +115,7 @@ void VspFloat16ArrayToFloat32Array(const unsigned short *in_data, unsigned int *
 
 int VspSnpuRequest(VSP_CONTEXT *context_addr, unsigned int context_size);
 int VspSnpuResponse(VSP_CONTEXT *context_addr, unsigned int context_size);
+int VspHeapMonitorInit(void);
+int VspHeapMonitorRun(void);
 
 #endif  /* __VSP_HELPER_H__ */

@@ -1742,6 +1742,11 @@ int UsbslaveEnterDownloadMode(void)
 
         DBG ("[priv msg] : handle cmd fin\n");
 
+#ifdef CONFIG_GX8008B
+        if (do_return)
+            break;
+#endif
+
         if (send_status(common)) {
             printf ("%s, send status failed\n", __func__);
             continue;

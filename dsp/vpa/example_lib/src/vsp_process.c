@@ -76,8 +76,21 @@ IRAM0_TEXT_ATTR int VspProcessActive(VSP_CONTEXT *context)
 #endif
 
 #ifdef CONFIG_VSP_VPA_COPY_OUTPUT_CHANNEL_TO_SPK
-    result |= VspCopyOutChannelToSpk(context, CONFIG_VSP_VPA_COPY_OUTPUT_CHANNEL_TO_SPK_INDEX_L, \
-                    CONFIG_VSP_VPA_COPY_OUTPUT_CHANNEL_TO_SPK_INDEX_R); // Spk
+#ifdef CONFIG_VSP_VPA_COPY_OUTPUT_CHANNEL_TO_SPK_INDEX_L
+    int spk_l = CONFIG_VSP_VPA_COPY_OUTPUT_CHANNEL_TO_SPK_INDEX_L;
+#else
+    int spk_l = 0;
+#endif
+#ifdef CONFIG_VSP_VPA_COPY_OUTPUT_CHANNEL_TO_SPK_INDEX_R
+    int spk_r = CONFIG_VSP_VPA_COPY_OUTPUT_CHANNEL_TO_SPK_INDEX_L;
+#else
+    int spk_r = 0;
+#endif
+    result |= VspCopyOutChannelToSpk(context, spk_l, spk_r); // Spk
+#endif
+
+#ifdef CONFIG_VSP_VPA_I2S_OUTPUT_6_CHANNEL_16K_DATA
+    result |= VspDoI2sOutput6Channel16kData(context);
 #endif
 
 #ifdef CONFIG_VSP_OUT_INTERLACED

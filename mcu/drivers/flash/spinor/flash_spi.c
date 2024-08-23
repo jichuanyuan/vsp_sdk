@@ -1630,37 +1630,65 @@ static struct flash_dev * sflash_init(struct spi_device *spi_device)
 #elif defined(CONFIG_MCU_FLASH_SPI_DUAL)
 	g_flash_info.program_page = sflash_standard_1pageprogram;
 	g_flash_info.read_data = sflash_dual_read;
-	xip_init(0xbb, 8, 1,
-			24, 2,
-			0x00, 1,
-			0, 2);
+	if (g_flash_info.info->jedec_id == 0xe53118) { /* lc25q4aa */
+		xip_init(0xbb, 8, 1,
+				24, 2,
+				0x00, 1,
+				4, 2);
+	} else {
+		xip_init(0xbb, 8, 1,
+				24, 2,
+				0x00, 1,
+				0, 2);
+	}
 #elif defined(CONFIG_MCU_FLASH_SPI_QUAD)
 	sflash_enable_quad(g_flash_info.info->jedec_id);
 
 	g_flash_info.program_page = sflash_quad_1pageprogram;
 	g_flash_info.read_data = sflash_quad_read;
-	xip_init(0xeb, 8, 1,
-			24, 4,
-			0x00, 1,
-			4, 4);
+	if (g_flash_info.info->jedec_id == 0xe53118) { /* lc25q4aa */
+		xip_init(0xeb, 8, 1,
+				24, 4,
+				0x00, 1,
+				6, 4);
+	} else {
+		xip_init(0xeb, 8, 1,
+				24, 4,
+				0x00, 1,
+				4, 4);
+	}
 #else
 	if (g_flash_info.info->flag & QUAD_READ) {
 		sflash_enable_quad(g_flash_info.info->jedec_id);
 
 		g_flash_info.program_page = sflash_quad_1pageprogram;
 		g_flash_info.read_data = sflash_quad_read;
-		xip_init(0xeb, 8, 1,
-				24, 4,
-				0x00, 1,
-				4, 4);
+		if (g_flash_info.info->jedec_id == 0xe53118) { /* lc25q4aa */
+			xip_init(0xeb, 8, 1,
+					24, 4,
+					0x00, 1,
+					6, 4);
+		} else {
+			xip_init(0xeb, 8, 1,
+					24, 4,
+					0x00, 1,
+					4, 4);
+		}
 	}
 	else if (g_flash_info.info->flag & DUAL_READ) {
 		g_flash_info.program_page = sflash_standard_1pageprogram;
 		g_flash_info.read_data = sflash_dual_read;
-		xip_init(0xbb, 8, 1,
-				24, 2,
-				0x00, 1,
-				0, 2);
+		if (g_flash_info.info->jedec_id == 0xe53118) { /* lc25q4aa */
+			xip_init(0xbb, 8, 1,
+					24, 2,
+					0x00, 1,
+					4, 2);
+		} else {
+			xip_init(0xbb, 8, 1,
+					24, 2,
+					0x00, 1,
+					0, 2);
+		}
 	}
 	else {
 		g_flash_info.program_page = sflash_standard_1pageprogram;

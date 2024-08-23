@@ -23,6 +23,217 @@ choice
 
 endchoice
 
+if BOARD_GX8008_WUKONG_1V0
+
+menu "Board Options:"
+comment "Part of Options depend PIN`s Function"
+comment "some options may be conflict         -WATCH OUT!-"
+comment "Select what you want"
+comment "-------------------------------------------------"
+
+    config BOARD_HAS_I2S_REF
+        bool "Support I2S Ref (Master/Slave)"
+
+    config BOARD_HAS_I2S_OUT
+        bool "Support I2S OUT (Master)"
+        if BOARD_HAS_I2S_OUT
+            config BOARD_HAS_I2S_OUT_16K
+            bool "I2S OUT sample reat 16KHz, default 48KHz"
+        endif
+
+    config BOARD_HAS_DAC_OUT
+        bool "Support DAC OUT"
+
+    config BOARD_HAS_I2C1
+        bool "Support I2C1"
+
+    config BOARD_HAS_UART0
+        bool "Support UART0"
+
+    config BOARD_HAS_DSP_UART
+        bool "Support DSP UART"
+
+    config BOARD_HAS_LED_R
+        bool "Support LED Red"
+
+    config BOARD_HAS_LED_G
+        bool "Support LED Green"
+
+    config BOARD_HAS_LED_B
+        bool "Support LED Blue"
+comment "-------------------------------------------------"
+
+    config BOARD_HAS_ES8156
+        bool "Support ES8156"
+        if BOARD_HAS_ES8156
+            config ES8156_I2C_CHIP_ADDR
+            hex "ES8156 I2C Chip Addr"
+            default 0x08
+        endif
+comment ""
+comment "-------------------------------------------------"
+
+    config BOARD_MIC_SET_DC_ENABLE
+        bool "Audio In Enable Mic Dc Enable"
+        default y
+
+    config BOARD_REF_SET_DC_ENABLE
+        bool "Audio In Enable Ref Dc Enable"
+        default y
+
+comment ""
+comment "-------------------------------------------------"
+
+    choice
+        prompt "Choice Amic or Dmic"
+        default BOARD_GX8008_WUKONG_HAS_AMIC
+
+        config BOARD_GX8008_WUKONG_HAS_AMIC
+            bool "Support Amic"
+
+        config BOARD_GX8008_WUKONG_HAS_DMIC
+            bool "Support Dmic"
+
+        config BOARD_GX8008_WUKONG_HAS_NO_MIC
+            bool "No Mic"
+    endchoice
+
+    config BOARD_AIN_CHANNEL_7
+        int "Mic Channel 7 Source"
+        default 0
+        range 0 5
+        help
+            Amic: (0, 1, 2, 3, 4, 5) -> (ADC1, ADC2, ADC3, ADC4, ADC5, ADC6)
+            Dmic: (0, 1, 2, 3, 4, 5) -> (PDM0_0, PDM0_1, PDM1_0, PDM1_1, PDM2_0, PDM2_1)
+
+    config BOARD_AIN_CHANNEL_6
+        int "Mic Channel 6 Source"
+        default 1
+        range 0 5
+        help
+            Amic: (0, 1, 2, 3, 4, 5) -> (ADC1, ADC2, ADC3, ADC4, ADC5, ADC6)
+            Dmic: (0, 1, 2, 3, 4, 5) -> (PDM0_0, PDM0_1, PDM1_0, PDM1_1, PDM2_0, PDM2_1)
+
+    config BOARD_AIN_CHANNEL_5
+        int "Mic Channel 5 Source"
+        default 2
+        range 0 5
+        help
+            Amic: (0, 1, 2, 3, 4, 5) -> (ADC1, ADC2, ADC3, ADC4, ADC5, ADC6)
+            Dmic: (0, 1, 2, 3, 4, 5) -> (PDM0_0, PDM0_1, PDM1_0, PDM1_1, PDM2_0, PDM2_1)
+
+    config BOARD_AIN_CHANNEL_4
+        int "Mic Channel 4 Source"
+        default 3
+        range 0 5
+        help
+            Amic: (0, 1, 2, 3, 4, 5) -> (ADC1, ADC2, ADC3, ADC4, ADC5, ADC6)
+            Dmic: (0, 1, 2, 3, 4, 5) -> (PDM0_0, PDM0_1, PDM1_0, PDM1_1, PDM2_0, PDM2_1)
+
+    config BOARD_AIN_CHANNEL_3
+        int "Mic Channel 3 Source"
+        default 4
+        range 0 5
+        help
+            Amic: (0, 1, 2, 3, 4, 5) -> (ADC1, ADC2, ADC3, ADC4, ADC5, ADC6)
+            Dmic: (0, 1, 2, 3, 4, 5) -> (PDM0_0, PDM0_1, PDM1_0, PDM1_1, PDM2_0, PDM2_1)
+
+    config BOARD_AIN_CHANNEL_2
+        int "Mic Channel 2 Source"
+        default 5
+        range 0 5
+        help
+            Amic: (0, 1, 2, 3, 4, 5) -> (ADC1, ADC2, ADC3, ADC4, ADC5, ADC6)
+            Dmic: (0, 1, 2, 3, 4, 5) -> (PDM0_0, PDM0_1, PDM1_0, PDM1_1, PDM2_0, PDM2_1)
+
+comment ""
+comment "-------------------------------------------------"
+
+    choice
+        prompt "Choice Ref Source"
+        default BOARD_GX8008_WUKONG_HAS_INTERNAL_REF
+
+        config BOARD_GX8008_WUKONG_HAS_INTERNAL_REF
+            bool "INTERNAL_REF"
+            depends on !BOARD_HAS_I2S_OUT_16K
+
+        config BOARD_GX8008_WUKONG_HAS_AMIC_REF
+            bool "Amic REF"
+
+        config BOARD_GX8008_WUKONG_HAS_DMIC_REF
+            bool "Dmic REF"
+
+        config BOARD_GX8008_WUKONG_HAS_I2S_S_REF
+            bool "I2S Slave REF"
+
+        config BOARD_GX8008_WUKONG_HAS_I2S_M_REF
+            bool "I2S Master REF"
+    endchoice
+
+    config BOARD_REF_CHANNEL_0
+        int "Ref Channel 0 Source"
+        default 0
+        range 0 5
+        help
+            Amic: (0, 1, 2, 3, 4, 5) -> (ADC1, ADC2, ADC3, ADC4, ADC5, ADC6)
+            Dmic: (0, 1, 2, 3, 4, 5) -> (PDM0_0, PDM0_1, PDM1_0, PDM1_1, PDM2_0, PDM2_1)
+            I2S_S_REF:  (0, 1) -> (I2S_OUT_L, I2S_OUT_R)
+            I2S_M_REF:  (0, 1) -> (I2S_IN_L, I2S_IN_R)
+
+    config BOARD_REF_CHANNEL_1
+        int "Ref Channel 1 Source"
+        default 1
+        range 0 5
+        help
+            Amic:       (0, 1, 2, 3, 4, 5) -> (ADC1, ADC2, ADC3, ADC4, ADC5, ADC6)
+            Dmic:       (0, 1, 2, 3, 4, 5) -> (PDM0_0, PDM0_1, PDM1_0, PDM1_1, PDM2_0, PDM2_1)
+            I2S_S_REF:  (0, 1) -> (I2S_OUT_L, I2S_OUT_R)
+            I2S_M_REF:  (0, 1) -> (I2S_IN_L, I2S_IN_R)
+
+comment ""
+comment "-------------------------------------------------"
+
+    config BOARD_AMIC_GAIN
+        depends on BOARD_GX8008_WUKONG_HAS_AMIC
+        int "Mic gain , See help for details "
+            default 20
+            range 0 98
+        help
+            "Amic: Range:0~98  Step:2dB"
+            "Dmic: Range:0~54  Step:6dB"
+
+    config BOARD_DMIC_GAIN
+        depends on BOARD_GX8008_WUKONG_HAS_DMIC || BOARD_GX8008_WUKONG_HAS_NO_MIC
+        int "Mic gain , See help for details "
+            default 18
+            range 0 54
+        help
+            "Amic: Range:0~98  Step:2dB"
+            "Dmic: Range:0~54  Step:6dB"
+
+    config BOARD_AMIC_REF_GAIN
+        depends on BOARD_GX8008_WUKONG_HAS_AMIC_REF
+        int "Ref gain , See help for details "
+        default 0
+        range 0 98
+        help
+            "Amic Ref: Range:0~98  Step:2dB"
+            "Dmic Ref: Range:0~54  Step:6dB"
+            "IIS  Ref: Range:0~54  Step:6dB"
+            "Internal: Range:0~54  Step:6dB"
+    config BOARD_OTHER_REF_GAIN
+        depends on BOARD_GX8008_WUKONG_HAS_DMIC_REF || BOARD_GX8008_WUKONG_HAS_INTERNAL_REF || BOARD_GX8008_WUKONG_HAS_I2S_S_REF || BOARD_GX8008_WUKONG_HAS_I2S_M_REF
+        int "Ref gain , See help for details "
+        default 0
+        range 0 54
+        help
+            "Amic Ref: Range:0~98  Step:2dB"
+            "Dmic Ref: Range:0~54  Step:6dB"
+            "IIS  Ref: Range:0~54  Step:6dB"
+            "Internal: Range:0~54  Step:6dB"
+endmenu
+endif
+
 #-------------------------------------------------#
 # MIC Number Setting
 

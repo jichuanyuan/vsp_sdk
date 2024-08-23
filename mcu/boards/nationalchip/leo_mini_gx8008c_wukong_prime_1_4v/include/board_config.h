@@ -29,15 +29,10 @@
 #define CONFIG_PROXY_SERIAL_BAUD_RATE 614400
 
 /* SPI FLASH */
-#define CONFIG_FLASH_SPI_CLK_SRC        _FLASH_FREQ_ /* 50MHz */
-#define CONFIG_SF_DEFAULT_CLKDIV        2            /* 分频数必须为偶数且非0 */
+#define CONFIG_FLASH_SPI_CLK_SRC        _FLASH_FREQ_
 #define CONFIG_SF_DEFAULT_SPEED         (CONFIG_FLASH_SPI_CLK_SRC / CONFIG_SF_DEFAULT_CLKDIV)
 
-#ifdef CONFIG_XTAL_FREQUENCE_12M
-#define CONFIG_SF_SAMPLE_DELAY          1
-#else
-#define CONFIG_SF_SAMPLE_DELAY          (CONFIG_FLASH_SPI_CLK_SRC <= 150000000 ? 1 : 2)
-#endif
+#define CONFIG_SF_SAMPLE_DELAY          2
 
 #define CONFIG_SF_DEFAULT_CS            0
 #define CONFIG_SF_DEFAULT_MODE          0
@@ -99,14 +94,15 @@
 # error "Sram Frequence Is Error !!!"
 #endif
 
-#ifdef CONFIG_FLASH_FREQUENCE_200M
-# define _FLASH_FREQ_ (200000000)
-#elif (defined CONFIG_FLASH_FREQUENCE_150M)
+#ifdef CONFIG_FLASH_FREQUENCE_75M
 # define _FLASH_FREQ_ (150000000)
-#elif (defined CONFIG_FLASH_FREQUENCE_100M)
-# define _FLASH_FREQ_ (100000000)
+#define CONFIG_SF_DEFAULT_CLKDIV        2            /* 分频数必须为偶数且非0 */
 #elif (defined CONFIG_FLASH_FREQUENCE_50M)
-# define _FLASH_FREQ_ (50000000)
+# define _FLASH_FREQ_ (200000000)
+#define CONFIG_SF_DEFAULT_CLKDIV        4            /* 分频数必须为偶数且非0 */
+#elif (defined CONFIG_FLASH_FREQUENCE_37_5M)
+# define _FLASH_FREQ_ (150000000)
+#define CONFIG_SF_DEFAULT_CLKDIV        4            /* 分频数必须为偶数且非0 */
 #else
 # error "Flash Frequence Is Error !!!"
 #endif

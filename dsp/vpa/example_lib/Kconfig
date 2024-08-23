@@ -35,14 +35,24 @@ config VSP_VPA_COPY_OUTPUT_CHANNEL_TO_SPK
     default n
 config VSP_VPA_COPY_OUTPUT_CHANNEL_TO_SPK_INDEX_L
     depends on VSP_VPA_COPY_OUTPUT_CHANNEL_TO_SPK
+    depends on VSP_SPK_NUM = 1 || VSP_SPK_NUM = 2
     int "L Channel Index"
     default 0
     range 0 VSP_OUT_NUM
 config VSP_VPA_COPY_OUTPUT_CHANNEL_TO_SPK_INDEX_R
     depends on VSP_VPA_COPY_OUTPUT_CHANNEL_TO_SPK
-    int "R Channel Index (If SPK_NUM = 1, please ignore this.)"
+    depends on VSP_SPK_NUM = 2
+    int "R Channel Index"
     default 0
     range 0 VSP_OUT_NUM
+
+comment ""
+config VSP_VPA_I2S_OUTPUT_6_CHANNEL_16K_DATA
+    bool "Enable I2S Output 6ch 16k Data (4mic+2ref)"
+    depends on VSP_SAMPLE_RATE_16K && MIC_ARRAY_MIC_NUM = 4 && VSP_REF_NUM = 2 && VSP_SPK_NUM = 6
+    depends on VSP_UAC_MODE_AUDIO_OUT_SOURCE_FROM_SPK && VSP_UAC_MODE_AUDIO_OUT_SAMPLE_RATE_48K && VSP_UAC_MODE_AUDIO_OUT_CHANNEL_TYPE_STEREO
+    depends on !VSP_VPA_COPY_OUTPUT_CHANNEL_TO_SPK
+    default n
 
 endmenu
 

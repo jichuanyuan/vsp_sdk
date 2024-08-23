@@ -70,15 +70,15 @@ int HookEventResponse(PLC_EVENT plc_event)
         if (GpioGetLevel(GPIO_BUTTON) == GPIO_LEVEL_LOW)
         {
 #ifdef CONFIG_VSP_ENABLE_WAV_VOICE_PLAYER
-        VspVoicePlayerPlay((const short *)((unsigned int)wozai_8k_wav - 0x40000000), wozai_8k_wav_len, 1); 
-        // VspVoicePlayerPlay((const short *)((unsigned int)wozai_16k_wav - 0x40000000), wozai_16k_wav_len, 1); 
-        // VspVoicePlayerPlay((const short *)((unsigned int)wozai_32k_wav - 0x40000000), wozai_32k_wav_len, 1); 
-        // VspVoicePlayerPlay((const short *)((unsigned int)wozai_48k_wav - 0x40000000), wozai_48k_wav_len, 1);          
+        VspVoicePlayerPlay((const short *)((unsigned int)wozai_8k_wav - 0x40000000), wozai_8k_wav_len, 1);
+        // VspVoicePlayerPlay((const short *)((unsigned int)wozai_16k_wav - 0x40000000), wozai_16k_wav_len, 1);
+        // VspVoicePlayerPlay((const short *)((unsigned int)wozai_32k_wav - 0x40000000), wozai_32k_wav_len, 1);
+        // VspVoicePlayerPlay((const short *)((unsigned int)wozai_48k_wav - 0x40000000), wozai_48k_wav_len, 1);
 #endif
 #ifdef CONFIG_VSP_ENABLE_MP3_VOICE_PLAYER
         VspVoicePlayerPlay((const short *)((unsigned int)wozai_8k_mp3 - 0x40000000), wozai_8k_mp3_len, 2);
-        // VspVoicePlayerPlay((const short *)((unsigned int)wozai_16k_mp3 - 0x40000000), wozai_16k_mp3_len, 2); 
-        // VspVoicePlayerPlay((const short *)((unsigned int)wozai_32k_mp3 - 0x40000000), wozai_32k_mp3_len, 2);  
+        // VspVoicePlayerPlay((const short *)((unsigned int)wozai_16k_mp3 - 0x40000000), wozai_16k_mp3_len, 2);
+        // VspVoicePlayerPlay((const short *)((unsigned int)wozai_32k_mp3 - 0x40000000), wozai_32k_mp3_len, 2);
 #endif
         mdelay(1000);//防止按键多次触发
         }
@@ -95,7 +95,7 @@ int HookProcessInit(void)
 
 int HookProcessTick(void)
 {
-#ifdef CONFIG_VSP_ENABLE_WAV_VOICE_PLAYER    
+#ifdef CONFIG_VSP_ENABLE_WAV_VOICE_PLAYER
     VspVoicePlayerTick(NULL);
 #endif
     return 0;

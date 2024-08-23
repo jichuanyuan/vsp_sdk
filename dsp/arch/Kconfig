@@ -32,7 +32,8 @@ config DSP_PTCM_BASE
     default 0x00900000
 
 config DSP_PTCM_SIZE
-    int
+    int "PTCM size(B)"
+    range 8096 65536
     default 65536
 
 config DSP_DTCM_BASE
@@ -40,7 +41,8 @@ config DSP_DTCM_BASE
     default 0x00910000
 
 config DSP_DTCM_SIZE
-    int
+    int "DTCM size(B)"
+    range 1024 65536
     default 65536
 
 endif

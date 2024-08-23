@@ -20,6 +20,7 @@ typedef enum {
 
 int OtpInit(OTP_MODE mode);
 int OtpDone(void);
+int OtpReset(void); // otp module cold/hot reset
 
 // Section 0, Locked by NationalChip
 #define OTP_CHIP_NAME_LENGTH (12)

@@ -64,7 +64,12 @@ ifeq ($(CONFIG_MCU_BUILD_SCHEMA_OPTIMIZED_SIZE), y)
 endif
 
 # The git version of mcu
-MCU_VERSION    := "$(shell git describe --dirty --always --tags)"
+IS_INSIDE_WORK_TREE = $(shell git rev-parse --is-inside-work-tree 2>/dev/null)
+ifeq ($(IS_INSIDE_WORK_TREE), true)
+    MCU_VERSION = "$(shell git describe --dirty --always --tags)"
+else
+    MCU_VERSION = "Unknown"
+endif
 CCFLAGS        += -DMCU_VERSION=\"$(MCU_VERSION)\"
 ASFLAGS        += -DMCU_VERSION=\"$(MCU_VERSION)\"
 

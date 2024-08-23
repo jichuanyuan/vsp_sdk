@@ -28,6 +28,8 @@
 
 static short all_data[6*FRAME_LEN] DRAM0_DATA_ATTR;
 
+//==============================================================================================
+
 IRAM0_TEXT_ATTR int VspDoExampleInit(VSP_CONTEXT_HEADER *context_header)
 {
     /* 算法初始化代码 */
@@ -51,7 +53,6 @@ IRAM0_TEXT_ATTR int VspDoTxExampleProc(VSP_CONTEXT *context, int *output_index)
 
     int i, j;
 
-    //
     for (i = 0; i < mic_num; i++) {
         mic_buffer[i] = VspProcessGetMicFrame(context,i,0); //获取到N个mic数据
     }
@@ -84,15 +85,15 @@ IRAM0_TEXT_ATTR int VspDoRxExampleProc(VSP_CONTEXT *context, int *output_index)
         VspCopyRxChannelToOut(context, 0, *output_index);
         VspCopyRxChannelToOut(context, 1, *output_index+1);
         // RX data processing. eg:
-        VSPDoSetOutputGain(context, *output_index, 3);  // 对rx数据增益3dB
-        VSPDoSetOutputGain(context, *output_index+1, 3);// 对rx数据增益3dB
+        VSPDoSetOutputGain(context, *output_index, -3);  // 对rx数据增益-3dB
+        VSPDoSetOutputGain(context, *output_index+1, -3);// 对rx数据增益-3dB
 
         *output_index += 2;
     }
     else if (ctx_header->rx_num == 1) { // 单通道处理
         VspCopyRxChannelToOut(context, 0, *output_index);
         // RX data processing. eg:
-        VSPDoSetOutputGain(context, *output_index, 3);  // 对rx数据增益3dB
+        VSPDoSetOutputGain(context, *output_index, -3);  // 对rx数据增益-3dB
 
         *output_index += 1;
     }
@@ -105,3 +106,30 @@ IRAM0_TEXT_ATTR int VspDoExampleDone(void)
     return 0;
 }
 
+//================================================================================================
+
+IRAM0_TEXT_ATTR int VspDoI2sOutput6Channel16kData(VSP_CONTEXT *context)
+{
+    VSP_CONTEXT_HEADER *ctx_header  = context->ctx_header;
+
+    int ref_num                    = ctx_header->ref_num;
+    int mic_num                    = ctx_header->mic_num;
+
+    if (mic_num != 4 || ref_num != 2)
+        return -1;
+
+    short *mic[4];
+    short *ref[2];
+
+
+    for (int i = 0; i < mic_num; i++) {
+        mic[i] = VspProcessGetMicFrame(context,i,0); //获取到N个mic数据
+    }
+    for (int i = 0; i < ref_num; i++) {
+        ref[i] = VspProcessGetRefFrame(context,i,0); //获取到N个ref数据
+    }
+
+    VspCopy6Channel16kDataTo2Channel48kSpk(context, mic[0], mic[1], mic[2], mic[3], ref[0], ref[1]);
+
+    return 0;
+}

@@ -7,8 +7,6 @@
 
 menu "DSP settings"
 
-source "dsp/arch/Kconfig"
-
 config DSP_TOOLCHAIN_PATH
     string "Xtensa Toolchain Path"
     default "~/xtensa"
@@ -57,6 +55,9 @@ config DSP_SRAM_SIZE_KB
 
 comment ""
 
+source "dsp/arch/Kconfig"
+comment ""
+
 choice
     prompt "Encryption Key Selection"
     default ENCRYPTION_KEY_NATIONALCHIP
@@ -79,6 +80,12 @@ config DSP_ENABLE_EXCEPTION_HANDLER
 
 config DSP_ENABLE_PROCESS_CYCLE_STATISTIC
     bool "Enable Process Cycle Statistic"
+    default n
+    help
+      If you say Y here, some functions will be enabled to get Process Cycle Count.
+
+config DSP_ENABLE_HEAP_MEMORY_MONITOR
+    bool "Enable Heap Memory Montor[For reference only, Not Very Accurate]"
     default n
     help
       If you say Y here, some functions will be enabled to get Process Cycle Count.

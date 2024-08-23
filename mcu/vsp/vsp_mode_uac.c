@@ -66,7 +66,9 @@
 
 #endif
 
-#ifdef CONFIG_VSP_UAC_MODE_CAPTURE_SAMPLE_RATE_16K
+#ifdef CONFIG_VSP_UAC_MODE_CAPTURE_SAMPLE_RATE_8K
+#define VSP_UAC_MODE_CAPTURE_SAMPLE_RATE 8000
+#elif defined (CONFIG_VSP_UAC_MODE_CAPTURE_SAMPLE_RATE_16K)
 #define VSP_UAC_MODE_CAPTURE_SAMPLE_RATE 16000
 #elif defined (CONFIG_VSP_UAC_MODE_CAPTURE_SAMPLE_RATE_32K)
 #define VSP_UAC_MODE_CAPTURE_SAMPLE_RATE 32000
@@ -1609,7 +1611,11 @@ static void _UacConfig(uac_core_config_t *config, UAC2_CHANNEL_CONFIG *playback,
 #ifdef CONFIG_VSP_UAC_MODE_PLAYBACK_AUDIO_BUFF_RX_BUFFER
 void _playback_wtr_sync_audioin(void)
 {
+#if defined(CONFIG_VSP_UAC_MODE_AUDIO_OUT_CHANNEL_TYPE_STEREO)
+#define PCM_SIZE_1MS    (sizeof(SAMPLE) * VSP_SAMPLE_RATE / 1000 * 2)
+#elif defined(CONFIG_VSP_UAC_MODE_AUDIO_OUT_CHANNEL_TYPE_MONO)
 #define PCM_SIZE_1MS    (sizeof(SAMPLE) * VSP_SAMPLE_RATE / 1000)
+#endif
     AUDIO_IN_CONFIG audio_in_config;
 #ifdef CONFIG_VSP_UAC_WORKS_ON_SRAM
     VspGetSRAMAudioInConfig(&audio_in_config);
@@ -1710,7 +1716,7 @@ static int _UacModeInit(VSP_MODE_TYPE prev_mode)
     memset(&s_uac_state, 0, sizeof(s_uac_state));
 
 #ifdef CONFIG_VSP_UAC_MODE_ENABLE_IRR
-    IrrSendInit(CONFIG_BOARD_GPIO_IRR);
+    IrrSendInit(CONFIG_BOARD_GPIO_IRR, 38000, 33);
 #endif
 #ifdef CONFIG_VSP_UAC_MODE_ENABLE_MUTE_BTN
     if (GpioEnableTrigger(CONFIG_BOARD_GPIO_MUTE_BTN, GPIO_TRIGGER_EDGE_FALLING, _UacMuteButtonCallback, NULL)) {
@@ -2086,7 +2092,7 @@ static void _UacPlay(int changed, int enable)
     }
 #endif
 }
-#ifdef CONFIG_VSP_UAC_HID_MESSAGE 
+#ifdef CONFIG_VSP_UAC_HID_MESSAGE
 # ifdef CONFIG_MCU_UDC_HID_PROTOCOL_GENERIC_VOLUME_CONTROL_WITH_OTA
 # define HID_PRIVATE_REPORT_ID 0xF2
 typedef enum {

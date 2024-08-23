@@ -52,6 +52,9 @@ void GpioResume(void);
 // GPIO PWM function
 int GpioEnablePWM(unsigned int port, unsigned int freq, unsigned int duty);
 int GpioDisablePWM(unsigned int port);
+int GpioPWMOutputOpen(unsigned int port);
+int GpioPWMOutputClose(unsigned int port);
+
 
 //=================================================================================================
 
