@@ -89,6 +89,7 @@ int TimerRegisterCallback_us(TIMER_CALLBACK callback, void *private_data, unsign
         if (!s_timers[i].callback) {    // blank slot
             s_timers[i].callback = callback;
             s_timers[i].interval_us = interval_us;
+            s_timers[i].due_us = interval_us;
             s_timers[i].private_data = private_data;
 
             gx_request_irq(MCU_IRQ_COUNTER0, _CounterTimerISR, NULL);

@@ -1,5 +1,5 @@
 /* Voice Signal Preprocess
- * Copyright (C) 2001-2020 NationalChip Co., Ltd
+ * Copyright (C) 2001-2024 NationalChip Co., Ltd
  * ALL RIGHTS RESERVED!
  *
  * vsp_plc_event.c:
@@ -28,7 +28,6 @@
 
 #include <vsp_context.h>
 
-#include "vsp_uart_proxy.h"
 #include "../hook/vsp_hook.h"
 #include "vsp_i2sin_slave_player.h"
 #define LOG_TAG "[PLC_EVENT]"
@@ -40,73 +39,86 @@
 static unsigned char s_plc_misc_event_queue_buffer[VSP_PLC_MISC_QUEUE_LEN * sizeof(PLC_EVENT)] = {0};
 VSP_QUEUE s_plc_misc_event_queue;
 
-#ifdef CONFIG_VSP_PLC_VOICE_PROCESS_ENABLE
-#define VSP_PLC_VOICE_PLAYER_QUEUE_LEN 8
-static unsigned char s_plc_voice_player_event_queue_buffer[VSP_PLC_VOICE_PLAYER_QUEUE_LEN * sizeof(PLC_EVENT)] = {0};
-VSP_QUEUE s_plc_voice_player_event_queue;
-#endif
-
-#ifdef CONFIG_VSP_PLC_LOAD_EVENT_BEHAVIOR_CONFIG_ENABLE
-#define VSP_PLC_LOAD_EVENT_BEHAVIOR_CONFIG_FROM VPB_PART_3
-#define VSP_PLC_RESOURCE_OFFSET_BASE VPB_PART_4
-
+#ifdef CONFIG_VSP_HAS_TTS_PLAYER
+static unsigned int flash_addr = CONFIG_TTS_BIN_ADDRESS_IN_FLASH;
+typedef struct {
+    int             kws_id;
+    int             tts_num;
+    unsigned int    offset;
+    unsigned int    length;
+} TTS_INFO;
 
 typedef struct {
-    PLC_RESURCE_TYPE    resource_tpye;
-    unsigned int        resource_size;
-    unsigned int        resource_offset;
-} PLC_RESURCE_INFO;
+    int list_num;
+    TTS_INFO *tts_info;
+} TTS_LIST_INFO;
 
-typedef struct {
-    unsigned int        event_id;
-    unsigned int        behavior_type;
-    PLC_RESURCE_INFO    resource[10];
-    unsigned int        start_event_id;
-    unsigned int        end_event_id;
-} PLC_EVENT_BEHAVIOR;
 
-PLC_EVENT_BEHAVIOR s_plc_event_behavior[CONFIG_VSP_PLC_EVENT_REGIST_NUM];
+static TTS_LIST_INFO g_tts_list_info;
 
-//=================================================================================================
-//VoicePlayer
-static int _PlcLoadConfig(void)
+static int GenerateRandomNumber(int start, int end)
 {
-    unsigned int offset = VSP_PLC_LOAD_EVENT_BEHAVIOR_CONFIG_FROM;
-    if (SpiFlashInit(NULL, 0) != 0) {
-        printf(LOG_TAG"Flash init error!\n");
-        return -1;
-    }
-    int result = SpiFlashRead(offset, (unsigned char *)(s_plc_event_behavior), sizeof(s_plc_event_behavior));
-    return result;
+    int random_num = (get_time_ms() % (end - start + 1)) + start;
+
+    return random_num;
 }
-#endif
 
-#ifdef CONFIG_VSP_PLC_VOICE_PROCESS_ENABLE
-int _PlcEventProcVoicePlayer(unsigned int event_id)
+static int ReadTTSResouceInfo(int kws_id, unsigned char **play_addr, unsigned int *play_len)
 {
-    for (int i = 0; i < CONFIG_VSP_PLC_EVENT_REGIST_NUM; i++) {
-        if (s_plc_event_behavior[i].event_id == event_id) {
-            if (s_plc_event_behavior[i].start_event_id != 0) {
-                PLC_EVENT event = {.event_id = s_plc_event_behavior[i].start_event_id};
-                VspTriggerPlcEvent(event);
+    for (int i = 0; i < g_tts_list_info.list_num; i++) {
+        if (g_tts_list_info.tts_info[i].kws_id == kws_id) {
+            int random = 0;
+            if (g_tts_list_info.tts_info[i].tts_num != 1) {
+                random = GenerateRandomNumber(0, g_tts_list_info.tts_info[i].tts_num - 1);
             }
 
-            int resource_count = 0;
-            for (;resource_count < 10; resource_count++) {
-                if (s_plc_event_behavior[i].resource[resource_count].resource_tpye == PRT_UNDEFINE) break;
-            }
+            *play_addr = (unsigned char *)(flash_addr + g_tts_list_info.tts_info[i + random].offset);
+            *play_len  = g_tts_list_info.tts_info[i + random].length;
 
-            if (resource_count == 0) break;
-
-            unsigned int random = get_time_us() % resource_count;
-            VspVoicePlayerPlay(VSP_PLC_RESOURCE_OFFSET_BASE + s_plc_event_behavior[i].resource[random].resource_offset, \
-                               s_plc_event_behavior[i].resource[random].resource_size,
-                               s_plc_event_behavior[i].resource[random].resource_tpye);
-
-            break;
+            return 0;
         }
     }
+    return -1;
+}
 
+static int ReadTTSInfoFromFlash(void)
+{
+#ifdef CONFIG_MCU_ENABLE_XIP
+    g_tts_list_info.list_num = *(int*)(MCU_FLASH_XIP_BASE + flash_addr);
+    g_tts_list_info.tts_info = (TTS_INFO*)(MCU_FLASH_XIP_BASE + flash_addr + sizeof(int));
+#else
+#define CONFIG_TTS_INFO_MAX_NUM 50
+    static char tts_info_buffer[sizeof(TTS_INFO) * CONFIG_TTS_INFO_MAX_NUM];
+
+    SpiFlashRead(flash_addr, &g_tts_list_info.list_num, sizeof(g_tts_list_info.list_num));
+    if (g_tts_list_info.list_num > 0 && g_tts_list_info.list_num <= CONFIG_TTS_INFO_MAX_NUM) {
+        SpiFlashRead(flash_addr + sizeof(g_tts_list_info.list_num), tts_info_buffer, sizeof(TTS_INFO) * g_tts_list_info.list_num);
+        g_tts_list_info.tts_info = (TTS_INFO *)tts_info_buffer;
+    }
+#endif
+
+    printf("[TTS INFO][0x%x]\n[list_num]: %d\n", flash_addr, g_tts_list_info.list_num);
+    for (int i = 0; i < g_tts_list_info.list_num; i++) {
+        printf("[kws_id]%d, [tts_num]%d, [offset]%d, [length]%d\n", \
+                g_tts_list_info.tts_info[i].kws_id, g_tts_list_info.tts_info[i].tts_num, \
+                g_tts_list_info.tts_info[i].offset, g_tts_list_info.tts_info[i].length);
+    }
+    return 0;
+}
+
+static int _PlcEventProcVoicePlayer(unsigned int event_id)
+{
+    unsigned char *play_addr = NULL;
+    unsigned int play_len   = 0;
+
+    if (0 == ReadTTSResouceInfo(event_id, &play_addr, &play_len)) {
+        printf("event_id: %d, play_addr: 0x%p, play_len: %d\n", event_id, play_addr, play_len);
+#ifdef CONFIG_TTS_BIN_TYPE_MP3
+        VspVoicePlayerPlay((int)play_addr, play_len, PRT_MP3);
+#else
+        VspVoicePlayerPlay((int)play_addr, play_len, PRT_WAV);
+#endif
+    }
     return 0;
 }
 #endif
@@ -143,38 +155,14 @@ static int s_init_flag = 0;
 int VspTriggerPlcEvent(PLC_EVENT plc_event)
 {
     if(!s_init_flag) return -1;
-//    if (plc_event.event_id > 99)
-//        printf(LOG_TAG"event_id = %d\n", plc_event.event_id);
 
 #ifndef CONFIG_VSP_PLC_ENABLE_SYS_EVENT
     if (plc_event.event_id < 100) {
-        return -1;
+        // return -1;
     }
 #endif
 
-#ifdef CONFIG_VSP_PLC_LOAD_EVENT_BEHAVIOR_CONFIG_ENABLE
-    for (int i = 0; i < CONFIG_VSP_PLC_EVENT_REGIST_NUM; i++) {
-        if (s_plc_event_behavior[i].event_id == plc_event.event_id) {
-# ifdef CONFIG_VSP_PLC_VOICE_PROCESS_ENABLE
-            if (s_plc_event_behavior[i].behavior_type & PBT_VOICE_PLAY) {
-                VspQueuePut(&s_plc_voice_player_event_queue, (const unsigned char *)&plc_event);
-                PLC_STATUS plc_status_result = {.new_voice_play_task = 1};
-                VspSetPlcStatus(PST_NEW_VOICE_PLAY_TASK, &plc_status_result);
-            }
-# endif
-
-            if (s_plc_event_behavior[i].behavior_type & PBT_OTHER)
-                VspQueuePut(&s_plc_misc_event_queue, (const unsigned char *)&plc_event);
-
-            break;
-        }
-
-        if (i == CONFIG_VSP_PLC_EVENT_REGIST_NUM - 1)
-            VspQueuePut(&s_plc_misc_event_queue, (const unsigned char *)&plc_event);
-    }
-#else
     VspQueuePut(&s_plc_misc_event_queue, (const unsigned char *)&plc_event);
-#endif
 
 #ifdef CONFIG_VSP_I2SIN_SLAVE_PLAYER_ENABLE
         VspI2sInSlavePlayerResponse(plc_event);
@@ -184,12 +172,8 @@ int VspTriggerPlcEvent(PLC_EVENT plc_event)
 
 int VspInitializePlcEvent(void)
 {
-#ifdef CONFIG_VSP_PLC_LOAD_EVENT_BEHAVIOR_CONFIG_ENABLE
-    _PlcLoadConfig();
-#endif
-
-#ifdef CONFIG_VSP_PLC_VOICE_PROCESS_ENABLE
-    VspQueueInit(&s_plc_voice_player_event_queue, s_plc_voice_player_event_queue_buffer, VSP_PLC_VOICE_PLAYER_QUEUE_LEN * sizeof(PLC_EVENT), sizeof(PLC_EVENT));
+#ifdef CONFIG_VSP_HAS_TTS_PLAYER
+    ReadTTSInfoFromFlash();
     VspVoicePlayerInit(NULL);
 #endif
 
@@ -205,7 +189,7 @@ int VspInitializePlcEvent(void)
 void VspPlcEventTick(void)
 {
     if(!s_init_flag) return;
-#ifdef CONFIG_VSP_PLC_VOICE_PROCESS_ENABLE
+#ifdef CONFIG_VSP_HAS_TTS_PLAYER
     // Play audio by frame
     VspVoicePlayerTick(NULL);
 #endif
@@ -213,15 +197,17 @@ void VspPlcEventTick(void)
     HookProcessTick();
 
     PLC_EVENT plc_event = {.event_id = 0};
-#ifdef CONFIG_VSP_PLC_VOICE_PROCESS_ENABLE
-    if (VspQueueGet(&s_plc_voice_player_event_queue, (unsigned char *)&plc_event))
-        _PlcEventProcVoicePlayer(plc_event.event_id);
-#endif
+
 #ifdef CONFIG_VSP_I2SIN_SLAVE_PLAYER_ENABLE
     VspI2sInSlavePlayerTick();
 #endif
     if (VspQueueGet(&s_plc_misc_event_queue, (unsigned char *)&plc_event))
     {
+        if (plc_event.event_id >= 100) printf("Event ID: %d\n", plc_event.event_id);
+#ifdef CONFIG_VSP_HAS_TTS_PLAYER
+        _PlcEventProcVoicePlayer(plc_event.event_id); // tts play
+#endif
+
         HookEventResponse(plc_event);
     }
 }

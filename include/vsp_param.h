@@ -52,21 +52,31 @@ typedef struct {
 // #ifdef CONFIG_ENABLE_KWS_LEVEL_DECODER
 //     char special_kws[20];
 // #endif
+#if defined CONFIG_ROCK_ENABLE_KEYWORD_RECOGNITION || defined CONFIG_VPA_OLAB_OP_MINI
+    short labels[16];             // The label of key words
+#else
     char labels[16];             // The label of key words
-#ifdef CONFIG_VPA_OLAB_OP
+#endif
+#if defined CONFIG_VPA_OLAB_OP || defined CONFIG_VPA_OLAB_OP_MINI
 #else
     char syllable_blank_flag[14];//
 #endif
     int  label_length;           // The length of key label
-#ifdef CONFIG_VPA_OLAB_OP
+#if defined CONFIG_VPA_OLAB_OP_MINI
     int threshold;
-    int ica_threshold;
-# ifdef CONFIG_ENABLE_KWS_LEVEL_DECODER
-    int js_threshold;
-# endif
-
 #else
+# if defined CONFIG_VPA_OLAB_OP
+    int threshold;
+#  ifndef CONFIG_ROCK_ENABLE_KEYWORD_RECOGNITION
+    int ica_threshold;
+#  endif
+#  ifdef CONFIG_ENABLE_KWS_LEVEL_DECODER
+    int js_threshold;
+#  endif
+
+# else
     char threshold[8];           // The threshold of kws
+# endif
 #endif
     int  kws_value;              // The event id for mcu
     int  major;                  // bit 0-->major kws, bit 1,2,3-->reverse; bit 4-->>ref_kws; bit 5-->>use beamsearch; bit 6-->> delay2decode;

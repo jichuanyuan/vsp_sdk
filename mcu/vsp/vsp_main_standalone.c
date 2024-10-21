@@ -27,6 +27,7 @@
 #include <driver/udc.h>
 #include <driver/dma_axi.h>
 #include <driver/imageinfo.h>
+#include <driver/spi_flash.h>
 #include <vsp_message.h>
 
 #include <board_config.h>
@@ -97,6 +98,11 @@ static void _SystemInit(void)
     dw_dmac_init();
 #endif
     TimerInit(100);
+
+    if (SpiFlashInit(NULL, 0) != 0) {
+        printf(LOG_TAG"Flash init error!\n");
+        return;
+    }
 
 #ifndef CONFIG_MCU_UDC_ENABLED
     UdcDisable();

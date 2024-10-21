@@ -652,11 +652,11 @@ if VSP_HAS_UAC_MODE
 
     config VSP_UAC_ENABLE_UAC_LED
         bool "Enable UAC Led, mutually exclusive with other lighting effects"
-        default y
+        default n
 
     config VSP_UAC_MODE_ENABLE_MUTE_BTN
         bool "Enable Mute Button"
-        default y
+        default n
         depends on BOARD_HAS_MUTE_BTN
 
     config VSP_UAC_MODE_ENABLE_LED_PLAYER
@@ -969,7 +969,7 @@ if VSP_HAS_PLC_MODE
 
     config VSP_PLC_ENABLE_PLC_LED
         bool "Enable PLC Led, mutually exclusive with other lighting effects"
-        default y
+        default n
 
     choice
         prompt "PLC Mode works on:"
@@ -1022,15 +1022,6 @@ if VSP_HAS_PLC_MODE
         hex "DSP Firmware Position on Flash"
         depends on MCU_ENABLE_CPU
         default 0x20000
-
-    if !VSP_UART_PROXY_ENABLE
-        comment "/Hidden option/ Enable Load Vpa Config From Flash"
-        comment "\\-------------\\ depends on VSP_UART_PROXY_ENABLE"
-    endif
-    config VSP_PLC_ENABLE_LOAD_VPA_CONFIG_FROM_FLASH
-        bool "Enable Load Vpa Config From Flash"
-        default n
-        depends on VSP_UART_PROXY_ENABLE
 
     config VSP_PLC_MODE_ENABLE_FLASH_BRIDGE
         bool "Enable Flash Bridge, Flash map need has user_storage "

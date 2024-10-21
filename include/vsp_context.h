@@ -78,8 +78,8 @@ typedef struct {
     unsigned            ref_mask:16;
     unsigned int        frame_index;            // FRAME index of the first frame in CONTEXT
     unsigned int        ctx_index;              // CONTEXT index from 0 - (2^32 - 1)
-    unsigned int        vad:8;
-    unsigned int        kws:8;
+    unsigned int        vad:4;
+    unsigned int        kws:12;
     unsigned int        mic_gain:8;
     unsigned int        ref_gain:8;
     int                 direction;

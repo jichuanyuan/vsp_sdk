@@ -127,10 +127,6 @@ static MP3_INFO g_mp3_info;
 
 static int _VspVoicePlayerLoadVoiceData(unsigned int voice_data_offset, void* voice_data_addr, unsigned int voice_data_len)
 {
-    if (SpiFlashInit(NULL, 0) != 0) {
-        printf(LOG_TAG"Flash init error!\n");
-        return -1;
-    }
     int ret = SpiFlashRead(voice_data_offset, (unsigned char *)voice_data_addr, voice_data_len);
     return ret;
 }
@@ -274,10 +270,6 @@ int _VspVoicePlayerProcWav(int wav_offset, unsigned int wav_size)
     unsigned int wav_header_len   = 0;
     unsigned char wav_header_buffer[MAX_WAV_HEADER_SIZE] = {0};
 
-    if (SpiFlashInit(NULL, 0) != 0) {
-        printf(LOG_TAG"Flash init error!\n");
-        return -1;
-    }
     SpiFlashRead(wav_offset, (unsigned char *)wav_header_buffer, MAX_WAV_HEADER_SIZE);
 
     if(0 == _VspVoicePlayerGetWavInfo(wav_header_buffer, &wav_header_len, &sample_rate, &channel_type)) {
@@ -413,7 +405,7 @@ static enum mad_flow _VspVoicePlayerDecodeMp3Output(void *data, struct mad_heade
             mp3_info->pcm_size += 2;
         }
 
-        if (write_ptr > PCM_BUFFER_SIZE) write_ptr = 0;
+        if (write_ptr >= PCM_BUFFER_SIZE) write_ptr = 0;
 
         int offset = 0;
         if (mp3_info->pcm_size > frame_page_index * PCM_BUFFER_SIZE) {

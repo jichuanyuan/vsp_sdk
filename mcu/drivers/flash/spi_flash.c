@@ -32,16 +32,11 @@ int SpiFlashReadPure(unsigned int addr, unsigned char *data, unsigned int len)
 
 int SpiFlashInit(void *dma_buffer, int dma_bufsize)
 {
-#ifdef CONFIG_MCU_ENABLE_XIP
-    // printf("xip flash init\n");
-    return 0;
-#else
     fdev = spi_flash_probe(CONFIG_SF_SAMPLE_DELAY, 0, CONFIG_SF_DEFAULT_SPEED, 0x800);
     if (fdev == NULL)
         return -1;
     else
         return 0;
-#endif
 }
 
 int SpiFlashRead(unsigned int addr, unsigned char *data, unsigned int len)

@@ -8,6 +8,27 @@
 
 menu "VSP Basic Functions settings"
 
+    menuconfig VSP_HAS_TTS_PLAYER
+        bool "Enable TTS Player"
+        select VSP_VOICE_PLAYER_ENABLE
+        default n
+
+    if VSP_HAS_TTS_PLAYER
+        config TTS_BIN_ADDRESS_IN_FLASH
+            hex "tts.bin Address In Flash"
+            default 0x300000
+
+        choice
+            prompt "TTS Type:"
+
+            config TTS_BIN_TYPE_WAV
+                bool "WAV"
+
+            config TTS_BIN_TYPE_MP3
+                bool "MP3"
+        endchoice
+    endif # VSP_HAS_TTS_PLAYER
+
     if BOARD_LED_NUM != 0
 
         menuconfig VSP_LED_RING_PLAYER_ENABLE
@@ -57,15 +78,6 @@ menu "VSP Basic Functions settings"
         config VSP_UART_MESSAGE_ENABLE_V2_0
             bool "V2.0"
     endchoice
-
-    if !VSP_UART_MESSAGE_ENABLE_V2_0 || MCU_ENABLE_CPU
-        comment "/Hidden option/ Enable Proxy From Uart to Flash"
-        comment "\\-------------\\ depends on VSP_UART_MESSAGE_ENABLE_V2_0 && !MCU_ENABLE_CPU"
-    endif
-    menuconfig VSP_UART_PROXY_ENABLE
-        bool "Enable Proxy From Uart to Flash"
-        depends on VSP_UART_MESSAGE_ENABLE_V2_0 && !MCU_ENABLE_CPU
-        default n
 
     menuconfig VSP_VOICE_PLAYER_ENABLE
         bool "Enable Voice Player"
@@ -126,39 +138,6 @@ menu "VSP Basic Functions settings"
     menuconfig VSP_I2SIN_SLAVE_PLAYER_ENABLE
         bool "Enable I2S in Player"
         default n
-
-    menu "Vsp Plc Settings"
-
-        if !VSP_UART_PROXY_ENABLE
-            comment "/Hidden option/ Enable plc load event behavior config"
-            comment "\\-------------\\ depends on VSP_UART_PROXY_ENABLE"
-        endif
-        config VSP_PLC_LOAD_EVENT_BEHAVIOR_CONFIG_ENABLE
-            bool "Enable plc load event behavior config"
-            default n
-            depends on VSP_UART_PROXY_ENABLE
-
-        if VSP_PLC_LOAD_EVENT_BEHAVIOR_CONFIG_ENABLE
-            config VSP_PLC_EVENT_REGIST_NUM
-                int "Event config num: It's always more than number of items in behavior.bin, Need be carefull to edit!"
-                default 20
-        endif
-
-        if !VSP_VOICE_PLAYER_ENABLE || !VSP_PLC_LOAD_EVENT_BEHAVIOR_CONFIG_ENABLE
-            comment "/Hidden option/ Enable plc default voice function"
-            comment "\\-------------\\ depends on VSP_VOICE_PLAYER_ENABLE and VSP_PLC_LOAD_EVENT_BEHAVIOR_CONFIG_ENABLE"
-        endif
-        config VSP_PLC_VOICE_PROCESS_ENABLE
-            bool "Enable plc default voice function"
-            default y
-            depends on VSP_VOICE_PLAYER_ENABLE
-            depends on VSP_PLC_LOAD_EVENT_BEHAVIOR_CONFIG_ENABLE
-
-        config VSP_PLC_ENABLE_SYS_EVENT
-            bool "Enable system event"
-            default y
-
-    endmenu # "Vsp Plc Settings"
 
     menuconfig VSP_AGC_FUNCTION_ENABLE
         bool "Enable AGC Function"

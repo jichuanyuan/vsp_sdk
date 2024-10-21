@@ -130,7 +130,7 @@ static struct {
 #endif
     int             gs_handle;
     char            hid_key[8];
-    unsigned char   kws_value;
+    unsigned int    kws_value;
     unsigned char   kws_enable;
     unsigned char   vad_value;
     unsigned char   vad_enable;
@@ -396,7 +396,7 @@ static int _PlcDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
                     s_uac_state.kws_value = context->kws;
                     s_uac_state.kws_enable = 10; // Control led blink duration of 10 * 30ms
 
-                    PLC_EVENT plc_event = {.event_id = s_uac_state.kws_value};
+                    PLC_EVENT plc_event = {.event_id = context->kws};
                     VspTriggerPlcEvent(plc_event);
                 }
             }
@@ -405,7 +405,7 @@ static int _PlcDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
                 s_uac_state.kws_value = context->kws;
                 s_uac_state.kws_enable = 10; // Control led blink duration of 10 * 30ms
 
-                PLC_EVENT plc_event = {.event_id = s_uac_state.kws_value};
+                PLC_EVENT plc_event = {.event_id = context->kws};
                 VspTriggerPlcEvent(plc_event);
             }
 #endif
