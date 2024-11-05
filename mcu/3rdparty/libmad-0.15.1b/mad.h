@@ -959,6 +959,12 @@ int mad_decoder_message(struct mad_decoder *, void *, unsigned int *);
 
 # endif
 
+int mad_init(struct mad_decoder *decoder);
+enum mad_flow mad_load_input_data(struct mad_decoder *decoder);
+int mad_output(struct mad_decoder *decoder);
+int mad_decode(struct mad_decoder *decoder);
+int mad_done(struct mad_decoder *decoder);
+
 # ifdef __cplusplus
 }
 # endif

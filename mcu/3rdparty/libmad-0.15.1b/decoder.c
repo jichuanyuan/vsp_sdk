@@ -468,6 +468,118 @@ int run_sync(struct mad_decoder *decoder)
   return result;
 }
 
+enum mad_flow (*error_func)(void *, struct mad_stream *, struct mad_frame *);
+void *error_data;
+int bad_last_frame = 0;
+struct mad_stream *stream;
+struct mad_frame *frame;
+struct mad_synth *synth;
+int result = 0;
+
+int mad_init(struct mad_decoder *decoder)
+{
+    bad_last_frame = 0;
+    result = 0;
+    if (decoder->input_func == 0)
+        return 0;
+
+    if (decoder->error_func) {
+        error_func = decoder->error_func;
+        error_data = decoder->cb_data;
+    }
+    else {
+        error_func = error_default;
+        error_data = &bad_last_frame;
+    }
+
+    stream = &decoder->sync->stream;
+    frame  = &decoder->sync->frame;
+    synth  = &decoder->sync->synth;
+
+    mad_stream_init(stream);
+    mad_frame_init(frame);
+    mad_synth_init(synth);
+
+    mad_stream_options(stream, decoder->options);
+}
+
+enum mad_flow mad_load_input_data(struct mad_decoder *decoder)
+{
+    enum mad_flow ret =  decoder->input_func(decoder->cb_data, stream);
+    switch (ret) {
+        case MAD_FLOW_STOP:
+        break;
+        case MAD_FLOW_BREAK:
+        break;
+        case MAD_FLOW_IGNORE:
+        break;
+        case MAD_FLOW_CONTINUE:
+        break;
+    }
+    return ret;
+}
+
+int mad_output(struct mad_decoder *decoder)
+{
+    if (decoder->output_func) {
+        switch (decoder->output_func(decoder->cb_data,
+                        &frame->header, &synth->pcm)) {
+        case MAD_FLOW_STOP:
+            break;
+        case MAD_FLOW_BREAK:
+            break;
+        case MAD_FLOW_IGNORE:
+        case MAD_FLOW_CONTINUE:
+            break;
+        }
+    }
+    return 0;
+}
+
+int mad_decode(struct mad_decoder *decoder)
+{
+    while (1) {
+        if (mad_frame_decode(frame, stream) == -1) {
+            if (!MAD_RECOVERABLE(stream->error))
+            {
+                // printf("stream->error:%d\n", stream->error);
+                int ret = stream->error;
+                stream->error = 0;
+                return ret;
+            }
+
+            switch (error_func(error_data, stream, frame)) {
+            case MAD_FLOW_STOP:
+                return MAD_FLOW_STOP;
+                break;
+            case MAD_FLOW_BREAK:
+                break;
+            case MAD_FLOW_IGNORE:
+                break;
+            case MAD_FLOW_CONTINUE:
+            default:
+                continue;
+            }
+        }
+        else bad_last_frame = 0;
+
+        mad_synth_frame(synth, frame);
+        break;
+    }
+    return 0;
+}
+
+int mad_done(struct mad_decoder *decoder)
+{
+    mad_synth_finish(synth);
+    mad_frame_finish(frame);
+    mad_stream_finish(stream);
+    result = -1;
+
+    decoder->sync = 0;
+    return 0;
+}
+
 # if defined(USE_ASYNC)
 static
 int run_async(struct mad_decoder *decoder)
@@ -565,12 +677,12 @@ int mad_decoder_run(struct mad_decoder *decoder, enum mad_decoder_mode mode)
   if (decoder->sync == 0)
     return -1;
 
-  result = run(decoder);
+//   result = run(decoder);
 
 # ifdef HAVE_STDIO_H
   free(decoder->sync);
 # endif
-  decoder->sync = 0;
+//   decoder->sync = 0;
 
   return result;
 }

@@ -91,4 +91,10 @@ int mad_decoder_finish(struct mad_decoder *);
 int mad_decoder_run(struct mad_decoder *, enum mad_decoder_mode);
 int mad_decoder_message(struct mad_decoder *, void *, unsigned int *);
 
+int mad_init(struct mad_decoder *decoder);
+enum mad_flow mad_load_input_data(struct mad_decoder *decoder);
+int mad_output(struct mad_decoder *decoder);
+int mad_decode(struct mad_decoder *decoder);
+int mad_done(struct mad_decoder *decoder);
+
 # endif

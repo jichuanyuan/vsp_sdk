@@ -38,7 +38,7 @@ typedef struct {
     unsigned int rd_seg;
     unsigned int wr_seg;
     unsigned int virt_wr_seg;
-    unsigned int used_seg;
+    unsigned long long used_seg;
 
     unsigned int wr_ptr;
     unsigned int rd_ptr;
@@ -52,7 +52,7 @@ static BUFF_MANAGE bm;
 static unsigned int ain_buff_used_size;
 static unsigned int uac_us_fifo_overflow, uac_us_fifo_underflow; // us : upstream
 
-static inline unsigned int num_ones(unsigned int num)
+static inline unsigned int num_ones(unsigned long long num)
 {
     unsigned int ones = 0;
     while (num) {
@@ -60,16 +60,6 @@ static inline unsigned int num_ones(unsigned int num)
         num >>= 1;
     }
     return ones;
-}
-
-static inline unsigned int produce_n_one(unsigned int n)
-{
-    unsigned int num = 0;
-    unsigned int i;
-    for (i = 0;i < n;i++) {
-        num += (1<<i);
-    }
-    return num;
 }
 
 unsigned int AudioBuffMngrInit(void *aud_buff,unsigned int aud_buff_size,bool aout,unsigned int call_interval)
@@ -83,7 +73,8 @@ unsigned int AudioBuffMngrInit(void *aud_buff,unsigned int aud_buff_size,bool ao
             bm.ctx[i].total_size    = call_interval;
         }
 
-        bm.rd_seg = bm.wr_seg = bm.virt_wr_seg = bm.used_seg = 0;
+        bm.rd_seg = bm.wr_seg = bm.virt_wr_seg = 0;
+        bm.used_seg = 0;
         bm.wr_ptr = bm.rd_ptr = (unsigned int)aud_buff;
         bm.ain_start          = false;
         bm.ain_first_read     = false;
@@ -110,7 +101,8 @@ void AudioBuffMngrDone(unsigned int handle)
             bm.ctx[i].total_size    = 0;
         }
 
-        bm.rd_seg = bm.wr_seg = bm.virt_wr_seg = bm.used_seg = 0;
+        bm.rd_seg = bm.wr_seg = bm.virt_wr_seg = 0;
+        bm.used_seg = 0;
         bm.wr_ptr = bm.rd_ptr = 0;
         bm.ain_start      = false;
         bm.ain_first_read = false;
@@ -171,7 +163,7 @@ void * AudioBuffProduce(unsigned int handle,void *buff,unsigned int size)
         bm.wr_seg = cur_seg;
         bm.wr_ptr = (unsigned int)buff + size;
 
-        if (bm.used_seg & (1 << cur_seg)) {
+        if (bm.used_seg & ((unsigned long long)1 << cur_seg)) {
             if (bm.ain_start && !bm.ain_first_read) {
                 //PRINT("ain overflow, used_seg : %x, wr_seg : %d, rd_seg : %d\n", bm.used_seg, bm.wr_seg, bm.rd_seg);
                 uac_us_fifo_overflow = 1;
@@ -179,7 +171,7 @@ void * AudioBuffProduce(unsigned int handle,void *buff,unsigned int size)
             }
         }
 
-        bm.used_seg |= (1 << cur_seg);
+        bm.used_seg |= ((unsigned long long)1 << cur_seg);
         return (void *)bm.wr_ptr;
     }
 
@@ -210,7 +202,7 @@ void * AudioBuffConsume(unsigned int handle,unsigned int size)
                 bm.used_seg = 0;
 
                 for (;start_gate;start_gate--) {
-                    bm.used_seg |= (1 << cur_segment);
+                    bm.used_seg |= ((unsigned long long)1 << cur_segment);
                     if (cur_segment == 0) {
                         cur_segment = AIN_BUFFER_NUM - 1;
                     } else {
@@ -233,13 +225,13 @@ void * AudioBuffConsume(unsigned int handle,unsigned int size)
                 return NULL;
         }
 
-        if (bm.used_seg & (1 << bm.rd_seg)) {
+        if (bm.used_seg & ((unsigned long long)1 << bm.rd_seg)) {
             // 第一次从 context 中取数据时,从头开始取。后面再取数据时，根据前一次取的数据量更新指针
             if (!is_first)
                 bm.rd_ptr += size;
 
             if (bm.rd_ptr == (bm.ctx[bm.rd_seg].out_buff_addr + bm.ctx[bm.rd_seg].out_buff_size)) {
-                bm.used_seg &= ~(1 << bm.rd_seg);
+                bm.used_seg &= ~((unsigned long long)1 << bm.rd_seg);
                 bm.rd_seg++;
                 if (bm.rd_seg == AIN_BUFFER_NUM)
                     bm.rd_seg = 0;

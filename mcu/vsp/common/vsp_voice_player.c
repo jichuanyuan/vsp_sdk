@@ -22,6 +22,7 @@
 
 #include "uart_message_v2.h"
 #include "vsp_voice_player.h"
+#include "vsp_queue.h"
 
 #define LOG_TAG "[VSP_VOICE_PLAYER]"
 
@@ -33,7 +34,53 @@ static unsigned int s_uart_playing = 0;
 static struct {
     int volume;
     unsigned int mute;
+    int status;
 } s_player_handle;
+
+#if (defined CONFIG_VSP_ENABLE_MP3_VOICE_PLAYER)
+int mad_init(struct mad_decoder *decoder);
+enum mad_flow mad_load_input_data(struct mad_decoder *decoder);
+int mad_decode(struct mad_decoder *decoder);
+int mad_done(struct mad_decoder *decoder);
+
+typedef struct {
+    unsigned int data;
+} MP3_INPUT_DATA;
+#define TASK_QUEUE_BUFFER_SIZE 10
+static MP3_INPUT_DATA s_load_input_data_queue_buffer[TASK_QUEUE_BUFFER_SIZE];
+static VSP_QUEUE s_load_input_data_queue;
+
+typedef struct {
+    unsigned int data;
+} MP3_DECODE_DATA;
+#define TASK_QUEUE_BUFFER_SIZE 10
+static MP3_DECODE_DATA s_decode_queue_buffer[TASK_QUEUE_BUFFER_SIZE];
+static VSP_QUEUE s_decode_data_queue;
+
+typedef struct {
+    unsigned int offset;
+} AOUT_UPDATE_DATA;
+#define TASK_QUEUE_BUFFER_SIZE 10
+static AOUT_UPDATE_DATA s_aout_update_queue_buffer[TASK_QUEUE_BUFFER_SIZE];
+static VSP_QUEUE s_aout_update_queue;
+
+typedef struct {
+    unsigned int data;
+} AOUT_PLAY_DATA;
+#define TASK_QUEUE_BUFFER_SIZE 10
+static AOUT_PLAY_DATA s_aout_play_queue_buffer[TASK_QUEUE_BUFFER_SIZE];
+static VSP_QUEUE s_aout_play_queue;
+
+typedef struct {
+    unsigned int decode_pcm_size;
+    unsigned int aout_play_pcm_size;
+} PLAY_CONTROL;
+volatile PLAY_CONTROL g_play_control={0};
+struct mad_decoder decoder;
+
+#define MP3_PLAY_BUFFER_BLOCKS  4
+
+#endif
 
 #if (defined CONFIG_VSP_ENABLE_WAV_VOICE_PLAYER || defined CONFIG_VSP_ENABLE_ALL_TYPES_VOICE_PLAYER)
 //=================================================================================================
@@ -110,7 +157,11 @@ typedef struct
 #define PCM_BUFFER_SIZE CONFIG_VSP_VOICE_PLAYER_WAV_FRAME_SIZE
 typedef struct {
     unsigned char mp3_buffer[MP3_BUFFER_SIZE * 2] __attribute__((aligned(8)));
+#if (defined CONFIG_VSP_ENABLE_MP3_VOICE_PLAYER)
+    unsigned char pcm_buffer[PCM_BUFFER_SIZE * MP3_PLAY_BUFFER_BLOCKS] __attribute__((aligned(8)));
+#else
     unsigned char pcm_buffer[PCM_BUFFER_SIZE * 2] __attribute__((aligned(8)));
+#endif
     unsigned int sample_rate;// The sample rate of mp3
     unsigned int mp3_size;   // The length of mp3
     unsigned int pcm_size;   // The length of pcm
@@ -133,17 +184,26 @@ static int _VspVoicePlayerLoadVoiceData(unsigned int voice_data_offset, void* vo
 
 static int _VspVoicePlayerAudioOutCallback(unsigned int sdc_addr, void *priv)
 {
+
 #ifdef CONFIG_VSP_ENABLE_UART_WAV_PLAYER
     s_uart_data_ready = 0;
 #endif
 #if (defined CONFIG_VSP_ENABLE_WAV_VOICE_PLAYER || defined CONFIG_VSP_ENABLE_ALL_TYPES_VOICE_PLAYER)
     if (s_vsp_event_play_wav.play_frame_index < s_vsp_event_play_wav.total_frames) {
         s_vsp_event_play_wav.refresh_flag = 1;
+    } else {
+        s_player_handle.status = 0;// wav 播放结束
+        printf("s_player_handle.status:%d\n", s_player_handle.status);
     }
 #endif
 
-#if (defined CONFIG_VSP_ENABLE_MP3_VOICE_PLAYER || defined CONFIG_VSP_ENABLE_ALL_TYPES_VOICE_PLAYER)
-    g_mp3_info.refresh_flag = 1; // For play mp3
+#if (defined CONFIG_VSP_ENABLE_MP3_VOICE_PLAYER)
+    g_play_control.aout_play_pcm_size += 1024;
+
+    AOUT_UPDATE_DATA aout_play_data = {0};
+    if (VspQueueGet(&s_aout_update_queue, (unsigned char*)&aout_play_data)) {
+        AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, (short *)aout_play_data.offset, 1024);
+    }
 #endif
 
     return 0;
@@ -358,12 +418,19 @@ static enum mad_flow _VspVoicePlayerDecodeMp3Output(void *data, struct mad_heade
     unsigned int channels, samples, sample_rate;
     MP3_INFO *mp3_info = data;
     short *pcm_buffer = (short *)&mp3_info->pcm_buffer[0];
+    static int left_samples = 0;
 
     mad_fixed_t *left_ch  = pcm->samples[0];
     mad_fixed_t *right_ch = pcm->samples[1];
     mp3_info->sample_rate = pcm->samplerate;
     channels = pcm->channels;
     samples  = pcm->length;
+
+    if (left_samples){
+        samples = left_samples;
+        left_ch += 576 - samples;
+        right_ch += 576 - samples;
+    }
 
     if (mp3_info->pcm_size == 0) {
         write_ptr = 0;
@@ -386,7 +453,7 @@ static enum mad_flow _VspVoicePlayerDecodeMp3Output(void *data, struct mad_heade
             .sample_rate = sample_rate,
             .channel_type = channels <= 1 ? AUDIO_OUT_CHANNEL_MONO : AUDIO_OUT_CHANNEL_STEREO,
             .buffer_addr = (const short *)MCU_TO_DEV(mp3_info->pcm_buffer),
-            .buffer_size = PCM_BUFFER_SIZE * 2 / 1024 * 1024,
+            .buffer_size = PCM_BUFFER_SIZE * MP3_PLAY_BUFFER_BLOCKS / 1024 * 1024,
             .play_callback = _VspVoicePlayerAudioOutCallback
         };
         AudioOutInit(NULL, &buffer_config);
@@ -395,7 +462,6 @@ static enum mad_flow _VspVoicePlayerDecodeMp3Output(void *data, struct mad_heade
     }
 
     while (samples--) {
-        while (!mp3_info->refresh_flag) mdelay(1);
 
         pcm_buffer[write_ptr++] = _Scale(*left_ch++);
         mp3_info->pcm_size += 2;
@@ -405,46 +471,42 @@ static enum mad_flow _VspVoicePlayerDecodeMp3Output(void *data, struct mad_heade
             mp3_info->pcm_size += 2;
         }
 
-        if (write_ptr >= PCM_BUFFER_SIZE) write_ptr = 0;
+        if (write_ptr >= PCM_BUFFER_SIZE * MP3_PLAY_BUFFER_BLOCKS / 2) write_ptr = 0;
 
-        int offset = 0;
         if (mp3_info->pcm_size > frame_page_index * PCM_BUFFER_SIZE) {
-            mp3_info->refresh_flag = 0;
-            if (frame_page_index % 2) {
-                offset = 0;
+            AOUT_UPDATE_DATA aout_play_data = {
+                    .offset = (frame_page_index - 1)%MP3_PLAY_BUFFER_BLOCKS*PCM_BUFFER_SIZE};
+            VspQueuePut(&s_aout_update_queue, (unsigned char*)&aout_play_data);
+            if(frame_page_index == 2) {
+                AOUT_UPDATE_DATA aout_play_data = {0};
+                VspQueueGet(&s_aout_update_queue, (unsigned char *)&aout_play_data);
+                AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, (short *)aout_play_data.offset, PCM_BUFFER_SIZE);
             } else {
-                offset = PCM_BUFFER_SIZE;
             }
-            AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, (short *)offset, PCM_BUFFER_SIZE);
             frame_page_index++;
+
+            g_play_control.decode_pcm_size += PCM_BUFFER_SIZE;
+            while ((g_play_control.aout_play_pcm_size + PCM_BUFFER_SIZE) < g_play_control.decode_pcm_size) {
+                AOUT_PLAY_DATA aout_play_data;
+                aout_play_data.data = 0;
+                VspQueuePut(&s_aout_play_queue, (unsigned char*)&aout_play_data);
+                left_samples = samples;
+                goto exit;
+            }
         }
     }
 
-    // Play not played data in the last frame
-    int offset = 0;
-    if (mp3_info->read_size == mp3_info->mp3_size) {
-        if (frame_page_index % 2) {
-            offset = 0;
-        } else {
-            offset = PCM_BUFFER_SIZE;
-        }
-        AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, (short *)offset, PCM_BUFFER_SIZE);
-        frame_page_index++;
-    }
+    MP3_DECODE_DATA mp3_decode_data;
+    mp3_decode_data.data = 0;
+    VspQueuePut(&s_decode_data_queue, (unsigned char *)&mp3_decode_data);
+    left_samples = 0;
 
+exit:
     return MAD_FLOW_CONTINUE;
 }
 
 static enum mad_flow _VspVoicePlayerDecodeMp3Error(void *data, struct mad_stream *stream, struct mad_frame *frame)
 {
-#if 0
-    MP3_INFO *mp3_info = data;
-    printf("[%s] decoding error 0x%04x (%s) at byte offset %u\n",
-            __FUNCTION__,
-            stream->error, mad_stream_errorstr(stream),
-            stream->this_frame - mp3_info->mp3_buffer);
-#endif
-
     return MAD_FLOW_CONTINUE;
 }
 
@@ -465,13 +527,68 @@ int _VspVoicePlayerProcMp3(int mp3_offset, unsigned int mp3_size)
     g_mp3_info.frame_size = MP3_BUFFER_SIZE;
     g_mp3_info.refresh_flag = 1;
 
-    struct mad_decoder decoder;
+    memset(&decoder, 0, sizeof(struct mad_decoder));
     mad_decoder_init(&decoder, &g_mp3_info, _VspVoicePlayerDecodeMp3Input, 0, 0, _VspVoicePlayerDecodeMp3Output, _VspVoicePlayerDecodeMp3Error, 0);
     mad_decoder_run(&decoder, MAD_DECODER_MODE_SYNC);
-    mad_decoder_finish(&decoder);
+    mad_init(&decoder);
+
+    VspQueueInit(&s_decode_data_queue, (unsigned char *)s_decode_queue_buffer, sizeof(MP3_DECODE_DATA)*TASK_QUEUE_BUFFER_SIZE, sizeof(MP3_DECODE_DATA));
+    VspQueueInit(&s_load_input_data_queue, (unsigned char *)s_load_input_data_queue_buffer, sizeof(MP3_INPUT_DATA)*TASK_QUEUE_BUFFER_SIZE, sizeof(MP3_INPUT_DATA));
+    MP3_INPUT_DATA mp3_input_data = {0};
+    VspQueuePut(&s_load_input_data_queue, (unsigned char *)&mp3_input_data);
+    memset((void *)&g_play_control, 0, sizeof(PLAY_CONTROL));
 
     return 0;
 }
+
+static int _VspVoicePlayerPlayMp3ByFrame(void)
+{
+    MP3_INPUT_DATA mp3_input_data;
+    MP3_DECODE_DATA mp3_decode_data;
+    AOUT_PLAY_DATA aout_play_data;
+
+    while (VspQueueGet(&s_load_input_data_queue, (unsigned char *)&mp3_input_data)) {
+        int ret = mad_load_input_data(&decoder);
+        if (MAD_FLOW_STOP == ret) {
+            mad_done(&decoder);
+            mad_decoder_finish(&decoder);
+            s_player_handle.status = 0;
+            printf("s_player_handle.status:%d\n", s_player_handle.status);
+        } else {
+            mp3_decode_data.data = 0;
+            VspQueuePut(&s_decode_data_queue, (unsigned char *)&mp3_decode_data);
+        }
+    }
+
+    if (VspQueueGet(&s_decode_data_queue, (unsigned char *)&mp3_decode_data)) {
+        int ret = mad_decode(&decoder);
+        if (MAD_FLOW_STOP == ret){
+            mad_done(&decoder);
+            mad_decoder_finish(&decoder);
+            s_player_handle.status = 0;
+            printf("s_player_handle.status:%d\n", s_player_handle.status);
+        } else if (!(ret&0xff00) && (ret!=0)) {
+            MP3_INPUT_DATA mp3_input_data = {0};
+            VspQueuePut(&s_load_input_data_queue, (unsigned char *)&mp3_input_data);
+        } else {
+            mad_output(&decoder);
+            // aout_play_data.data = 0;
+            // VspQueuePut(&s_aout_play_queue, &aout_play_data);
+        }
+
+    }
+
+    if ((g_play_control.aout_play_pcm_size + PCM_BUFFER_SIZE) < g_play_control.decode_pcm_size) {
+        // 等播放留出 buffer 放解码数据
+    } else {
+        if (VspQueueGet(&s_aout_play_queue, (unsigned char *)&aout_play_data)) {
+            mad_output(&decoder);
+        }
+    }
+
+    return 0;
+}
+
 
 #endif
 
@@ -521,6 +638,14 @@ int VspVoicePlayerInit(VSP_VOICE_PLAYER_INIT_CONFIG *config)
 {
     s_player_handle.volume = 0;
     s_player_handle.mute = 0;
+    s_player_handle.status = 0;
+    printf("s_player_handle.status:%d\n", s_player_handle.status);
+
+#if (defined CONFIG_VSP_ENABLE_MP3_VOICE_PLAYER)
+    memset((void *)&g_play_control, 0, sizeof(PLAY_CONTROL));
+    VspQueueInit(&s_aout_update_queue, (unsigned char *)&s_aout_update_queue_buffer[0], sizeof(AOUT_UPDATE_DATA)*TASK_QUEUE_BUFFER_SIZE, sizeof(AOUT_UPDATE_DATA));
+    VspQueueInit(&s_aout_play_queue, (unsigned char *)&s_aout_play_queue_buffer[0], sizeof(AOUT_PLAY_DATA)*TASK_QUEUE_BUFFER_SIZE, sizeof(AOUT_PLAY_DATA));
+#endif
 
 #ifdef CONFIG_VSP_ENABLE_UART_WAV_PLAYER
     if (config != NULL) {
@@ -624,12 +749,16 @@ int VspVoicePlayerPlay(int offset, unsigned int size, PLC_RESURCE_TYPE type)
 {
     if (type == PRT_WAV) {
 #if (defined CONFIG_VSP_ENABLE_WAV_VOICE_PLAYER || defined CONFIG_VSP_ENABLE_ALL_TYPES_VOICE_PLAYER)
+        s_player_handle.status = 1;
+        printf("s_player_handle.status:%d\n", s_player_handle.status);
         return _VspVoicePlayerProcWav(offset, size);
 #else
         return 0;
 #endif
     } else if (type == PRT_MP3) {
 #if (defined CONFIG_VSP_ENABLE_MP3_VOICE_PLAYER || defined CONFIG_VSP_ENABLE_ALL_TYPES_VOICE_PLAYER)
+        s_player_handle.status = 1;
+        printf("s_player_handle.status:%d\n", s_player_handle.status);
         return _VspVoicePlayerProcMp3(offset, size);
 #else
         return 0;
@@ -639,8 +768,17 @@ int VspVoicePlayerPlay(int offset, unsigned int size, PLC_RESURCE_TYPE type)
     }
 }
 
+int VspVoicePlayerGetPlayStatus(void *priv)
+{
+    return s_player_handle.status;
+}
+
 int VspVoicePlayerTick(void *priv)
 {
+#if (defined CONFIG_VSP_ENABLE_MP3_VOICE_PLAYER)
+    _VspVoicePlayerPlayMp3ByFrame();
+#endif
+
 #if (defined CONFIG_VSP_ENABLE_WAV_VOICE_PLAYER || defined CONFIG_VSP_ENABLE_ALL_TYPES_VOICE_PLAYER)
     // Play audio by frame
     _VspVoicePlayerPlayWavByFrame();

@@ -22,11 +22,17 @@ menu "VSP Basic Functions settings"
             prompt "TTS Type:"
 
             config TTS_BIN_TYPE_WAV
+                select VSP_ENABLE_WAV_VOICE_PLAYER
                 bool "WAV"
 
             config TTS_BIN_TYPE_MP3
+                select VSP_ENABLE_MP3_VOICE_PLAYER
                 bool "MP3"
         endchoice
+
+        config DISABLE_KWS_DURING_TTS_PLAY
+            bool "Disable KWS During TTS Play"
+            default y
     endif # VSP_HAS_TTS_PLAYER
 
     if BOARD_LED_NUM != 0
@@ -87,7 +93,7 @@ menu "VSP Basic Functions settings"
 
         choice
             prompt "Voice Player Type:"
-            default VSP_VOICE_PLAYER_ENABLE_WAV
+            default VSP_ENABLE_WAV_VOICE_PLAYER
 
             config VSP_ENABLE_WAV_VOICE_PLAYER
                 bool "WAV"

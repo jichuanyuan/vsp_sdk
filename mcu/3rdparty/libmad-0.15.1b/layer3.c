@@ -2503,7 +2503,8 @@ enum mad_error III_decode(struct mad_bitptr *ptr, struct mad_frame *frame,
       /* remaining (zero) subbands */
 
       for (sb = sblimit; sb < 32; ++sb) {
-	  III_overlap(output, frame->overlap[ch][sb], sample, sb);
+	  // III_overlap(output, frame->overlap[ch][sb], sample, sb);
+        III_overlap_z(frame->overlap[ch][sb], sample, sb); // 解决 解码 异常的问题
 
 	if (sb & 1)
 	  III_freqinver(sample, sb);

@@ -71,8 +71,8 @@ LSP_FLAGS       = -mlsp=./output/lsp
 
 CORE_FLAGS      = --xtensa-system=$(XTENSA_SYSTEM) --xtensa-core=$(XTENSA_CORE)
 LDFLAGS         = $(CORE_FLAGS) $(LSP_FLAGS) -lstdc++ -lreftb -Wl,-gc-sections
-CFLAGS          = $(CORE_FLAGS)  -Wall -ffunction-sections -mlongcalls -mcoproc
-CPPFLAGS        = $(CORE_FLAGS)  -Wall -ffunction-sections -fexceptions -mlongcalls -mcoproc
+CFLAGS          = $(CORE_FLAGS)  -Wall -ffunction-sections -fdata-sections -mlongcalls -mcoproc
+CPPFLAGS        = $(CORE_FLAGS)  -Wall -ffunction-sections -fdata-sections -fexceptions -mlongcalls -mcoproc
 
 ifeq ($(CONFIG_GXHifi4_170719A_G1708), y)
 CFLAGS         += -std=gnu99

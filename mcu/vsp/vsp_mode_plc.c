@@ -563,6 +563,12 @@ static int _PlcAudioInRecordCallback(int frame_index, void *priv)
 #endif
         ctx_addr->direction     = -1;
 
+#ifdef CONFIG_DISABLE_KWS_DURING_TTS_PLAY
+        if (VspVoicePlayerGetPlayStatus()) {
+            return 0;
+        }
+#endif
+
         // Send a context to DSP
         VSP_MSG_MCU_DSP message;
         message.header.type = VMT_MD_PROCESS;
