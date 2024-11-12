@@ -934,8 +934,13 @@ mad_fixed_t III_requantize(unsigned int value, signed int exp)
  * NAME:	III_huffdecode()
  * DESCRIPTION:	decode Huffman code words of one channel of one granule
  */
+// static
+// enum mad_error III_huffdecode(struct mad_bitptr *ptr, mad_fixed_t xr[576],
+// 			      struct channel *channel,
+// 			      unsigned char const *sfbwidth,
+// 			      unsigned int part2_length)
 static
-enum mad_error III_huffdecode(struct mad_bitptr *ptr, mad_fixed_t xr[576],
+enum mad_error III_huffdecode(struct mad_bitptr *ptr, mad_fixed_t *xr,
 			      struct channel *channel,
 			      unsigned char const *sfbwidth,
 			      unsigned int part2_length)
@@ -1282,9 +1287,12 @@ enum mad_error III_huffdecode(struct mad_bitptr *ptr, mad_fixed_t xr[576],
  * NAME:	III_reorder()
  * DESCRIPTION:	reorder frequency lines of a short block into subband order
  */
+// static
+// void III_reorder(mad_fixed_t xr[576], struct channel const *channel,
+// 		 unsigned char const sfbwidth[39])
 static
-void III_reorder(mad_fixed_t xr[576], struct channel const *channel,
-		 unsigned char const sfbwidth[39])
+void III_reorder(mad_fixed_t *xr, struct channel const *channel,
+		 unsigned char const *sfbwidth)
 {
   mad_fixed_t tmp[32][3][6];
   unsigned int sb, l, f, w, sbw[3], sw[3];
@@ -1329,8 +1337,13 @@ void III_reorder(mad_fixed_t xr[576], struct channel const *channel,
  * NAME:	III_stereo()
  * DESCRIPTION:	perform joint stereo processing on a granule
  */
+// static
+// enum mad_error III_stereo(mad_fixed_t xr[2][576],
+// 			  struct granule const *granule,
+// 			  struct mad_header *header,
+// 			  unsigned char const *sfbwidth)
 static
-enum mad_error III_stereo(mad_fixed_t xr[2][576],
+enum mad_error III_stereo(mad_fixed_t *xr[2],
 			  struct granule const *granule,
 			  struct mad_header *header,
 			  unsigned char const *sfbwidth)
@@ -1542,8 +1555,10 @@ enum mad_error III_stereo(mad_fixed_t xr[2][576],
  * NAME:	III_aliasreduce()
  * DESCRIPTION:	perform frequency line alias reduction
  */
+// static
+// void III_aliasreduce(mad_fixed_t xr[576], int lines)
 static
-void III_aliasreduce(mad_fixed_t xr[576], int lines)
+void III_aliasreduce(mad_fixed_t *xr, int lines)
 {
   mad_fixed_t const *bound;
   int i;
@@ -2351,6 +2366,7 @@ void III_freqinver(mad_fixed_t sample[18][32], unsigned int sb)
  * NAME:	III_decode()
  * DESCRIPTION:	decode frame main_data
  */
+mad_fixed_t xr[2][576];
 static
 enum mad_error III_decode(struct mad_bitptr *ptr, struct mad_frame *frame,
 			  struct sideinfo *si, unsigned int nch)
@@ -2381,7 +2397,7 @@ enum mad_error III_decode(struct mad_bitptr *ptr, struct mad_frame *frame,
   for (gr = 0; gr < ngr; ++gr) {
     struct granule *granule = &si->gr[gr];
     unsigned char const *sfbwidth[2];
-    mad_fixed_t xr[2][576];
+    // mad_fixed_t xr[2][576];
     unsigned int ch;
     enum mad_error error;
 

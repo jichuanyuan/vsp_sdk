@@ -37,4 +37,7 @@ int VspVoicePlayerPlay(int offset, unsigned int size, PLC_RESURCE_TYPE type); //
 
 int VspVoicePlayerTick(void *priv); // Its need be called in tick_loop.
 
+int VspVoicePlayerGetPlayStatus(void *priv); // return 1-->>play, return 0-->>idel
+int VspVoicePlayerStop(void);
+
 #endif /* __VSP_VOICE_PLAYER_H__ */

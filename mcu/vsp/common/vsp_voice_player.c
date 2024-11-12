@@ -46,28 +46,25 @@ int mad_done(struct mad_decoder *decoder);
 typedef struct {
     unsigned int data;
 } MP3_INPUT_DATA;
-#define TASK_QUEUE_BUFFER_SIZE 10
+#define TASK_QUEUE_BUFFER_SIZE 5
 static MP3_INPUT_DATA s_load_input_data_queue_buffer[TASK_QUEUE_BUFFER_SIZE];
 static VSP_QUEUE s_load_input_data_queue;
 
 typedef struct {
     unsigned int data;
 } MP3_DECODE_DATA;
-#define TASK_QUEUE_BUFFER_SIZE 10
 static MP3_DECODE_DATA s_decode_queue_buffer[TASK_QUEUE_BUFFER_SIZE];
 static VSP_QUEUE s_decode_data_queue;
 
 typedef struct {
     unsigned int offset;
 } AOUT_UPDATE_DATA;
-#define TASK_QUEUE_BUFFER_SIZE 10
 static AOUT_UPDATE_DATA s_aout_update_queue_buffer[TASK_QUEUE_BUFFER_SIZE];
 static VSP_QUEUE s_aout_update_queue;
 
 typedef struct {
     unsigned int data;
 } AOUT_PLAY_DATA;
-#define TASK_QUEUE_BUFFER_SIZE 10
 static AOUT_PLAY_DATA s_aout_play_queue_buffer[TASK_QUEUE_BUFFER_SIZE];
 static VSP_QUEUE s_aout_play_queue;
 
@@ -78,7 +75,7 @@ typedef struct {
 volatile PLAY_CONTROL g_play_control={0};
 struct mad_decoder decoder;
 
-#define MP3_PLAY_BUFFER_BLOCKS  4
+#define MP3_PLAY_BUFFER_BLOCKS  6
 
 #endif
 
@@ -414,7 +411,7 @@ static inline signed int _Scale(mad_fixed_t sample)
 static enum mad_flow _VspVoicePlayerDecodeMp3Output(void *data, struct mad_header const *header, struct mad_pcm *pcm)
 {
     static int write_ptr = 0;
-    static int frame_page_index = 1;
+    static int frame_page_index = 2;
     unsigned int channels, samples, sample_rate;
     MP3_INFO *mp3_info = data;
     short *pcm_buffer = (short *)&mp3_info->pcm_buffer[0];
@@ -434,7 +431,7 @@ static enum mad_flow _VspVoicePlayerDecodeMp3Output(void *data, struct mad_heade
 
     if (mp3_info->pcm_size == 0) {
         write_ptr = 0;
-        frame_page_index = 1;
+        frame_page_index = 2;
         if (8000 == mp3_info->sample_rate)       sample_rate = AUDIO_OUT_SAMPLE_RATE_8000;
         else if (11025 == mp3_info->sample_rate) sample_rate = AUDIO_OUT_SAMPLE_RATE_11025;
         else if (16000 == mp3_info->sample_rate) sample_rate = AUDIO_OUT_SAMPLE_RATE_16000;
@@ -475,9 +472,10 @@ static enum mad_flow _VspVoicePlayerDecodeMp3Output(void *data, struct mad_heade
 
         if (mp3_info->pcm_size > frame_page_index * PCM_BUFFER_SIZE) {
             AOUT_UPDATE_DATA aout_play_data = {
-                    .offset = (frame_page_index - 1)%MP3_PLAY_BUFFER_BLOCKS*PCM_BUFFER_SIZE};
+                    .offset = (frame_page_index - 2)%MP3_PLAY_BUFFER_BLOCKS*PCM_BUFFER_SIZE};
             VspQueuePut(&s_aout_update_queue, (unsigned char*)&aout_play_data);
-            if(frame_page_index == 2) {
+
+            if(frame_page_index == 3) {
                 AOUT_UPDATE_DATA aout_play_data = {0};
                 VspQueueGet(&s_aout_update_queue, (unsigned char *)&aout_play_data);
                 AudioOutPlay(AUDIO_OUT_ROUTE_BUFFER, (short *)aout_play_data.offset, PCM_BUFFER_SIZE);
@@ -553,7 +551,6 @@ static int _VspVoicePlayerPlayMp3ByFrame(void)
             mad_done(&decoder);
             mad_decoder_finish(&decoder);
             s_player_handle.status = 0;
-            printf("s_player_handle.status:%d\n", s_player_handle.status);
         } else {
             mp3_decode_data.data = 0;
             VspQueuePut(&s_decode_data_queue, (unsigned char *)&mp3_decode_data);
@@ -566,7 +563,6 @@ static int _VspVoicePlayerPlayMp3ByFrame(void)
             mad_done(&decoder);
             mad_decoder_finish(&decoder);
             s_player_handle.status = 0;
-            printf("s_player_handle.status:%d\n", s_player_handle.status);
         } else if (!(ret&0xff00) && (ret!=0)) {
             MP3_INPUT_DATA mp3_input_data = {0};
             VspQueuePut(&s_load_input_data_queue, (unsigned char *)&mp3_input_data);
@@ -757,6 +753,10 @@ int VspVoicePlayerPlay(int offset, unsigned int size, PLC_RESURCE_TYPE type)
 #endif
     } else if (type == PRT_MP3) {
 #if (defined CONFIG_VSP_ENABLE_MP3_VOICE_PLAYER || defined CONFIG_VSP_ENABLE_ALL_TYPES_VOICE_PLAYER)
+        if (1 == s_player_handle.status) {
+            extern int VspVoicePlayerStop(void);
+            VspVoicePlayerStop();
+        }
         s_player_handle.status = 1;
         printf("s_player_handle.status:%d\n", s_player_handle.status);
         return _VspVoicePlayerProcMp3(offset, size);
@@ -771,6 +771,26 @@ int VspVoicePlayerPlay(int offset, unsigned int size, PLC_RESURCE_TYPE type)
 int VspVoicePlayerGetPlayStatus(void *priv)
 {
     return s_player_handle.status;
+}
+
+int VspVoicePlayerStop(void)
+{
+#if (defined CONFIG_VSP_ENABLE_MP3_VOICE_PLAYER)
+    if (s_player_handle.status) {
+        AudioOutSetMute(AUDIO_OUT_ROUTE_BUFFER, 1);
+        AudioOutStop(AUDIO_OUT_ROUTE_BUFFER);
+        VspQueueInit(&s_aout_update_queue, (unsigned char *)&s_aout_update_queue_buffer[0], sizeof(AOUT_UPDATE_DATA)*TASK_QUEUE_BUFFER_SIZE, sizeof(AOUT_UPDATE_DATA));
+        VspQueueInit(&s_aout_play_queue, (unsigned char *)&s_aout_play_queue_buffer[0], sizeof(AOUT_PLAY_DATA)*TASK_QUEUE_BUFFER_SIZE, sizeof(AOUT_PLAY_DATA));
+        VspQueueInit(&s_decode_data_queue, (unsigned char *)s_decode_queue_buffer, sizeof(MP3_DECODE_DATA)*TASK_QUEUE_BUFFER_SIZE, sizeof(MP3_DECODE_DATA));
+        VspQueueInit(&s_load_input_data_queue, (unsigned char *)s_load_input_data_queue_buffer, sizeof(MP3_INPUT_DATA)*TASK_QUEUE_BUFFER_SIZE, sizeof(MP3_INPUT_DATA));
+
+        mad_done(&decoder);
+        mad_decoder_finish(&decoder);
+        s_player_handle.status = 0;
+    }
+#endif
+
+    return 0;
 }
 
 int VspVoicePlayerTick(void *priv)

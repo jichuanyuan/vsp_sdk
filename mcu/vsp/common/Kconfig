@@ -22,11 +22,9 @@ menu "VSP Basic Functions settings"
             prompt "TTS Type:"
 
             config TTS_BIN_TYPE_WAV
-                select VSP_ENABLE_WAV_VOICE_PLAYER
                 bool "WAV"
 
             config TTS_BIN_TYPE_MP3
-                select VSP_ENABLE_MP3_VOICE_PLAYER
                 bool "MP3"
         endchoice
 
