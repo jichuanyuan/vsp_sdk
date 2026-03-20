@@ -1,9 +1,9 @@
 # "#"注释行，用,和|分割id和文件名
-mp3
-100, mp3/wozai.mp3
+# mp3
+# 100, mp3/ai.mp3
 # 101, mp3/wozai.mp3
 # 100, mp3/wozaine.mp3
 # wav
-# 100, wav/ai.wav
-# 101, wav/wozai.wav
-# 100, wav/wozaine.wav
+100, wav/ai.wav
+101, wav/wozai.wav
+100, wav/wozaine.wav

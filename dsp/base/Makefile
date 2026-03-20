@@ -17,3 +17,4 @@ endif
 
 base_objs += base/base_mcu.o
 base_objs += base/base_reg.o
+base_objs += base/base_otp.o

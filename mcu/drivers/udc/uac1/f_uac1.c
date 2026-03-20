@@ -29,6 +29,11 @@
 #define ERROR(fmt, ...) printf (LOG_TAG "ERR : " fmt, ##__VA_ARGS__)
 #define DBG(fmt, ...)
 
+#ifdef CONFIG_MCU_UDC_WORK_IN_FULL_SPEED
+#define UAC1_INTERVAL_MODIFY 0
+#else
+#define UAC1_INTERVAL_MODIFY 3
+#endif
 
 // -------------------- get channel number --------------------
 #ifdef CONFIG_VSP_SAMPLE_RATE_8K
@@ -518,7 +523,7 @@ static struct usb_endpoint_descriptor as_out_ep_desc  = {
 	.bEndpointAddress = USB_DIR_OUT,
 	.bmAttributes     = USB_ENDPOINT_SYNC_ADAPTIVE | USB_ENDPOINT_XFER_ISOC,
 	.wMaxPacketSize   = cpu_to_le16(UAC1_OUT_EP_MAX_PACKET_SIZE),
-	.bInterval        = 1,
+	.bInterval        = 1 + UAC1_INTERVAL_MODIFY,
 };
 
 /* Class-specific AS ISO OUT Endpoint Descriptor */
@@ -585,7 +590,7 @@ static struct usb_endpoint_descriptor as_in_ep_desc  = {
 	.bmAttributes =		USB_ENDPOINT_SYNC_SYNC
 				| USB_ENDPOINT_XFER_ISOC,
 	//.wMaxPacketSize	=	cpu_to_le16(UAC1_IN_EP_MAX_PACKET_SIZE),
-	.bInterval =		1,
+	.bInterval =		1 + UAC1_INTERVAL_MODIFY,
 };
 
 /* Class-specific AS ISO IN Endpoint Descriptor */
@@ -1378,7 +1383,7 @@ static void set_ep_max_packet_size(struct usb_endpoint_descriptor *ep_desc,
 	}
 
     max_packet_size = channel_num * ssize *
-        DIV_ROUND_UP(srate, FACTOR / (1 << (ep_desc->bInterval - 1)));
+        DIV_ROUND_UP(srate, FACTOR / (1 << (ep_desc->bInterval - 1 - UAC1_INTERVAL_MODIFY)));
     ep_desc->wMaxPacketSize = cpu_to_le16(min_t(u16, max_packet_size,
                 le16_to_cpu(ep_desc->wMaxPacketSize)));
 
@@ -1496,7 +1501,7 @@ static int f_audio_bind(struct usb_configuration *c, struct usb_function *f)
 #ifdef CONFIG_MCU_UDC_UAC1_ENABLE_CAPTURE
 	set_ep_max_packet_size(&as_in_ep_desc, false);
 	audio->upstream.max_psize = as_in_ep_desc.wMaxPacketSize;
-	audio->upstream.psize = DIV_ROUND_UP(us_sample_rate, FACTOR / (1 << (as_in_ep_desc.bInterval - 1))) *
+	audio->upstream.psize = DIV_ROUND_UP(us_sample_rate, FACTOR / (1 << (as_in_ep_desc.bInterval - 1 - UAC1_INTERVAL_MODIFY))) *
 		us_bit_width * us_channel_num;
 	printf ("upstream : max packet size : %d, packet size : %d\n", audio->upstream.max_psize, audio->upstream.psize);
 #endif

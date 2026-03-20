@@ -42,6 +42,7 @@ typedef struct {
 } AUDIO_OUT_PCM1IN_CONFIG;
 
 typedef int (*AUDIO_OUT_PLAY_CB)(unsigned int sdc_addr, void *priv);
+typedef int (*AUDIO_OUT_PLAY_OVER_CB)(void *priv);
 
 typedef struct {
     AUDIO_OUT_SAMPLE_RATE sample_rate;
@@ -50,6 +51,7 @@ typedef struct {
     unsigned int buffer_size;           // size should be times of 1024
 
     AUDIO_OUT_PLAY_CB play_callback;
+    AUDIO_OUT_PLAY_OVER_CB play_over_callback;
 } AUDIO_OUT_BUFFER_CONFIG;
 
 int AudioOutInit(const AUDIO_OUT_PCM1IN_CONFIG *pcm1in_config,      // route 0

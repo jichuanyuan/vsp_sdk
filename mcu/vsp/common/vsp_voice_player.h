@@ -19,6 +19,12 @@ typedef struct {
     unsigned int            sample_bit;     // support 16:16bit for now
 } UART_VOICE_PLAY_CONFIG;
 
+typedef struct {
+    int volume;
+    unsigned int mute;
+    int status;
+} PLAYER_HANDLE;
+
 typedef int (*UART_PLAYER_FLOW_CONTOL)(void *priv);
 
 typedef struct {

@@ -106,7 +106,11 @@ static struct pll_dto {
     {4  , _GET_DTO(160000000)                   , 1 <<  3},   // SNPU          160 MHz
     {5  , _GET_DTO(_DSP_FREQ_)                  , 1 << 16} ,  // DSP           390MHz
     {6  , _GET_DTO(150000000)                   , 1 <<  5} ,  // Secure        150MHz
-    {7  , _GET_DTO(12288000)                    , 1 <<  9} ,  // Audio play    12.288MHz
+#ifdef CONFIG_BOARD_HAS_I2S_OUT_16K
+    {7  , _GET_DTO(4096000)                    , 1 <<  9} ,  // Audio play    4.096MHz
+#else
+	{7  , _GET_DTO(12288000)                    , 1 <<  9} ,  // Audio play    12.288MHz
+#endif
 #if (_PLL_FREQ_ < 700000000)
     {8  , _GET_DTO(49152000)                    , 1 <<  8} ,  // Audio in      49.152MHz
 #else

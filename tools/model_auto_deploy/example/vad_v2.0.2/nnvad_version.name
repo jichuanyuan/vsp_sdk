@@ -1,0 +1,11 @@
+# Voice Signal Preprocess
+# Copyright (C) 2001-2024 NationalChip Co., Ltd
+# ALL RIGHTS RESERVED!
+#
+# Kconfig: Model Name
+#---------------------------------------------------------------------------------#
+
+config VPA_SED_NNVAD_MODEL_GENERAL_VAD_V2_0_2_20250805
+    bool "V2_0_2_20250805"
+
+#---------------------------------------------------------------------------------#

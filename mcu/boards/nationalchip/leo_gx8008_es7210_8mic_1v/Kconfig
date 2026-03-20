@@ -1,0 +1,66 @@
+
+#---------------------------------------------------------------------------------#
+
+if BOARD_GX8008_ES7210_8MIC_1V
+
+config BOARD_MODEL
+    default "leo_gx8008_es7210_8mic_1v"
+
+config BOARD_VENDOR
+    default "nationalchip"
+
+config SYS_CONFIG_NAME
+    default "leo_gx8008_es7210_8mic_1v"
+
+
+#-------------------------------------------------#
+# MIC Number Setting
+
+config BOARD_MIC_NUM
+    default 8
+
+#-------------------------------------------------#
+# RGB LED Number Setting (RGB Led:single led * 3)
+
+config BOARD_LED_NUM
+    default 1
+
+#-------------------------------------------------#
+# Has PMU
+
+config BOARD_HAS_PMU
+    default n
+
+#-------------------------------------------------#
+# Has IRR
+
+config BOARD_HAS_IRR_RESPONSE
+    default n
+
+#-------------------------------------------------#
+# Has Mute Button
+
+config BOARD_HAS_MUTE_BTN
+    default y
+
+
+#-------------------------------------------------#
+# Support Vad Wakeup
+
+config BOARD_SUPPORT_ANALOG_VAD_WAKEUP
+    default y
+
+#-------------------------------------------------#
+# USE TDM 8MIC input
+
+config USE_TDM_8MIC_INPUT
+    bool
+    default y
+
+config BOARD_EXTERN_ADC_ES7210
+    bool
+    default y
+
+endif
+
+#---------------------------------------------------------------------------------#

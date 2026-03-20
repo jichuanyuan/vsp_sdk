@@ -457,6 +457,7 @@ static int sflash_enable_quad(int id)
 	case 0x000b4014: /* XT25F08B-S */
 	case 0x000b4016: /* XT25F32B-S */
 	case 0x000b4017: /* XT25F64B-S */
+	case 0x000b4018: /* XT25F128F-W */
 		sflash_enable_quad_1();
 		break;
 	case 0x001c3812: /* en25s20a */
@@ -469,6 +470,7 @@ static int sflash_enable_quad(int id)
 		sflash_enable_quad_1();
 		break;
 	case 0x00C22017: /* MX25L6433F */
+	case 0x00C22018: /* MX25L12845G */
 		sflash_enable_quad_2();
 		break;
 	default:

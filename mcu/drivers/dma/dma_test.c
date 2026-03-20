@@ -11,6 +11,11 @@
 #define LLP_IN_A7_SRAM  LLP_IN_CK_SRAM      //实际测试,将链表放在a7 sram dma无法工作
 #define LLP_IN_DDR      ((void*)0x50500000)
 
+void dma_complete(void)
+{
+    printf("dma memcpy complete!\n");
+}
+
 static void test(const char *msg, void *dest, void *src, size_t len, void *llp_buf)
 {
     unsigned long long time = 0;
@@ -20,7 +25,8 @@ static void test(const char *msg, void *dest, void *src, size_t len, void *llp_b
     printf("%s dest = 0x%x, src = 0x%x, llp = 0x%x, len = 0x%x\n", msg, dest, src, llp_buf, len);
 
     time = get_time_us();
-    dma_memcpy(dest, src, len, llp_buf, llp_size);
+    //dma_memcpy(dest, src, len, llp_buf, llp_size);
+    dma_async_memcpy(dest, src, len, llp_buf, llp_size, dma_complete, NULL);
     time = get_time_us() - time;
 
     speed = (len * 1000) / time * 1000 ;

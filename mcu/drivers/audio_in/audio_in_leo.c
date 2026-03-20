@@ -266,7 +266,11 @@ int AudioInInit(const AUDIO_IN_CONFIG *config, int enable_avad)
     s_audio_in_state.channel_size = config->channel_size;
 
     // Set Audio Reference Channel
+#ifdef CONFIG_USE_TDM_8MIC_INPUT
+    regs->source_ctrl.bits.i2s_channel_sel = 7;
+#else
     regs->source_ctrl.bits.i2s_channel_sel = config->ref_channel_num ? config->ref_channel_num - 1 : 0;
+#endif
 
     // Refresh Audio In Device
     regs->int_state.value = (1 << 8);

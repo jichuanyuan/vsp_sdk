@@ -200,6 +200,11 @@ static int DwUartDmaTransfer(DW_UART *dev, const uint8_t *buf, int len)
     dma_config.dst_trans_width = DWAXIDMAC_TRANS_WIDTH_8;
 
     dma_config.flow_ctrl = DWAXIDMAC_TT_FC_MEM_TO_PER_DMAC;
+    dma_config.src_mblk_type = DWAXIDMAC_MBLK_TYPE_CONTIGUOUS;
+    dma_config.dst_mblk_type = DWAXIDMAC_MBLK_TYPE_CONTIGUOUS;
+
+    dma_config.dst_axi_burst_len = 1;
+    dma_config.src_axi_burst_len = 1;
 
     dev->tx_dma_channel = dma_channel;
     dw_dma_channel_config(dma_channel, dma_config);
@@ -231,7 +236,7 @@ static int DwUartDmaReceive(DW_UART *dev, uint8_t *buf, int len)
     dma_config.src_addr_update = DWAXIDMAC_CH_CTL_L_NOINC;
     dma_config.src_hs_select = DWAXIDMAC_HS_SEL_HW;
     dma_config.src_master_select = AXI_MASTER_1;
-    dma_config.src_msize = DWAXIDMAC_BURST_TRANS_LEN_32;
+    dma_config.src_msize = DWAXIDMAC_BURST_TRANS_LEN_1;
     if (dev->port == 0)
         dma_config.src_per = 0x06;
     else
@@ -242,11 +247,16 @@ static int DwUartDmaReceive(DW_UART *dev, uint8_t *buf, int len)
     dma_config.dst_addr_update = DWAXIDMAC_CH_CTL_L_INC;
     dma_config.dst_hs_select = DWAXIDMAC_HS_SEL_HW;
     dma_config.dst_master_select = AXI_MASTER_2;
-    dma_config.dst_msize = DWAXIDMAC_BURST_TRANS_LEN_32;
+    dma_config.dst_msize = DWAXIDMAC_BURST_TRANS_LEN_1;
     dma_config.dst_per = 0;
     dma_config.dst_trans_width = DWAXIDMAC_TRANS_WIDTH_8;
 
     dma_config.flow_ctrl = DWAXIDMAC_TT_FC_PER_TO_MEM_DMAC;
+    dma_config.src_mblk_type = DWAXIDMAC_MBLK_TYPE_CONTIGUOUS;
+    dma_config.dst_mblk_type = DWAXIDMAC_MBLK_TYPE_CONTIGUOUS;
+
+    dma_config.dst_axi_burst_len = 1;
+    dma_config.src_axi_burst_len = 1;
 
     dev->rx_dma_channel = dma_channel;
     dw_dma_channel_config(dma_channel, dma_config);
@@ -255,6 +265,96 @@ static int DwUartDmaReceive(DW_UART *dev, uint8_t *buf, int len)
     dw_dma_xfer_int((void *)buf, (void *)src, len, dma_channel);
 
     return 0;
+}
+
+static void gx_uart_dma_block_callback(void *pdata)
+{
+	DW_UART *dev = (DW_UART *)pdata;
+	void *ptr;
+	uint32_t len;
+
+	// gx_dma_reconfig_listx_ctlh(dev->recv_dma_channel, (uint32_t)dev->dma_section_num, dev->dma_intr_times, dev->recv_length);
+	ptr = dev->recv_buffer + dev->dma_intr_times * dev->dma_each_length;
+	if (dev->dma_intr_times + 1 != dev->dma_section_num)
+		len = dev->dma_each_length;
+	else
+		len = dev->recv_length - dev->dma_intr_times * dev->dma_each_length;
+
+	//gx_dcache_invalid_range((uint32_t *)ptr, len);
+
+	if (dev->recv_done_callback)
+		((UART_RECV_UNLIMITED_DONE_CALLBACK)(dev->recv_done_callback))(dev->port, dev->recv_done_priv, ptr, len);
+
+	dev->dma_intr_times = (dev->dma_intr_times+1) % (uint32_t)dev->dma_section_num;
+}
+
+static void gx_uart_dma_prepare(DW_UART *dev)
+{
+    // software ack
+    DwUartWritel(dev, DW_UART_DMASA, 1);
+}
+
+int gx_uart_dma_receive_unlimited_get_xfer_len(DW_UART *dev)
+{
+	return (unsigned int)dw_dma_get_dar(dev->rx_dma_channel) - (unsigned int)dev->recv_buffer;
+}
+
+int gx_uart_dma_receive_unlimited(DW_UART *dev, unsigned char *buf, int len)
+{
+	int dma_channel;
+	int count;
+	uint32_t src = (uint32_t)dev->regs + DW_UART_RBR;
+
+	//gx_dcache_invalid_range((uint32_t *)dev->recv_buffer, dev->recv_length);
+#ifdef CONFIG_GX8008B
+	DW_DMAC_CH_CONFIG dma_config;
+	dma_channel = dw_dma_select_channel();
+	if (dma_channel < 0)
+		return -1;
+
+	dev->rx_dma_channel = dma_channel;
+	/* dma source config */
+	dma_config.src_addr_update = DWAXIDMAC_CH_CTL_L_NOINC;
+	dma_config.src_hs_select = DWAXIDMAC_HS_SEL_HW;
+	dma_config.src_master_select = AXI_MASTER_1;
+	dma_config.src_msize = DWAXIDMAC_BURST_TRANS_LEN_1;// DWAXIDMAC_BURST_TRANS_LEN_32;
+	if (dev->port == 0)
+		dma_config.src_per = 0x06;
+	else
+		dma_config.src_per = 0x04;
+	dma_config.src_trans_width = DWAXIDMAC_TRANS_WIDTH_8;
+
+	/* dma destination config */
+	dma_config.dst_addr_update = DWAXIDMAC_CH_CTL_L_INC;
+	dma_config.dst_hs_select = DWAXIDMAC_HS_SEL_HW;
+	dma_config.dst_master_select = AXI_MASTER_2;
+	dma_config.dst_msize = DWAXIDMAC_BURST_TRANS_LEN_1; //DWAXIDMAC_BURST_TRANS_LEN_32;
+	dma_config.dst_per = 0;
+	dma_config.dst_trans_width = DWAXIDMAC_TRANS_WIDTH_8;
+
+	dma_config.dst_axi_burst_len = 1;
+	dma_config.src_axi_burst_len = 1;
+	dma_config.flow_ctrl = DWAXIDMAC_TT_FC_PER_TO_MEM_DMAC;
+
+	dma_config.src_mblk_type = DWAXIDMAC_MBLK_TYPE_LL;
+	dma_config.dst_mblk_type = DWAXIDMAC_MBLK_TYPE_LL;
+
+	if (len / 2 > 4095)
+		count = dw_dma_calc_list_count(4095, len);
+	else
+		count = 2;
+
+	dma_config.block_ts = len / count + !!(len % count);
+	dev->dma_section_num = count;
+	dev->dma_intr_times = 0;
+	dev->dma_each_length = dma_config.block_ts;
+
+	dw_dma_channel_config(dma_channel, dma_config);
+	dw_dma_register_block_complete_callback(dma_channel, gx_uart_dma_block_callback, dev);
+	dw_dma_xfer_int_for_lli(buf, (void *)src, len, dma_channel, 1);
+	return 0;
+#endif
+	return -1;
 }
 
 static void DwUartPutChar(DW_UART *dev, char c)
@@ -641,4 +741,34 @@ int UartAsyncRecvBuffer(int port, unsigned char *buffer, int length, UART_RECV_D
     }
 
     return ret;
+}
+
+int UartAsyncRecvBufferUnlimited(int port, unsigned char *buffer, int length, UART_RECV_UNLIMITED_DONE_CALLBACK callback, void *priv)
+{
+    int ret = 0;
+    DW_UART *dev = &uart_config[port];
+
+    if (!buffer || !callback)
+        return -1;
+
+    dev->async_mode  = UART_ASYNC_MODE_DMA;
+    dev->recv_buffer = buffer;
+    dev->recv_length = length;
+    dev->recv_done_callback = callback;
+    dev->recv_done_priv = priv;
+    dev->rx_dma_channel = -1;
+
+    if (dev->use_dma) {
+        gx_uart_dma_prepare(dev);
+        ret = gx_uart_dma_receive_unlimited(dev, buffer, length);
+    } else
+        return -1;
+
+    return ret;
+}
+
+int UartAsyncRecvBufferUnlimitedGetLen(int port)
+{
+    DW_UART *dev = &uart_config[port];
+    return gx_uart_dma_receive_unlimited_get_xfer_len(dev);
 }

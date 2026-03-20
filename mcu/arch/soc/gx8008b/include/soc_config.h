@@ -115,6 +115,6 @@
 #define CONFIG_APB2_CLK                _XTAL_FREQ_
 
 #define CONFIG_GPIO_CLK                 150000000
-#define CONFIG_WDT_SYS_CLK              54000000
+#define CONFIG_WDT_SYS_CLK              _XTAL_FREQ_
 
 #endif /* __SOC_CONFIG_H__ */

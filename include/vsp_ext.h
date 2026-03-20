@@ -14,13 +14,14 @@
 typedef enum {
     VSP_EXT_BUFFER_TYPE_OPUS,
     VSP_EXT_BUFFER_TYPE_SPEEX,
+    VSP_EXT_BUFFER_TYPE_AUDIO_CHARACTERISTICS,
 } VSP_EXT_BUFFER_TYPE;
 
 typedef struct {
     // 1 Byte
     unsigned int vbr       : 1; // 0: Constant Bit Rate; 1: Variable Bit Rate
-    unsigned int frame_size: 5; // The unit is ms, default is set 20 ms
-    unsigned int frame_num : 3; // 1~6
+    unsigned int frame_size: 6; // The unit is ms, default is set 20 ms
+    unsigned int frame_num : 2; // 1~6
     // 1 Byte
     unsigned int quality   : 4; // 0~10
     unsigned int complexity: 4; // 0~10
@@ -35,10 +36,19 @@ typedef struct {
 } VSP_CODEC_DATA;
 
 typedef struct {
+    int mic_num;
+    int ref_num;
+    float level[8];
+    float amplitude[8];
+    float frequency[8];
+} VSP_AUDIO_CHARACTERISTICS;
+
+typedef struct {
     unsigned int        version;
     VSP_EXT_BUFFER_TYPE type;
     union {
         VSP_CODEC_DATA  codec_data;
+        VSP_AUDIO_CHARACTERISTICS audio_characteristics;
     } buffer;
 } VSP_EXT_BUFFER;
 

@@ -284,7 +284,7 @@ int AudioInInit(const AUDIO_IN_CONFIG *config, int enable_avad)
     // PCM Num
     s_audio_in_state.frame_size = config->frame_size;
 
-#ifdef CONFIG_BOARD_I2SIN_SLAVE_+_I2SOUT
+#ifdef CONFIG_BOARD_I2SIN_SLAVE_AND_I2SOUT
         regs->pcm_num.value = CONFIG_BOARD_PCM_NUM;
 #else
         regs->pcm_num.value = config->frame_size / 128 * 32;
@@ -1117,4 +1117,32 @@ unsigned int AudioInGetFramePcmNum(void)
 {
     volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
     return regs->pcm_num.value;
+}
+
+void AudioInEnableIrq(void)
+{
+    volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
+
+    regs->w_pcm_ctrl.bits.write_soft_rstn = 0;
+    regs->int_state.bits.pcm_done_int = 1;
+    regs->int_state.value = (1 << 10); //cpu request ain to run
+
+    // Turn On Interrupt
+    regs->int_en.bits.avad_done_int = 1;
+    regs->int_en.bits.pcm_done_int = 1;
+}
+
+void AudioInDisableIrq(void)
+{
+    volatile AUDIO_IN_REGS *regs = (volatile AUDIO_IN_REGS *)(MCU_REG_BASE_AIN);
+
+    // Turn On Interrupt
+    regs->int_en.bits.avad_done_int = 0;
+    regs->int_en.bits.pcm_done_int = 0;
+
+    regs->int_state.value = (1 << 9); //cpu request ain to stop
+    while(!regs->int_state.bits.axi_idle_int)
+        udelay(1);
+
+    regs->w_pcm_ctrl.bits.write_soft_rstn = 1;
 }

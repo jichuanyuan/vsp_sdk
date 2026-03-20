@@ -955,8 +955,6 @@ static int _PlcModeInit(VSP_MODE_TYPE prev_mode)
 #endif
 
     VspInitializePlcEvent();
-    PLC_EVENT plc_event = {.event_id = VSP_WAKE_UP_EVENT_ID};
-    VspTriggerPlcEvent(plc_event);
 
 #ifdef CONFIG_VSP_PLC_ENABLE_LOAD_VPA_CONFIG_FROM_FLASH
     VspLoadVpaConfigFromFlash(FLASH_OFFSET_VPA_CONFIGE, (unsigned char *)s_audio_out_buffer);

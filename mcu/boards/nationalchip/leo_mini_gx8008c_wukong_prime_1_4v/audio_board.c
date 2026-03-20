@@ -202,15 +202,15 @@ int AudioOutBoardInit()
 
 
     GpioSetDirection(CONFIG_BOARD_GPIO_MUTE_SPK, GPIO_DIRECTION_OUTPUT);
-    GpioSetLevel(CONFIG_BOARD_GPIO_MUTE_SPK, !CONFIG_BOARD_GPIO_MUTE_SPK_LEVEL);
-    mdelay(1); // Turn on the mute circuit to prevent popping
+    GpioSetLevel(CONFIG_BOARD_GPIO_MUTE_SPK, CONFIG_BOARD_GPIO_MUTE_SPK_LEVEL);
+    mdelay(10); // Turn on the mute circuit to prevent popping
 
     AudioOutAutoMuteDAC(0);
     AudioOutSetupDAC();
 
     GpioSetDirection(CONFIG_BOARD_GPIO_MUTE_SPK, GPIO_DIRECTION_OUTPUT);
-    GpioSetLevel(CONFIG_BOARD_GPIO_MUTE_SPK, GPIO_LEVEL_HIGH);
-    mdelay(1);// Turn off the mute circuit
+    GpioSetLevel(CONFIG_BOARD_GPIO_MUTE_SPK, !CONFIG_BOARD_GPIO_MUTE_SPK_LEVEL);
+    mdelay(10);// Turn off the mute circuit
 
     return 0;
 }

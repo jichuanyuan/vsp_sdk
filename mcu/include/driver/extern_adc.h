@@ -42,4 +42,6 @@ int es7243e_init(unsigned int i2c_bus, unsigned int device_address, unsigned int
 @return int 0 if successful, otherwise an error code. */
 int es7243_init(unsigned int i2c_bus, unsigned int device_address);
 
+void ES7210_ADC(unsigned int i2c_bus, char i2c_addr);
+
 #endif

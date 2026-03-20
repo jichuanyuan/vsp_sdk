@@ -49,15 +49,8 @@ typedef enum {
 
 typedef struct {
     char kws_words[40];          // Key words
-// #ifdef CONFIG_ENABLE_KWS_LEVEL_DECODER
-//     char special_kws[20];
-// #endif
-#if defined CONFIG_ROCK_ENABLE_KEYWORD_RECOGNITION || defined CONFIG_VPA_OLAB_OP_MINI
-    short labels[16];             // The label of key words
-#else
     char labels[16];             // The label of key words
-#endif
-#if defined CONFIG_VPA_OLAB_OP || defined CONFIG_VPA_OLAB_OP_MINI
+#if defined CONFIG_VPA_OLAB_OP || defined CONFIG_VPA_OLAB_OP_MINI || defined CONFIG_VSP_VPA_OLAB_SED
 #else
     char syllable_blank_flag[14];//
 #endif
@@ -65,24 +58,18 @@ typedef struct {
 #if defined CONFIG_VPA_OLAB_OP_MINI
     int threshold;
 #else
-# if defined CONFIG_VPA_OLAB_OP
     int threshold;
 #  ifndef CONFIG_ROCK_ENABLE_KEYWORD_RECOGNITION
-    int ica_threshold;
+    int aec_threshold;
 #  endif
-#  ifdef CONFIG_ENABLE_KWS_LEVEL_DECODER
-    int js_threshold;
-#  endif
-
-# else
-    char threshold[8];           // The threshold of kws
-# endif
 #endif
     int  kws_value;              // The event id for mcu
     int  major;                  // bit 0-->major kws, bit 1,2,3-->reverse; bit 4-->>ref_kws; bit 5-->>use beamsearch; bit 6-->> delay2decode;
                                  // bit 7,8,9,10,11,12,13,14,15 -->> kws level
                                  // bit 16~19  -->> delay cnt
                                  // bit 20~21  -->> beam size
+    int index;                   // The output index of kws in model
+    char reserved[16];           // Reserved
 } VSP_KWS_SOURCE;
 
 typedef struct {
@@ -192,6 +179,15 @@ typedef struct {
     unsigned int vma_config_offset;
     unsigned int reserved[12];
 } VSP_VPA_CONFIG_HEADER;
+
+typedef struct {
+    unsigned int    spk_status :1;
+    unsigned int    vad_aec_thd :11;
+    unsigned int    vad_no_aec_thd :11;
+    unsigned int    :9;
+    int             asr_out_gain;
+    unsigned char   reserved[100];
+} VSP_VPA_OLAB_OP_PARAM;
 
 #endif /* __VSP_PARAM_H__ */
 

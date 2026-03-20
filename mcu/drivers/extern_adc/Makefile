@@ -19,3 +19,6 @@ endif
 ifeq ($(CONFIG_BOARD_EXTERN_ADC_ES7243E), y)
     dev_objs += drivers/extern_adc/adc_es7243e.o
 endif
+ifeq ($(CONFIG_BOARD_EXTERN_ADC_ES7210), y)
+    dev_objs += drivers/extern_adc/adc_es7210.o
+endif

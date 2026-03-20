@@ -32,7 +32,7 @@ comment "-----------------------------------------------------"
 if BOARD_GX8008C_WUKONG_PRIME_1_4_0V
 
     config BOARD_HAS_I2S_REF
-        bool "Support I2S Ref (Master/Slave)"
+        bool "Support I2S Ref (Slave IN)"
 
     config BOARD_HAS_I2S_OUT
         bool "Support I2S OUT (Master)"

@@ -102,9 +102,9 @@ unsigned int mic_6_channel_enable = 1;
 unsigned int ref_channel_enable = 1;
 unsigned int ref_1_channel_enable = 1;
 unsigned int ref_2_channel_enable = 1;
-unsigned int rx_channel_enable = 1;
-unsigned int rx_1_channel_enable = 1;
-unsigned int rx_2_channel_enable = 1;
+unsigned int rx_channel_enable = 0;
+unsigned int rx_1_channel_enable = 0;
+unsigned int rx_2_channel_enable = 0;
 
 //-------------------------------------------------------------------------------------------------
 

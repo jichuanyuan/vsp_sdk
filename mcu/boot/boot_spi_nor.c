@@ -77,6 +77,7 @@ static void s_flash_read(char *buf, unsigned int addr, unsigned int len)
 /* NOR SPL functions */
 int BootLoadSpiNorImage(void)
 {
+    int ret = 0;
 #ifndef CONFIG_GX8008B
     spl_spi_init(CONFIG_SF_SAMPLE_DELAY, 0, CONFIG_SF_DEFAULT_SPEED, 0x800);
 #endif
@@ -93,22 +94,27 @@ int BootLoadSpiNorImage(void)
 
 #ifdef CONFIG_BOARD_SUPPORT_MULTIBOOT
     image_size = CONFIG_STAGE2_DRAM_SIZE;
-    BootBoardGetImageInfo(&image_addr, &image_size);
+    ret = BootBoardGetImageInfo(&image_addr, &image_size);
 #endif
 
 #ifdef CONFIG_GX8008B
     extern int sflash_readdata(unsigned int offset, void *to, unsigned int len);
 # ifdef CONFIG_MCU_ENABLE_XIP
-    extern uint32_t _stage2_xip_start_text_, _stage2_xip_end_text_;
-    extern uint32_t _stage2_sram_start_text_, _stage2_sram_end_text_;
-    extern uint32_t _stage2_sram_start_data_, _stage2_sram_end_data_;
-    uint32_t stage2_xip_text_len  = (uint32_t)&_stage2_xip_end_text_  - (uint32_t)&_stage2_xip_start_text_;
-    uint32_t stage2_sram_text_len = (uint32_t)&_stage2_sram_end_text_ - (uint32_t)&_stage2_sram_start_text_;
-    uint32_t stage2_sram_data_len = (uint32_t)&_stage2_sram_end_data_ - (uint32_t)&_stage2_sram_start_data_;
-    uint32_t stage2_sram_text_offset = image_addr + stage2_xip_text_len;
-    uint32_t stage2_sram_data_offset = image_addr + stage2_xip_text_len + stage2_sram_text_len;
-    sflash_readdata(stage2_sram_text_offset, (void *)((uint32_t)&_stage2_sram_start_text_ + (CONFIG_STAGE1_DRAM_BASE - CONFIG_STAGE1_IRAM_BASE)), stage2_sram_text_len);
-    sflash_readdata(stage2_sram_data_offset, (void *)((uint32_t)&_stage2_sram_start_data_), stage2_sram_data_len);
+    if (!ret) {
+        extern uint32_t _stage2_xip_start_text_, _stage2_xip_end_text_;
+        extern uint32_t _stage2_sram_start_text_, _stage2_sram_end_text_;
+        extern uint32_t _stage2_sram_start_data_, _stage2_sram_end_data_;
+        uint32_t stage2_xip_text_len  = (uint32_t)&_stage2_xip_end_text_  - (uint32_t)&_stage2_xip_start_text_;
+        uint32_t stage2_sram_text_len = (uint32_t)&_stage2_sram_end_text_ - (uint32_t)&_stage2_sram_start_text_;
+        uint32_t stage2_sram_data_len = (uint32_t)&_stage2_sram_end_data_ - (uint32_t)&_stage2_sram_start_data_;
+        uint32_t stage2_sram_text_offset = image_addr + stage2_xip_text_len;
+        uint32_t stage2_sram_data_offset = image_addr + stage2_xip_text_len + stage2_sram_text_len;
+        sflash_readdata(stage2_sram_text_offset, (void *)((uint32_t)&_stage2_sram_start_text_ + (CONFIG_STAGE1_DRAM_BASE - CONFIG_STAGE1_IRAM_BASE)), stage2_sram_text_len);
+        sflash_readdata(stage2_sram_data_offset, (void *)((uint32_t)&_stage2_sram_start_data_), stage2_sram_data_len);
+    } else {
+        image_size = CONFIG_STAGE2_DRAM_SIZE;
+        sflash_readdata(image_addr, (char *)CONFIG_STAGE2_DRAM_BASE, image_size);
+    }
 # else /* CONFIG_MCU_ENABLE_XIP */
     image_size = CONFIG_STAGE2_DRAM_SIZE;
     sflash_readdata(image_addr, (char *)CONFIG_STAGE2_DRAM_BASE, image_size);

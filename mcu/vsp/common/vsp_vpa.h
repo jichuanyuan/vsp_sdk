@@ -21,4 +21,6 @@ int VspLoadVpaConfigFromFlash(unsigned int config_offset, unsigned char *tmp_buf
 
 int VspLoadVpa(unsigned int offset, void *dma_buffer, unsigned int dma_size);
 
+DSP_VSP_CALLBACK VspVpaGetDspCallback(void);
+
 #endif /* __VSP_VPA_H__ */

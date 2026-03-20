@@ -71,4 +71,6 @@ void VspPlcEventTick(void);
 int VspGetPlcStatus(PLC_STATUS_TYPE status_type, PLC_STATUS *plc_status_data);
 int VspSetPlcStatus(PLC_STATUS_TYPE status_type, PLC_STATUS *plc_status_data);
 
+int ReadTTSResouceInfo(int kws_id, unsigned char **play_addr, unsigned int *play_len);
+
 #endif /* __VSP_PLC_EVENT_H__ */

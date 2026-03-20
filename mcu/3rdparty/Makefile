@@ -8,6 +8,7 @@
 #=================================================================================#
 
 # Amplifers
+ifeq ($(CONFIG_MCU_ENABLE_LIBMAD), y)
 CCFLAGS       += -DHAVE_CONFIG_H -DFPM_DEFAULT -DNDEBUG
 LIBMAD_PRE     = 3rdparty/libmad-0.15.1b
 INCLUDE_DIR   += $(LIBMAD_PRE)
@@ -24,6 +25,15 @@ INCLUDE_DIR   += $(LIBMAD_PRE)
 3rdparty_objs += $(LIBMAD_PRE)/timer.o
 3rdparty_objs += $(LIBMAD_PRE)/version.o
 #3rdparty_objs += $(LIBMAD_PRE)/test_mad.o
+endif
+
+ifeq ($(CONFIG_MCU_ENABLE_HELIX_MP3), y)
+HELIX_MP3_PRE = 3rdparty/helix_mp3
+SRC_FILES = $(wildcard $(HELIX_MP3_PRE)/real/*.c) $(wildcard $(HELIX_MP3_PRE)/*.c)
+OBJ_FILES = $(SRC_FILES:.c=.o)
+3rdparty_objs += $(OBJ_FILES)
+INCLUDE_DIR   += $(HELIX_MP3_PRE)/pub
+endif
 
 ifeq ($(CONFIG_MCU_ENABLE_EASY_FLASH), y)
 EASYFLASH_PRE  = 3rdparty/easyflash
@@ -65,3 +75,4 @@ EASYLOGGER_PRE = 3rdparty/easylogger
 3rdparty_objs += $(EASYLOGGER_PRE)/plugins/flash/elog_flash.o
 3rdparty_objs += $(EASYLOGGER_PRE)/plugins/flash/elog_flash_port.o
 endif
+

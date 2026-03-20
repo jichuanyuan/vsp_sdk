@@ -55,7 +55,11 @@ LDFLAGS        += $(LIB_FLAGS) $(LIBS)
 #=================================================================================#
 # Source List
 
+ifeq ($(CONFIG_MCU_ENABLE_BOOT_TOOL), y)
+dump_bin        = dump_dsp
+else
 dump_bin        = dump_dsp dump_mcu
+endif
 
 all_objs        = $(lib_objs) $(test_objs)
 all_deps        = $(subst .o,.d,$(all_objs))
@@ -70,7 +74,11 @@ drv_deps        = $(addprefix driver/,$(drv_c))
 
 all: clean build
 
+ifeq ($(CONFIG_MCU_ENABLE_BOOT_TOOL), y)
+build: prepare $(dump_bin) output/dsp.fw export
+else
 build: prepare $(dump_bin) output/dsp.fw output/mcu.fw vsp.bin export
+endif
 
 prepare:
 	@echo [Preparing vsp/bin ...]
@@ -173,7 +181,11 @@ checkbin:
 	@echo
 	@-ls -l output
 
+ifeq ($(CONFIG_MCU_ENABLE_BOOT_TOOL), y)
+export: output/dsp.fw
+else
 export: output/dsp.fw output/mcu.fw output/vsp.bin output/ota.bin output/vsp.zip
+endif
 	@echo "[Exporting $^]"
 	@cp -f $^ ../output
 

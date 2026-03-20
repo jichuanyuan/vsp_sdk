@@ -154,7 +154,10 @@ typedef union {
         unsigned i2s_in_pcm_read_err2_int_en:1;
         unsigned i2s_in_pcm_read_err_int_en:1;
         unsigned pcm_w_done_int_en:1;
-        unsigned :23;
+        unsigned r1_frame_over_en:1;
+        unsigned r2_frame_over_en:1;
+        unsigned r3_frame_over_en:1;
+        unsigned :20;
     } bits;
 } AUDIO_PLAY_INT_EN;
 
@@ -352,9 +355,9 @@ typedef struct {
     AUDIO_PLAY_INT_EN               audio_play_int_en;              // 0x0030
     AUDIO_PLAY_INT                  audio_play_int;
     unsigned int RESERVED[2];
-    
+
     AUDIO_PLAY_ROUTE                audio_play_route[3];
-    
+
     AUDIO_SPDIF_C                   audio_spdif_cl3;                // 0x00D0
     AUDIO_SPDIF_C                   audio_spdif_cl4;
     AUDIO_SPDIF_C                   audio_spdif_cr3;
@@ -363,7 +366,7 @@ typedef struct {
     AUDIO_SPDIF_C                   audio_spdif_cl6;
     AUDIO_SPDIF_C                   audio_spdif_cr5;
     AUDIO_SPDIF_C                   audio_spdif_cr6;
-    
+
     AUDIO_PLAY_I2S_IN_INFO          audio_play_i2s_in_info;         // 0x00F0
 }AUDIO_OUT_REGS;
 

@@ -18,6 +18,8 @@ NORFLASH_INFO_T spinor_list[] = {
 	{"en25qh64a",  0x001c7017,   0x800000,   DUAL_READ | QUAD_READ },
 	/* en25q64-104HIP 64 MBit devices. */
 	{"en25q64",    0x001c3017,   0x800000,  DUAL_READ },
+	/* en25qx128a 128 MBit devices. */
+	{"en25qx128a", 0x001c7118,   0x1000000,  DUAL_READ | QUAD_READ },
 
 	/*--- gd25xx spi flash, GigaDevice ---*/
 	/* gd25q16 16 MBit devices. */
@@ -27,7 +29,7 @@ NORFLASH_INFO_T spinor_list[] = {
 	{"gd25q32",    0x00c84016,   0x400000,   DUAL_READ | QUAD_READ },
 	{"gd25wq32e",  0x00c86516,   0x400000,   DUAL_READ | QUAD_READ },
 	/* gd25q64 64 MBit devices. */
-	{"gd25q64",    0x00c84017,   0x800000,  DUAL_READ | QUAD_READ },
+	{"gd25q64/yxw25q64e",    0x00c84017,   0x800000,  DUAL_READ | QUAD_READ },
 	/* gd25q128 128 MBit devices.*/
 	{"gd25q128",   0x00c84018,   0x1000000,  DUAL_READ | QUAD_READ },
 
@@ -44,6 +46,8 @@ NORFLASH_INFO_T spinor_list[] = {
 	{"mx25l32",    0x00c22016,   0x400000,   DUAL_READ  },
 	/* mx25l6433F 64 MBit devices.*/
 	{"mx25l64",    0x00c22017,   0x800000,  DUAL_READ | QUAD_READ },
+	/* mx25l12845G 128 MBit devices.*/
+	{"mx25l128",   0x00c22018,   0x1000000,  DUAL_READ | QUAD_READ},
 
 	/*--- winbond ---*/
 	/* w25q16bv /W25Q16 16 MBit devices. */
@@ -79,10 +83,12 @@ NORFLASH_INFO_T spinor_list[] = {
 	{"xt25f32b",   0x000b4016,   0x400000,   DUAL_READ | QUAD_READ },
 	/*xt25f64b  64 MBit devices.*/
 	{"xt25f64b",   0x000b4017,   0x800000,   DUAL_READ | QUAD_READ },
+	/*xt25f128f-w  128 MBit devices.*/
+	{"xt25f128f-w",   0x000b4018,   0x1000000,   DUAL_READ | QUAD_READ },
 
 	/*--- Boya Microelectronics ---*/
 	/*by25q16bs 16 Mbit devices.*/
-	{"by25q16bs",  0x00684015,   0x200000,   DUAL_READ | QUAD_READ },
+	{"by25q16bs/by25q16es",  0x00684015,   0x200000,   DUAL_READ | QUAD_READ },
 	/*by25q32bs 32 Mbit devices.*/
 	{"by25q32bs",  0x00684016,   0x400000,   DUAL_READ },
 	/*by25q64as 64 Mbit devices.*/
@@ -106,12 +112,15 @@ NORFLASH_INFO_T spinor_list[] = {
 	{"zb25lq32b",  0x005e5016,  0x400000,   DUAL_READ | QUAD_READ },
 	/* ZB25VQ64  64Mbit devices.*/
 	{"zb25vq64a",  0x005e4017,   0x800000,   DUAL_READ | QUAD_READ },
+	/* ZB25VQ128  128Mbit devices.*/
+	{"zb25vq128d", 0x005e4018,   0x1000000,  DUAL_READ | QUAD_READ },
 
 	/*--- Zetta ---*/
 	{"zd25q16b",   0x00ba6015,   0x200000,   DUAL_READ | QUAD_READ },
 
 	/*--- ucun ---*/
 	{"uc25wq80",   0x00b36014,   0x100000,   DUAL_READ | QUAD_READ },
+	{"uc25wq16",   0x00b36015,   0x200000,   DUAL_READ | QUAD_READ },
 	{"uc25hq32",   0x00b36016,   0x400000,   DUAL_READ | QUAD_READ },
 
 	/*--- P25xx spi flash, puya ---*/
@@ -120,11 +129,14 @@ NORFLASH_INFO_T spinor_list[] = {
 	/* P25Q32SH 32 MBit devices. */
 	{"p25q32sh/l",  0x00856016,   0x400000,  DUAL_READ | QUAD_READ},
 	{"p25q64sh",   0x00856017,   0x800000,   DUAL_READ | QUAD_READ},
+	/* PY25Q64HA 64 MBit devices. */
+	{"py25q64ha",  0x00852017,   0x800000,   DUAL_READ | QUAD_READ},
 	/* PY25Q128HA 128 MBit devices. */
 	{"py25q128ha", 0x00852018,   0x1000000,  DUAL_READ | QUAD_READ},
 
 	/*--- fudan ---*/
 	{"fm25q64a",   0x00a14017,   0x800000,   DUAL_READ | QUAD_READ },
+	{"efm25f128a", 0x0020ba18,   0x1000000,  DUAL_READ | QUAD_READ },
 
 	/* gt */
 	{"gt25q80a",   0x00c46014,   0x100000,   DUAL_READ | QUAD_READ },
@@ -132,5 +144,9 @@ NORFLASH_INFO_T spinor_list[] = {
 
 	/*--- lc ---*/
 	{"lc25q4aa",   0x00e53118,   0x1000000,  DUAL_READ | QUAD_READ },
+
+	/*--- xfabsemi ---*/
+	{"x25q128es",  0x00684018,   0x1000000,  DUAL_READ | QUAD_READ },
+
 	{NULL,         0x00,         0x00,       0 },            //end
 };

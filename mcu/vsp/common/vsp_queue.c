@@ -5,6 +5,7 @@
  *
  */
 
+#include <stdio.h>
 #include "vsp_queue.h"
 
 void VspQueueInit(VSP_QUEUE *queue, unsigned char *buffer, int size, int member_size)
@@ -18,9 +19,10 @@ void VspQueueInit(VSP_QUEUE *queue, unsigned char *buffer, int size, int member_
 
 int VspQueuePut(VSP_QUEUE *queue, const unsigned char *value)
 {
-    if (((queue->tail + queue->member_size) % queue->size) == queue->head)
+    if (((queue->tail + queue->member_size) % queue->size) == queue->head) {
+        printf("Queue full\n");
         return 0;
-
+    }
     for (int i = 0; i < queue->member_size; i++) {
         queue->buffer[(queue->tail + i) % queue->size] = value[i];
     }

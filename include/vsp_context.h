@@ -62,14 +62,17 @@ typedef struct {
     SAMPLE             *ref_buffer;             // DEVICE ADDRESS
     unsigned int        ref_buffer_size;        // Bytes
     // RX buffer for GLOBAL
-    SAMPLE             *rx_buffer;             // DEVICE ADDRESS
-    unsigned int        rx_buffer_size;        // Bytes
+    SAMPLE             *rx_buffer;              // DEVICE ADDRESS
+    unsigned int        rx_buffer_size;         // Bytes
     // SPK buffer for GLOBAL
     SAMPLE             *spk_buffer;             // DEVICE ADDRESS
     unsigned int        spk_buffer_size;        // Bytes
     // TMP buffer for GLOBAL
     void               *tmp_buffer;             // DEVICE ADDRESS
     unsigned int        tmp_buffer_size;        // Bytes
+    // SHARE buffer for GLOBAL
+    void               *share_buffer;           // DEVICE ADDRESS
+    unsigned int        share_buffer_size;      // Bytes
 } VSP_CONTEXT_HEADER;
 
 typedef struct {

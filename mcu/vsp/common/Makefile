@@ -15,6 +15,7 @@ common_objs += vsp/common/vsp_helper.o
 
 ifeq ($(CONFIG_VSP_VOICE_PLAYER_ENABLE), y)
 common_objs += vsp/common/vsp_voice_player.o
+common_objs += vsp/common/vsp_mp3_player.o
 endif
 
 ifeq ($(CONFIG_VSP_UART_MESSAGE_ENABLE_V2_0), y)

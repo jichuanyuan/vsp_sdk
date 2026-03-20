@@ -7,9 +7,11 @@
 #include <base_addr.h>
 #include <driver/delay.h>
 #include <driver/dma.h>
+#include <driver/irq.h>
 #include "dw_dmac.h"
 
 #define DRIVER_NAME "DW_DMAC"
+#define DMAC_MAX_CH  4
 
 struct dw_dmac_priv {
     dw_dma_regs_t *dw_dmac;
@@ -51,6 +53,13 @@ struct dw_dmac_priv {
 }while(0)
 
 #define dw_dma_enable(_dma, _on) do{ (_dma)->CFG[0] = !!(_on); }while(0)
+#define dw_dma_channel_enable(_ch, _en) do{                                 \
+    if(_en)                                                             \
+        dma.dw_dmac->CH_EN[0] = 0x101 << _ch;                     \
+    else                                                                \
+        dma.dw_dmac->CH_EN[0] = 0x100 << _ch;                     \
+}while(0)
+
 
 #define cpu_addr_to_dma(_addr) ({\
     uint32_t __addr = (uint32_t)(_addr);\
@@ -88,6 +97,12 @@ struct dw_dmac_priv {
         Master = 1;\
     Master;\
 })
+
+static struct dw_dmac_priv dma;
+static struct dma_controller ctlr;
+
+static void (*dw_dma_callback[DMAC_MAX_CH])(void *);
+static void *dw_dma_callback_param[DMAC_MAX_CH];
 
 static void display_interrupt(dw_dma_regs_t *dma)
 {
@@ -151,7 +166,23 @@ static int dw_unrequest_chan(struct dw_dmac_priv *priv, int chan)
     return 0;
 }
 
-static int dw_cyclic_start(struct dw_dmac_priv *priv, u32 start_flag, int timeout)
+static void dma_chan_clear_int(int ch)
+{
+    CHAN_CLEAN(&dma.dw_dmac->CLEAR, =,  0x01 << ch);
+}
+
+void dma_chan_enable_int(int ch)
+{
+    dma.dw_dmac->MASK.XFER[0] =  0x101 << ch;
+}
+
+static void dma_chan_disable_int(int ch)
+{
+    dma.dw_dmac->MASK.XFER[0] = 0x100 << ch; // disable interrupt
+}
+
+
+static int dw_cyclic_start(struct dw_dmac_priv *priv, u32 start_flag, int timeout, u8 dma_mode)
 {
     dw_dma_regs_t *dma = priv->dw_dmac;
     int i, ret = 0;
@@ -159,7 +190,12 @@ static int dw_cyclic_start(struct dw_dmac_priv *priv, u32 start_flag, int timeou
     display_interrupt(dma);
 
     dw_dma_enable(dma, 1);
-    dma->CH_EN[0] |= start_flag;
+    if(dma_mode == 1) {
+        dma->MASK.XFER[0] = start_flag;  // int enable
+        dma->CH_EN[0] = start_flag;  // channel enable
+        return ret;
+    }else
+        dma->CH_EN[0] = start_flag;
 
     for(i = 0; i < priv->chan_num; ++i){
         if(!(start_flag & 0x01 << i))
@@ -199,7 +235,7 @@ static void dw_chan_clean(struct dw_dmac_priv *priv, int ch)
 {
     CHAN_CLEAN(&priv->dw_dmac->CLEAR, |=,  0x01  << ch );
     CHAN_CLEAN(&priv->dw_dmac->RAW,   &=, ~(0x01 << ch));
-    CHAN_CLEAN(&priv->dw_dmac->MASK,  |=,  0x101 << ch);
+ //   CHAN_CLEAN(&priv->dw_dmac->MASK,  |=,  0x101 << ch);
 }
 
 static int cfg_check(struct dw_dmac_priv *priv, struct dma_slave_config *cfg)
@@ -359,9 +395,12 @@ static int dw_dma_transfer(void *drv_priv, struct dma_slave_config *cfg, int num
         dma->CHAN[chan].CTL[0] = llp[i].ctl[0];
         dma->CHAN[chan].CTL[1] = llp[i].ctl[1];
         dma->CHAN[chan].LLP[0] = cpu_addr_to_dma(cfg[i].llp_buf);
+
+        dw_dma_callback[chan] = cfg[i].complete_cb;
+        dw_dma_callback_param[chan] = cfg[i].cb_param;
     }
 
-    if(dw_cyclic_start(drv_priv, start_flag, cfg->timeout) < 0)
+    if(dw_cyclic_start(drv_priv, start_flag, cfg->timeout, cfg->dma_mode) < 0)
         return -1;
 
     return cfg->len;
@@ -372,11 +411,29 @@ static void dw_dmac_clean(dw_dma_regs_t *dma)
     /* 清中断标记 */
     CHAN_CLEAN(&dma->CLEAR, =, ~0);
     CHAN_CLEAN(&dma->RAW,   =,  0);
-    CHAN_CLEAN(&dma->MASK,  =,  0xffff);
+   // CHAN_CLEAN(&dma->MASK,  =,  0xffff);
 
     /* disable dma */
     dw_dma_enable(dma, 0);
 }
+
+static int dw_dma_complete(int irq, void *pdata)
+{
+    int channel;
+    int status = dma.dw_dmac->STATUS.XFER[0];
+    for (channel=0; channel<dma.chan_num; channel++) {
+        if((status>>channel) & 0x01) {
+            dma_chan_clear_int(channel);
+            dma_chan_disable_int(channel);
+            dw_dma_channel_enable(channel, 0);
+            dw_unrequest_chan(&dma, channel);
+            if (dw_dma_callback[channel])
+                dw_dma_callback[channel](dw_dma_callback_param[channel]);
+        }
+    }
+    return 0;
+}
+
 
 static int dw_llp_size(size_t len, enum dma_slave_buswidth src_addr_width)
 {
@@ -386,8 +443,6 @@ static int dw_llp_size(size_t len, enum dma_slave_buswidth src_addr_width)
 
 int dma_init(void)
 {
-    static struct dw_dmac_priv dma;
-    static struct dma_controller ctlr;
 
     dma.dw_dmac   = (dw_dma_regs_t*)MCU_REG_BASE_DW_DMA;
     dma.chan_num  = 4;
@@ -406,7 +461,7 @@ int dma_init(void)
         dma_debug(DMA_DEBUG_OTHERS, "dma_ctlr_register error!\n");
         return -1;
     }
-
+    gx_request_irq(MCU_IRQ_DMA, (irq_handler_t)dw_dma_complete, NULL);
     return 0;
 }
 

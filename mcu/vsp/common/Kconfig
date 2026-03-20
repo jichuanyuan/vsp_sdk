@@ -8,6 +8,24 @@
 
 menu "VSP Basic Functions settings"
 
+    choice
+        prompt "Uart Communication Protocol Version selects:"
+        default VSP_UART_MESSAGE_UNENABLE
+
+        config VSP_UART_MESSAGE_UNENABLE
+            bool "Unenable uart message"
+
+        config VSP_UART_MESSAGE_ENABLE_V1_0
+            bool "V1.0"
+
+        config VSP_UART_MESSAGE_ENABLE_V2_0
+            bool "V2.0"
+    endchoice
+
+    menuconfig VSP_PLC_ENABLE_SYS_EVENT
+        bool "Enable System Event"
+        default y
+
     menuconfig VSP_HAS_TTS_PLAYER
         bool "Enable TTS Player"
         select VSP_VOICE_PLAYER_ENABLE
@@ -32,6 +50,75 @@ menu "VSP Basic Functions settings"
             bool "Disable KWS During TTS Play"
             default y
     endif # VSP_HAS_TTS_PLAYER
+
+    menuconfig VSP_VOICE_PLAYER_ENABLE
+        bool "Enable Voice Player"
+        default n
+
+    if VSP_VOICE_PLAYER_ENABLE
+
+        choice
+            prompt "Voice Player Type:"
+            default VSP_ENABLE_WAV_VOICE_PLAYER
+
+            config VSP_ENABLE_WAV_VOICE_PLAYER
+                bool "WAV"
+
+            config VSP_ENABLE_MP3_VOICE_PLAYER
+                bool "MP3"
+
+            config VSP_ENABLE_ALL_TYPES_VOICE_PLAYER
+                bool "Both"
+        endchoice
+
+        choice
+            prompt "MP3 Decoder:"
+            depends on VSP_ENABLE_MP3_VOICE_PLAYER || VSP_ENABLE_ALL_TYPES_VOICE_PLAYER
+
+            config VSP_ENABLE_MP3DECODER_HELIX
+                bool "Helix MP3"
+                select MCU_ENABLE_HELIX_MP3
+
+            config VSP_ENABLE_MP3DECODER_MAD
+                bool "Mad MP3"
+                select MCU_ENABLE_LIBMAD
+        endchoice
+
+        if VSP_ENABLE_WAV_VOICE_PLAYER
+
+            if !VSP_UART_MESSAGE_ENABLE_V2_0
+                comment "/Hidden option/ Uart Play Wav Settings"
+                comment "\\-------------\\ depends on VSP_UART_MESSAGE_ENABLE_V2_0"
+            endif
+            config VSP_ENABLE_UART_WAV_PLAYER
+            bool "Uart Play Wav Settings"
+            default n
+            depends on VSP_UART_MESSAGE_ENABLE_V2_0
+
+                if VSP_ENABLE_UART_WAV_PLAYER
+                    config VSP_VOICE_PLAYER_UART_PORT
+                        int "Uart Port"
+                        default 0
+
+                    config VSP_VOICE_PLAYER_UART_BAUDRATE
+                        int "Uart Baudrate"
+                        default 460800
+
+                    config VSP_VOICE_PLAYER_UART_MAGIC
+                        hex "Uart Message Magic"
+                        default 0x5A494D49
+                    comment""
+                endif
+        endif
+
+        config VSP_VOICE_PLAYER_WAV_FRAME_SIZE
+            int "WAV Each frame size(Byte) for audio out, multiple of 1024! Generally do not have to modify it!"
+            default 1024
+
+        config VSP_VOICE_PLAYER_MP3_FRAME_SIZE
+            int "MP3 Each frame size(Byte) for audio out, multiple of 1024! Generally do not have to modify it!"
+            default 1024
+    endif # VSP_VOICE_PLAYER_ENABLE
 
     if BOARD_LED_NUM != 0
 
@@ -69,75 +156,7 @@ menu "VSP Basic Functions settings"
         depends on CPU_ENABLE
         default n
 
-    choice
-        prompt "Uart Communication Protocol Version selects:"
-        default VSP_UART_MESSAGE_UNENABLE
 
-        config VSP_UART_MESSAGE_UNENABLE
-            bool "Unenable uart message"
-
-        config VSP_UART_MESSAGE_ENABLE_V1_0
-            bool "V1.0"
-
-        config VSP_UART_MESSAGE_ENABLE_V2_0
-            bool "V2.0"
-    endchoice
-
-    menuconfig VSP_VOICE_PLAYER_ENABLE
-        bool "Enable Voice Player"
-        default n
-
-    if VSP_VOICE_PLAYER_ENABLE
-
-        choice
-            prompt "Voice Player Type:"
-            default VSP_ENABLE_WAV_VOICE_PLAYER
-
-            config VSP_ENABLE_WAV_VOICE_PLAYER
-                bool "WAV"
-
-            config VSP_ENABLE_MP3_VOICE_PLAYER
-                bool "MP3"
-
-            config VSP_ENABLE_ALL_TYPES_VOICE_PLAYER
-                bool "Both"
-        endchoice
-
-        if VSP_ENABLE_WAV_VOICE_PLAYER
-
-            if !VSP_UART_MESSAGE_ENABLE_V2_0
-                comment "/Hidden option/ Uart Play Wav Settings"
-                comment "\\-------------\\ depends on VSP_UART_MESSAGE_ENABLE_V2_0"
-            endif
-            config VSP_ENABLE_UART_WAV_PLAYER
-            bool "Uart Play Wav Settings"
-            default n
-            depends on VSP_UART_MESSAGE_ENABLE_V2_0
-
-                if VSP_ENABLE_UART_WAV_PLAYER
-                    config VSP_VOICE_PLAYER_UART_PORT
-                        int "Uart Port"
-                        default 0
-
-                    config VSP_VOICE_PLAYER_UART_BAUDRATE
-                        int "Uart Baudrate"
-                        default 460800
-
-                    config VSP_VOICE_PLAYER_UART_MAGIC
-                        hex "Uart Message Magic"
-                        default 0x5A494D49
-                    comment""
-                endif
-        endif
-
-        config VSP_VOICE_PLAYER_WAV_FRAME_SIZE
-            int "WAV Each frame size(Byte) for audio out, multiple of 1024! Generally do not have to modify it!"
-            default 1024
-
-        config VSP_VOICE_PLAYER_MP3_FRAME_SIZE
-            int "MP3 Each frame size(Byte) for audio out, multiple of 1024! Generally do not have to modify it!"
-            default 1024
-    endif
 
     menuconfig VSP_I2SIN_SLAVE_PLAYER_ENABLE
         bool "Enable I2S in Player"
@@ -239,5 +258,14 @@ menu "VSP Basic Functions settings"
                 depends on VSP_IR_COMMUNICATION_FUNCTION_ENABLE
                 bool "IR is decoded using NEC"
                 default y
+
+    menuconfig VSP_GET_OTP_KEY_FROM_FLASH_ENABLE
+        bool "Enable Get OTP Key From Flash (Default is from chip otp)"
+        default n
+
+        config VSP_OTP_KEY_FLASH_ADDRESS
+            depends on VSP_GET_OTP_KEY_FROM_FLASH_ENABLE
+            hex "OTP Key Flash Address"
+            default 0x3FFF40
 
 endmenu

@@ -80,8 +80,12 @@ int UartRecvBuffer(int port, unsigned char *buffer, int length);
 
 typedef int (*UART_SEND_DONE_CALLBACK)(int port, void *priv);
 typedef int (*UART_RECV_DONE_CALLBACK)(int port, void *priv);
+typedef int (*UART_RECV_UNLIMITED_DONE_CALLBACK)(int port, void *priv, void *buffer, int length);
 
 int UartAsyncSendBuffer(int port, unsigned char *buffer, int length, UART_SEND_DONE_CALLBACK callback, void *priv);
 int UartAsyncRecvBuffer(int port, unsigned char *buffer, int length, UART_RECV_DONE_CALLBACK callback, void *priv);
+
+int UartAsyncRecvBufferUnlimited(int port, unsigned char *buffer, int length, UART_RECV_UNLIMITED_DONE_CALLBACK callback, void *priv);
+int UartAsyncRecvBufferUnlimitedGetLen(int port);
 
 #endif /* __MCU_UART__ */

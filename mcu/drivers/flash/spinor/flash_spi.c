@@ -510,6 +510,7 @@ static int sflash_enable_quad(int id)
 	case 0x000b4014: /* XT25F08B-S */
 	case 0x000b4016: /* XT25F32B-S */
 	case 0x000b4017: /* XT25F64B-S */
+	case 0x000b4018: /* XT25F128F-W */
 		sflash_enable_quad_1();
 		break;
 	case 0x001c3812: /* en25s20a */
@@ -522,6 +523,7 @@ static int sflash_enable_quad(int id)
 		sflash_enable_quad_1();
 		break;
 	case 0x00C22017: /* MX25L6433F */
+	case 0x00C22018: /* MX25L12845G */
 		sflash_enable_quad_2();
 		break;
 	default:
@@ -640,7 +642,7 @@ SECTION_SRAM_TEXT
 static int sflash_standard_1pageprogram(unsigned int addr, const void *buf, unsigned int len)
 {
 	int dma_channel;
-	DW_DMAC_CH_CONFIG dma_config;
+	DW_DMAC_CH_CONFIG dma_config = {0};
 
 	dma_channel = dw_dma_select_channel();
 	if (dma_channel < 0)
@@ -784,7 +786,7 @@ static int sflash_quad_1pageprogram_raw(unsigned int addr, const void *buf, unsi
 
 #ifdef CONFIG_MCU_ENABLE_SPI_DMA_FOR_FLASH
 	int dma_channel;
-	DW_DMAC_CH_CONFIG dma_config;
+	DW_DMAC_CH_CONFIG dma_config = {0};
 
 	dma_channel = dw_dma_select_channel();
 	if (dma_channel < 0) {
@@ -961,7 +963,7 @@ static int sflash_standard_read(unsigned int from, unsigned char *buf,unsigned i
 
 #ifdef CONFIG_MCU_ENABLE_SPI_DMA_FOR_FLASH
 	int dma_channel;
-	DW_DMAC_CH_CONFIG dma_config;
+	DW_DMAC_CH_CONFIG dma_config = {0};
 
 	dma_channel = dw_dma_select_channel();
 	if (dma_channel < 0) {
@@ -1065,7 +1067,7 @@ static int sflash_standard_sw_read_raw(unsigned int from, unsigned char *buf, un
 
 #ifdef CONFIG_MCU_ENABLE_SPI_DMA_FOR_FLASH
 	int dma_channel;
-	DW_DMAC_CH_CONFIG dma_config;
+	DW_DMAC_CH_CONFIG dma_config = {0};
 
 	dma_channel = dw_dma_select_channel();
 	if (dma_channel < 0) {
@@ -1192,7 +1194,7 @@ static int sflash_dual_read_raw(unsigned int from, unsigned char *buf, unsigned 
 
 #ifdef CONFIG_MCU_ENABLE_SPI_DMA_FOR_FLASH
 	int dma_channel;
-	DW_DMAC_CH_CONFIG dma_config;
+	DW_DMAC_CH_CONFIG dma_config = {0};
 
 	dma_channel = dw_dma_select_channel();
 	if (dma_channel < 0) {
@@ -1316,7 +1318,7 @@ static int sflash_quad_read_raw(unsigned int from, unsigned char *buf, unsigned 
 
 #ifdef CONFIG_MCU_ENABLE_SPI_DMA_FOR_FLASH
 	int dma_channel;
-	DW_DMAC_CH_CONFIG dma_config;
+	DW_DMAC_CH_CONFIG dma_config = {0};
 
 	dma_channel = dw_dma_select_channel();
 	if (dma_channel < 0) {

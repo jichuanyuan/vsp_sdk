@@ -174,6 +174,9 @@ int VspInitSRAMBuffer(void)
     s_context_header.tmp_buffer = NULL;    // NULL
     s_context_header.tmp_buffer_size = 0;
 
+    s_context_header.share_buffer = NULL;    // NULL
+    s_context_header.share_buffer_size = 0;
+
 #ifdef CONFIG_VSP_BUFFER_HAS_SRAM_CTX
     s_context_header.ctx_buffer = MCU_TO_DEV(s_context_buffer);
     s_context_header.ctx_size = sizeof(VSP_CONTEXT_BUFFER);
@@ -453,6 +456,9 @@ int VspInitDDRBuffer(void)
 
     ctx_header->tmp_buffer = MCU_TO_DEV(s_ddr_buffer_info.tmp_buffer);
     ctx_header->tmp_buffer_size = sc_ddr_buffer_spec.tmp_buffer_size;
+
+    ctx_header->share_buffer = NULL;    // NULL
+    ctx_header->share_buffer_size = 0;
 
     return 0;
 }

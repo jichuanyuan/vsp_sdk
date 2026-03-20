@@ -1,0 +1,28 @@
+menu "Model Param Setting:"
+    depends on VPA_SED_NNVAD_MODEL_GENERAL_VAD_V2_0_2_20250805
+
+    config HIFI4_NNLIB_V2
+        default y
+
+    # Byte sizeof out
+    config NNVAD_SNPU_BUFFER_SIZE
+        default 72
+        # default 12240
+
+    # Frames
+    config NNVAD_MODEL_FEATURES_DIM_PER_FRAME
+        default 40
+
+    config NNVAD_MODEL_INPUT_STRIDE_LENGTH
+        default 1
+
+    config NNVAD_MODEL_INPUT_WIN_LENGTH
+        default 7
+
+    config NNVAD_MODEL_OUTPUT_LENGTH
+        default 1
+
+    config NNVAD_THRESHOLD
+        int "NNVAD Threshold"
+        default 500
+endmenu

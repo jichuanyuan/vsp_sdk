@@ -52,6 +52,9 @@ enum dma_transfer_direction {
  * src_maxburst     [dma 传输时源地址一个burst长度, 一般为fifo地址]
  * dst_maxburst     [dma 传输时目标地址一个burst长度, 一般为fifo地址]
  * device_fc        [dma 流控, 目前没有使用]
+ * dma_mode         [dma 模式, 0: dma 同步查询模式  1: dma 异步中断模式]
+ * complete_cb      [dma 异步中断模式下的回调函数]
+ * cb_param         [dma 异步中断模式下的回调函数参数]
  */
 struct dma_slave_config {
     int chan_id;
@@ -68,6 +71,9 @@ struct dma_slave_config {
     u32 src_maxburst;
     u32 dst_maxburst;
     u32 device_fc;
+    u8 dma_mode; // 0: sync dma, 1: async dma
+    void (* complete_cb)(void *);
+    void *cb_param;
 };
 
 struct dma_controller {
@@ -108,5 +114,6 @@ static inline int get_llp_size(size_t len, enum dma_slave_buswidth src_addr_widt
  * @return          [成功 返回memcopy的长度, 失败 -1]
  */
 extern int dma_memcpy(void *dst, void *src, size_t len, void *llp_buf, int llp_size);
+int dma_async_memcpy(void *dst, void *src, size_t len, void *llp_buf, int llp_size, void (*cb)(void*), void *param);
 
 #endif

@@ -266,7 +266,7 @@ static int _UacMuteButtonCallback(unsigned int port, void *pdata)
 static int _UacDspCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
 {
     if (request->header.type == VMT_DM_PROCESS_DONE) {
-        if (request->header.param == VSP_PROCESS_ACTIVE || request->header.param == VSP_PROCESS_TALKING) {
+        if (request->header.param == VSP_PROCESS_ACTIVE || request->header.param == VSP_PROCESS_TALKING || request->header.param == VSP_PROCESS_TEST) {
             VSP_CONTEXT *context = DEV_TO_MCU(request->process_done.context_addr);
             SAMPLE *out_buffer = DEV_TO_MCU(context->out_buffer);
 
@@ -1481,7 +1481,10 @@ static int _UacAudioInRecordCallback(int frame_index, void *priv)
             message.header.param = VSP_PROCESS_NOISY;
         } else if (plc_status.vpa_mode == PLC_STATUS_VPA_ACTIVE) {
             message.header.param = VSP_PROCESS_ACTIVE;
+        } else if (plc_status.vpa_mode == PLC_STATUS_VPA_TEST) {
+            message.header.param = VSP_PROCESS_TEST;
         }
+
         message.header.magic = context_index;
         message.header.size = sizeof(VMB_MD_PROCESS) / sizeof(unsigned int);
         message.process.context_addr = (void *)MCU_TO_DEV(ctx_addr);
@@ -1651,13 +1654,27 @@ static int _uac_playback_first_pkt_cbk(void)
 #ifdef CONFIG_VSP_UAC_MODE_ENABLE_AUDIO_OUT
 static int _UacAudioOutInit(void)
 {
+#ifdef CONFIG_VSP_UAC_MODE_ENABLE_AUDIO_OUT_PCM1IN_PLAYER
+    AUDIO_OUT_PCM1IN_CONFIG pcm1in_config;
+#ifdef CONFIG_VSP_UAC_MODE_AUDIO_OUT_PCM1IN_SAMPLE_RATE_16k
+    pcm1in_config.sample_rate = AUDIO_OUT_SAMPLE_RATE_16000;
+#else
+    pcm1in_config.sample_rate = AUDIO_OUT_SAMPLE_RATE_48000;
+#endif
+    pcm1in_config.channel_type = AUDIO_OUT_CHANNEL_STEREO;
+    pcm1in_config.clock_type = AUDIO_OUT_CLOCK_SYNC;
+#define _PCM1IN_CONFIG_ &pcm1in_config
+#else
+#define _PCM1IN_CONFIG_ NULL
+#endif
+
     // Initialize AudioOut
 #if defined(CONFIG_VSP_UAC_MODE_AUDIO_OUT_SOURCE_FROM_CUSTOM)
     AUDIO_OUT_BUFFER_CONFIG buffer_config;
     _UacAudioBuffInit(&buffer_config);
-    AudioOutInit(NULL, &buffer_config);
+    AudioOutInit(_PCM1IN_CONFIG_, &buffer_config);
 #elif defined(CONFIG_VSP_UAC_MODE_AUDIO_OUT_SOURCE_FROM_NULL)
-    AudioOutInit(NULL, NULL);
+    AudioOutInit(_PCM1IN_CONFIG_, NULL);
 #else
     AUDIO_OUT_BUFFER_CONFIG buffer_config;
     memset((void *)&buffer_config, 0, sizeof(AUDIO_OUT_BUFFER_CONFIG));
@@ -1698,7 +1715,7 @@ static int _UacAudioOutInit(void)
     buffer_config.buffer_size = (ctx_header->ctx_size * ctx_header->ctx_num + 1023) / 1024 * 1024;
 #endif
 
-    AudioOutInit(NULL, &buffer_config);
+    AudioOutInit(_PCM1IN_CONFIG_, &buffer_config);
 #endif
     return 0;
 }

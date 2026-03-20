@@ -1,0 +1,91 @@
+if VSP_CUSTOMIZE_FUNCTION_SMARTBOT_APP
+    config SMARTBOT_APP_SOFT_VERSION
+        string "Smartbot App Soft Version"
+        default "0.0.1"
+        help
+          Set Smartbot App software version string.
+
+    config SMARTBOT_APP_PROJECT_NAME
+        string "Smartbot App Project Name"
+        default "Smartbot"
+        help
+          Set Smartbot App project name string.
+
+    comment ""
+    comment "Smartbot App Function Configuration"
+
+    menuconfig SMARTBOT_APP_ENABLE_UART_AUDIO_UPLOAD
+        bool "Enable Uart Audio Upload"
+        default y
+        help
+          Enable uart audio upload in Smartbot App, which will upload asr data to UART.
+
+    if SMARTBOT_APP_ENABLE_UART_AUDIO_UPLOAD
+        config SMARTBOT_APP_UART_AUDIO_CACHE_FRAME_NUM
+            int "Uart Audio Cache Frame Number"
+            default 20
+            help
+              Set the number of uart audio frames to be cached in uart audio upload.
+
+        config SMARTBOT_APP_UART_AUDIO_UPLOAD_FALLBACK_NUM
+            int "Uart Audio Upload Fallback Number"
+            default 10
+            range 0 SMARTBOT_APP_UART_AUDIO_CACHE_FRAME_NUM
+            help
+              Set the number of fallback audio frames to be uploaded when uart audio upload is interrupted.
+
+        config AUDIO_FALLBACK_DATA_CONTINUOUS_UPLOAD_NUM
+            int "Audio Fallback Data Continuous Upload Number"
+            default SMARTBOT_APP_UART_AUDIO_UPLOAD_FALLBACK_NUM
+            range 0 SMARTBOT_APP_UART_AUDIO_UPLOAD_FALLBACK_NUM
+            help
+              Set the number of continuous audio fallback data to be uploaded.
+    endif
+
+    menuconfig SMARTBOT_APP_FUNC_ENABLE_USER_KWS
+        bool "Enable User KWS"
+        default n
+        help
+          Enable User KWS function in Smartbot App.
+
+    if SMARTBOT_APP_FUNC_ENABLE_USER_KWS
+        config SMARTBOT_APP_USER_KWS_DSP_FW_FLASH_ADDR
+            hex "User KWS DSP FW Flash Address"
+            default 0x120000
+            help
+              Set User KWS DSP FW Flash Address.
+    endif
+
+    config SMARTBOT_APP_FUNC_ENABLE_FACTORY_TEST
+        bool "Enable Factory Test"
+        default y
+        help
+          Enable Factory Test function in Smartbot App.
+
+    config SMARTBOT_APP_FUNC_ENABLE_LED
+        bool "Enable LED"
+        default n
+        help
+          Enable LED function in Smartbot App.
+
+    comment ""
+    config SMARTBOT_APP_ENABLE_AWAKE_EVENT_REPORT
+        bool "Enable Awake Event Report"
+        default y
+        help
+          Enable reporting awake events and DOA to UART.
+
+    config SMARTBOT_APP_ENABLE_ONLY_ONE_KWS
+        bool "Enable Only One Major KWS"
+        default y
+        depends on SMARTBOT_APP_ENABLE_AWAKE_EVENT_REPORT
+        help
+          Enable reporting only one KWS event to UART.
+
+    config SMARTBOT_APP_ENABLE_MIC_HARDWARE_CONTROL
+        bool "Enable Mic Hardware Control"
+        default y
+        help
+          Enable calling AudioInSetMicEnable when changing mic switch.
+
+endif

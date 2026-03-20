@@ -98,18 +98,39 @@ static int _DspDefaultCallback(volatile VSP_MSG_DSP_MCU *request, void *priv)
 }
 
 //=================================================================================================
-
-#define VPA_OTP_KEY_BUFFER_LENGTH 56
+#ifdef CONFIG_VSP_GET_OTP_KEY_FROM_FLASH_ENABLE
+#define VPA_OTP_KEY_BUFFER_LENGTH 192
+#else
+#define VPA_OTP_KEY_BUFFER_LENGTH 64
+#endif
 static unsigned char g_otp_key_buffer[VPA_OTP_KEY_BUFFER_LENGTH];
 static VSP_PARAM g_vsp_param;
 static void _VspPostOtpKey(void)
 {
+#ifdef CONFIG_VSP_GET_OTP_KEY_FROM_FLASH_ENABLE
+    SpiFlashRead(CONFIG_VSP_OTP_KEY_FLASH_ADDRESS, g_otp_key_buffer, sizeof(g_otp_key_buffer));
+#if 0
+    printf("Flash: \n");
+    for (int i = 0; i < 192; i++) {
+        printf ("0x%02x ", g_otp_key_buffer[i]);
+        if (i % 16 == 15) {
+            printf ("\n");
+        }
+    }
+#endif
+    g_vsp_param.version = 0;
+    g_vsp_param.type    = VSP_PARAM_TYPE_OTP_KEY;
+    g_vsp_param.param.key.buff_addr = (unsigned int)MCU_TO_DEV(g_otp_key_buffer);
+    g_vsp_param.param.key.buff_size = sizeof(g_otp_key_buffer);
+
+#else
     OtpGetUserData(0, (char *)g_otp_key_buffer, sizeof(g_otp_key_buffer));
 
     g_vsp_param.version = 0;
     g_vsp_param.type    = VSP_PARAM_TYPE_OTP_KEY;
     g_vsp_param.param.key.buff_addr = (unsigned int)MCU_TO_DEV(g_otp_key_buffer);
     g_vsp_param.param.key.buff_size = sizeof(g_otp_key_buffer);
+#endif
 
     // Send a message to DSP
     VSP_MSG_MCU_DSP message;
@@ -550,3 +571,7 @@ int VspLoadVpaConfigFromFlash(unsigned int config_offset, unsigned char *tmp_buf
     return 0;
 }
 
+DSP_VSP_CALLBACK VspVpaGetDspCallback(void)
+{
+    return s_dsp_callback;
+}

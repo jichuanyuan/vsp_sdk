@@ -1,0 +1,18 @@
+{
+  "model_name": "kws_example",
+  "version": "v0.1.2",
+  "model_input": "./example/kws_v0.1.2",
+  "model_output": "./",
+  "kconfig": {
+    "KWS_MODEL_OUTPUT_LENGTH": 2,
+    "KWS_MODEL_INPUT_WIN_LENGTH": 13,
+    "KWS_MODEL_INPUT_STRIDE_LENGTH": 4,
+    "KWS_MODEL_FEATURES_DIM_PER_FRAME": 40
+  },
+  "keywords": [
+    { "name": "小宝小宝", "threshold": 906, "value": 100 },
+    { "name": "小美小美", "threshold": 647, "value": 100 }
+  ]
+}
+
+

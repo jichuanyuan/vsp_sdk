@@ -28,6 +28,7 @@ typedef struct {
 
 typedef struct {
     AUDIO_OUT_PLAY_CB play_callback;
+    AUDIO_OUT_PLAY_OVER_CB play_over_callback;
 
     unsigned int fre_div;
     unsigned int fre_adjust;
@@ -46,7 +47,7 @@ typedef enum {
 static AUDIO_OUT_STATE s_audio_out_state;
 
 static const AUDIO_OUT_DB_TABLE table_dB[] = {
-    {16 , -18}, {18 , -17}, {20 , -16}, {23 , -15}, {25 , -14},
+    {5 , -18}, {18 , -17}, {20 , -16}, {23 , -15}, {25 , -14},
     {28 , -13}, {32 , -12}, {36 , -11}, {40 , -10}, {45 ,  -9},
     {51 ,  -8}, {57 ,  -7}, {64 ,  -6}, {72 ,  -5}, {81 ,  -4},
     {91 ,  -3}, {102,  -2}, {114,  -1}, {128,   0}, {144,   1},
@@ -129,6 +130,13 @@ int _AudioOutISR(int irq, void *pdata)
             s_audio_out_state.play_callback(regs->audio_play_route[1].buffer_sdc_addr.value, s_audio_out_state.priv);
 
         regs->audio_play_int.value = (1 << 1); // clear route[1] int
+    }
+
+    if (regs->audio_play_int.bits.r2_frame_over) {
+        if (regs->audio_play_int_en.bits.r2_frame_over_en && s_audio_out_state.play_over_callback)
+            s_audio_out_state.play_over_callback(s_audio_out_state.priv);
+        regs->audio_play_ctrl.bits.r2_frame_over_en = 0;
+        regs->audio_play_int.value = (1 << 10);
     }
 
     if (regs->audio_play_int_en.bits.i2s_in_pcm_read_err_int_en &&
@@ -305,6 +313,16 @@ int AudioOutInit(const AUDIO_OUT_PCM1IN_CONFIG *pcm1in_config, const AUDIO_OUT_B
         if (buffer_config->play_callback) {
             regs->audio_play_int_en.bits.r2_set_newpcm_int_en = 1;
             s_audio_out_state.play_callback = buffer_config->play_callback;
+        }
+
+        if (buffer_config->play_over_callback) {
+            regs->audio_play_int_en.bits.r2_frame_over_en = 1;
+            regs->audio_play_int_en.bits.r1_frame_over_en = 1;
+            regs->audio_play_int_en.bits.r3_frame_over_en = 1;
+            s_audio_out_state.play_over_callback = buffer_config->play_over_callback;
+        }
+
+        if (buffer_config->play_callback || buffer_config->play_over_callback) {
             gx_request_irq(MCU_IRQ_AUDIO_OUT, _AudioOutISR, NULL);
         }
     }
@@ -368,6 +386,8 @@ int AudioOutPlay(const AUDIO_OUT_ROUTE route, const short *frame, const unsigned
         regs->audio_play_route[1].new_frame_pcm_len.value = frame_pcm_len;
 
         regs->audio_play_route[1].set_newframe_ctrl.value = 2;
+
+        regs->audio_play_ctrl.bits.r2_frame_over_en = 1;
     }
 
     return 0;
@@ -566,4 +586,3 @@ int AudioOutAutoMuteDAC(int enable)
 #endif
     return 0;
 }
-

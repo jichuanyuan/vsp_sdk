@@ -15,6 +15,11 @@ menu "VSP Customize Functions Settings"
         config VSP_CUSTOMIZE_FUNCTION_NULL
             bool "Do nothing"
 
+        config VSP_CUSTOMIZE_FUNCTION_SMARTBOT_APP
+            bool "Smartbot App"
+            help
+                "Detail:"
+
         config VSP_CUSTOMIZE_FUNCTION_BLUETOOTH_V1_0
             bool "V1.0 for bluetooth program, use uart message 1.0"
             help

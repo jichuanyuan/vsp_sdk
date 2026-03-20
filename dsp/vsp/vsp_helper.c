@@ -12,6 +12,8 @@
 #include <string.h>
 #include <math.h>
 #include <xtensa/config/core.h>
+#include <vsp_context.h>
+#include <vsp_param.h>
 
 #include <vsp/vsp_helper.h>
 
@@ -165,6 +167,28 @@ int VspProcessInvalidateRxBuffer(VSP_CONTEXT *context)
 
     void *rx_buffer = (void *)((char *)ctx_header->rx_buffer + current_frame_index * frame_length * ctx_header->rx_num);
     xthal_dcache_region_invalidate(rx_buffer, ctx_header->rx_num * frame_num_per_context * frame_length);
+
+    return 0;
+}
+
+int VspProcessWritebackShareBuffer(VSP_CONTEXT *context)
+{
+    VSP_CONTEXT_HEADER *ctx_header  = context->ctx_header;
+    if (ctx_header->share_buffer == NULL || ctx_header->share_buffer_size == 0)
+        return -1;
+
+    xthal_dcache_region_writeback(ctx_header->share_buffer, ctx_header->share_buffer_size);
+
+    return 0;
+}
+
+int VspProcessInvalidateShareBuffer(VSP_CONTEXT *context)
+{
+    VSP_CONTEXT_HEADER *ctx_header  = context->ctx_header;
+    if (ctx_header->share_buffer == NULL || ctx_header->share_buffer_size == 0)
+        return -1;
+
+    xthal_dcache_region_invalidate(ctx_header->share_buffer, ctx_header->share_buffer_size);
 
     return 0;
 }
@@ -728,30 +752,75 @@ int VSPDoOutputInterlaced(VSP_CONTEXT *context)
 
 int VSPDoSetOutputGain(VSP_CONTEXT *context, unsigned int channel_index, int gain_dB)
 {
+    VSP_CONTEXT_HEADER *ctx_header = context->ctx_header;
+    if (ctx_header->share_buffer != NULL && ctx_header->share_buffer_size != 0) {
+        VSP_VPA_OLAB_OP_PARAM *olab_op_param = (VSP_VPA_OLAB_OP_PARAM *)ctx_header->share_buffer;
+        gain_dB = olab_op_param->asr_out_gain;
+    }
+
     if (gain_dB == 0) return 0;
 
-    VSP_CONTEXT_HEADER *ctx_header  = context->ctx_header;
+    int frame_sample_num = ctx_header->frame_length * ctx_header->sample_rate / 1000;
+    int context_sample_num = frame_sample_num * ctx_header->frame_num_per_context;
 
-    int frame_sample_num            = ctx_header->frame_length * ctx_header->sample_rate / 1000;
-    int context_sample_num          = frame_sample_num * ctx_header->frame_num_per_context;
-
-    short *out_buffer               = context->out_buffer + context_sample_num * channel_index;
-    float linear_gain               = powf(10.f, gain_dB / 20.f);
+    short *out_buffer = context->out_buffer + context_sample_num * channel_index;
+    float linear_gain = powf(10.f, gain_dB / 20.f);
 
     for (int i = 0; i < context_sample_num; i++) {
         float amplitude = (float)out_buffer[i] / 32768.f * linear_gain;
-        if (amplitude > 1.f) {
-            amplitude = 1.f;
-            amplitude *= 32767.f;
-        }
-        if (amplitude < -1.f) {
-            amplitude = -1.f;
-            amplitude *= 32768.f;
-        }
-        out_buffer[i] = (SAMPLE)amplitude;
+
+        // 限幅到 [-1.0, 1.0]
+        if (amplitude > 1.f) amplitude = 1.f;
+        else if (amplitude < -1.f) amplitude = -1.f;
+
+        // 统一缩放并防止溢出
+        float scaled = amplitude * 32768.f;
+        if (scaled > 32767.f) scaled = 32767.f;  // 防止正向溢出
+        out_buffer[i] = (short)scaled;
     }
 
     return 0;
+}
+
+#define PI 3.14159265358979323846
+short * VSPSetOutChannelSine(VSP_CONTEXT *context, int out_ch_index, int amplitude, int frequency)
+{
+    VSP_CONTEXT_HEADER *ctx_header  = context->ctx_header;
+    int frame_length                = ctx_header->frame_length * ctx_header->sample_rate / 1000;
+    int context_sample_num          = frame_length * ctx_header->frame_num_per_context;
+    int sample_rate                 = ctx_header->sample_rate;
+    unsigned int sin_index          = context->ctx_index*context_sample_num;
+
+    // 检查参数有效性
+    if (amplitude < 0 || amplitude > 32767) {
+        printf("错误：幅值必须在0到32767之间\n");
+        return NULL;
+    }
+
+    if (frequency <= 0 || frequency > sample_rate/2) {
+        printf("错误：频率(%d Hz)必须大于0且小于奈奎斯特频率(%d Hz)\n", frequency, sample_rate/2);
+        return NULL;
+    }
+
+    if (out_ch_index >= ctx_header->out_num) {
+        printf("错误：输出通道索引(%d)超出范围\n", out_ch_index);
+        return NULL;
+    }
+
+    // 计算样本数
+    unsigned int num_samples = context_sample_num;
+    short* audio_data = context->out_buffer + context_sample_num * out_ch_index;
+
+    // 生成正弦波
+    for (int i = 0; i < num_samples; i++) {
+        double time = (double)sin_index / sample_rate;
+        double angle = 2.0 * PI * frequency * time;
+        // 生成-amplitude到amplitude之间的值
+        audio_data[i] = (short)(amplitude * sin(angle));
+        sin_index++;
+    }
+
+    return audio_data;
 }
 
 //=================================================================================================
@@ -1117,7 +1186,11 @@ int VspHeapMonitorInit(void)
 
 int VspHeapMonitorRun(void)
 {
+#ifdef CONFIG_DSP_ENABLE_HEAP_MEMORY_MONITOR
     extern int _heap_sentry, _stack_sentry;
+
+    int heap_top, stack_top; // 堆栈顶指针
+    int stack_heap_size = 0; // 堆栈大小
 
     unsigned char *heap_end    = (unsigned char *)((unsigned int)&_heap_sentry);
     unsigned char *stack_start = (unsigned char *)((unsigned int)&_stack_sentry);
@@ -1128,12 +1201,28 @@ int VspHeapMonitorRun(void)
         if (stack_start[i] == 0x55) {
             cout++;
         } else {
+            if (cout > stack_heap_size) {
+                stack_top = (unsigned int)stack_start + i - cout; // 堆栈顶指针
+                heap_top = (unsigned int)stack_start + i; // 堆栈顶指针
+                stack_heap_size = cout;
+                // printf("[H]eapTop: %#x, StackTop: %#x, Size: %d\n", heap_top, stack_top, stack_heap_size);
+            }
+            cout = 0;
         }
     }
+# if 1
     printf("[EmptyMem] %f KB, stack_start: %#x, heap_end: %#x,\n"
-        , (float)cout/1024.f
+        , (float)stack_heap_size/1024.f
         , stack_start
         , heap_end);
-
+# else
+    printf("[EmptyMem] %f KB, s_start: %#x, s_top: %#x, h_top: %#x, h_end: %#x,\n"
+    , (float)stack_heap_size/1024.f
+    , stack_start
+    , stack_top
+    , heap_top
+    , heap_end);
+# endif
+#endif
     return 0;
 }

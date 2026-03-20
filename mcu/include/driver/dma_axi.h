@@ -19,6 +19,14 @@ enum {
 	DWAXIDMAC_ARWLEN_MAX    = DWAXIDMAC_ARWLEN_256
 };
 
+/* CH_CTL_H */
+#define CH_CTL_H_SHADOWREG_OR_LLI_VALID_POS       63
+#define CH_CTL_H_SHADOWREG_OR_LLI_LAST_POS        62
+#define CH_CTL_H_SHADOWREG_OR_LLI_VALID_POS_MASK  (DMA_BIT(63))
+#define CH_CTL_H_SHADOWREG_OR_LLI_LAST_POS_MASK   (DMA_BIT(62))
+#define CH_CTL_H_IOC_BLKTFR_POS                   58
+#define CH_CTL_H_IOC_BLKTFR_MASK                  (DMA_BIT(58))
+
 /* CH_CTL_L */
 #define CH_CTL_L_LAST_WRITE_EN      (DMA_BIT(30))
 
@@ -101,12 +109,15 @@ typedef enum {
 /* CH_CFG_L */
 #define CH_CFG_L_DST_MULTBLK_TYPE_POS   2
 #define CH_CFG_L_SRC_MULTBLK_TYPE_POS   0
-enum {
-	DWAXIDMAC_MBLK_TYPE_CONTIGUOUS = 0,
-	DWAXIDMAC_MBLK_TYPE_RELOAD,
-	DWAXIDMAC_MBLK_TYPE_SHADOW_REG,
-	DWAXIDMAC_MBLK_TYPE_LL
-};
+typedef enum {
+	DWAXIDMAC_MBLK_TYPE_CONTIGUOUS = 0,  // single block transfer
+	DWAXIDMAC_MBLK_TYPE_RELOAD,          // reload sar/dar from self
+	DWAXIDMAC_MBLK_TYPE_SHADOW_REG,      // reload sar/dar from shadow register
+	DWAXIDMAC_MBLK_TYPE_LL               // reload sar/dar from linked list
+}MBLK_TYPE;
+
+#define CH_CFG_L_SRC_MULTBLK_TYPE_MASK        (GENMASK(1,0))
+#define CH_CFG_L_DST_MULTBLK_TYPE_MASK        (GENMASK(3,2))
 
 /**
  * DW AXI DMA channel interrupts
@@ -210,6 +221,7 @@ typedef struct dw_dmac_ch_config {
 	HS_PER src_per;
 	AXI_MASTER_SELECT src_master_select;
 	HANDSHAKE_SELECT src_hs_select;
+	unsigned int src_axi_burst_len;  // AXI burst length for source, MAX 16
 
 	TRANSFRE_WIDTH dst_trans_width;
 	BURST_SIZE dst_msize;
@@ -217,99 +229,177 @@ typedef struct dw_dmac_ch_config {
 	HS_PER dst_per;
 	AXI_MASTER_SELECT dst_master_select;
 	HANDSHAKE_SELECT dst_hs_select;
+	unsigned int dst_axi_burst_len;  // AXI burst length for destination, MAX 16
 
 	FLOW_CONTROL flow_ctrl;
+
+	MBLK_TYPE src_mblk_type;    // Source address multi-block transfer type
+	MBLK_TYPE dst_mblk_type;    // Destination address multi-block transfer type
+	unsigned int block_ts;
+
 }DW_DMAC_CH_CONFIG;
 
 /**
-@brief select unused dma channel
-@return -1 for no available channel \n
-        0-5 for available channel
-*/
+ * @brief Select an unused DMA channel
+ * @return -1 for no available channel
+ *         0-5 for available channel
+ */
 int dw_dma_select_channel(void);
 
 /**
-@brief release used dma channel
-@param dma_channel: release dma channel number
-@return return void
-*/
+ * @brief Release a used DMA channel
+ * @param channel DMA channel number to release
+ * @return void
+ */
 void dw_dma_release_channel(int channel);
 
 /**
-@brief setup dma configs before dma transfer occur
-@param dma_channel: selected dma channel for this dma transfer
-@param config: dma configs
-@return 0 for no error \n
-        nagative value for error code
-*/
+ * @brief Configure DMA settings before transfer
+ * @param dma_channel Selected DMA channel for this transfer
+ * @param config DMA configuration, see DW_DMAC_CH_CONFIG
+ * @return 0 for success
+ *         negative value for error code
+ */
 int dw_dma_channel_config(int dma_channel, DW_DMAC_CH_CONFIG config);
 
 /**
-@brief start a dma tranfer without poll wait
-@param dst: destination address
-@param src: source address
-@param len: total number of src_tr_width, for example: src_tr_width=32bit, len=4, 32*4=128 bytes will be transfered
-@param dma_channel: selected dma channel for this dma transfer
-@return 0 for success
-*/
+ * @brief Start a DMA transfer without poll wait
+ * @param dst Destination address
+ * @param src Source address
+ * @param len Total number of src_tr_width (e.g., src_tr_width=32bit, len=4, 32*4=128 bytes will be transferred)
+ * @param dma_channel Selected DMA channel for this transfer
+ * @return 0 for success
+ */
 int dw_dma_xfer(void *dst, void *src, int len, int dma_channel);
 
 /**
-@brief wait a dma tranfer complete
-@param dma_channel: selected dma channel for this dma transfer
-@return 0 for success
-*/
+ * @brief Wait for a DMA transfer to complete
+ * @param dma_channel Selected DMA channel for this transfer
+ * @return 0 for success
+ */
 int dw_dma_wait_complete(int dma_channel);
 
 /**
-@brief wait a dma tranfer complete with timeout
-@param dma_channel: selected dma channel for this dma transfer
-@param timeout_ms: timeout in ms
-@return 0 for success
-       -1 for timeout
-*/
+ * @brief Wait for a DMA transfer to complete with timeout
+ * @param dma_channel Selected DMA channel for this transfer
+ * @param timeout_ms Timeout in ms
+ * @return 0 for success
+ *         -1 for timeout
+ */
 int dw_dma_wait_complete_timeout(int dma_channel, unsigned int timeout_ms);
 
 /**
-@brief start a dma tranfer using poll mode, dw_dma_xfer_poll = dw_dma_xfer + dw_dma_wait_complete
-@param dst: destination address
-@param src: source address
-@param len: total number of src_tr_width, for example: src_tr_width=32bit, len=4, 32*4=128 bytes will be transfered
-@param dma_channel: selected dma channel for this dma transfer
-@return 0 for success
-*/
+ * @brief Start a DMA transfer using poll mode, dw_dma_xfer_poll = dw_dma_xfer + dw_dma_wait_complete
+ * @param dst Destination address
+ * @param src Source address
+ * @param len Total number of src_tr_width (e.g., src_tr_width=32bit, len=4, 32*4=128 bytes will be transferred)
+ * @param dma_channel Selected DMA channel for this transfer
+ * @return 0 for success
+ */
 int dw_dma_xfer_poll(void *dst, void *src, int len, int dma_channel);
 
 /**
-@brief start a dma tranfer using poll mode
-@param dst: destination address
-@param src: source address
-@param len: total number of src_tr_width, for example: src_tr_width=32bit, len=4, 32*4=128 bytes will be transfered
-@param dma_channel: selected dma channel for this dma transfer
-@return 0 for success
-*/
+ * @brief Start a DMA link list transfer using poll mode, dw_dma_xfer_poll_for_lli = dw_dma_xfer + dw_dma_wait_complete
+ * @param dst Destination address
+ * @param src Source address
+ * @param len Total number of src_tr_width (e.g., src_tr_width=32bit, len=4, 32*4=128 bytes will be transferred)
+ * @param dma_channel Selected DMA channel for this transfer
+ * @param list_loopback 0 for no loopback, 1 for loopback
+ * @return 0 for success
+ */
+int dw_dma_xfer_poll_for_lli(void *dst, void *src, int len, int dma_channel, int list_loopback);
+
+/**
+ * @brief Start a DMA transfer using irq mode
+ * @param dst Destination address
+ * @param src Source address
+ * @param len Total number of src_tr_width (e.g., src_tr_width=32bit, len=4, 32*4=128 bytes will be transferred)
+ * @param dma_channel Selected DMA channel for this transfer
+ * @return 0 for success
+ */
 int dw_dma_xfer_int(void *dst, void *src, int len, int dma_channel);
 
 /**
-@brief app can register a function to know when the dma transfer finishes
-@param dma_channel: selected dma channel for this dma transfer
-@param func: function pointer to the callback function
-@param para: the param of callback function
-@return return void
-*/
+ * @brief Start a DMA link list transfer using irq mode
+ * @param dst Destination address
+ * @param src Source address
+ * @param len Total number of src_tr_width (e.g., src_tr_width=32bit, len=4, 32*4=128 bytes will be transferred)
+ * @param dma_channel Selected DMA channel for this transfer
+ * @param list_loopback 0 for no loopback, 1 for loopback
+ * @return 0 for success
+ */
+int dw_dma_xfer_int_for_lli(void *dst, void *src, int len, int dma_channel, int list_loopback);
+
+/**
+ * @brief App can register a function to know when the DMA transfer finishes
+ * @param dma_channel Selected DMA channel for this transfer
+ * @param func Function pointer to the callback function
+ * @param para The param of callback function
+ * @return void
+ */
 void dw_dma_register_complete_callback(int dma_channel, void *func, void *para);
 
 /**
-@brief enable/disable debug mode
-@param debug: 0 disable printf,  1  enable printf
-@return return void
-*/
+ * @brief App can register a function to know when the DMA block transfer finishes
+ * @param dma_channel Selected DMA channel for this transfer
+ * @param func Function pointer to the callback function
+ * @param para The param of callback function
+ * @return void
+ */
+void dw_dma_register_block_complete_callback(int dma_channel, void *func, void *param);
+
+/**
+ * @brief Enable/disable debug mode
+ * @param debug 0 disable printf,  1  enable printf
+ * @return void
+ */
 void dw_dmac_debug(int debug);
 
 /**
-@brief initial or reset dma module
-@return return void
-*/
+ * @brief Channel disable prior to transfer completion without suspend
+ * @param dma_channel Selected DMA channel for this transfer
+ * @return 0 for success
+ */
+int dw_dmac_channel_abort(int dma_channel);
+
+/**
+ * @brief Initial or reset DMA module
+ * @return void
+ */
 void dw_dmac_init(void);
 
+/**
+ * @brief Get default max transfer size block
+ * @return unsigned int Default max transfer size block
+ */
+unsigned int dw_dma_get_default_max_ts_block(void);
+
+/**
+ * @brief Calculate the number of linked list nodes needed for a given transfer length
+ * @param ts_block Maximum transfer size per block
+ * @param len Total transfer length
+ * @return int Number of linked list nodes needed, 0 if len <= ts_block
+ */
+int dw_dma_calc_list_count(unsigned int ts_block, unsigned int len);
+
+/**
+ * @brief Get current source address
+ * @param channel DMA channel
+ * @return uint32_t Current source address
+ */
+unsigned int dw_dma_get_sar(int channel);
+
+/**
+ * @brief Get current destination address
+ * @param channel DMA channel
+ * @return uint32_t Current destination address
+ */
+unsigned int dw_dma_get_dar(int channel);
+
+/**
+ * @brief Get current linked list pointer address
+ * @param channel DMA channel
+ * @return unsigned int Current linked list node address
+ */
+unsigned int dw_dma_get_llp(int channel);
 #endif

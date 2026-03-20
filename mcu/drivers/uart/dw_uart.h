@@ -26,6 +26,7 @@
 #define DW_UART_LPDLH 0x24 /* Low Power Divisor Latch High Register */
 #define DW_UART_TFL   0x80 /* Transmit FIFO Level Register */
 #define DW_UART_RFL   0x84 /* Receive FIFO Level Register */
+#define DW_UART_DMASA 0xA8 /* DMA Software Acknowledge Register */
 #define DW_UART_DLF   0xC0 /* Divisor Latch Fraction Register */
 #define DW_UART_CPR   0xF4 /* Component Paramenter Register */
 
@@ -137,10 +138,10 @@
 #define UART_DLF_SIZE 4
 
 /* Some defaults for FCR */
-#define UART_FCRVAL (UART_FCR_TX_TRIGGER_HALF | UART_FCR_RX_TRIGGER_QUARTER | \
+#define UART_FCRVAL (UART_FCR_TX_TRIGGER_HALF | UART_FCR_RX_TRIGGER_1 | \
         UART_FCR_DMA_SELECT | UART_FCR_RXSR | UART_FCR_TXSR | UART_FCR_FIFO_EN)
 
-#define UART_FCRVAL_AFCE (UART_FCR_TX_TRIGGER_HALF | UART_FCR_RX_TRIGGER_HALF | \
+#define UART_FCRVAL_AFCE (UART_FCR_TX_TRIGGER_HALF | UART_FCR_RX_TRIGGER_1 | \
         UART_FCR_DMA_SELECT | UART_FCR_RXSR | UART_FCR_TXSR | UART_FCR_FIFO_EN)
 
 #define UART_FLOWCTRL_NONE (UART_MCR_DTR | UART_MCR_RTS)
@@ -185,6 +186,11 @@ typedef struct dw_uart {
     unsigned int send_length;
     int rx_dma_channel;
     int tx_dma_channel;
+
+    // Unlimited dma
+    int dma_section_num;
+    int dma_intr_times;
+    int dma_each_length;
 } DW_UART;
 
 #endif

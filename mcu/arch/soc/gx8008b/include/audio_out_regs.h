@@ -156,7 +156,10 @@ typedef union {
         unsigned i2s_in_pcm_read_err2_int_en:1;
         unsigned i2s_in_pcm_read_err_int_en:1;
         unsigned pcm_w_done_int_en:1;
-        unsigned :23;
+        unsigned r1_frame_over_en:1;
+        unsigned r2_frame_over_en:1;
+        unsigned r3_frame_over_en:1;
+        unsigned :20;
     } bits;
 } AUDIO_PLAY_INT_EN;
 

@@ -9,12 +9,6 @@
 #ifndef __BASE_OTP_H__
 #define __BASE_OTP_H__
 
-#include <xtensa/xtruntime.h>
-#include <xtensa/config/core.h>
-#include <xtensa/tie/xt_ioports.h>
-
-#include "base_mcu.h"
-
 typedef enum {
     OTP_PUBLIC_ID_HIGH  = 0x7c,
     OTP_PUBLIC_ID_LOW   = 0x80,
@@ -22,15 +16,22 @@ typedef enum {
     OTP_DSP_KEY_LOW     = 0x88,
 } OTP_FIELD;
 
-static inline unsigned int OtpGetValue(OTP_FIELD field)
-{
-    unsigned int result;
-    McuEnableVspCallback(0);
-    WUR_EXPSTATE(field);
-    while (CHECK_IPQ() != 1);
-    result = READ_IPQ();
-    McuEnableVspCallback(1);
-    return result;
-}
+unsigned int OtpGetValue(OTP_FIELD field);
+
+/**
+ * Get the public ID from the OTP.
+ *
+ * @param public_id Pointer to a buffer to store the public ID.
+ */
+int OtpGetPublicID(char *public_id);
+
+
+/**
+ * Get the DSP key from the OTP.
+ *
+ * @param dsp_key Pointer to a buffer to store the DSP key.
+ */
+int OtpGetDspKey(char *dsp_key);
+
 
 #endif /* __BASE_OTP_H__ */

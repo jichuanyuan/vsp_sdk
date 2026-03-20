@@ -63,7 +63,7 @@ static int GenerateRandomNumber(int start, int end)
     return random_num;
 }
 
-static int ReadTTSResouceInfo(int kws_id, unsigned char **play_addr, unsigned int *play_len)
+int ReadTTSResouceInfo(int kws_id, unsigned char **play_addr, unsigned int *play_len)
 {
     for (int i = 0; i < g_tts_list_info.list_num; i++) {
         if (g_tts_list_info.tts_info[i].kws_id == kws_id) {
@@ -158,7 +158,7 @@ int VspTriggerPlcEvent(PLC_EVENT plc_event)
 
 #ifndef CONFIG_VSP_PLC_ENABLE_SYS_EVENT
     if (plc_event.event_id < 100) {
-        // return -1;
+        return -1;
     }
 #endif
 
@@ -182,6 +182,12 @@ int VspInitializePlcEvent(void)
 #ifdef CONFIG_VSP_I2SIN_SLAVE_PLAYER_ENABLE
     VspI2sInSlavePlayerInit();
 #endif
+
+#ifdef CONFIG_VSP_PLC_ENABLE_SYS_EVENT
+    PLC_EVENT plc_event = {.event_id = VSP_WAKE_UP_EVENT_ID};
+    VspTriggerPlcEvent(plc_event);
+#endif
+
     s_init_flag = 1;
     return 0;
 }

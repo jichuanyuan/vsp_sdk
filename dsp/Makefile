@@ -87,7 +87,7 @@ endif
 # The git version of dsp
 IS_INSIDE_WORK_TREE = $(shell git rev-parse --is-inside-work-tree 2>/dev/null)
 ifeq ($(IS_INSIDE_WORK_TREE), true)
-    DSP_VERSION = `git describe --tags`
+    DSP_VERSION = `git describe --dirty --always --tags`
 else
     DSP_VERSION = "Unknown"
 endif

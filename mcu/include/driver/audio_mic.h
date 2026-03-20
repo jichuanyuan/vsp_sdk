@@ -261,6 +261,9 @@ AUDIO_IN_MIC_DC_FILTER_ENABLE AudioInGetMicDcEnable(void);
 
 int AudioInGetMicOverflow(void);
 
+void AudioInEnableIrq(void);
+void AudioInDisableIrq(void);
+
 //-------------------------------------------------------------------------------------------------
 //Ref
 

@@ -220,12 +220,20 @@ if VSP_HAS_UAC_MODE
         default VSP_UAC_VERSION_1
 
         config VSP_UAC_VERSION_1
-            depends on GX8008B
             bool "UAC 1.0"
 
         config VSP_UAC_VERSION_2
             bool "UAC 2.0"
     endchoice
+
+
+    if VSP_UAC_VERSION_1
+        config VSP_USB_SPEED_FULL_SPEED
+            depends on GX8008B
+            select MCU_UDC_WORK_IN_FULL_SPEED
+            bool "USB Full Speed Mode for UAC1.0"
+            default y
+    endif
 
     config VSP_UAC_NAME_IN_WINDOWS
         string "Sound card name seen in Windows"
@@ -259,7 +267,8 @@ if VSP_HAS_UAC_MODE
     config MCU_USB_PID
         hex "Product id"
         default 0xa4a6 if VSP_UAC_VERSION_2
-        default 0xa4a7 if VSP_UAC_VERSION_1
+        default 0xa4a7 if VSP_UAC_VERSION_1 && !VSP_USB_SPEED_FULL_SPEED
+        default 0xa4a8 if VSP_UAC_VERSION_1 && VSP_USB_SPEED_FULL_SPEED
         help
           usb vendor id
 
@@ -569,6 +578,22 @@ if VSP_HAS_UAC_MODE
             config VSP_UAC_MODE_AUDIO_OUT_CHANNEL_TYPE_STEREO
                 bool "Stereo"
         endchoice
+
+        comment ""
+        config VSP_UAC_MODE_ENABLE_AUDIO_OUT_PCM1IN_PLAYER
+            bool "Enable PCM1IN Player in Audio Out"
+            default n
+
+        choice
+            prompt "Audio Out PCM1IN Sample Rate Select:"
+            default VSP_UAC_MODE_AUDIO_OUT_PCM1IN_SAMPLE_RATE_48k
+            depends on VSP_UAC_MODE_ENABLE_AUDIO_OUT_PCM1IN_PLAYER
+
+            config VSP_UAC_MODE_AUDIO_OUT_PCM1IN_SAMPLE_RATE_48k
+                bool "48k"
+            config VSP_UAC_MODE_AUDIO_OUT_PCM1IN_SAMPLE_RATE_16k
+                bool "16k"
+        endchoice
     endif
 
     # hide
@@ -832,12 +857,19 @@ if VSP_HAS_PLC_MODE
         default VSP_UAC_VERSION_1
 
         config VSP_UAC_VERSION_1
-            depends on GX8008B
             bool "UAC 1.0"
 
         config VSP_UAC_VERSION_2
             bool "UAC 2.0"
     endchoice
+
+    if VSP_UAC_VERSION_1
+        config VSP_USB_SPEED_FULL_SPEED
+            depends on GX8008B
+            select MCU_UDC_WORK_IN_FULL_SPEED
+            bool "USB Full Speed Mode for UAC1.0"
+            default y
+    endif
 
     config VSP_UAC_NAME_IN_WINDOWS
         string "Sound card name seen in Windows"
@@ -871,7 +903,8 @@ if VSP_HAS_PLC_MODE
     config MCU_USB_PID
         hex "Product id"
         default 0xa4a6 if VSP_UAC_VERSION_2
-        default 0xa4a7 if VSP_UAC_VERSION_1
+        default 0xa4a7 if VSP_UAC_VERSION_1 && !VSP_USB_SPEED_FULL_SPEED
+        default 0xa4a8 if VSP_UAC_VERSION_1 && VSP_USB_SPEED_FULL_SPEED
         help
           usb vendor id
 

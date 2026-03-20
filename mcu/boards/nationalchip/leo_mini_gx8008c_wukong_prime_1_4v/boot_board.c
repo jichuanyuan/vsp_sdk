@@ -233,6 +233,7 @@ int BootBoardGetImageInfo(unsigned int *image_addr, unsigned int *image_size)
     if (BootGpioGetLevel(28) == GPIO_LEVEL_LOW) {
         *image_addr = CONFIG_BOARD_GX8008B_UAC_V1_SECOND_IMAGE_ADDR;
         *image_size = CONFIG_BOARD_GX8008B_UAC_V1_SECOND_IMAGE_SIZE_KB * 1024;
+        return 1;
     }
     return 0;
 }

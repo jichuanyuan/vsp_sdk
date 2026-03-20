@@ -12,3 +12,4 @@ BOOTXCMD="$BOOTXCMD download $addrx ../../output/dsp.fw;"
 BOOTXCMD="$BOOTXCMD reboot;"
 
 sudo ./bootx -m leo_mini -t u -c $BOOTXCMD
+

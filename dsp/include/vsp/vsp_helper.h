@@ -24,6 +24,9 @@ int VspProcessWritebackNextRefBuffer(VSP_CONTEXT *context);
 int VspProcessInvalidateRxBuffer(VSP_CONTEXT *context);
 int VspProcessWritebackRxBuffer(VSP_CONTEXT *context);
 
+int VspProcessWritebackShareBuffer(VSP_CONTEXT *context);
+int VspProcessInvalidateShareBuffer(VSP_CONTEXT *context);
+
 short * VspProcessGetMicFrame(VSP_CONTEXT *context, unsigned int channel_num, int frame_index);
 short * VspProcessGetRefFrame(VSP_CONTEXT *context, unsigned int channel_num, int frame_index);
 short * VspProcessGetRxFrame(VSP_CONTEXT *context, unsigned int channel_num, int frame_index);
@@ -92,6 +95,11 @@ int VspCopy6Channel16kDataTo2Channel48kSpk(VSP_CONTEXT *context, short *l0, shor
 int VspCopyChannelData(VSP_CONTEXT *context, int src_ch_index, int dst_ch_index);
 int VspSwapChannelData(VSP_CONTEXT *context, int src_ch_index, int dst_ch_index);
 int VspSetChannelData(VSP_CONTEXT *context, int src_ch_index, char data);
+
+/*
+ * set output channel to sine wave
+ */
+short * VSPSetOutChannelSine(VSP_CONTEXT *context, int out_ch_index, int amplitude, int frequency);
 
 // ===============================================================================================
 

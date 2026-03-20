@@ -671,6 +671,7 @@ static int agdev_sof_timer_callback(void)
 /* --------- USB Function Interface ------------- */
 enum {
     STR_ASSOC,
+#if 0
     STR_IF_CTRL,
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_CAPTURE
     STR_CLKSRC_IN,
@@ -702,6 +703,7 @@ enum {
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_CAPTURE
     //STR_FEATURE_UNIT_C,
 #endif
+#endif
 };
 
 #if 0
@@ -717,6 +719,7 @@ static char clksrc_out[8];
 
 static struct usb_string strings_fn[] = {
     [STR_ASSOC].s        =  NULL,
+#if 0
     [STR_IF_CTRL].s      =  "Topology Control",
 
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_CAPTURE
@@ -748,6 +751,7 @@ static struct usb_string strings_fn[] = {
 
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_CAPTURE
     //[STR_FEATURE_UNIT_C].s = "Capture Feature Unit",
+#endif
 #endif
     { },
 };
@@ -1404,6 +1408,7 @@ static int afunc_bind(struct usb_configuration *cfg, struct usb_function *fn)
     iad_desc.bInterfaceCount++;
 #endif
 
+#if 0
     std_ac_if_desc.iInterface = us[STR_IF_CTRL].id;
 
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_CAPTURE
@@ -1433,6 +1438,7 @@ static int afunc_bind(struct usb_configuration *cfg, struct usb_function *fn)
 #ifdef CONFIG_MCU_UDC_UAC2_ENABLE_CAPTURE
     std_as_in_if0_desc.iInterface = us[STR_AS_IN_ALT0].id;
     std_as_in_if1_desc.iInterface = us[STR_AS_IN_ALT1].id;
+#endif
 #endif
 
     /* Initialize the configurable parameters */

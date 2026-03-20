@@ -29,8 +29,8 @@ if [ $FW_SIZE -gt $(($TOTAL_IMAGE_SIZE-$FW_OFFSET)) ]; then
     exit -1
 fi
 
-if [ ! -f "$OUTPUT" ];then
-    tr '\000' '\377' < /dev/zero | dd of="$OUTPUT" bs=1024 count=$DD_COUNT
-fi
+#if [ ! -f "$OUTPUT" ];then
+#    tr '\000' '\377' < /dev/zero | dd of="$OUTPUT" bs=1024 count=$DD_COUNT
+#fi
 
 dd if="$FW" of="$OUTPUT" bs=1 seek="$FW_OFFSET" conv=notrunc
